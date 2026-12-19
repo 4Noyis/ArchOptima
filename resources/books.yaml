@@ -1,0 +1,313 @@
+# Kitaplar
+# Telifli kitapların içeriği BURAYA KOPYALANMAZ. Yalnızca künye, bölüm/kısım
+# referansı ve ArchOptima katkıcılarının kendi cümleleriyle yazdığı özetler tutulur.
+# Bkz. resources/README.md → "İçerik politikası".
+category: books
+items:
+  - id: accelerate
+    title: "Accelerate: The Science of Lean Software and DevOps"
+    type: book
+    authors: [Nicole Forsgren, Jez Humble, Gene Kim]
+    publisher: IT Revolution
+    year: 2018
+    url: https://itrevolution.com/product/accelerate/
+    access: proprietary
+    topics: [devops, metrics, delivery-performance, architecture, ci, cd]
+    summary: >
+      DORA araştırmasının kitaplaşmış hali. Yazılım teslim performansını dört
+      metrikle (dağıtım sıklığı, değişiklik teslim süresi, ortalama kurtarma
+      süresi, değişiklik hata oranı) ölçer ve bu metrikleri iyileştiren teknik
+      ve organizasyonel yetkinlikleri istatistiksel olarak ilişkilendirir.
+    keyPoints:
+      - section: "Bölüm 2 – Measuring Performance"
+        note: "Dört anahtar metrik ve yüksek performanslı ekiplerin hem hızlı hem kararlı olabildiği bulgusu."
+      - section: "Bölüm 4 – Technical Practices"
+        note: "Sürekli teslimat; versiyon kontrolü, test otomasyonu, trunk-based geliştirme ve shift-left güvenlik ile ilişkilendirilir."
+      - section: "Bölüm 5 – Architecture"
+        note: "Gevşek bağlı mimari, ekiplerin bağımsız test ve dağıtım yapabilmesinin en güçlü belirleyicisidir."
+
+  - id: continuous-delivery
+    title: "Continuous Delivery: Reliable Software Releases through Build, Test, and Deployment Automation"
+    type: book
+    authors: [Jez Humble, David Farley]
+    publisher: Addison-Wesley
+    year: 2010
+    url: https://continuousdelivery.com/
+    access: proprietary
+    topics: [cd, ci, deployment-pipeline, release-strategy, environments]
+    summary: >
+      Dağıtım hattı (deployment pipeline) kavramını tanımlayan temel eser.
+      Bir kez derlenen artefaktın aşamalar boyunca terfi ettirilmesi, ortamların
+      otomasyonla aynı şekilde kurulması ve düşük riskli sürüm teknikleri anlatılır.
+    keyPoints:
+      - section: "Bölüm 5 – Anatomy of the Deployment Pipeline"
+        note: "Commit aşaması, otomatik kabul testleri ve sonraki aşamalar; artefakt yalnızca bir kez derlenir ve aynı ikili her ortama terfi eder."
+      - section: "Bölüm 10 – Deploying and Releasing Applications"
+        note: "Blue-green dağıtım, canary sürüm ve geri alma stratejileri."
+      - section: "Bölüm 11 – Managing Infrastructure and Environments"
+        note: "Ortam yapılandırmasının versiyon kontrolünde tutulması ve ortamlar arası farkların en aza indirilmesi."
+
+  - id: devops-handbook
+    title: "The DevOps Handbook (2nd Edition)"
+    type: book
+    authors: [Gene Kim, Jez Humble, Patrick Debois, John Willis, Nicole Forsgren]
+    publisher: IT Revolution
+    year: 2021
+    url: https://itrevolution.com/product/the-devops-handbook-second-edition/
+    access: proprietary
+    topics: [devops, devsecops, ci, cd, release-strategy, observability]
+    summary: >
+      "Üç Yol" (akış, geri bildirim, sürekli öğrenme) çerçevesinde DevOps
+      pratiklerini uygulamaya döker. Güvenliğin teslimat hattına gömülmesi ve
+      düşük riskli sürüm teknikleri ayrıntılıdır.
+    keyPoints:
+      - section: "Kısım III – The First Way: The Technical Practices of Flow"
+        note: "Dağıtım hattının temelleri, hızlı ve güvenilir test otomasyonu, düşük riskli sürümler."
+      - section: "Kısım VI – Integrating Information Security, Change Management, and Compliance"
+        note: "Güvenlik kontrollerinin hattın içine otomatik kapılar olarak eklenmesi; uyumluluğun kanıtının hattın kendisinden üretilmesi."
+
+  - id: google-sre-book
+    title: "Site Reliability Engineering: How Google Runs Production Systems"
+    type: book
+    authors: [Betsy Beyer, Chris Jones, Jennifer Petoff, Niall Richard Murphy]
+    publisher: O'Reilly Media
+    year: 2016
+    url: https://sre.google/sre-book/table-of-contents/
+    access: free-online
+    license: "Google tarafından ücretsiz çevrim içi okunabilir; telifli"
+    topics: [reliability, release-engineering, slo, observability]
+    summary: >
+      Google'ın SRE yaklaşımı: hata bütçeleri, SLO'lar, izleme, sürüm mühendisliği
+      ve olay yönetimi. Hermetik, tekrarlanabilir derlemeler ve kademeli sürümler öne çıkar.
+    keyPoints:
+      - section: "Bölüm 4 – Service Level Objectives"
+        note: "Prod ortamı için SLO tanımlamak, sürüm hızını güvenilirlikle dengelemenin temelidir."
+      - section: "Bölüm 8 – Release Engineering"
+        note: "Hermetik ve tekrarlanabilir derlemeler, self-servis sürüm, politika ile korunan dağıtım."
+
+  - id: google-sre-workbook
+    title: "The Site Reliability Workbook"
+    type: book
+    authors: [Betsy Beyer, Niall Richard Murphy, David K. Rensin, Kent Kawahara, Stephen Thorne]
+    publisher: O'Reilly Media
+    year: 2018
+    url: https://sre.google/workbook/table-of-contents/
+    access: free-online
+    license: "Google tarafından ücretsiz çevrim içi okunabilir; telifli"
+    topics: [reliability, release-strategy, canary, slo]
+    summary: >
+      SRE kitabının uygulama odaklı devamı. SLO uygulama örnekleri ve canary
+      sürümlerin nasıl tasarlanacağı somut olarak işlenir.
+    keyPoints:
+      - section: "Bölüm 16 – Canarying Releases"
+        note: "Trafiğin küçük bir kısmıyla sürüm değerlendirme, kontrol grubu ile karşılaştırma ve otomatik geri alma kriterleri."
+
+  - id: building-secure-reliable-systems
+    title: "Building Secure and Reliable Systems"
+    type: book
+    authors: [Heather Adkins, Betsy Beyer, Paul Blankinship, Piotr Lewandowski, Ana Oprea, Adam Stubblefield]
+    publisher: O'Reilly Media
+    year: 2020
+    url: https://sre.google/books/building-secure-reliable-systems/
+    access: free-online
+    license: "Google tarafından ücretsiz çevrim içi okunabilir; telifli"
+    topics: [devsecops, supply-chain, reliability, release-engineering]
+    summary: >
+      Güvenlik ve güvenilirliği birlikte ele alır. Kodun incelenmesi, test
+      edilmesi ve dağıtım hattında kaynak doğrulaması (provenance) üzerine
+      pratik rehberlik içerir.
+    keyPoints:
+      - section: "Bölüm 13 – Testing Code"
+        note: "Statik analiz, fuzzing ve testlerin hattın zorunlu parçası olması."
+      - section: "Bölüm 14 – Deploying Code"
+        note: "Derleme kaynağının doğrulanması, imzalı artefaktlar ve dağıtım öncesi politika kontrolleri."
+
+  - id: building-microservices-2e
+    title: "Building Microservices (2nd Edition)"
+    type: book
+    authors: [Sam Newman]
+    publisher: O'Reilly Media
+    year: 2021
+    url: https://samnewman.io/books/building_microservices_2nd_edition/
+    access: proprietary
+    topics: [microservices, architecture, ci, cd, deployment, containers]
+    summary: >
+      Mikroservis tasarımı, derleme ve dağıtımının kapsamlı rehberi. Her servisin
+      bağımsız derlenip dağıtılabilmesi ve konteyner/Kubernetes ile dağıtım
+      seçenekleri tartışılır.
+    keyPoints:
+      - section: "Bölüm 7 – Build"
+        note: "Servis başına CI hattı, artefakt başına tek derleme ve trunk-based geliştirme."
+      - section: "Bölüm 8 – Deployment"
+        note: "Konteyner, Kubernetes, FaaS ve PaaS gibi dağıtım seçeneklerinin karşılaştırması; ilerlemeli teslimat."
+
+  - id: monolith-to-microservices
+    title: "Monolith to Microservices"
+    type: book
+    authors: [Sam Newman]
+    publisher: O'Reilly Media
+    year: 2019
+    url: https://samnewman.io/books/monolith-to-microservices/
+    access: proprietary
+    topics: [migration, microservices, strangler-fig, architecture]
+    summary: >
+      Mevcut bir monoliti kademeli olarak ayrıştırma desenleri. Strangler Fig,
+      paralel çalıştırma ve veritabanı ayrıştırma teknikleri ele alınır.
+    keyPoints:
+      - section: "Bölüm 3 – Splitting the Monolith"
+        note: "Strangler Fig, Branch by Abstraction ve Parallel Run gibi geçiş desenleri."
+      - section: "Bölüm 4 – Decomposing the Database"
+        note: "Paylaşılan veritabanının servisler arasında kademeli bölünmesi."
+
+  - id: designing-data-intensive-applications
+    title: "Designing Data-Intensive Applications"
+    type: book
+    authors: [Martin Kleppmann]
+    publisher: O'Reilly Media
+    year: 2017
+    url: https://dataintensive.net/
+    access: proprietary
+    topics: [architecture, reliability, data, scalability]
+    summary: >
+      Veri yoğun sistemlerin güvenilirlik, ölçeklenebilirlik ve bakım
+      kolaylığı açısından tasarımı. Replikasyon, bölümleme ve tutarlılık modelleri.
+    keyPoints:
+      - section: "Bölüm 1 – Reliable, Scalable, and Maintainable Applications"
+        note: "Sistem tasarımında üç temel kalite niteliğinin tanımı ve ödünleşimleri."
+
+  - id: fundamentals-software-architecture
+    title: "Fundamentals of Software Architecture"
+    type: book
+    authors: [Mark Richards, Neal Ford]
+    publisher: O'Reilly Media
+    year: 2020
+    url: https://fundamentalsofsoftwarearchitecture.com/
+    access: proprietary
+    topics: [architecture, tradeoffs, architecture-styles]
+    summary: >
+      Mimari niteliklerin (karakteristiklerin) belirlenmesi ve katmanlı,
+      servis tabanlı, olay güdümlü, mikroservis gibi stillerin ödünleşimleri.
+    keyPoints:
+      - section: "Bölüm 4 – Architecture Characteristics Defined"
+        note: "Ölçeklenebilirlik, dağıtılabilirlik, erişilebilirlik gibi niteliklerin önerilecek mimariyi nasıl belirlediği."
+      - section: "Kısım II – Architecture Styles"
+        note: "Her mimari stilin nitelik puan tablosu; 'en iyi mimari yoktur, ödünleşim vardır' ilkesi."
+
+  - id: release-it-2e
+    title: "Release It! Design and Deploy Production-Ready Software (2nd Edition)"
+    type: book
+    authors: [Michael T. Nygard]
+    publisher: Pragmatic Bookshelf
+    year: 2018
+    url: https://pragprog.com/titles/mnee2/release-it-second-edition/
+    access: proprietary
+    topics: [reliability, stability-patterns, deployment]
+    summary: >
+      Üretim ortamına hazır yazılım tasarlamak: kararlılık desenleri (circuit
+      breaker, bulkhead, timeout) ve kesintisiz dağıtım teknikleri.
+    keyPoints:
+      - section: "Bölüm 5 – Stability Patterns"
+        note: "Circuit breaker, bulkhead, timeout gibi desenler; özellikle dağıtık sistemlere geçişte kritik."
+
+  - id: team-topologies
+    title: "Team Topologies"
+    type: book
+    authors: [Matthew Skelton, Manuel Pais]
+    publisher: IT Revolution
+    year: 2019
+    url: https://teamtopologies.com/book
+    access: proprietary
+    topics: [platform-engineering, organization, devops]
+    summary: >
+      Dört temel ekip tipi (stream-aligned, platform, enabling, complicated
+      subsystem) ve etkileşim modları. Platform ekibinin "self-servis altın yol"
+      sunması fikrinin kaynağı.
+    keyPoints:
+      - section: "Bölüm 5 – The Four Fundamental Team Topologies"
+        note: "Platform ekibi, ürün ekiplerinin bilişsel yükünü azaltan iç hizmetler sunar."
+
+  - id: kubernetes-patterns-2e
+    title: "Kubernetes Patterns (2nd Edition)"
+    type: book
+    authors: [Bilgin Ibryam, Roland Huß]
+    publisher: O'Reilly Media
+    year: 2023
+    url: https://developers.redhat.com/e-books/kubernetes-patterns
+    access: free-online
+    license: "Red Hat Developer üzerinden ücretsiz e-kitap; telifli"
+    topics: [kubernetes, containers, deployment, cloud-native]
+    summary: >
+      Kubernetes üzerinde bulut-yerel uygulamalar için yeniden kullanılabilir
+      desenler: dağıtım, sağlık kontrolü, yapılandırma ve davranışsal desenler.
+    keyPoints:
+      - section: "Declarative Deployment deseni"
+        note: "Rolling, fixed, blue-green ve canary dağıtım stratejilerinin Kubernetes ile uygulanışı."
+      - section: "Health Probe deseni"
+        note: "Liveness/readiness probları ile güvenli rolling güncelleme."
+
+  - id: gitops-and-kubernetes
+    title: "GitOps and Kubernetes"
+    type: book
+    authors: [Billy Yuen, Alexander Matyushentsev, Todd Ekenstam, Jesse Suen]
+    publisher: Manning
+    year: 2021
+    url: https://www.manning.com/books/gitops-and-kubernetes
+    access: proprietary
+    topics: [gitops, kubernetes, cd, argocd]
+    summary: >
+      Argo CD'nin yaratıcılarından GitOps'un uygulamalı anlatımı: ortam
+      depoları, ortam terfisi, sırların yönetimi ve Argo CD/Flux ile otomasyon.
+    keyPoints:
+      - section: "Ortam yönetimi ve terfi bölümleri"
+        note: "Her ortamın Git'te bildirimsel olarak tanımlanması; terfinin bir commit/PR ile yapılması."
+
+  - id: infrastructure-as-code-2e
+    title: "Infrastructure as Code (2nd Edition)"
+    type: book
+    authors: [Kief Morris]
+    publisher: O'Reilly Media
+    year: 2020
+    url: https://infrastructure-as-code.com/book/
+    access: proprietary
+    topics: [iac, environments, cloud, automation]
+    summary: >
+      Altyapının kodla tanımlanması, test edilmesi ve teslimat hattı ile
+      yönetilmesi. Ortamların aynı koddan tekrarlanabilir üretilmesi vurgulanır.
+    keyPoints:
+      - section: "Ortamlar ve altyapı yığınları üzerine bölümler"
+        note: "dev/test/uat/prod ortamlarının aynı koddan parametrelerle üretilmesi."
+
+  - id: software-architecture-hard-parts
+    title: "Software Architecture: The Hard Parts"
+    type: book
+    authors: [Neal Ford, Mark Richards, Pramod Sadalage, Zhamak Dehghani]
+    publisher: O'Reilly Media
+    year: 2021
+    url: https://www.oreilly.com/library/view/software-architecture-the/9781492086888/
+    access: proprietary
+    topics: [architecture, migration, tradeoffs, microservices]
+    summary: >
+      Dağıtık mimarilerde zor ödünleşimler: monolitin ayrıştırılması, veri
+      sahipliği ve servis granülaritesi kararları.
+    keyPoints:
+      - section: "Kısım I – Pulling Things Apart"
+        note: "Mimari modülerlik gerekçeleri ve ayrıştırma desenleri."
+
+  - id: software-engineering-at-google
+    title: "Software Engineering at Google"
+    type: book
+    authors: [Titus Winters, Tom Manshreck, Hyrum Wright]
+    publisher: O'Reilly Media
+    year: 2020
+    url: https://abseil.io/resources/swe-book
+    access: free-online
+    license: "Ücretsiz çevrim içi (abseil.io); telifli"
+    topics: [ci, cd, testing, engineering-practices]
+    summary: >
+      Google'ın ölçekte yazılım mühendisliği pratikleri: test, kod inceleme,
+      sürekli entegrasyon ve sürekli teslimat.
+    keyPoints:
+      - section: "Bölüm 23 – Continuous Integration"
+        note: "Hızlı geri bildirim, presubmit kontrolleri ve hermetik testler."
+      - section: "Bölüm 24 – Continuous Delivery"
+        note: "Sık ve küçük sürümler; özellik bayrakları ile dağıtım ve sürümün ayrılması."

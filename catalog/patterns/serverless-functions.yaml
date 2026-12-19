@@ -1,0 +1,39 @@
+id: serverless-functions
+name: Olay Güdümlü Sunucusuz Mimari
+archetype: cost-optimized
+tagline: "Fonksiyon/sunucusuz konteyner; boşta maliyet yok."
+summary: >
+  Trafiği düzensiz veya düşük olan iş yükleri için. Uygulama fonksiyonlara veya
+  sunucusuz konteynerlere ayrılır; altyapı kod olarak tanımlanır, ortamlar aynı
+  şablondan parametreyle üretilir.
+fit:
+  requires:
+    - [target:aws, target:azure, target:gcp]
+    - [serverless-ok, lang:dotnet, lang:java]
+  excludes:
+    - { when: "windows-only", reason: ".NET Framework sunucusuz platformlarda çalışmaz." }
+    - { when: "runtime:windows-iis", reason: "Hedef IIS." }
+    - { when: "runtime:openshift", reason: "Hedef OpenShift." }
+  signals:
+    - { when: runtime:serverless, weight: 6, reason: "Hedef zaten sunucusuz.", refs: [aws-serverless-lens] }
+    - { when: budget:low, weight: 2, reason: "Boşta maliyet sıfır.", refs: [aws-serverless-lens] }
+    - { when: team:small, weight: 1, reason: "Altyapı işletimi minimum.", refs: [aws-serverless-lens] }
+    - { when: runtime:kubernetes, weight: -4, reason: "Hedef Kubernetes seçilmiş.", refs: [kubernetes-docs] }
+    - { when: gitops, weight: -2, reason: "GitOps yatırımı sunucusuz modelde sınırlı kullanılır.", refs: [opengitops-principles] }
+    - { when: lang:java, weight: -1, reason: "JVM soğuk başlangıç süresi gecikmeye duyarlı iş yüklerinde dikkat ister.", refs: [aws-serverless-lens] }
+    - { when: availability:mission-critical, weight: -1, reason: "Sağlayıcı limitleri ve soğuk başlangıç kritik SLO'larda risk.", refs: [google-sre-book] }
+delivery:
+  model: push
+  runtime: serverless
+  strategy: canary
+  stages: [build, unit-test, quality-gate, sast, sca, package, publish, deploy, observability]
+pros:
+  - "Ölçekleme ve kapasite planlaması yok."
+  - "Düşük trafikte çok düşük maliyet."
+cons:
+  - "Soğuk başlangıç ve çalışma süresi limitleri."
+  - "Yerelde test ve hata ayıklama zorlaşır; sağlayıcıya bağımlılık yüksek."
+references:
+  - { resource: aws-serverless-lens, why: "Sunucusuz iş yükleri için Well-Architected değerlendirmesi." }
+  - { resource: twelve-factor, why: "Durumsuz süreçler ve ortamdan okunan yapılandırma, sunucusuzun ön koşuludur." }
+  - { resource: infrastructure-as-code-2e, why: "Ortamların aynı şablondan üretilmesi." }

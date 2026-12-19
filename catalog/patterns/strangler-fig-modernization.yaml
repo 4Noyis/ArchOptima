@@ -1,0 +1,51 @@
+id: strangler-fig-modernization
+name: Strangler Fig ile Kademeli Modernizasyon
+archetype: modernization
+tagline: "Eski sistem çalışmaya devam eder; işlevler tek tek yeni platforma taşınır."
+summary: >
+  Mevcut (çoğunlukla Windows/VM üzerindeki) uygulamanın önüne bir yönlendirme
+  katmanı konur. Yeni yazılan veya .NET 8+'a taşınan modüller konteyner
+  platformunda çalışır; trafik modül modül yeni sisteme kaydırılır. Büyük patlama
+  (big-bang) geçişin riskini ortadan kaldırır.
+fit:
+  requires:
+    - [migrating, legacy, windows-only]
+  excludes:
+    - { when: "runtime:serverless", reason: "Hedef tamamen sunucusuz; bu desen konteyner platformuna kademeli geçiş içindir." }
+  signals:
+    - { when: migrating, weight: 3, reason: "Mevcut ortamdan yeni hedefe taşıma planlanıyor.", refs: [azure-strangler-fig, aws-migration-strategies] }
+    - { when: legacy, weight: 3, reason: "Eski çalışma zamanı (.NET Framework vb.) tek seferde taşınamaz.", refs: [dotnet-modernize-containers] }
+    - { when: current:onprem-windows, weight: 2, reason: "Windows sunuculardan Linux konteynerlere geçiş modül bazında yapılmalı.", refs: [dotnet-modernize-containers] }
+    - { when: availability:high, weight: 1, reason: "Kademeli geçiş kesinti riskini dağıtır.", refs: [monolith-to-microservices] }
+    - { when: availability:mission-critical, weight: 2, reason: "Kritik sistemde big-bang geçiş kabul edilemez risk taşır.", refs: [monolith-to-microservices] }
+    - { when: gitops, weight: 1, reason: "Yeni modüller GitOps ile dağıtılır.", refs: [opengitops-principles] }
+    - { when: runtime:windows-iis, weight: -3, reason: "Hedef IIS'te kalıyor; yeni modüller için ayrıca bir konteyner platformu kurmak gerekir.", refs: [dotnet-modernize-containers] }
+    - { when: team:small, weight: -1, reason: "İki sistemi bir süre paralel işletmek ek yük getirir.", refs: [software-architecture-hard-parts] }
+delivery:
+  model: auto
+  runtime: auto
+  defaultRuntime: kubernetes
+  containerOnly: true
+  strategy: canary
+  stages: [build, unit-test, quality-gate, sast, sca, container-build, image-scan, publish, gitops-update, gitops-sync, deploy, observability]
+migration:
+  strategy: refactor
+  steps:
+    - "Mevcut uygulamanın uç noktalarını envanterle; iş yeteneklerine göre modüllere ayır."
+    - "Eski sistemin önüne yönlendirme katmanı (API gateway / reverse proxy) koy; ilk aşamada tüm trafik eskiye gider."
+    - "İlk modülü (düşük riskli, az bağımlı) .NET 8+ ile konteynerleştirip yeni platforma dağıt."
+    - "Yönlendirme katmanında o modülün trafiğini kademeli olarak (canary) yeni sisteme kaydır."
+    - "Veri sahipliğini modül bazında ayır; paylaşılan veritabanını kademeli böl."
+    - "Tüm modüller taşındığında eski sistemi emekliye ayır."
+pros:
+  - "Geçiş boyunca iş sürekliliği korunur; her adım geri alınabilir."
+  - "Değer erken üretilir; ilk modül haftalar içinde prod'da olur."
+cons:
+  - "Geçiş süresince iki sistem paralel işletilir."
+  - "Paylaşılan veritabanı en zor kısımdır."
+references:
+  - { resource: fowler-strangler-fig, why: "Desenin orijinal tanımı." }
+  - { resource: azure-strangler-fig, why: "Desenin ne zaman uygun olduğu ve olmadığı üzerine rehber." }
+  - { resource: monolith-to-microservices, section: "Bölüm 3 – Splitting the Monolith", why: "Strangler Fig, Branch by Abstraction, Parallel Run teknikleri." }
+  - { resource: dotnet-modernize-containers, why: ".NET Framework uygulamaları için modernizasyon yolu." }
+  - { resource: aws-migration-strategies, section: "Rehost / Replatform / Refactor", why: "Refactor stratejisinin diğer taşıma stratejileriyle karşılaştırması." }

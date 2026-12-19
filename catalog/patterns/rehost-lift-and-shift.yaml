@@ -1,0 +1,46 @@
+id: rehost-lift-and-shift
+name: Lift-and-Shift Taşıma ve Ardından Otomasyon
+archetype: minimal-change
+tagline: "Önce sunucuları olduğu gibi buluta taşı, sonra hattı otomatikleştir."
+summary: >
+  Veri merkezi çıkışı gibi zaman baskısı olan durumlarda uygulamalar değiştirilmeden
+  bulut sanal makinelerine taşınır (AWS MGN / Azure Migrate). Taşımanın ardından
+  dağıtım hattı aynı sunuculara otomatik dağıtım yapacak şekilde kurulur;
+  modernizasyon sonraki faza bırakılır.
+fit:
+  requires:
+    - [migrating]
+    - [target:aws, target:azure, target:gcp]
+  excludes: []
+  signals:
+    - { when: migrating, weight: 3, reason: "On-prem'den buluta taşıma planlanıyor.", refs: [aws-migration-strategies] }
+    - { when: current:onprem, weight: 2, reason: "Mevcut sunucular blok seviyesinde replikasyonla taşınabilir.", refs: [aws-mgn, azure-migrate] }
+    - { when: has:migration, weight: 3, reason: "Taşıma aracı zaten seçilmiş.", refs: [aws-mgn, azure-migrate] }
+    - { when: legacy, weight: 2, reason: "Eski uygulamalar değiştirilmeden taşınabilir.", refs: [dotnet-modernize-containers] }
+    - { when: runtime:kubernetes, weight: -2, reason: "Hedef Kubernetes; VM'e taşımak ara adım olarak kalır.", refs: [aws-migration-strategies] }
+    - { when: gitops, weight: -1, reason: "GitOps yatırımı VM hedefinde kullanılamaz.", refs: [opengitops-principles] }
+delivery:
+  model: push
+  runtime: current
+  strategy: rolling
+  stages: [build, unit-test, quality-gate, sast, sca, package, publish, deploy, runtime-security, observability]
+migration:
+  strategy: rehost
+  steps:
+    - "Keşif: sunucu, bağımlılık ve trafik envanteri (Azure Migrate / AWS Migration Hub)."
+    - "Hedef landing zone'u (ağ, kimlik, loglama) altyapı kodu ile kur."
+    - "Replikasyon ajanlarını kur ve sürekli replikasyonu başlat."
+    - "Test cutover ile uygulamayı bulutta doğrula."
+    - "Planlı kesinti penceresinde son cutover; DNS'i çevir."
+    - "Dağıtım hattını bulut sunucularına yönlendir; ardından replatform/refactor fazını planla."
+pros:
+  - "En hızlı taşıma yolu; uygulama değişikliği yok."
+  - "Veri merkezi maliyeti hızla kapanır."
+cons:
+  - "Bulutun ölçeklenme ve maliyet avantajları ancak sonraki modernizasyonla gelir."
+  - "Mevcut teknik borç buluta taşınır."
+references:
+  - { resource: aws-migration-strategies, section: "Rehost / Replatform / Refactor", why: "Rehost stratejisinin ne zaman seçileceği." }
+  - { resource: aws-mgn, why: "AWS'ye lift-and-shift aracı." }
+  - { resource: azure-migrate, why: "Azure'a keşif ve taşıma aracı." }
+  - { resource: azure-cloud-adoption-framework, why: "Taşıma öncesi landing zone hazırlığı." }

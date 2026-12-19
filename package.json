@@ -1,0 +1,39 @@
+{
+  "name": "archoptima",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "catalog:build": "tsx scripts/build-catalog.ts",
+    "catalog:check": "tsx scripts/build-catalog.ts --check",
+    "links:check": "tsx scripts/check-links.ts",
+    "predev": "npm run catalog:build",
+    "dev": "next dev",
+    "prebuild": "npm run catalog:build",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "npm run catalog:build && next typegen && tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "^3.1.5",
+    "@xyflow/react": "^13.1.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.3",
+    "tailwindcss": "4.3.3",
+    "tsx": "^4.23.16",
+    "typescript": "^5",
+    "vitest": "^4.1.12"
+  }
+}

@@ -1,0 +1,258 @@
+# Bulut sağlayıcılarının ve kurumların açık mimari çerçeveleri / rehberleri
+category: frameworks
+items:
+  - id: aws-well-architected
+    title: "AWS Well-Architected Framework"
+    type: framework
+    publisher: Amazon Web Services
+    url: https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html
+    access: open
+    topics: [aws, cloud, architecture, reliability, security, cost]
+    summary: >
+      Altı sütun (operasyonel mükemmellik, güvenlik, güvenilirlik, performans
+      verimliliği, maliyet optimizasyonu, sürdürülebilirlik) üzerinden AWS iş
+      yüklerini değerlendirme çerçevesi.
+    keyPoints:
+      - section: "Operational Excellence Pillar"
+        note: "Küçük, sık ve geri alınabilir değişiklikler; işlemleri kod olarak yürütme."
+      - section: "Security Pillar"
+        note: "Her katmanda güvenlik, izlenebilirlik ve en az yetki ilkesi."
+
+  - id: aws-deployment-pipeline-reference
+    title: "AWS Deployment Pipeline Reference Architecture"
+    type: reference-architecture
+    publisher: Amazon Web Services
+    url: https://pipelines.devops.aws.dev/
+    access: open
+    license: "Açık kaynak (aws-samples), MIT-0"
+    topics: [ci, cd, deployment-pipeline, devsecops, environments, aws]
+    summary: >
+      AWS'nin dağıtım hattı referans mimarisi: kaynak, derleme, test, beta,
+      gamma ve prod aşamaları; her aşamada yapılması gereken güvenlik ve kalite
+      kontrolleri tanımlanmıştır.
+    keyPoints:
+      - section: "Application Pipeline"
+        note: "Source → Build (birim test, SAST, SCA, SBOM) → Test (Beta) → Gamma → Prod aşamaları ve her aşamanın kapı kuralları."
+      - section: "Dynamic Configuration / Prod deployment"
+        note: "Prod'a kademeli (wave) dağıtım ve otomatik geri alma."
+
+  - id: aws-migration-strategies
+    title: "AWS Prescriptive Guidance – Migration strategies (7 Rs)"
+    type: framework
+    publisher: Amazon Web Services
+    url: https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html
+    access: open
+    topics: [migration, aws, cloud, rehost, replatform, refactor]
+    summary: >
+      Uygulama taşıma stratejileri: Retire, Retain, Rehost, Relocate,
+      Repurchase, Replatform, Refactor. Her uygulama için hangi stratejinin
+      seçileceğine karar verme rehberi.
+    keyPoints:
+      - section: "Rehost / Replatform / Refactor"
+        note: "Hızlı taşıma (lift-and-shift) ile modernizasyon arasındaki ödünleşim."
+
+  - id: aws-blue-green-whitepaper
+    title: "Blue/Green Deployments on AWS (Whitepaper)"
+    type: whitepaper
+    publisher: Amazon Web Services
+    url: https://docs.aws.amazon.com/whitepapers/latest/blue-green-deployments/welcome.html
+    access: open
+    topics: [release-strategy, blue-green, aws]
+    summary: >
+      Blue/green dağıtımın AWS servisleriyle (DNS, yük dengeleyici, Auto Scaling,
+      ECS) uygulanma teknikleri ve geri alma senaryoları.
+
+  - id: aws-serverless-lens
+    title: "AWS Well-Architected – Serverless Applications Lens"
+    type: framework
+    publisher: Amazon Web Services
+    url: https://docs.aws.amazon.com/wellarchitected/latest/serverless-applications-lens/welcome.html
+    access: open
+    topics: [serverless, aws, cost, architecture]
+    summary: >
+      Sunucusuz iş yükleri için Well-Architected değerlendirmesi; olay güdümlü
+      tasarım, soğuk başlangıç ve maliyet modeli.
+
+  - id: aws-mgn
+    title: "AWS Application Migration Service (MGN)"
+    type: tool-doc
+    publisher: Amazon Web Services
+    url: https://docs.aws.amazon.com/mgn/latest/ug/what-is-application-migration-service.html
+    access: open
+    topics: [migration, rehost, aws]
+    summary: >
+      On-prem sunucuları blok seviyesinde replikasyonla AWS'ye taşıyan
+      lift-and-shift servisi; test ve cutover adımları tanımlıdır.
+
+  - id: azure-well-architected
+    title: "Azure Well-Architected Framework"
+    type: framework
+    publisher: Microsoft
+    url: https://learn.microsoft.com/en-us/azure/well-architected/
+    access: open
+    license: "CC BY 4.0 (Microsoft Learn içerikleri)"
+    topics: [azure, cloud, architecture, reliability, security, cost]
+    summary: >
+      Güvenilirlik, güvenlik, maliyet optimizasyonu, operasyonel mükemmellik ve
+      performans verimliliği sütunları ile Azure iş yükü tasarım rehberi.
+    keyPoints:
+      - section: "Operational Excellence – Safe deployment practices"
+        note: "Kademeli ortam terfisi, sağlık modeli ile korunan dağıtımlar ve hızlı geri alma."
+
+  - id: azure-architecture-center
+    title: "Azure Architecture Center"
+    type: reference-architecture
+    publisher: Microsoft
+    url: https://learn.microsoft.com/en-us/azure/architecture/
+    access: open
+    license: "CC BY 4.0 (Microsoft Learn içerikleri)"
+    topics: [azure, reference-architecture, patterns, architecture]
+    summary: >
+      Referans mimariler, bulut tasarım desenleri ve çözüm fikirleri kataloğu.
+
+  - id: azure-strangler-fig
+    title: "Strangler Fig pattern (Azure Architecture Center)"
+    type: pattern
+    publisher: Microsoft
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/strangler-fig
+    access: open
+    license: "CC BY 4.0 (Microsoft Learn içerikleri)"
+    topics: [migration, strangler-fig, modernization]
+    summary: >
+      Eski sistemin önüne bir yönlendirme katmanı (facade) koyup işlevleri
+      kademeli olarak yeni sisteme taşıma deseni; ne zaman uygun olmadığı da belirtilir.
+
+  - id: azure-cloud-adoption-framework
+    title: "Microsoft Cloud Adoption Framework for Azure"
+    type: framework
+    publisher: Microsoft
+    url: https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/
+    access: open
+    license: "CC BY 4.0 (Microsoft Learn içerikleri)"
+    topics: [migration, cloud, governance, azure]
+    summary: >
+      Bulut benimseme yolculuğu: strateji, planlama, hazırlık (landing zone),
+      taşıma, yönetişim ve yönetim aşamaları.
+
+  - id: azure-migrate
+    title: "Azure Migrate"
+    type: tool-doc
+    publisher: Microsoft
+    url: https://learn.microsoft.com/en-us/azure/migrate/migrate-services-overview
+    access: open
+    topics: [migration, rehost, azure]
+    summary: >
+      On-prem sunucu, veritabanı ve web uygulamalarının keşfi, değerlendirilmesi
+      ve Azure'a taşınması için merkezi hizmet.
+
+  - id: dotnet-microservices-ebook
+    title: ".NET Microservices: Architecture for Containerized .NET Applications"
+    type: ebook
+    publisher: Microsoft
+    url: https://learn.microsoft.com/en-us/dotnet/architecture/microservices/
+    access: open
+    license: "Ücretsiz e-kitap (Microsoft Learn)"
+    topics: [dotnet, microservices, containers, kubernetes]
+    summary: >
+      .NET uygulamalarının Docker konteynerleriyle mikroservis olarak tasarımı,
+      dayanıklılık desenleri ve Kubernetes/AKS'e dağıtımı.
+
+  - id: dotnet-modernize-containers
+    title: "Modernize existing .NET applications with Azure cloud and Windows Containers"
+    type: ebook
+    publisher: Microsoft
+    url: https://learn.microsoft.com/en-us/dotnet/architecture/modernize-with-azure-containers/
+    access: open
+    license: "Ücretsiz e-kitap (Microsoft Learn)"
+    topics: [dotnet, migration, windows, containers, modernization]
+    summary: >
+      Mevcut .NET Framework uygulamalarının yeniden yazılmadan buluta
+      taşınması için olgunluk seviyeleri: Cloud Infrastructure-Ready (rehost),
+      Cloud DevOps-Ready (konteyner) ve Cloud-Native.
+
+  - id: dotnet-container-build
+    title: "Containerize a .NET app (Microsoft Learn)"
+    type: tool-doc
+    publisher: Microsoft
+    url: https://learn.microsoft.com/en-us/dotnet/core/docker/build-container
+    access: open
+    topics: [dotnet, containers, build]
+    summary: >
+      .NET uygulamasının çok aşamalı Dockerfile ile imaja dönüştürülmesi;
+      SDK imajında derleme, runtime imajında çalıştırma.
+
+  - id: google-cloud-architecture-framework
+    title: "Google Cloud Well-Architected Framework"
+    type: framework
+    publisher: Google Cloud
+    url: https://cloud.google.com/architecture/framework
+    access: open
+    topics: [gcp, cloud, architecture, reliability, security, cost]
+    summary: >
+      Google Cloud iş yükleri için operasyonel mükemmellik, güvenlik,
+      güvenilirlik, maliyet ve performans ilkeleri.
+
+  - id: twelve-factor
+    title: "The Twelve-Factor App"
+    type: methodology
+    authors: [Adam Wiggins]
+    url: https://12factor.net/
+    access: open
+    license: "Açık kaynak (MIT)"
+    topics: [cloud-native, configuration, environments, architecture]
+    summary: >
+      Bulut-yerel uygulamalar için on iki ilke. Özellikle yapılandırmanın
+      ortamdan okunması, derleme/sürüm/çalıştırma ayrımı ve dev/prod eşitliği
+      ortam tasarımı için doğrudan uygulanır.
+    keyPoints:
+      - section: "III. Config"
+        note: "Ortama göre değişen yapılandırma koddan ayrılır, ortam değişkenlerinden okunur."
+      - section: "V. Build, release, run"
+        note: "Derleme bir kez yapılır; sürüm = derleme + yapılandırma."
+      - section: "X. Dev/prod parity"
+        note: "Geliştirme, test ve prod ortamları mümkün olduğunca benzer tutulur."
+
+  - id: dora-research
+    title: "DORA – DevOps Research and Assessment"
+    type: research
+    publisher: Google Cloud / DORA
+    url: https://dora.dev/
+    access: open
+    topics: [devops, metrics, delivery-performance]
+    summary: >
+      Yıllık State of DevOps raporları ve yetkinlik modeli. Yazılım teslim
+      performansını belirleyen teknik, süreç ve kültürel yetkinlikler.
+
+  - id: dora-four-keys
+    title: "DORA's software delivery metrics: the four keys"
+    type: guide
+    publisher: DORA
+    url: https://dora.dev/guides/dora-metrics-four-keys/
+    access: open
+    topics: [metrics, delivery-performance]
+    summary: >
+      Dağıtım sıklığı, değişiklik teslim süresi, değişiklik hata oranı ve
+      başarısız dağıtımdan kurtarma süresi metriklerinin tanımı ve ölçümü.
+
+  - id: cncf-platforms-whitepaper
+    title: "CNCF Platforms White Paper"
+    type: whitepaper
+    publisher: CNCF TAG App Delivery
+    url: https://tag-app-delivery.cncf.io/whitepapers/platforms/
+    access: open
+    license: "CC BY 4.0"
+    topics: [platform-engineering, cloud-native, kubernetes]
+    summary: >
+      İç geliştirici platformlarının neden ve nasıl kurulacağı; platformun
+      yetenekleri, kullanıcıları ve olgunluk göstergeleri.
+
+  - id: thoughtworks-radar
+    title: "Thoughtworks Technology Radar"
+    type: research
+    publisher: Thoughtworks
+    url: https://www.thoughtworks.com/radar
+    access: open
+    topics: [tools, techniques, trends]
+    summary: >
+      Araç, teknik, platform ve dillerin Adopt / Trial / Assess / Hold
+      halkalarıyla periyodik değerlendirmesi; araç seçimi gerekçelendirmede kullanılır.

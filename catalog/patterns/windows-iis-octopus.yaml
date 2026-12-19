@@ -1,0 +1,35 @@
+id: windows-iis-octopus
+name: Windows/IIS için Ortam Yaşam Döngülü Dağıtım
+archetype: minimal-change
+tagline: ".NET uygulamaları IIS'te kalır; dağıtım ve terfi otomatikleşir."
+summary: >
+  .NET Framework gibi Windows'a bağlı uygulamalar için. CI paketi üretir, Octopus
+  Deploy (veya Web Deploy) ortam yaşam döngüsü (dev → test → uat → prod) boyunca
+  aynı paketi terfi ettirir; UAT ve prod adımları onaylıdır. Yeniden yazım gerektirmez.
+fit:
+  requires:
+    - [target:onprem-windows, windows-only, runtime:windows-iis, current:onprem-windows]
+  excludes:
+    - { when: "runtime:serverless", reason: "Hedef sunucusuz." }
+  signals:
+    - { when: windows-only, weight: 4, reason: ".NET Framework uygulamaları Windows/IIS'te değişiklik olmadan çalışır.", refs: [dotnet-modernize-containers] }
+    - { when: runtime:windows-iis, weight: 4, reason: "Hedef çalışma ortamı IIS.", refs: [iis-web-deploy] }
+    - { when: cd:octopus, weight: 3, reason: "Octopus Deploy zaten kullanılıyor.", refs: [octopus-docs] }
+    - { when: target:onprem-windows, weight: 2, reason: "Hedef Windows sunucular.", refs: [octopus-docs] }
+    - { when: runtime:kubernetes, weight: -4, reason: "Hedef Kubernetes seçilmiş.", refs: [kubernetes-docs] }
+    - { when: gitops, weight: -2, reason: "GitOps yatırımı IIS hedefinde kullanılamaz.", refs: [opengitops-principles] }
+delivery:
+  model: push
+  runtime: windows-iis
+  strategy: rolling
+  stages: [build, unit-test, quality-gate, sast, sca, package, publish, deploy, runtime-security, observability]
+pros:
+  - "Kod değişikliği gerektirmez."
+  - "Ortam terfisi ve onaylar tek ekrandan izlenir."
+cons:
+  - "Windows sunucu lisans ve yama yükü sürer."
+  - "Bulut-yerel ölçeklenebilirlik ve kaynak verimliliği sınırlıdır."
+references:
+  - { resource: octopus-docs, why: "Ortam/lifecycle modeli ile paket terfisi ve Windows/IIS hedefleri." }
+  - { resource: iis-web-deploy, why: "IIS'e paket dağıtım mekanizması." }
+  - { resource: dotnet-modernize-containers, why: ".NET Framework uygulamaları için modernizasyon olgunluk seviyeleri; bu desen ilk seviyedir." }

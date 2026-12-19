@@ -1,0 +1,323 @@
+# Teslimat pratikleri: CI/CD, GitOps, sürüm stratejileri, geçiş desenleri
+category: delivery
+items:
+  - id: opengitops-principles
+    title: "OpenGitOps Principles"
+    type: standard
+    publisher: CNCF OpenGitOps
+    url: https://opengitops.dev/
+    access: open
+    license: "Apache 2.0"
+    topics: [gitops, cd, kubernetes]
+    summary: >
+      GitOps'un dört ilkesi: bildirimsel (declarative), versiyonlanmış ve
+      değiştirilemez, otomatik olarak çekilen (pulled) ve sürekli uzlaştırılan (reconciled) durum.
+
+  - id: fowler-continuous-integration
+    title: "Continuous Integration"
+    type: article
+    authors: [Martin Fowler]
+    url: https://martinfowler.com/articles/continuousIntegration.html
+    access: open
+    topics: [ci, trunk-based, testing]
+    summary: >
+      Sürekli entegrasyonun pratikleri: ana hatta sık entegrasyon, kendini
+      test eden derleme, hızlı derleme ve kırık derlemenin hemen düzeltilmesi.
+
+  - id: fowler-blue-green
+    title: "BlueGreenDeployment"
+    type: article
+    authors: [Martin Fowler]
+    url: https://martinfowler.com/bliki/BlueGreenDeployment.html
+    access: open
+    topics: [release-strategy, blue-green]
+    summary: >
+      İki özdeş prod ortamı arasında yönlendiriciyi çevirerek kesintisiz sürüm
+      ve anında geri alma; veritabanı şema değişikliklerinin dikkat gerektirdiği vurgulanır.
+
+  - id: fowler-canary
+    title: "CanaryRelease"
+    type: article
+    authors: [Danilo Sato]
+    url: https://martinfowler.com/bliki/CanaryRelease.html
+    access: open
+    topics: [release-strategy, canary]
+    summary: >
+      Yeni sürümü önce küçük bir kullanıcı alt kümesine açıp metrikleri izleyerek
+      kademeli yaygınlaştırma tekniği.
+
+  - id: fowler-strangler-fig
+    title: "StranglerFigApplication"
+    type: article
+    authors: [Martin Fowler]
+    url: https://martinfowler.com/bliki/StranglerFigApplication.html
+    access: open
+    topics: [migration, strangler-fig, modernization]
+    summary: >
+      Eski sistemi bir anda değiştirmek yerine etrafında yeni sistemi büyüterek
+      kademeli olarak devre dışı bırakma yaklaşımı.
+
+  - id: fowler-microservices
+    title: "Microservices"
+    type: article
+    authors: [James Lewis, Martin Fowler]
+    url: https://martinfowler.com/articles/microservices.html
+    access: open
+    topics: [microservices, architecture]
+    summary: >
+      Mikroservis mimari stilinin karakteristikleri: iş yeteneklerine göre
+      ayrıştırma, merkezsiz veri yönetimi, altyapı otomasyonu.
+
+  - id: fowler-feature-toggles
+    title: "Feature Toggles (aka Feature Flags)"
+    type: article
+    authors: [Pete Hodgson]
+    url: https://martinfowler.com/articles/feature-toggles.html
+    access: open
+    topics: [release-strategy, feature-flags, trunk-based]
+    summary: >
+      Dağıtımı sürümden ayırmak için özellik bayrakları; bayrak türleri ve
+      yönetim maliyeti.
+
+  - id: argocd-docs
+    title: "Argo CD Documentation"
+    type: tool-doc
+    publisher: Argo Project (CNCF)
+    url: https://argo-cd.readthedocs.io/en/stable/
+    access: open
+    license: "Apache 2.0"
+    topics: [gitops, cd, kubernetes, argocd]
+    summary: >
+      Kubernetes için bildirimsel GitOps CD aracı. Application/ApplicationSet
+      kaynakları, senkronizasyon politikaları, sync wave'leri ve RBAC.
+    keyPoints:
+      - section: "Best Practices"
+        note: "Uygulama kaynak kodu ile ortam manifest deposunun ayrılması önerilir."
+      - section: "Sync Options / Automated Sync"
+        note: "Otomatik senkronizasyon, prune ve self-heal ile sürüklenmenin (drift) giderilmesi."
+
+  - id: argo-rollouts-docs
+    title: "Argo Rollouts Documentation"
+    type: tool-doc
+    publisher: Argo Project (CNCF)
+    url: https://argoproj.github.io/argo-rollouts/
+    access: open
+    license: "Apache 2.0"
+    topics: [progressive-delivery, canary, blue-green, kubernetes]
+    summary: >
+      Kubernetes için canary ve blue-green dağıtım denetleyicisi; Prometheus
+      vb. metriklerle otomatik analiz ve geri alma.
+
+  - id: flux-docs
+    title: "Flux Documentation"
+    type: tool-doc
+    publisher: Flux (CNCF)
+    url: https://fluxcd.io/flux/
+    access: open
+    license: "Apache 2.0"
+    topics: [gitops, cd, kubernetes]
+    summary: >
+      GitOps araç seti; Git/OCI kaynaklarından Kustomize ve Helm sürümlerinin
+      sürekli uzlaştırılması, imaj otomasyonu.
+
+  - id: kubernetes-docs
+    title: "Kubernetes Documentation"
+    type: tool-doc
+    publisher: CNCF / Kubernetes
+    url: https://kubernetes.io/docs/home/
+    access: open
+    license: "CC BY 4.0"
+    topics: [kubernetes, containers, deployment]
+    summary: >
+      Deployment, Service, Ingress, probe'lar, namespace ve RBAC gibi temel
+      nesneler; rolling update davranışı.
+
+  - id: helm-docs
+    title: "Helm Documentation"
+    type: tool-doc
+    publisher: Helm (CNCF)
+    url: https://helm.sh/docs/
+    access: open
+    license: "Apache 2.0"
+    topics: [kubernetes, packaging]
+    summary: >
+      Kubernetes paket yöneticisi; ortam başına değer dosyaları ile aynı chart'ın
+      farklı ortamlara uygulanması.
+
+  - id: jenkins-pipeline-docs
+    title: "Jenkins – Pipeline (User Handbook)"
+    type: tool-doc
+    publisher: Jenkins project
+    url: https://www.jenkins.io/doc/book/pipeline/
+    access: open
+    license: "CC BY-SA 4.0"
+    topics: [ci, jenkins, pipeline-as-code]
+    summary: >
+      Jenkinsfile ile hattın kod olarak tanımlanması; declarative pipeline,
+      paylaşılan kütüphaneler, aşamalar ve onay (input) adımları.
+
+  - id: github-actions-docs
+    title: "GitHub Actions Documentation"
+    type: tool-doc
+    publisher: GitHub
+    url: https://docs.github.com/en/actions
+    access: open
+    license: "CC BY 4.0"
+    topics: [ci, cd, github-actions]
+    summary: >
+      Workflow tanımları, ortamlar (environments) ve koruma kuralları, OIDC ile
+      bulut kimlik doğrulaması.
+
+  - id: github-actions-hardening
+    title: "Security hardening for GitHub Actions"
+    type: guide
+    publisher: GitHub
+    url: https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions
+    access: open
+    license: "CC BY 4.0"
+    topics: [ci, devsecops, github-actions]
+    summary: >
+      Sır yönetimi, üçüncü taraf action'ların SHA ile sabitlenmesi, en az
+      yetkili GITHUB_TOKEN ve OIDC kullanımı.
+
+  - id: octopus-docs
+    title: "Octopus Deploy Documentation"
+    type: tool-doc
+    publisher: Octopus Deploy
+    url: https://octopus.com/docs
+    access: open
+    topics: [cd, windows, dotnet, environments]
+    summary: >
+      Ortam/lifecycle modeliyle sürüm terfisi; Windows/IIS, Linux ve Kubernetes
+      hedeflerine dağıtım, onay adımları.
+
+  - id: iis-web-deploy
+    title: "Introduction to Web Deploy (IIS)"
+    type: tool-doc
+    publisher: Microsoft
+    url: https://learn.microsoft.com/en-us/iis/publish/using-web-deploy/introduction-to-web-deploy
+    access: open
+    topics: [windows, dotnet, deployment]
+    summary: >
+      IIS üzerinde .NET web uygulamalarının paketlenmesi ve uzak sunuculara
+      senkronize edilmesi.
+
+  - id: ansible-docs
+    title: "Ansible Documentation"
+    type: tool-doc
+    publisher: Red Hat
+    url: https://docs.ansible.com/
+    access: open
+    license: "CC BY-SA 4.0"
+    topics: [automation, onprem, linux, rhel, deployment]
+    summary: >
+      Ajansız yapılandırma yönetimi ve dağıtım otomasyonu; rolling güncelleme
+      için serial/batch oynatma.
+
+  - id: openshift-docs
+    title: "Red Hat OpenShift Container Platform Documentation"
+    type: tool-doc
+    publisher: Red Hat
+    url: https://docs.redhat.com/en/documentation/openshift_container_platform/
+    access: open
+    topics: [openshift, kubernetes, rhel, onprem]
+    summary: >
+      Kurumsal Kubernetes dağıtımı; dahili registry, Routes, güvenlik bağlam
+      kısıtları (SCC) ve operatörler.
+
+  - id: openshift-gitops-docs
+    title: "Red Hat OpenShift GitOps Documentation"
+    type: tool-doc
+    publisher: Red Hat
+    url: https://docs.redhat.com/en/documentation/red_hat_openshift_gitops/
+    access: open
+    topics: [openshift, gitops, argocd]
+    summary: >
+      Argo CD tabanlı, OpenShift ile entegre ve Red Hat destekli GitOps operatörü.
+
+  - id: terraform-docs
+    title: "Terraform Documentation"
+    type: tool-doc
+    publisher: HashiCorp
+    url: https://developer.hashicorp.com/terraform/docs
+    access: open
+    topics: [iac, cloud]
+    summary: >
+      Bildirimsel altyapı tanımı; ortam başına state ve modül yeniden kullanımı.
+
+  - id: docker-build-best-practices
+    title: "Docker – Building best practices"
+    type: guide
+    publisher: Docker
+    url: https://docs.docker.com/build/building/best-practices/
+    access: open
+    license: "Apache 2.0"
+    topics: [containers, build]
+    summary: >
+      Çok aşamalı derleme, minimal taban imajlar, katman önbelleği ve
+      root olmayan kullanıcı.
+
+  - id: aws-ecs-docs
+    title: "Amazon ECS Developer Guide"
+    type: tool-doc
+    publisher: Amazon Web Services
+    url: https://docs.aws.amazon.com/AmazonECS/latest/developerguide/Welcome.html
+    access: open
+    topics: [aws, containers, managed]
+    summary: >
+      Yönetilen konteyner orkestrasyonu; Fargate ile sunucu yönetimi olmadan çalıştırma.
+
+  - id: aws-eks-docs
+    title: "Amazon EKS User Guide"
+    type: tool-doc
+    publisher: Amazon Web Services
+    url: https://docs.aws.amazon.com/eks/latest/userguide/what-is-eks.html
+    access: open
+    topics: [aws, kubernetes, managed]
+    summary: >
+      AWS üzerinde yönetilen Kubernetes kontrol düzlemi.
+
+  - id: azure-aks-docs
+    title: "Azure Kubernetes Service (AKS)"
+    type: tool-doc
+    publisher: Microsoft
+    url: https://learn.microsoft.com/en-us/azure/aks/what-is-aks
+    access: open
+    license: "CC BY 4.0 (Microsoft Learn içerikleri)"
+    topics: [azure, kubernetes, managed]
+    summary: >
+      Azure üzerinde yönetilen Kubernetes; Entra ID entegrasyonu ve GitOps (Flux) eklentisi.
+
+  - id: cloud-run-docs
+    title: "Google Cloud Run Documentation"
+    type: tool-doc
+    publisher: Google Cloud
+    url: https://cloud.google.com/run/docs
+    access: open
+    topics: [gcp, serverless, containers]
+    summary: >
+      Konteynerleri sunucusuz olarak çalıştırma; trafik bölme ile kademeli sürüm.
+
+  - id: backstage-docs
+    title: "Backstage – What is Backstage?"
+    type: tool-doc
+    publisher: Spotify / CNCF
+    url: https://backstage.io/docs/overview/what-is-backstage
+    access: open
+    license: "Apache 2.0"
+    topics: [platform-engineering, developer-portal]
+    summary: >
+      Spotify'ın açık kaynaklı iç geliştirici portalı; yazılım kataloğu ve
+      şablonlarla "altın yol" (golden path) projeleri.
+
+  - id: opentelemetry-docs
+    title: "OpenTelemetry Documentation"
+    type: tool-doc
+    publisher: CNCF
+    url: https://opentelemetry.io/docs/
+    access: open
+    license: "CC BY 4.0"
+    topics: [observability]
+    summary: >
+      Satıcıdan bağımsız iz, metrik ve log toplama standardı; .NET, Java, Go
+      gibi diller için SDK'lar.

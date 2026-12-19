@@ -1,0 +1,42 @@
+id: gitops-kubernetes
+name: GitOps ile Kubernetes Teslimatı
+archetype: cloud-native
+tagline: "CI imajı üretir, Git istenen durumu tutar, küme kendini uzlaştırır."
+summary: >
+  CI hattı derler, test eder ve imajı registry'ye koyar; ardından yalnızca ortam
+  manifest deposundaki imaj etiketini günceller. Küme içindeki GitOps denetleyicisi
+  (Argo CD / Flux) değişikliği çeker. Ortamlar arası terfi bir Pull Request'tir;
+  kim, neyi, ne zaman dağıttı sorusunun cevabı Git geçmişidir.
+fit:
+  requires:
+    - [runtime:kubernetes, runtime:openshift, runtime:undecided, gitops]
+  excludes:
+    - { when: "runtime:windows-iis", reason: "Hedef çalışma ortamı IIS; Kubernetes tabanlı GitOps uygulanamaz." }
+    - { when: "runtime:serverless", reason: "Hedef sunucusuz; küme tabanlı GitOps gereksiz karmaşıklık getirir." }
+  signals:
+    - { when: gitops, weight: 4, reason: "GitOps denetleyicisi (Argo CD/Flux) zaten kullanılıyor; model doğrudan uygulanabilir.", refs: [opengitops-principles, argocd-docs] }
+    - { when: runtime:kubernetes, weight: 3, reason: "Hedef çalışma ortamı Kubernetes.", refs: [kubernetes-docs] }
+    - { when: container-ready, weight: 2, reason: "Kullanılan dil Linux konteynerlerinde sorunsuz çalışır.", refs: [docker-build-best-practices] }
+    - { when: envs:many, weight: 2, reason: "Çok ortamlı terfi, ortam başına Git klasörü/overlay ile düzenli yönetilir.", refs: [gitops-and-kubernetes] }
+    - { when: compliance:any, weight: 1, reason: "Her dağıtımın Git'te iz bırakması denetim kanıtı üretir.", refs: [nist-800-204d] }
+    - { when: windows-only, weight: -4, reason: ".NET Framework gibi Windows'a bağlı bileşenler Windows konteyner düğümü gerektirir.", refs: [dotnet-modernize-containers] }
+    - { when: team:small, weight: -1, reason: "Küme işletimi küçük ekipler için ek operasyon yükü getirir.", refs: [team-topologies] }
+delivery:
+  model: pull-gitops
+  runtime: auto
+  defaultRuntime: kubernetes
+  strategy: rolling
+  stages: [build, unit-test, quality-gate, sast, sca, container-build, image-scan, publish, gitops-update, gitops-sync, runtime-security, observability]
+pros:
+  - "Kümeye CI'dan kimlik bilgisi verilmez; saldırı yüzeyi küçülür."
+  - "Drift otomatik düzeltilir, geri alma bir git revert'tür."
+  - "Ortam terfisi PR ile yapıldığı için onay ve denetim izi doğal olarak oluşur."
+cons:
+  - "İki depo (uygulama + ortam) yönetmek gerekir."
+  - "Sır yönetimi (Sealed Secrets, External Secrets) ayrıca tasarlanmalıdır."
+  - "Kubernetes operasyon yetkinliği gerektirir."
+references:
+  - { resource: opengitops-principles, why: "GitOps'un dört temel ilkesini tanımlar; desenin özü budur." }
+  - { resource: argocd-docs, section: "Best Practices", why: "Uygulama ve ortam depolarının ayrılması önerisi." }
+  - { resource: gitops-and-kubernetes, why: "Ortam terfisinin Git üzerinden yapılmasının uygulamalı anlatımı." }
+  - { resource: accelerate, section: "Bölüm 4 – Technical Practices", why: "Dağıtım otomasyonu ve versiyon kontrolündeki yapılandırmanın teslimat performansına etkisi." }

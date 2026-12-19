@@ -1,0 +1,38 @@
+/**
+ * resources/ ve catalog/ altındaki YAML dosyalarını doğrular ve uygulamanın
+ * kullandığı src/generated/catalog.json dosyasını üretir.
+ *
+ *   npm run catalog:build   → doğrula + üret
+ *   npm run catalog:check   → yalnızca doğrula
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { CatalogError, loadCatalog } from "../src/lib/catalog/load";
+
+const checkOnly = process.argv.includes("--check");
+
+try {
+  const catalog = loadCatalog();
+  const counts = {
+    kaynak: Object.keys(catalog.resources).length,
+    teknoloji: Object.keys(catalog.technologies).length,
+    aşama: Object.keys(catalog.stages).length,
+    desen: catalog.patterns.length,
+  };
+  if (!checkOnly) {
+    const out = path.join(process.cwd(), "src", "generated", "catalog.json");
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, JSON.stringify(catalog));
+  }
+  console.log(
+    `✓ Katalog geçerli — ${Object.entries(counts)
+      .map(([k, v]) => `${v} ${k}`)
+      .join(", ")}`,
+  );
+} catch (e) {
+  if (e instanceof CatalogError) {
+    console.error(e.message);
+    process.exit(1);
+  }
+  throw e;
+}

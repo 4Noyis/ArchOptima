@@ -1,0 +1,39 @@
+id: managed-containers-cloud
+name: Bulutta Yönetilen Konteyner Servisi
+archetype: cost-optimized
+tagline: "Küme işletmeden konteyner: ECS Fargate / Azure Container Apps / Cloud Run."
+summary: >
+  Kubernetes kontrol düzlemi ve düğüm yönetimi olmadan, bulut sağlayıcının
+  yönetilen konteyner servisi kullanılır. CI imajı registry'ye koyar ve servis
+  tanımını günceller; ölçekleme ve yama sağlayıcıdadır. Az sayıda servisi olan
+  ekipler için en düşük operasyon maliyeti.
+fit:
+  requires:
+    - [target:aws, target:azure, target:gcp]
+  excludes:
+    - { when: "runtime:windows-iis", reason: "Hedef IIS." }
+    - { when: "runtime:vm-linux", reason: "Hedef doğrudan sanal sunucu." }
+  signals:
+    - { when: runtime:managed-containers, weight: 5, reason: "Hedef zaten yönetilen konteyner servisi.", refs: [aws-ecs-docs] }
+    - { when: runtime:undecided, weight: 2, reason: "Çalışma ortamı belirsiz; en az operasyonlu seçenek başlangıç için uygundur.", refs: [aws-well-architected] }
+    - { when: team:small, weight: 3, reason: "Küçük ekipte küme işletimi yükü ortadan kalkar.", refs: [team-topologies] }
+    - { when: budget:low, weight: 2, reason: "Kullandıkça öde ve sıfır kontrol düzlemi maliyeti.", refs: [aws-well-architected] }
+    - { when: container-ready, weight: 1, reason: "Uygulama Linux konteynerinde çalışabilir.", refs: [docker-build-best-practices] }
+    - { when: gitops, weight: -3, reason: "Argo CD/Flux Kubernetes gerektirir; bu desende kullanılamaz.", refs: [argocd-docs] }
+    - { when: team:large, weight: -1, reason: "Çok sayıda ekip ve servis için Kubernetes platformu daha esnektir.", refs: [cncf-platforms-whitepaper] }
+delivery:
+  model: push
+  runtime: managed-containers
+  strategy: blue-green
+  stages: [build, unit-test, quality-gate, sast, sca, container-build, image-scan, publish, deploy, observability]
+pros:
+  - "Sunucu ve küme yönetimi yok; ölçekleme otomatik."
+  - "Maliyet kullanım ile orantılı."
+cons:
+  - "Sağlayıcıya bağımlılık (vendor lock-in) artar."
+  - "Kubernetes ekosistem araçları (Argo CD vb.) kullanılamaz."
+references:
+  - { resource: aws-ecs-docs, why: "Fargate ile sunucusuz konteyner çalıştırma." }
+  - { resource: aws-well-architected, section: "Operational Excellence Pillar", why: "Yönetilen servislerle operasyon yükünü azaltma ilkesi." }
+  - { resource: aws-blue-green-whitepaper, why: "Yönetilen servislerde blue/green dağıtım teknikleri." }
+  - { resource: cloud-run-docs, why: "Trafik bölme ile kademeli sürüm (GCP karşılığı)." }

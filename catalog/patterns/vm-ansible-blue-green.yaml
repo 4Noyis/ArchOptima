@@ -1,0 +1,37 @@
+id: vm-ansible-blue-green
+name: On-Prem Sunucularda Ansible ile Blue-Green
+archetype: minimal-change
+tagline: "Linux/RHEL sunucularda, yük dengeleyici arkasında kesintisiz sürüm."
+summary: >
+  Konteyner platformu kurmadan, mevcut Linux/RHEL sunucularda değiştirilemez
+  artefakt (RPM/zip) ve Ansible ile dağıtım. Prod'da iki sunucu grubu (blue/green)
+  tutulur; yük dengeleyici yeni gruba çevrilir, sorun olursa geri çevrilir.
+fit:
+  requires:
+    - [target:onprem-linux, target:onprem-rhel]
+  excludes:
+    - { when: "runtime:serverless", reason: "Hedef sunucusuz; sunucu tabanlı dağıtım uygun değil." }
+    - { when: "runtime:windows-iis", reason: "Hedef Windows/IIS." }
+  signals:
+    - { when: runtime:vm-linux, weight: 4, reason: "Hedef doğrudan Linux sunucu.", refs: [ansible-docs] }
+    - { when: target:onprem-rhel, weight: 2, reason: "RHEL ortamında Ansible Red Hat tarafından desteklenen standart otomasyon aracıdır.", refs: [ansible-docs] }
+    - { when: iac:ansible, weight: 2, reason: "Ansible zaten kullanılıyor.", refs: [ansible-docs] }
+    - { when: availability:high, weight: 1, reason: "Blue-green anlık geri alma sağlar.", refs: [fowler-blue-green] }
+    - { when: runtime:kubernetes, weight: -3, reason: "Hedef Kubernetes seçilmiş; sunucu tabanlı dağıtım geri adım olur.", refs: [kubernetes-patterns-2e] }
+    - { when: gitops, weight: -2, reason: "GitOps yatırımı sunucu tabanlı modelde kullanılamaz.", refs: [opengitops-principles] }
+delivery:
+  model: push
+  runtime: vm-linux
+  strategy: blue-green
+  stages: [build, unit-test, quality-gate, sast, sca, package, publish, deploy, runtime-security, observability]
+pros:
+  - "Ekibin mevcut sunucu ve işletim bilgisi korunur."
+  - "Blue-green ile prod geri alma saniyeler içinde."
+  - "Konteyner platformu lisans/işletim maliyeti yok."
+cons:
+  - "Prod kapasitesinin iki katı sunucu gerekir."
+  - "Ölçekleme ve kaynak verimliliği konteyner platformlarına göre düşüktür."
+references:
+  - { resource: fowler-blue-green, why: "Blue-green dağıtım tekniğinin tanımı." }
+  - { resource: ansible-docs, why: "Rolling ve serial oynatma ile sunucu grubu bazında dağıtım." }
+  - { resource: continuous-delivery, section: "Bölüm 10 – Deploying and Releasing Applications", why: "Blue-green ve geri alma stratejileri." }

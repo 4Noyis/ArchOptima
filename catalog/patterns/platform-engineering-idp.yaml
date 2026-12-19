@@ -1,0 +1,37 @@
+id: platform-engineering-idp
+name: İç Geliştirici Platformu ve Altın Yollar
+archetype: enterprise-platform
+tagline: "Platform ekibi şablonlu, self-servis hatlar sunar; ürün ekipleri kod yazar."
+summary: >
+  Çok sayıda ekip ve servis olan kurumlarda her ekibin kendi hattını icat etmesi
+  yerine platform ekibi "altın yol" şablonları sunar: yeni servis Backstage'den
+  şablonla açılır; CI hattı, güvenlik kapıları, GitOps kaydı ve gözlemlenebilirlik
+  hazır gelir.
+fit:
+  requires:
+    - [team:large, team:medium]
+  excludes:
+    - { when: "runtime:windows-iis", reason: "Hedef IIS; platform şablonları konteyner tabanlıdır." }
+  signals:
+    - { when: team:large, weight: 4, reason: "Büyük organizasyonda standartlaştırma ve bilişsel yükün azaltılması kritik.", refs: [team-topologies, cncf-platforms-whitepaper] }
+    - { when: envs:many, weight: 1, reason: "Çok ortamlı yapı şablonlarla tutarlı kurulur.", refs: [infrastructure-as-code-2e] }
+    - { when: compliance:any, weight: 1, reason: "Güvenlik kapıları şablon içinde zorunlu hale gelir.", refs: [owasp-samm] }
+    - { when: gitops, weight: 2, reason: "GitOps kaydı şablonun parçası olur.", refs: [cncf-platforms-whitepaper] }
+    - { when: team:small, weight: -5, reason: "Küçük ekipte platform yatırımı geri dönmez.", refs: [team-topologies] }
+    - { when: team:medium, weight: -1, reason: "Orta ölçekte önce hafif bir şablon kütüphanesiyle başlanmalı.", refs: [cncf-platforms-whitepaper] }
+delivery:
+  model: pull-gitops
+  runtime: auto
+  defaultRuntime: kubernetes
+  strategy: rolling
+  stages: [build, unit-test, secrets-scan, quality-gate, sast, sca, container-build, image-scan, sbom, publish, gitops-update, gitops-sync, runtime-security, observability]
+pros:
+  - "Yeni servis dakikalar içinde güvenli varsayılanlarla prod'a hazır olur."
+  - "Kurum çapında tutarlı güvenlik ve gözlemlenebilirlik."
+cons:
+  - "Kalıcı bir platform ekibi gerektirir."
+  - "Platform bir ürün gibi yönetilmezse benimsenmez."
+references:
+  - { resource: cncf-platforms-whitepaper, why: "İç geliştirici platformlarının yetenekleri ve olgunluk modeli." }
+  - { resource: team-topologies, section: "Bölüm 5 – The Four Fundamental Team Topologies", why: "Platform ekibi kavramı." }
+  - { resource: backstage-docs, why: "Spotify'ın açık kaynak geliştirici portalı ve yazılım şablonları." }

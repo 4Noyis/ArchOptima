@@ -1,0 +1,35 @@
+id: ci-push-kubernetes
+name: CI'dan Doğrudan Kubernetes Dağıtımı
+archetype: minimal-change
+tagline: "Mevcut CI aracı Helm ile ortamlara dağıtır; en az yeni bileşen."
+summary: >
+  Mevcut CI sunucusu (Jenkins, GitHub Actions vb.) derleme ve testten sonra Helm ile
+  her ortama doğrudan dağıtım yapar. Yeni bir CD aracı kurulmaz; ekiplerin bildiği
+  hat genişletilir. GitOps'a geçiş için ilk adım olarak da kullanılabilir.
+fit:
+  requires:
+    - [runtime:kubernetes, runtime:openshift, runtime:managed-containers, runtime:undecided]
+  excludes:
+    - { when: "runtime:windows-iis", reason: "Hedef IIS; Kubernetes'e push dağıtımı uygun değil." }
+  signals:
+    - { when: has:ci, weight: 2, reason: "Mevcut CI aracı dağıtımı da üstlenebilir; yeni araç gerekmez.", refs: [jenkins-pipeline-docs, github-actions-docs] }
+    - { when: team:small, weight: 2, reason: "Küçük ekip için en az bileşenli çözüm.", refs: [team-topologies] }
+    - { when: "!envs:many", weight: 1, reason: "Az sayıda ortamda push modeli yönetilebilir kalır.", refs: [continuous-delivery] }
+    - { when: gitops, weight: -4, reason: "GitOps aracı zaten var; CI'a küme yetkisi vermek bir geri adım olur.", refs: [opengitops-principles, owasp-cicd-top10] }
+    - { when: compliance:any, weight: -2, reason: "CI'ın tüm ortamlara yazma yetkisi uyumluluk denetiminde risk olarak işaretlenir.", refs: [owasp-cicd-top10] }
+delivery:
+  model: push
+  runtime: auto
+  defaultRuntime: kubernetes
+  strategy: rolling
+  stages: [build, unit-test, quality-gate, sast, sca, container-build, image-scan, publish, deploy, observability]
+pros:
+  - "Ek altyapı yok; ekip mevcut aracı kullanmaya devam eder."
+  - "Hızlı devreye alma."
+cons:
+  - "CI sistemi tüm kümelere yazma yetkisi taşır (OWASP CICD-SEC-2/5)."
+  - "Drift tespiti yoktur; elle yapılan değişiklikler fark edilmez."
+references:
+  - { resource: continuous-delivery, section: "Bölüm 10 – Deploying and Releasing Applications", why: "Push tabanlı otomatik dağıtım hattının temel anlatımı." }
+  - { resource: helm-docs, why: "Ortam başına değer dosyalarıyla aynı chart'ın dağıtılması." }
+  - { resource: owasp-cicd-top10, why: "Push modelinin kimlik bilgisi risklerinin farkında olunması için." }

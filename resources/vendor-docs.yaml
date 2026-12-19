@@ -1,0 +1,48 @@
+# Ticari güvenlik/kalite araçlarının resmi dokümanları
+category: vendor-docs
+items:
+  - id: sonarqube-quality-gates
+    title: "SonarQube Server – Introduction to Quality Gates"
+    type: tool-doc
+    publisher: SonarSource
+    url: https://docs.sonarsource.com/sonarqube-server/latest/quality-standards-administration/managing-quality-gates/introduction-to-quality-gates/
+    access: open
+    topics: [code-quality, sast, quality-gate]
+    summary: >
+      Kalite kapısı: yeni koddaki hata, zafiyet, kapsama ve tekrar koşullarına
+      göre derlemenin geçip geçmediğine karar veren kural seti. CI hattında
+      "quality gate bekle" adımıyla hattı durdurabilir.
+
+  - id: fortify-sca-docs
+    title: "OpenText Fortify Static Code Analyzer – Documentation"
+    type: tool-doc
+    publisher: OpenText (eski Micro Focus)
+    url: https://www.microfocus.com/documentation/fortify-static-code-analyzer-and-tools/
+    access: open
+    topics: [sast, devsecops, compliance]
+    summary: >
+      Kurumsal SAST aracı. Kaynak kodu çeviri (translate) ve tarama (scan)
+      adımlarıyla analiz eder; sonuçlar Fortify SSC/ScanCentral'a yüklenir.
+      Regüle sektörlerde (finans, kamu) uyumluluk kanıtı olarak yaygındır.
+
+  - id: crowdstrike-cloud-security
+    title: "CrowdStrike Falcon Cloud Security (CNAPP)"
+    type: tool-doc
+    publisher: CrowdStrike
+    url: https://www.crowdstrike.com/en-us/platform/cloud-security/cnapp/
+    access: open
+    topics: [container-security, runtime-security, image-scan]
+    summary: >
+      Konteyner imaj değerlendirmesi (CI'da imaj taraması ve politika), Kubernetes
+      admission kontrolü ve çalışma zamanı sensörüyle tehdit tespiti sunan platform.
+
+  - id: trivy-docs
+    title: "Trivy"
+    type: tool-doc
+    publisher: Aqua Security
+    url: https://trivy.dev/
+    access: open
+    license: "Apache 2.0"
+    topics: [image-scan, sca, iac-scan]
+    summary: >
+      Konteyner imajı, dosya sistemi, IaC ve SBOM için açık kaynak zafiyet tarayıcı.

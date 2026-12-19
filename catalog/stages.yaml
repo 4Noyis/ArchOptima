@@ -1,0 +1,257 @@
+# Hat aşamaları kütüphanesi. Desenler bu aşamaları id ile sıralar.
+# Kullanıcının seçtiği araçlar ilgili "slot"a otomatik yerleşir; yoksa "defaults"
+# içinden etikete uyan ilk öneri "önerilen araç" olarak gösterilir.
+stages:
+  - id: build
+    name: Derleme
+    phase: build
+    slot: build
+    description: "Kaynak kod bir kez derlenir; aynı artefakt tüm ortamlara terfi eder."
+    references:
+      - resource: continuous-delivery
+        section: "Bölüm 5 – Anatomy of the Deployment Pipeline"
+        why: "Artefaktın yalnızca bir kez derlenip aynı ikilinin terfi ettirilmesi ilkesi."
+      - resource: twelve-factor
+        section: "V. Build, release, run"
+        why: "Derleme ile sürüm/çalıştırma aşamalarının ayrılması."
+
+  - id: unit-test
+    name: Birim testleri
+    phase: verify
+    slot: unit-test
+    gate: true
+    description: "Hızlı geri bildirim için her commit'te çalışan otomatik testler."
+    references:
+      - resource: fowler-continuous-integration
+        why: "Kendini test eden derleme, sürekli entegrasyonun temel pratiğidir."
+
+  - id: secrets-scan
+    name: Sır taraması
+    phase: secure
+    slot: secrets-scan
+    gate: true
+    description: "Depoya sızmış parola, token ve anahtarların tespiti."
+    defaults: [{ tools: [gitleaks] }]
+    references:
+      - resource: owasp-devsecops-guideline
+        why: "Sır taraması, hattın en başına konulması önerilen güvenlik adımıdır."
+
+  - id: quality-gate
+    name: Kod kalitesi kapısı
+    phase: verify
+    slot: quality-gate
+    gate: true
+    description: "Yeni koddaki hata, zafiyet ve test kapsamı eşiklerini kontrol eder; eşik aşılırsa hat durur."
+    defaults: [{ tools: [sonarqube] }]
+    references:
+      - resource: sonarqube-quality-gates
+        why: "Kalite kapısının CI'da hattı durduran bir koşul olarak kullanılması."
+
+  - id: sast
+    name: Statik güvenlik analizi (SAST)
+    phase: secure
+    slot: sast
+    gate: true
+    description: "Kaynak kodu derlemeden önce zafiyet kalıplarına karşı tarar."
+    defaults: [{ tools: [semgrep] }]
+    references:
+      - resource: nist-ssdf
+        section: "PW.7 / PW.8"
+        why: "Kodun otomatik analizle zafiyetlere karşı incelenmesini zorunlu pratik olarak tanımlar."
+      - resource: owasp-devsecops-guideline
+        why: "SAST'ın hattaki yerini ve kapı olarak kullanılmasını açıklar."
+
+  - id: sca
+    name: Bağımlılık taraması (SCA)
+    phase: secure
+    slot: sca
+    gate: true
+    description: "Üçüncü taraf paketlerdeki bilinen zafiyetlerin (CVE) ve lisans risklerinin tespiti."
+    defaults: [{ tools: [owasp-dependency-check] }]
+    references:
+      - resource: owasp-dependency-check
+        why: "Açık kaynak SCA aracı ve bağımlılık zafiyetlerinin otomatik takibi."
+      - resource: owasp-cicd-top10
+        section: "CICD-SEC-3 Dependency Chain Abuse"
+        why: "Bağımlılık zincirinin istismarı CI/CD'ye özgü ilk 10 risk arasındadır."
+
+  - id: container-build
+    name: Konteyner imajı
+    phase: package
+    slot: container-build
+    description: "Çok aşamalı Dockerfile ile minimal, root olmayan çalışma imajı üretilir."
+    defaults:
+      - { when: "runtime:openshift", tools: [buildah] }
+      - { tools: [docker] }
+    references:
+      - resource: docker-build-best-practices
+        why: "Çok aşamalı derleme ve minimal taban imaj önerileri."
+      - resource: dotnet-container-build
+        why: ".NET uygulamalarının SDK/runtime ayrımıyla konteynerleştirilmesi."
+
+  - id: package
+    name: Artefakt paketleme
+    phase: package
+    slot: package
+    description: "Konteyner kullanılmayan hedefler için sürümlü paket (zip/NuGet/RPM) üretilir."
+    defaults:
+      - { when: "target:onprem-rhel", tools: [rpm] }
+      - { tools: [nuget-zip] }
+    references:
+      - resource: continuous-delivery
+        section: "Bölüm 5 – Anatomy of the Deployment Pipeline"
+        why: "Sürümlü ve değiştirilemez artefaktın depoya konması."
+
+  - id: image-scan
+    name: İmaj güvenlik taraması
+    phase: secure
+    slot: image-scan
+    gate: true
+    description: "Konteyner imajındaki işletim sistemi ve kütüphane zafiyetleri, politika ihlalleri."
+    defaults: [{ tools: [trivy] }]
+    references:
+      - resource: cncf-tag-security
+        why: "İmajların dağıtım öncesi taranması bulut-yerel güvenliğin 'dağıtım' evresi kontrolüdür."
+      - resource: crowdstrike-cloud-security
+        why: "CI'da imaj değerlendirmesi ve politika ile hattı durdurma yeteneği."
+
+  - id: sbom
+    name: SBOM üretimi
+    phase: secure
+    slot: sbom
+    description: "Her sürüm için bileşen envanteri (CycloneDX/SPDX) üretilir ve artefaktla saklanır."
+    defaults: [{ tools: [syft] }]
+    references:
+      - resource: cyclonedx
+        why: "SBOM standardı; denetim ve zafiyet etki analizinde kullanılır."
+      - resource: nist-800-204d
+        why: "SBOM'un CI/CD tedarik zinciri güvenliğindeki rolü."
+
+  - id: sign
+    name: İmza ve köken (provenance)
+    phase: secure
+    slot: sign
+    description: "Artefakt imzalanır ve SLSA köken bilgisi eklenir; küme yalnızca imzalı imajı kabul eder."
+    defaults: [{ tools: [cosign] }]
+    references:
+      - resource: slsa
+        why: "Artefaktın hangi kaynaktan ve hangi hatta derlendiğini kanıtlayan seviyeler."
+      - resource: sigstore
+        why: "Anahtarsız imzalama ve admission aşamasında doğrulama."
+
+  - id: publish
+    name: Artefakt deposu
+    phase: package
+    slot: artifact-registry
+    description: "Sürümlü imaj/paket, değiştirilemez etiketle merkezi depoya yüklenir."
+    defaults:
+      - { when: "target:aws", tools: [ecr] }
+      - { when: "target:azure", tools: [acr] }
+      - { when: "target:gcp", tools: [gar] }
+      - { tools: [harbor] }
+    references:
+      - resource: continuous-delivery
+        section: "Bölüm 5 – Anatomy of the Deployment Pipeline"
+        why: "Artefakt deposu, tüm aşamaların aynı ikiliyi kullanmasını sağlar."
+
+  - id: gitops-update
+    name: Ortam deposunu güncelle
+    phase: release
+    slot: gitops-update
+    description: "CI, ortam manifest deposunda yeni imaj etiketini commit'ler / PR açar. Küme kimlik bilgisi CI'da tutulmaz."
+    defaults: [{ tools: [kustomize] }]
+    references:
+      - resource: argocd-docs
+        section: "Best Practices"
+        why: "Uygulama kodu ile ortam manifestlerinin ayrı depolarda tutulmasını önerir."
+      - resource: gitops-and-kubernetes
+        why: "Ortam terfisinin Git üzerinde commit/PR ile yapılması."
+
+  - id: gitops-sync
+    name: GitOps senkronizasyonu
+    phase: deploy
+    slot: gitops-sync
+    description: "Küme içindeki denetleyici, Git'teki istenen durumu çeker ve sürekli uzlaştırır (drift'i düzeltir)."
+    defaults:
+      - { when: "runtime:openshift", tools: [openshift-gitops] }
+      - { tools: [argocd] }
+    references:
+      - resource: opengitops-principles
+        why: "Çekme (pull) tabanlı ve sürekli uzlaştırılan dağıtım ilkeleri."
+      - resource: nist-800-204d
+        why: "GitOps tabanlı dağıtımın tedarik zinciri güvenliğine katkısı."
+
+  - id: deploy
+    name: Dağıtım
+    phase: deploy
+    slot: deploy
+    description: "CI/CD aracı hedef ortama doğrudan dağıtım yapar (push modeli)."
+    defaults:
+      - { when: "runtime:windows-iis", tools: [octopus] }
+      - { when: "runtime:vm-linux", tools: [ansible] }
+      - { when: "runtime:managed-containers", tools: [helm] }
+      - { tools: [helm] }
+    references:
+      - resource: continuous-delivery
+        section: "Bölüm 10 – Deploying and Releasing Applications"
+        why: "Otomatik, tekrarlanabilir dağıtım betikleri ve geri alma."
+
+  - id: dast
+    name: Dinamik güvenlik testi (DAST)
+    phase: verify
+    slot: dast
+    gate: true
+    placement: env-gate
+    afterEnv: [test, qa, sit, staging]
+    description: "Test ortamında çalışan uygulama dışarıdan saldırgan gözüyle taranır."
+    defaults: [{ tools: [owasp-zap] }]
+    references:
+      - resource: owasp-devsecops-guideline
+        why: "DAST'ın çalışan uygulamaya karşı test ortamında yapılması önerilir."
+      - resource: nist-ssdf
+        section: "PW.7 / PW.8"
+        why: "Çalıştırılabilir kodun test edilmesi pratiği."
+
+  - id: canary-analysis
+    name: Canary analizi
+    phase: release
+    slot: progressive-delivery
+    gate: true
+    placement: pre-prod
+    description: "Yeni sürüm prod trafiğinin küçük bir kısmıyla açılır; metrikler kötüleşirse otomatik geri alınır."
+    defaults: [{ tools: [argo-rollouts] }]
+    references:
+      - resource: google-sre-workbook
+        section: "Bölüm 16 – Canarying Releases"
+        why: "Canary tasarımı, kontrol grubu ile karşılaştırma ve geri alma kriterleri."
+      - resource: argo-rollouts-docs
+        why: "Kubernetes'te metrik tabanlı otomatik canary analizi."
+      - resource: netflix-kayenta
+        why: "Canary kararının istatistiksel olarak otomatikleştirilmesinin gerçek dünya örneği."
+
+  - id: runtime-security
+    name: Çalışma zamanı koruması
+    phase: operate
+    slot: runtime-security
+    placement: operate
+    description: "Kümede/sunucuda çalışan iş yüklerinde tehdit tespiti ve anormal davranış izleme."
+    defaults:
+      - { when: "runtime:kubernetes", tools: [falco] }
+      - { when: "runtime:openshift", tools: [falco] }
+    references:
+      - resource: cncf-tag-security
+        why: "Çalışma zamanı evresi güvenlik kontrolleri."
+
+  - id: observability
+    name: Gözlemlenebilirlik
+    phase: operate
+    slot: observability
+    placement: operate
+    description: "Metrik, log ve izler toplanır; SLO'lar ve DORA metrikleri izlenir."
+    defaults: [{ tools: [opentelemetry, prometheus-grafana] }]
+    references:
+      - resource: google-sre-book
+        section: "Bölüm 4 – Service Level Objectives"
+        why: "Prod ortamı için SLO tanımı ve izlenmesi."
+      - resource: dora-four-keys
+        why: "Teslimat performansının dört metrikle ölçülmesi."

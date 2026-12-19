@@ -1,0 +1,39 @@
+id: openshift-enterprise-platform
+name: OpenShift ile Kurumsal Konteyner Platformu
+archetype: enterprise-platform
+tagline: "Red Hat destekli Kubernetes, entegre GitOps ve güvenlik politikaları."
+summary: >
+  On-prem veya hibrit ortamda kurumsal destekli Kubernetes. OpenShift Pipelines
+  (Tekton) veya mevcut CI imaj üretir; OpenShift GitOps (Argo CD) ortamları yönetir.
+  Güvenlik bağlam kısıtları (SCC), dahili registry ve operatörlerle standart bir
+  platform sunulur.
+fit:
+  requires:
+    - [runtime:openshift, target:onprem-rhel, target:onprem-linux, runtime:kubernetes]
+  excludes:
+    - { when: "runtime:serverless", reason: "Hedef sunucusuz." }
+    - { when: "runtime:windows-iis", reason: "Hedef IIS." }
+  signals:
+    - { when: runtime:openshift, weight: 5, reason: "Hedef zaten OpenShift.", refs: [openshift-docs] }
+    - { when: target:onprem-rhel, weight: 3, reason: "RHEL altyapısı OpenShift ile aynı destek ve abonelik modelindedir.", refs: [openshift-docs] }
+    - { when: compliance:any, weight: 2, reason: "Kurumsal destek ve sertifikalı bileşenler denetimlerde avantaj sağlar.", refs: [cis-kubernetes-benchmark] }
+    - { when: team:large, weight: 2, reason: "Birden çok ekip için ortak platform ölçek ekonomisi sağlar.", refs: [cncf-platforms-whitepaper] }
+    - { when: gitops, weight: 1, reason: "OpenShift GitOps, Argo CD tabanlıdır; mevcut bilgi taşınır.", refs: [openshift-gitops-docs] }
+    - { when: target:cloud, weight: -2, reason: "Bulut hedefinde yönetilen Kubernetes (EKS/AKS/GKE) genelde daha ekonomiktir.", refs: [aws-eks-docs, azure-aks-docs] }
+    - { when: budget:low, weight: -3, reason: "Abonelik maliyeti düşük bütçeyle uyumsuz.", refs: [fundamentals-software-architecture] }
+delivery:
+  model: pull-gitops
+  runtime: openshift
+  strategy: rolling
+  stages: [build, unit-test, quality-gate, sast, sca, container-build, image-scan, sign, publish, gitops-update, gitops-sync, runtime-security, observability]
+pros:
+  - "Kurumsal destek, sertifikalı imajlar ve güvenli varsayılanlar (root olmayan konteyner)."
+  - "On-prem ve bulutta aynı platform deneyimi."
+cons:
+  - "Abonelik maliyeti yüksektir."
+  - "Platform ekibi gerektirir."
+references:
+  - { resource: openshift-docs, why: "Platformun güvenlik ve dağıtım yetenekleri." }
+  - { resource: openshift-gitops-docs, why: "Argo CD tabanlı, desteklenen GitOps operatörü." }
+  - { resource: kubernetes-patterns-2e, why: "Platform üzerindeki dağıtım desenleri (Red Hat yazarları)." }
+  - { resource: team-topologies, section: "Bölüm 5 – The Four Fundamental Team Topologies", why: "Ortak platformu işletecek platform ekibi modeli." }

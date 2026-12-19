@@ -1,0 +1,44 @@
+id: devsecops-supply-chain
+name: Güvenlik Kapılı DevSecOps Hattı
+archetype: security-compliance
+tagline: "Her aşamada otomatik güvenlik kapısı, imzalı artefakt, kanıt üreten hat."
+summary: >
+  Regüle sektörler için tasarlanmış, güvenliği hattın içine gömen desen. Sır
+  taraması, kalite kapısı, SAST, SCA, imaj taraması, SBOM ve imzalama zorunlu
+  kapılardır. Test ortamında DAST çalışır; UAT ve prod'a geçiş onaylıdır. Hattın
+  çıktıları (tarama raporları, SBOM, imza) denetim kanıtı olarak saklanır.
+fit:
+  requires: []
+  excludes: []
+  signals:
+    - { when: compliance:any, weight: 4, reason: "Uyumluluk gereksinimi var; hattın kendisi denetim kanıtı üretmeli.", refs: [nist-ssdf, devops-handbook] }
+    - { when: compliance:bddk, weight: 2, reason: "BDDK kapsamındaki kurumlar için değişiklik ve erişim kayıtlarının izlenebilirliği kritik.", refs: [owasp-samm] }
+    - { when: compliance:pci-dss, weight: 2, reason: "PCI-DSS güvenli geliştirme ve zafiyet yönetimi kanıtı ister.", refs: [nist-ssdf] }
+    - { when: enterprise-sast, weight: 3, reason: "Kurumsal SAST aracı (Fortify/Checkmarx) zaten mevcut; kapı olarak konumlanır.", refs: [fortify-sca-docs, owasp-devsecops-guideline] }
+    - { when: has:quality-gate, weight: 2, reason: "Kalite kapısı aracı mevcut; hat kalite eşiğinde durdurulabilir.", refs: [sonarqube-quality-gates] }
+    - { when: has:image-scan, weight: 2, reason: "İmaj tarama aracı mevcut; dağıtım öncesi politika kontrolü yapılabilir.", refs: [cncf-tag-security] }
+    - { when: runtime-protection, weight: 2, reason: "Çalışma zamanı koruması (EDR/CWPP) hattın güvenlik sinyalleriyle tamamlanır.", refs: [crowdstrike-cloud-security] }
+    - { when: has:sast, weight: 1, reason: "SAST zaten kullanılıyor.", refs: [nist-ssdf] }
+    - { when: availability:mission-critical, weight: 1, reason: "Kritik sistemlerde tedarik zinciri saldırısının etkisi yüksektir.", refs: [slsa] }
+    - { when: "!compliance:any", weight: -2, reason: "Uyumluluk zorunluluğu yoksa bu kadar kapı teslim süresini gereksiz uzatabilir.", refs: [accelerate] }
+delivery:
+  model: auto
+  runtime: auto
+  strategy: rolling
+  stages: [build, unit-test, secrets-scan, quality-gate, sast, sca, container-build, image-scan, sbom, sign, publish, gitops-update, gitops-sync, deploy, dast, runtime-security, observability]
+pros:
+  - "Uyumluluk denetimlerinde istenen kanıtlar (SAST/SCA raporu, SBOM, imza, onay kaydı) otomatik oluşur."
+  - "Zafiyetler prod'a varmadan, düzeltmesi en ucuz anda yakalanır (shift-left)."
+  - "İmzasız veya taranmamış imaj kümeye kabul edilmez."
+cons:
+  - "Hat süresi uzar; tarama adımlarının paralelleştirilmesi ve artımlı tarama gerekir."
+  - "Yanlış pozitif yönetimi ve istisna (waiver) süreci tasarlanmazsa ekipleri yavaşlatır."
+  - "Birden çok ticari aracın lisans ve bakım maliyeti."
+references:
+  - { resource: nist-ssdf, why: "Güvenli yazılım geliştirme pratiklerini tanımlayan, uyumluluk için referans alınan çerçeve." }
+  - { resource: nist-800-204d, why: "CI/CD hattına tedarik zinciri güvenliği entegrasyonu stratejileri." }
+  - { resource: owasp-devsecops-guideline, why: "Güvenlik adımlarının hattaki sırası." }
+  - { resource: owasp-cicd-top10, section: "CICD-SEC-1 Insufficient Flow Control Mechanisms", why: "Prod'a giden yolda zorunlu onay ve akış kontrolü." }
+  - { resource: slsa, why: "Artefakt kökeninin doğrulanabilir olması." }
+  - { resource: devops-handbook, section: "Kısım VI – Integrating Information Security, Change Management, and Compliance", why: "Güvenlik ve uyumluluğun hattın parçası yapılması." }
+  - { resource: aws-deployment-pipeline-reference, section: "Application Pipeline", why: "Her aşamadaki güvenlik kontrollerinin referans listesi." }

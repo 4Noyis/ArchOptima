@@ -1,0 +1,92 @@
+# Sihirbazda seçilebilen teknolojiler.
+# - slots:   aracın hatta doldurabildiği yuvalar (bkz. src/lib/schema.ts → slots)
+# - primary: aynı yuvaya birden fazla araç adayken asıl görevi öne alınır
+# - tags:    desen kurallarında kullanılan etiketler (tech:<id> otomatik eklenir)
+technologies:
+  # --- Diller / çalışma zamanları ---------------------------------------------
+  - { id: dotnet, name: ".NET (8+)", category: language, slots: [build, unit-test], tags: [lang:dotnet, container-ready, linux-ok], docs: [dotnet-container-build, dotnet-microservices-ebook], description: "dotnet build / dotnet test" }
+  - { id: dotnet-framework, name: ".NET Framework 4.x", category: language, slots: [build, unit-test], tags: [lang:dotnet-framework, windows-only, legacy], docs: [dotnet-modernize-containers], description: "msbuild / vstest" }
+  - { id: java, name: "Java", category: language, slots: [build, unit-test], tags: [lang:java, container-ready, linux-ok], description: "mvn / gradle" }
+  - { id: go, name: "Go", category: language, slots: [build, unit-test], tags: [lang:go, container-ready, linux-ok, serverless-ok], description: "go build / go test" }
+  - { id: rust, name: "Rust", category: language, slots: [build, unit-test], tags: [lang:rust, container-ready, linux-ok], description: "cargo build / cargo test" }
+  - { id: nodejs, name: "Node.js / TypeScript", category: language, slots: [build, unit-test], tags: [lang:node, container-ready, linux-ok, serverless-ok], description: "npm ci / npm test" }
+  - { id: python, name: "Python", category: language, slots: [build, unit-test], tags: [lang:python, container-ready, linux-ok, serverless-ok], description: "pip / pytest" }
+
+  # --- Kaynak kontrol ----------------------------------------------------------
+  - { id: github, name: "GitHub", category: scm, primary: scm, slots: [scm], tags: [scm:github] }
+  - { id: gitlab, name: "GitLab", category: scm, primary: scm, slots: [scm], tags: [scm:gitlab] }
+  - { id: bitbucket, name: "Bitbucket", category: scm, primary: scm, slots: [scm], tags: [scm:bitbucket] }
+  - { id: azure-repos, name: "Azure Repos", category: scm, primary: scm, slots: [scm], tags: [scm:azure-repos] }
+
+  # --- CI ----------------------------------------------------------------------
+  - { id: jenkins, name: "Jenkins", category: ci, primary: ci, slots: [ci], tags: [ci:jenkins, ci:self-hosted], docs: [jenkins-pipeline-docs], openSource: true }
+  - { id: github-actions, name: "GitHub Actions", category: ci, primary: ci, slots: [ci], tags: [ci:github-actions, ci:saas], docs: [github-actions-docs, github-actions-hardening] }
+  - { id: gitlab-ci, name: "GitLab CI", category: ci, primary: ci, slots: [ci], tags: [ci:gitlab-ci] }
+  - { id: azure-pipelines, name: "Azure Pipelines", category: ci, primary: ci, slots: [ci, deploy], tags: [ci:azure-pipelines] }
+  - { id: tekton, name: "Tekton / OpenShift Pipelines", category: ci, primary: ci, slots: [ci], tags: [ci:tekton, k8s-native], openSource: true }
+  - { id: teamcity, name: "TeamCity", category: ci, primary: ci, slots: [ci], tags: [ci:teamcity, ci:self-hosted] }
+
+  # --- Kalite & güvenlik ------------------------------------------------------
+  - { id: sonarqube, name: "SonarQube", category: quality-security, primary: quality-gate, slots: [quality-gate, sast], tags: [quality:sonarqube, has-quality-gate], docs: [sonarqube-quality-gates] }
+  - { id: fortify, name: "OpenText Fortify", category: quality-security, primary: sast, slots: [sast], tags: [sec:fortify, enterprise-sast], docs: [fortify-sca-docs] }
+  - { id: checkmarx, name: "Checkmarx", category: quality-security, primary: sast, slots: [sast, sca], tags: [sec:checkmarx, enterprise-sast] }
+  - { id: semgrep, name: "Semgrep", category: quality-security, primary: sast, slots: [sast], tags: [sec:semgrep], openSource: true }
+  - { id: snyk, name: "Snyk", category: quality-security, primary: sca, slots: [sca, image-scan, sast], tags: [sec:snyk] }
+  - { id: owasp-dependency-check, name: "OWASP Dependency-Check", category: quality-security, primary: sca, slots: [sca], tags: [sec:dependency-check], docs: [owasp-dependency-check], openSource: true }
+  - { id: mend, name: "Mend (WhiteSource)", category: quality-security, primary: sca, slots: [sca], tags: [sec:mend] }
+  - { id: gitleaks, name: "Gitleaks", category: quality-security, primary: secrets-scan, slots: [secrets-scan], tags: [sec:gitleaks], openSource: true }
+  - { id: trivy, name: "Trivy", category: quality-security, primary: image-scan, slots: [image-scan, sca, sbom], tags: [sec:trivy], docs: [trivy-docs], openSource: true }
+  - { id: crowdstrike, name: "CrowdStrike Falcon", category: quality-security, primary: image-scan, slots: [image-scan, runtime-security], tags: [sec:crowdstrike, runtime-protection], docs: [crowdstrike-cloud-security] }
+  - { id: prisma-cloud, name: "Prisma Cloud", category: quality-security, primary: image-scan, slots: [image-scan, runtime-security], tags: [sec:prisma, runtime-protection] }
+  - { id: owasp-zap, name: "OWASP ZAP", category: quality-security, primary: dast, slots: [dast], tags: [sec:zap], openSource: true }
+  - { id: cosign, name: "Sigstore cosign", category: quality-security, primary: sign, slots: [sign], tags: [sec:signing], docs: [sigstore], openSource: true }
+  - { id: syft, name: "Syft (SBOM)", category: quality-security, primary: sbom, slots: [sbom], tags: [sec:sbom], docs: [cyclonedx], openSource: true }
+
+  # --- Derleme & paketleme ----------------------------------------------------
+  - { id: docker, name: "Docker / BuildKit", category: build-package, primary: container-build, slots: [container-build], tags: [containers], docs: [docker-build-best-practices] }
+  - { id: buildah, name: "Buildah", category: build-package, primary: container-build, slots: [container-build], tags: [containers, rootless-build], openSource: true }
+  - { id: kaniko, name: "Kaniko", category: build-package, primary: container-build, slots: [container-build], tags: [containers, k8s-native], openSource: true }
+  - { id: nuget-zip, name: "NuGet / Zip paketi", category: build-package, primary: package, slots: [package], tags: [package:artifact] }
+  - { id: rpm, name: "RPM paketi", category: build-package, primary: package, slots: [package], tags: [package:rpm] }
+
+  # --- Registry ---------------------------------------------------------------
+  - { id: artifactory, name: "JFrog Artifactory", category: registry, primary: artifact-registry, slots: [artifact-registry], tags: [registry:artifactory, registry:self-hosted] }
+  - { id: nexus, name: "Sonatype Nexus", category: registry, primary: artifact-registry, slots: [artifact-registry], tags: [registry:nexus, registry:self-hosted] }
+  - { id: harbor, name: "Harbor", category: registry, primary: artifact-registry, slots: [artifact-registry], tags: [registry:harbor, registry:self-hosted], openSource: true }
+  - { id: ecr, name: "Amazon ECR", category: registry, primary: artifact-registry, slots: [artifact-registry], tags: [registry:ecr, registry:cloud] }
+  - { id: acr, name: "Azure Container Registry", category: registry, primary: artifact-registry, slots: [artifact-registry], tags: [registry:acr, registry:cloud] }
+  - { id: gar, name: "Google Artifact Registry", category: registry, primary: artifact-registry, slots: [artifact-registry], tags: [registry:gar, registry:cloud] }
+  - { id: ghcr, name: "GitHub Container Registry", category: registry, primary: artifact-registry, slots: [artifact-registry], tags: [registry:ghcr, registry:cloud] }
+
+  # --- Dağıtım (CD) -----------------------------------------------------------
+  - { id: argocd, name: "Argo CD", category: cd, primary: gitops-sync, slots: [gitops-sync], tags: [cd:argocd, gitops], docs: [argocd-docs, opengitops-principles], openSource: true }
+  - { id: flux, name: "Flux", category: cd, primary: gitops-sync, slots: [gitops-sync], tags: [cd:flux, gitops], docs: [flux-docs], openSource: true }
+  - { id: openshift-gitops, name: "OpenShift GitOps", category: cd, primary: gitops-sync, slots: [gitops-sync], tags: [cd:openshift-gitops, cd:argocd, gitops], docs: [openshift-gitops-docs] }
+  - { id: argo-rollouts, name: "Argo Rollouts", category: cd, primary: progressive-delivery, slots: [progressive-delivery], tags: [cd:argo-rollouts, progressive-delivery], docs: [argo-rollouts-docs], openSource: true }
+  - { id: flagger, name: "Flagger", category: cd, primary: progressive-delivery, slots: [progressive-delivery], tags: [cd:flagger, progressive-delivery], openSource: true }
+  - { id: kustomize, name: "Kustomize", category: cd, primary: gitops-update, slots: [gitops-update], tags: [k8s-config], openSource: true }
+  - { id: helm, name: "Helm", category: cd, primary: deploy, slots: [deploy, gitops-update], tags: [cd:helm, k8s-config], docs: [helm-docs], openSource: true }
+  - { id: octopus, name: "Octopus Deploy", category: cd, primary: deploy, slots: [deploy], tags: [cd:octopus, cd:push], docs: [octopus-docs] }
+  - { id: spinnaker, name: "Spinnaker", category: cd, primary: deploy, slots: [deploy, progressive-delivery], tags: [cd:spinnaker, cd:push], docs: [netflix-spinnaker-global-cd], openSource: true }
+  - { id: aws-codedeploy, name: "AWS CodeDeploy", category: cd, primary: deploy, slots: [deploy], tags: [cd:codedeploy, cd:push] }
+  - { id: web-deploy, name: "IIS Web Deploy", category: cd, primary: deploy, slots: [deploy], tags: [cd:webdeploy, windows-only], docs: [iis-web-deploy] }
+
+  # --- Altyapı kodu -----------------------------------------------------------
+  - { id: terraform, name: "Terraform / OpenTofu", category: iac, primary: iac, slots: [iac], tags: [iac:terraform], docs: [terraform-docs] }
+  - { id: ansible, name: "Ansible", category: iac, primary: iac, slots: [iac, deploy], tags: [iac:ansible, cd:ansible], docs: [ansible-docs], openSource: true }
+  - { id: cloudformation, name: "AWS CloudFormation / CDK", category: iac, primary: iac, slots: [iac], tags: [iac:cloudformation] }
+  - { id: bicep, name: "Azure Bicep", category: iac, primary: iac, slots: [iac], tags: [iac:bicep] }
+  - { id: pulumi, name: "Pulumi", category: iac, primary: iac, slots: [iac], tags: [iac:pulumi] }
+
+  # --- Gözlemlenebilirlik -----------------------------------------------------
+  - { id: prometheus-grafana, name: "Prometheus + Grafana", category: observability, primary: observability, slots: [observability], tags: [obs:prometheus, metrics-ready], openSource: true }
+  - { id: datadog, name: "Datadog", category: observability, primary: observability, slots: [observability], tags: [obs:datadog, metrics-ready] }
+  - { id: dynatrace, name: "Dynatrace", category: observability, primary: observability, slots: [observability], tags: [obs:dynatrace, metrics-ready] }
+  - { id: elastic, name: "Elastic (ELK)", category: observability, primary: observability, slots: [observability], tags: [obs:elastic] }
+  - { id: opentelemetry, name: "OpenTelemetry", category: observability, primary: observability, slots: [observability], tags: [obs:otel, metrics-ready], docs: [opentelemetry-docs], openSource: true }
+
+  # --- Taşıma araçları --------------------------------------------------------
+  - { id: aws-mgn, name: "AWS Application Migration Service", category: migration, primary: migration, slots: [migration], tags: [migrate:aws-mgn], docs: [aws-mgn] }
+  - { id: azure-migrate, name: "Azure Migrate", category: migration, primary: migration, slots: [migration], tags: [migrate:azure-migrate], docs: [azure-migrate] }
+  - { id: velero, name: "Velero", category: migration, primary: migration, slots: [migration], tags: [migrate:velero], openSource: true }
+  - { id: falco, name: "Falco", category: quality-security, primary: runtime-security, slots: [runtime-security], tags: [sec:falco, runtime-protection], docs: [cncf-tag-security], openSource: true }

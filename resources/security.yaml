@@ -1,0 +1,157 @@
+# DevSecOps ve yazılım tedarik zinciri güvenliği kaynakları
+category: security
+items:
+  - id: nist-ssdf
+    title: "NIST SP 800-218 – Secure Software Development Framework (SSDF)"
+    type: standard
+    publisher: NIST
+    year: 2022
+    url: https://csrc.nist.gov/pubs/sp/800/218/final
+    access: open
+    license: "ABD kamu malı"
+    topics: [devsecops, compliance, secure-sdlc]
+    summary: >
+      Güvenli yazılım geliştirme pratiklerinin dört grubu (PO, PS, PW, RV).
+      Kamu ve regüle sektörlerde tedarikçi uyumluluğu için referans alınır.
+    keyPoints:
+      - section: "PW.7 / PW.8"
+        note: "Kodun insan incelemesi veya otomatik analizle (SAST) ve çalıştırılabilir kodun testiyle (DAST vb.) zafiyet taraması."
+      - section: "PS.2 / PS.3"
+        note: "Yazılım bütünlüğünün doğrulanabilmesi (imza) ve sürüm kaynaklarının arşivlenmesi."
+
+  - id: nist-800-204d
+    title: "NIST SP 800-204D – Strategies for the Integration of Software Supply Chain Security in DevSecOps CI/CD Pipelines"
+    type: standard
+    publisher: NIST
+    year: 2024
+    url: https://csrc.nist.gov/pubs/sp/800/204/d/final
+    access: open
+    license: "ABD kamu malı"
+    topics: [devsecops, supply-chain, ci, cd]
+    summary: >
+      CI/CD hatlarına tedarik zinciri güvenliğinin entegrasyonu: derleme
+      ortamının sıkılaştırılması, artefakt imzalama, SBOM ve GitOps tabanlı dağıtımda güvenlik.
+
+  - id: owasp-devsecops-guideline
+    title: "OWASP DevSecOps Guideline"
+    type: guide
+    publisher: OWASP
+    url: https://owasp.org/www-project-devsecops-guideline/
+    access: open
+    license: "CC BY-SA 4.0"
+    topics: [devsecops, sast, sca, dast, container-security]
+    summary: >
+      Hatta eklenecek güvenlik adımlarının sırası: sır taraması, SAST, SCA,
+      IaC taraması, konteyner imaj taraması, DAST ve çalışma zamanı koruması.
+
+  - id: owasp-cicd-top10
+    title: "OWASP Top 10 CI/CD Security Risks"
+    type: guide
+    publisher: OWASP
+    url: https://owasp.org/www-project-top-10-ci-cd-security-risks/
+    access: open
+    license: "CC BY-SA 4.0"
+    topics: [ci, cd, devsecops, supply-chain]
+    summary: >
+      CI/CD sistemlerine özgü riskler: yetersiz akış kontrolü, zayıf kimlik ve
+      erişim yönetimi, bağımlılık zinciri istismarı, zehirlenmiş hat çalıştırma vb.
+    keyPoints:
+      - section: "CICD-SEC-1 Insufficient Flow Control Mechanisms"
+        note: "Prod'a giden yolda zorunlu onay ve dal koruma kuralları."
+      - section: "CICD-SEC-4 Poisoned Pipeline Execution"
+        note: "Hat tanımlarının (Jenkinsfile, workflow) değiştirilmesine karşı korumalar."
+
+  - id: owasp-samm
+    title: "OWASP SAMM – Software Assurance Maturity Model"
+    type: framework
+    publisher: OWASP
+    url: https://owaspsamm.org/
+    access: open
+    license: "CC BY-SA 4.0"
+    topics: [devsecops, maturity, governance]
+    summary: >
+      Yazılım güvenliği olgunluğunu iş fonksiyonları ve pratikler üzerinden
+      ölçen model; kademeli iyileştirme yol haritası çıkarmak için kullanılır.
+
+  - id: owasp-dependency-check
+    title: "OWASP Dependency-Check"
+    type: tool-doc
+    publisher: OWASP
+    url: https://owasp.org/www-project-dependency-check/
+    access: open
+    license: "Apache 2.0"
+    topics: [sca, devsecops]
+    summary: >
+      Proje bağımlılıklarını bilinen zafiyetlere (CVE) karşı tarayan açık
+      kaynak SCA aracı; .NET, Java, Node gibi ekosistemleri destekler.
+
+  - id: slsa
+    title: "SLSA – Supply-chain Levels for Software Artifacts"
+    type: framework
+    publisher: OpenSSF
+    url: https://slsa.dev/
+    access: open
+    license: "Community Specification License 1.0"
+    topics: [supply-chain, provenance, devsecops]
+    summary: >
+      Derleme kaynağının (provenance) üretilmesi ve doğrulanması için kademeli
+      seviyeler. Artefaktın hangi koddan, hangi hatta derlendiğini kanıtlar.
+
+  - id: sigstore
+    title: "Sigstore (cosign, Rekor, Fulcio)"
+    type: tool-doc
+    publisher: OpenSSF / Linux Foundation
+    url: https://www.sigstore.dev/
+    access: open
+    license: "Apache 2.0"
+    topics: [supply-chain, signing, containers]
+    summary: >
+      Konteyner imajları ve artefaktlar için anahtarsız imzalama ve şeffaflık
+      kaydı. Kubernetes'te admission politikasıyla imza doğrulaması yapılabilir.
+
+  - id: cyclonedx
+    title: "CycloneDX SBOM Standard"
+    type: standard
+    publisher: OWASP / Ecma International (ECMA-424)
+    url: https://cyclonedx.org/
+    access: open
+    license: "Apache 2.0"
+    topics: [sbom, supply-chain]
+    summary: >
+      Yazılım malzeme listesi (SBOM) standardı; hattın her sürüm için bileşen
+      envanteri üretmesini sağlar.
+
+  - id: spdx
+    title: "SPDX – Software Package Data Exchange"
+    type: standard
+    publisher: Linux Foundation (ISO/IEC 5962)
+    url: https://spdx.dev/
+    access: open
+    license: "CC BY 3.0"
+    topics: [sbom, supply-chain, licensing]
+    summary: >
+      Lisans ve bileşen bilgisini paylaşmak için ISO standardı SBOM formatı.
+
+  - id: cncf-tag-security
+    title: "CNCF TAG Security – Cloud Native Security Whitepaper"
+    type: whitepaper
+    publisher: CNCF
+    url: https://tag-security.cncf.io/
+    access: open
+    license: "Apache 2.0"
+    topics: [kubernetes, container-security, cloud-native, devsecops]
+    summary: >
+      Bulut-yerel yaşam döngüsünün (geliştirme, dağıtım, çalışma zamanı) her
+      evresinde güvenlik kontrolleri; imaj taraması, admission kontrolü ve çalışma zamanı izleme.
+
+  - id: cis-kubernetes-benchmark
+    title: "CIS Kubernetes Benchmark"
+    type: standard
+    publisher: Center for Internet Security
+    url: https://www.cisecurity.org/benchmark/kubernetes
+    access: free-online
+    license: "Kayıtla ücretsiz; CIS kullanım koşulları"
+    topics: [kubernetes, hardening, compliance]
+    summary: >
+      Kubernetes kümeleri için yapılandırma sıkılaştırma kontrolleri; denetim
+      ve uyumluluk raporlarında yaygın referans.

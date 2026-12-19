@@ -1,0 +1,38 @@
+# Şirketlerin kamuya açık mühendislik yazıları (gerçek topoloji/uygulama örnekleri)
+category: engineering-blogs
+items:
+  - id: netflix-spinnaker-global-cd
+    title: "Global Continuous Delivery with Spinnaker"
+    type: engineering-blog
+    publisher: Netflix Technology Blog
+    year: 2015
+    url: https://netflixtechblog.com/global-continuous-delivery-with-spinnaker-2a6896c23ba7
+    access: open
+    topics: [cd, multi-region, release-strategy, immutable-infrastructure]
+    summary: >
+      Netflix'in çok bölgeli, değiştirilemez imaj tabanlı teslimat hattı.
+      Kırmızı/siyah (blue-green benzeri) dağıtımlar ve bölgeler arası kademeli yayılım.
+
+  - id: netflix-kayenta
+    title: "Automated Canary Analysis at Netflix with Kayenta"
+    type: engineering-blog
+    publisher: Netflix Technology Blog
+    year: 2018
+    url: https://netflixtechblog.com/automated-canary-analysis-at-netflix-with-kayenta-3260bc7acc69
+    access: open
+    topics: [canary, progressive-delivery, observability]
+    summary: >
+      Canary ve kontrol grubunun metriklerini istatistiksel olarak karşılaştırıp
+      sürüm kararını otomatikleştiren açık kaynak Kayenta servisi.
+
+  - id: cncf-gitops-101
+    title: "GitOps 101: What's it all about?"
+    type: engineering-blog
+    publisher: CNCF Blog
+    year: 2021
+    url: https://www.cncf.io/blog/2021/09/28/gitops-101-whats-it-all-about/
+    access: open
+    topics: [gitops, cd]
+    summary: >
+      GitOps'un push tabanlı CI/CD'den farkı; pull modeli, drift tespiti ve
+      denetlenebilirlik avantajları.

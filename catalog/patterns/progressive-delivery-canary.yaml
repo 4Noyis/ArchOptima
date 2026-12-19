@@ -1,0 +1,43 @@
+id: progressive-delivery-canary
+name: Metrik Analizli Canary ile İlerlemeli Teslimat
+archetype: modernization
+tagline: "Prod'a %10 → %50 → %100; metrik bozulursa otomatik geri alma."
+summary: >
+  GitOps hattının üzerine Argo Rollouts/Flagger eklenir. Yeni sürüm prod trafiğinin
+  küçük bir dilimine açılır, hata oranı ve gecikme metrikleri kontrol grubuyla
+  karşılaştırılır; eşik aşılırsa insan müdahalesi olmadan geri alınır. Sık sürüm
+  yapan ve yüksek erişilebilirlik isteyen ekipler için.
+fit:
+  requires:
+    - [runtime:kubernetes, runtime:openshift, runtime:undecided, gitops]
+  excludes:
+    - { when: "runtime:windows-iis", reason: "Trafik bölme için Kubernetes/servis ağı gerekir." }
+  signals:
+    - { when: availability:high, weight: 2, reason: "Yüksek erişilebilirlik hedefi; hatalı sürümün etki alanı küçültülmeli.", refs: [google-sre-workbook] }
+    - { when: availability:mission-critical, weight: 3, reason: "Kritik sistemde otomatik geri alma kesinti süresini dakikalardan saniyelere indirir.", refs: [google-sre-workbook, netflix-kayenta] }
+    - { when: release:daily, weight: 2, reason: "Günlük sürüm sıklığında elle doğrulama ölçeklenmez.", refs: [accelerate] }
+    - { when: release:on-demand, weight: 2, reason: "İsteğe bağlı sürümlerde otomatik analiz güvenlik ağıdır.", refs: [accelerate] }
+    - { when: metrics-ready, weight: 2, reason: "Metrik altyapısı mevcut; canary analizi bu metrikleri kullanır.", refs: [argo-rollouts-docs] }
+    - { when: gitops, weight: 2, reason: "Argo Rollouts, Argo CD ile aynı ekosistemde doğal çalışır.", refs: [argo-rollouts-docs] }
+    - { when: progressive-delivery, weight: 3, reason: "İlerlemeli teslimat aracı zaten mevcut.", refs: [argo-rollouts-docs] }
+    - { when: release:monthly, weight: -2, reason: "Aylık sürümlerde yeterli canary trafiği ve geri bildirim döngüsü oluşmaz.", refs: [fowler-canary] }
+    - { when: team:small, weight: -2, reason: "Metrik analiz şablonlarının bakımı ek uzmanlık ister.", refs: [team-topologies] }
+delivery:
+  model: pull-gitops
+  runtime: auto
+  defaultRuntime: kubernetes
+  strategy: canary
+  stages: [build, unit-test, quality-gate, sast, sca, container-build, image-scan, publish, gitops-update, gitops-sync, canary-analysis, runtime-security, observability]
+pros:
+  - "Hatalı sürümün etkisi kullanıcıların küçük bir dilimiyle sınırlı kalır."
+  - "Geri alma otomatik ve hızlıdır."
+  - "Sürüm kararı veriye dayanır."
+cons:
+  - "Güvenilir metrik ve SLO tanımı ön koşuldur."
+  - "Veritabanı şema değişiklikleri geriye uyumlu tasarlanmalıdır."
+  - "Servis ağı veya ingress tabanlı trafik bölme gerekir."
+references:
+  - { resource: google-sre-workbook, section: "Bölüm 16 – Canarying Releases", why: "Canary sürüm tasarımının en kapsamlı açık kaynağı." }
+  - { resource: fowler-canary, why: "Canary sürüm tekniğinin tanımı." }
+  - { resource: argo-rollouts-docs, why: "Kubernetes'te metrik analizli canary uygulaması." }
+  - { resource: netflix-kayenta, why: "Netflix'in otomatik canary analizi pratiği." }
