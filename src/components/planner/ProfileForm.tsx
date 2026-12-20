@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { ToolLogo } from "@/components/ToolLogo";
 import { catalog } from "@/lib/catalog/client";
 import { examples } from "@/lib/examples";
 import { categoryLabels, complianceLabels, hostingLabels, runtimeLabels } from "@/lib/labels";
@@ -197,10 +198,11 @@ function Chips({
             type="button"
             aria-pressed={on}
             onClick={() => onToggle(id)}
-            className={`rounded-md px-2 py-1 text-xs transition ${
-              on ? "bg-accent/15 text-accent ring-1 ring-accent/50" : "bg-ink text-muted ring-1 ring-line hover:text-text"
+            className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition ${
+              on ? "bg-accent/10 text-accent-deep ring-1 ring-accent/50" : "bg-panel text-muted ring-1 ring-line hover:text-text"
             }`}
           >
+            <ToolLogo id={id} size={13} className={on ? "" : "opacity-80 grayscale-[35%]"} />
             {label}
           </button>
         );
@@ -230,7 +232,7 @@ function Segment({
             type="button"
             onClick={() => onChange(v)}
             className={`flex-1 rounded-md px-2 py-1 text-xs transition ${
-              value === v ? "bg-panel-2 text-text ring-1 ring-line" : "text-muted hover:text-text"
+              value === v ? "bg-panel text-text shadow-paper ring-1 ring-line" : "text-muted hover:text-text"
             }`}
           >
             {l}

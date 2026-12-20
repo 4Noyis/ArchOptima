@@ -17,7 +17,7 @@ export default function ResourcesPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1200px] px-5 py-8">
-      <h1 className="text-2xl font-semibold tracking-tight">Kaynak kütüphanesi</h1>
+      <h1 className="font-display text-3xl font-semibold tracking-tight">Kaynak kütüphanesi</h1>
       <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
         ArchOptima&apos;nın her önerisi bu kaynaklardan en az birine dayanır. Kitapların içeriği kopyalanmaz; künye,
         bölüm referansı ve kendi cümlelerimizle yazılmış özetler tutulur. Kaynaklar repoda{" "}

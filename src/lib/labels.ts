@@ -43,12 +43,12 @@ export const categoryLabels: Record<TechCategory, string> = {
 };
 
 export const archetypeMeta: Record<Archetype, { label: string; color: string }> = {
-  "minimal-change": { label: "Minimum değişiklik", color: "#94a3b8" },
-  "cloud-native": { label: "Bulut-yerel", color: "#22d3ee" },
-  "security-compliance": { label: "Güvenlik & uyumluluk", color: "#f59e0b" },
-  "cost-optimized": { label: "Maliyet odaklı", color: "#4ade80" },
-  modernization: { label: "Modernizasyon", color: "#c084fc" },
-  "enterprise-platform": { label: "Kurumsal platform", color: "#f472b6" },
+  "minimal-change": { label: "Minimum değişiklik", color: "#8a7d70" },
+  "cloud-native": { label: "Bulut-yerel", color: "#4f7a8a" },
+  "security-compliance": { label: "Güvenlik & uyumluluk", color: "#c0623f" },
+  "cost-optimized": { label: "Maliyet odaklı", color: "#5f7f52" },
+  modernization: { label: "Modernizasyon", color: "#7f6a9a" },
+  "enterprise-platform": { label: "Kurumsal platform", color: "#b9832b" },
 };
 
 export const migrationStrategyLabels: Record<string, string> = {

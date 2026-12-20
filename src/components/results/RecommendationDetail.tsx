@@ -3,6 +3,7 @@
 import { ArchitectureDiagram } from "@/components/diagram/ArchitectureDiagram";
 import type { Recommendation } from "@/lib/engine/types";
 import { accessLabels, archetypeMeta, hostingLabels, migrationStrategyLabels, resourceTypeLabels } from "@/lib/labels";
+import { ToolLogo } from "@/components/ToolLogo";
 import { RefChip } from "./RefChip";
 
 const MODEL_LABEL = { "pull-gitops": "GitOps (pull)", push: "Push (CI/CD dağıtır)" } as const;
@@ -14,7 +15,7 @@ export function RecommendationDetail({ rec }: { rec: Recommendation }) {
   return (
     <div className="space-y-5">
       {/* Başlık */}
-      <div className="rounded-2xl border border-line bg-panel p-5">
+      <div className="rounded-2xl border border-line bg-panel p-5 shadow-paper">
         <div className="flex flex-wrap items-start gap-4">
           <div className="min-w-0 flex-1">
             <span
@@ -23,20 +24,20 @@ export function RecommendationDetail({ rec }: { rec: Recommendation }) {
             >
               {meta.label}
             </span>
-            <h2 className="mt-2 text-xl font-semibold tracking-tight">{rec.pattern.name}</h2>
-            <p className="mt-1 text-sm text-accent/90">{rec.pattern.tagline}</p>
+            <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight">{rec.pattern.name}</h2>
+            <p className="mt-1 text-sm italic text-accent-deep">{rec.pattern.tagline}</p>
             <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted">{rec.pattern.summary}</p>
           </div>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-xs">
             <Fact k="Uyum" v={`${rec.score}/100`} />
             <Fact k="Model" v={MODEL_LABEL[rec.delivery.model]} />
-            <Fact k="Çalışma ortamı" v={rec.delivery.runtimeLabel} />
+            <Fact k="Çalışma ortamı" v={rec.delivery.runtimeLabel} logo={rec.delivery.runtime} />
             <Fact k="Prod stratejisi" v={STRATEGY_LABEL[rec.delivery.strategy]} />
           </dl>
         </div>
       </div>
 
-      <ArchitectureDiagram graph={rec.graph} title={rec.pattern.name} />
+      <ArchitectureDiagram graph={rec.graph} title={rec.pattern.name} runtime={rec.delivery.runtime} />
 
       <div className="grid gap-5 xl:grid-cols-2">
         {/* Neden */}
@@ -120,10 +121,11 @@ export function RecommendationDetail({ rec }: { rec: Recommendation }) {
                       {s.tools.map((t) => (
                         <span
                           key={t.id}
-                          className={`whitespace-nowrap rounded px-1.5 py-0.5 text-xs ${
-                            t.owned ? "bg-white/8 ring-1 ring-white/15" : "border border-dashed border-accent/50 text-muted"
+                          className={`inline-flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-xs ${
+                            t.owned ? "bg-panel-2 ring-1 ring-line" : "border border-dashed border-accent/50 text-muted"
                           }`}
                         >
+                          <ToolLogo id={t.id} size={12} />
                           {t.name}
                         </span>
                       ))}
@@ -212,25 +214,28 @@ export function RecommendationDetail({ rec }: { rec: Recommendation }) {
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-line bg-panel p-5">
-      <h3 className="mb-3 text-sm font-semibold">{title}</h3>
+    <section className="rounded-2xl border border-line bg-panel p-5 shadow-paper">
+      <h3 className="mb-3 font-display text-base font-semibold">{title}</h3>
       {children}
     </section>
   );
 }
 
-function Fact({ k, v }: { k: string; v: string }) {
+function Fact({ k, v, logo }: { k: string; v: string; logo?: string }) {
   return (
     <div>
       <dt className="text-[10px] uppercase tracking-wider text-muted">{k}</dt>
-      <dd className="font-medium">{v}</dd>
+      <dd className="flex items-center gap-1.5 font-medium">
+        {logo && <ToolLogo id={logo} size={14} />}
+        {v}
+      </dd>
     </div>
   );
 }
 
 function ToolRow({ label, tools, tone }: { label: string; tools: Recommendation["tools"]["kept"]; tone: "kept" | "suggested" | "unused" }) {
   const cls = {
-    kept: "bg-white/8 ring-1 ring-white/15",
+    kept: "bg-panel-2 ring-1 ring-line",
     suggested: "border border-dashed border-accent/50 text-accent",
     unused: "text-muted line-through decoration-muted/50 ring-1 ring-line",
   }[tone];
@@ -240,7 +245,8 @@ function ToolRow({ label, tools, tone }: { label: string; tools: Recommendation[
       <div className="flex flex-wrap gap-1.5">
         {tools.length ? (
           tools.map((t) => (
-            <span key={t.id} className={`rounded-md px-2 py-0.5 text-xs ${cls}`}>
+            <span key={t.id} className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs ${cls}`}>
+              <ToolLogo id={t.id} size={13} />
               {t.name}
             </span>
           ))

@@ -59,7 +59,7 @@ export function ResourceBrowser({ resources, usage }: { resources: R[]; usage: R
 
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         {filtered.map((r) => (
-          <article key={r.id} className="rounded-xl border border-line bg-panel p-4">
+          <article key={r.id} className="rounded-xl border border-line bg-panel p-4 shadow-paper">
             <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-muted">
               <span>{resourceTypeLabels[r.type]}</span>
               <span>·</span>

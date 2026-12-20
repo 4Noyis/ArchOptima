@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Fraunces, Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin", "latin-ext"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin", "latin-ext"] });
+const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin", "latin-ext"], axes: ["opsz", "SOFT"] });
 
 export const metadata: Metadata = {
   title: "ArchOptima — Kaynaklı mimari ve teslimat önerileri",
@@ -14,12 +15,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="tr" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="tr" className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col font-sans">
         <header className="sticky top-0 z-30 border-b border-line bg-ink/85 backdrop-blur">
           <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-6 px-5">
-            <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
-              <span className="grid h-7 w-7 place-items-center rounded-md bg-accent/15 font-mono text-sm text-accent ring-1 ring-accent/40">
+            <Link href="/" className="flex items-center gap-2 font-display text-lg font-semibold tracking-tight">
+              <span className="grid h-7 w-7 place-items-center rounded-md bg-accent font-mono text-xs font-bold text-ink shadow-paper">
                 AO
               </span>
               ArchOptima

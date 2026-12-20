@@ -1,19 +1,13 @@
 "use client";
 
 import "@xyflow/react/dist/style.css";
-import {
-  Background,
-  BackgroundVariant,
-  Controls,
-  MarkerType,
-  MiniMap,
-  ReactFlow,
-  ReactFlowProvider,
-} from "@xyflow/react";
+import { Background, BackgroundVariant, Controls, MarkerType, MiniMap, ReactFlow, ReactFlowProvider } from "@xyflow/react";
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { toMermaid } from "@/lib/engine/mermaid";
 import type { Graph } from "@/lib/engine/types";
-import { layout } from "./layout";
+import { palette } from "@/lib/theme";
+import { layout, type Layout } from "./layout";
 import {
   ArchNode,
   edgeColor,
@@ -27,6 +21,11 @@ import {
   type SimState,
 } from "./parts";
 
+const Topology3D = dynamic(() => import("../diagram3d/Topology3D"), {
+  ssr: false,
+  loading: () => <div className="grid h-full place-items-center text-sm text-muted">3D sahne hazırlanıyor…</div>,
+});
+
 const nodeTypes = { arch: ArchNode, lane: LaneNode };
 const edgeTypes = { flow: FlowEdge };
 
@@ -37,33 +36,24 @@ const subscribeMotion = (cb: () => void) => {
   return () => m.removeEventListener("change", cb);
 };
 const useReducedMotion = () =>
-  useSyncExternalStore(
-    subscribeMotion,
-    () => window.matchMedia(reducedMotionQuery).matches,
-    () => false,
-  );
+  useSyncExternalStore(subscribeMotion, () => window.matchMedia(reducedMotionQuery).matches, () => false);
 
-type Props = { graph: Graph; title: string };
+type View = "3d" | "2d";
+type Props = { graph: Graph; title: string; runtime?: string };
 
-export function ArchitectureDiagram(props: Props) {
-  return (
-    <ReactFlowProvider>
-      <DiagramInner {...props} />
-    </ReactFlowProvider>
-  );
-}
-
-function DiagramInner({ graph, title }: Props) {
+export function ArchitectureDiagram({ graph, title, runtime }: Props) {
   const reducedMotion = useReducedMotion();
+  const [chosenView, setView] = useState<View | null>(null);
   const [chosenMode, setMode] = useState<DiagramMode | null>(null);
+  const view: View = chosenView ?? (reducedMotion ? "2d" : "3d");
   const mode: DiagramMode = chosenMode ?? (reducedMotion ? "static" : "animated");
   const [step, setStep] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [showCode, setShowCode] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [camKey, setCamKey] = useState(0);
 
   const lay = useMemo(() => layout(graph), [graph]);
-  const orderOf = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n.order])), [graph]);
   const maxOrder = useMemo(() => Math.max(...graph.nodes.map((n) => n.order)), [graph]);
   const mermaid = useMemo(() => toMermaid(graph, title), [graph, title]);
 
@@ -80,6 +70,99 @@ function DiagramInner({ graph, title }: Props) {
     return () => clearTimeout(t);
   }, [playing, step, maxOrder, graph]);
 
+  const play = () => {
+    setMode("animated");
+    setStep(null);
+    setPlaying(true);
+  };
+  const reset = () => {
+    setPlaying(false);
+    setStep(null);
+  };
+  const copy = async () => {
+    await navigator.clipboard.writeText(mermaid);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+  const download = () => {
+    const blob = new Blob([mermaid], { type: "text/plain" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/gi, "-")}.mmd`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const done = step !== null && step > maxOrder;
+
+  return (
+    <div className="overflow-hidden rounded-2xl border border-line bg-panel shadow-paper">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
+        <Toggle
+          label="Boyut"
+          value={view}
+          options={[
+            ["3d", "◆ 3D"],
+            ["2d", "▭ 2D"],
+          ]}
+          onChange={(v) => setView(v as View)}
+        />
+        <Toggle
+          label="Görünüm"
+          value={mode}
+          options={[
+            ["animated", "● Canlı"],
+            ["static", "○ Düz"],
+          ]}
+          onChange={(v) => {
+            setMode(v as DiagramMode);
+            if (v === "static") reset();
+          }}
+        />
+        <button
+          onClick={playing ? () => setPlaying(false) : play}
+          className="rounded-lg bg-accent px-3 py-1 text-xs font-semibold text-ink shadow-paper hover:bg-accent-deep"
+        >
+          {playing ? "❚❚ Duraklat" : done ? "↻ Tekrar oynat" : "▶ Akışı oynat"}
+        </button>
+        {step !== null && (
+          <>
+            <button onClick={reset} className="rounded-lg px-2 py-1 text-xs text-muted ring-1 ring-line hover:text-text">
+              Sıfırla
+            </button>
+            <span className="font-mono text-[11px] text-muted">
+              adım {Math.min(step + 1, maxOrder + 1)}/{maxOrder + 1}
+            </span>
+          </>
+        )}
+        <div className="ml-auto flex gap-2">
+          {view === "3d" && <ToolbarButton onClick={() => setCamKey((k) => k + 1)}>Kamerayı sıfırla</ToolbarButton>}
+          <ToolbarButton onClick={() => setShowCode((v) => !v)}>{showCode ? "Kodu gizle" : "Mermaid kodu"}</ToolbarButton>
+          <ToolbarButton onClick={copy}>{copied ? "Kopyalandı ✓" : "Kopyala"}</ToolbarButton>
+          <ToolbarButton onClick={download}>.mmd indir</ToolbarButton>
+        </div>
+      </div>
+
+      <div className={`relative h-[680px] ${view === "2d" && mode === "animated" ? "bg-grid" : ""}`}>
+        {view === "3d" ? (
+          <Topology3D key={`${title}-${camKey}`} graph={graph} lay={lay} step={step} animated={mode === "animated"} runtime={runtime} />
+        ) : (
+          <ReactFlowProvider>
+            <Flow2D graph={graph} lay={lay} mode={mode} step={step} title={title} />
+          </ReactFlowProvider>
+        )}
+        <Legend hint={view === "3d" ? "sürükle: döndür · sağ tık: kaydır · tekerlek: yakınlaş" : undefined} />
+      </div>
+
+      {showCode && (
+        <pre className="max-h-72 overflow-auto border-t border-line bg-panel-2 p-4 font-mono text-[11px] leading-relaxed text-muted">{mermaid}</pre>
+      )}
+    </div>
+  );
+}
+
+function Flow2D({ graph, lay, mode, step, title }: { graph: Graph; lay: Layout; mode: DiagramMode; step: number | null; title: string }) {
+  const orderOf = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n.order])), [graph]);
   const simOf = (order: number): SimState =>
     step === null ? "idle" : order < step ? "done" : order === step ? "active" : "pending";
 
@@ -121,137 +204,69 @@ function DiagramInner({ graph, title }: Props) {
           target: e.target,
           ...lay.handles.get(e.id),
           type: "flow",
-          data: {
-            kind: e.kind,
-            label: e.label,
-            mode,
-            hot: step !== null && so < step && to === step,
-            dim: step !== null && to > step,
-          },
+          data: { kind: e.kind, label: e.label, mode, hot: step !== null && so < step && to === step, dim: step !== null && to > step },
           markerEnd: { type: MarkerType.ArrowClosed, color: edgeColor[e.kind], width: 16, height: 16 },
         };
       }),
     [graph, lay, orderOf, mode, step],
   );
 
-  const play = () => {
-    setMode("animated");
-    setStep(null);
-    setPlaying(true);
-  };
-  const reset = () => {
-    setPlaying(false);
-    setStep(null);
-  };
-
-  const copy = async () => {
-    await navigator.clipboard.writeText(mermaid);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  };
-  const download = () => {
-    const blob = new Blob([mermaid], { type: "text/plain" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/gi, "-")}.mmd`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
-
-  const done = step !== null && step > maxOrder;
-
   return (
-    <div className="overflow-hidden rounded-2xl border border-line bg-panel">
-      <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
-        <div className="flex rounded-lg bg-ink p-0.5 ring-1 ring-line" role="radiogroup" aria-label="Diyagram görünümü">
-          {(["animated", "static"] as const).map((m) => (
-            <button
-              key={m}
-              role="radio"
-              aria-checked={mode === m}
-              onClick={() => {
-                setMode(m);
-                if (m === "static") reset();
-              }}
-              className={`rounded-md px-3 py-1 text-xs font-medium transition ${
-                mode === m ? "bg-accent/15 text-accent" : "text-muted hover:text-text"
-              }`}
-            >
-              {m === "animated" ? "● Canlı" : "▭ Düz"}
-            </button>
-          ))}
-        </div>
-        {mode === "animated" && (
-          <>
-            <button
-              onClick={playing ? () => setPlaying(false) : play}
-              className="rounded-lg bg-accent px-3 py-1 text-xs font-semibold text-ink hover:bg-accent/90"
-            >
-              {playing ? "❚❚ Duraklat" : done ? "↻ Tekrar oynat" : "▶ Akışı oynat"}
-            </button>
-            {step !== null && (
-              <button onClick={reset} className="rounded-lg px-2 py-1 text-xs text-muted ring-1 ring-line hover:text-text">
-                Sıfırla
-              </button>
-            )}
-            {step !== null && (
-              <span className="font-mono text-[11px] text-muted">
-                adım {Math.min(step + 1, maxOrder + 1)}/{maxOrder + 1}
-              </span>
-            )}
-          </>
-        )}
-        <div className="ml-auto flex gap-2">
-          <button onClick={() => setShowCode((v) => !v)} className="rounded-lg px-2.5 py-1 text-xs text-muted ring-1 ring-line hover:text-text">
-            {showCode ? "Kodu gizle" : "Mermaid kodu"}
-          </button>
-          <button onClick={copy} className="rounded-lg px-2.5 py-1 text-xs text-muted ring-1 ring-line hover:text-text">
-            {copied ? "Kopyalandı ✓" : "Kopyala"}
-          </button>
-          <button onClick={download} className="rounded-lg px-2.5 py-1 text-xs text-muted ring-1 ring-line hover:text-text">
-            .mmd indir
-          </button>
-        </div>
-      </div>
+    <ReactFlow
+      key={title}
+      nodes={nodes}
+      edges={edges}
+      nodeTypes={nodeTypes}
+      edgeTypes={edgeTypes}
+      fitView
+      fitViewOptions={{ padding: 0.06 }}
+      minZoom={0.2}
+      maxZoom={1.6}
+      nodesConnectable={false}
+      elementsSelectable={false}
+    >
+      <Background variant={BackgroundVariant.Dots} gap={22} size={1} color={palette.line} />
+      <Controls showInteractive={false} position="bottom-left" />
+      <MiniMap
+        pannable
+        zoomable
+        position="bottom-right"
+        nodeColor={(n) => (n.type === "arch" ? kindStyle[(n as ArchFlowNode).data.node.kind].color : "transparent")}
+        maskColor="rgba(245,239,228,0.7)"
+      />
+    </ReactFlow>
+  );
+}
 
-      <div className={`relative h-[680px] ${mode === "animated" ? "bg-grid" : ""}`}>
-        <ReactFlow
-          key={title}
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={nodeTypes}
-          edgeTypes={edgeTypes}
-          fitView
-          fitViewOptions={{ padding: 0.06 }}
-          minZoom={0.2}
-          maxZoom={1.6}
-          nodesConnectable={false}
-          elementsSelectable={false}
-          proOptions={{ hideAttribution: false }}
+function Toggle({ label, value, options, onChange }: { label: string; value: string; options: [string, string][]; onChange: (v: string) => void }) {
+  return (
+    <div className="flex rounded-lg bg-panel-2 p-0.5 ring-1 ring-line" role="radiogroup" aria-label={label}>
+      {options.map(([v, l]) => (
+        <button
+          key={v}
+          role="radio"
+          aria-checked={value === v}
+          onClick={() => onChange(v)}
+          className={`rounded-md px-3 py-1 text-xs font-medium transition ${
+            value === v ? "bg-panel text-accent-deep shadow-paper ring-1 ring-line" : "text-muted hover:text-text"
+          }`}
         >
-          <Background variant={BackgroundVariant.Dots} gap={22} size={1} color={mode === "animated" ? "#1d2943" : "#141d31"} />
-          <Controls showInteractive={false} position="bottom-left" />
-          <MiniMap
-            pannable
-            zoomable
-            position="bottom-right"
-            nodeColor={(n) => (n.type === "arch" ? kindStyle[(n as ArchFlowNode).data.node.kind].color : "transparent")}
-            maskColor="rgba(7,11,20,0.7)"
-          />
-        </ReactFlow>
-        <Legend />
-      </div>
-
-      {showCode && (
-        <pre className="max-h-72 overflow-auto border-t border-line bg-ink p-4 font-mono text-[11px] leading-relaxed text-muted">
-          {mermaid}
-        </pre>
-      )}
+          {l}
+        </button>
+      ))}
     </div>
   );
 }
 
-function Legend() {
+function ToolbarButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button onClick={onClick} className="rounded-lg bg-panel px-2.5 py-1 text-xs text-muted ring-1 ring-line hover:text-text">
+      {children}
+    </button>
+  );
+}
+
+function Legend({ hint }: { hint?: string }) {
   const items = [
     ["flow", "akış"],
     ["commit", "Git commit"],
@@ -260,7 +275,7 @@ function Legend() {
     ["monitor", "telemetri"],
   ] as const;
   return (
-    <div className="pointer-events-none absolute right-3 top-3 flex flex-wrap gap-3 rounded-lg bg-ink/80 px-3 py-1.5 text-[10px] text-muted ring-1 ring-line">
+    <div className="pointer-events-none absolute right-3 top-3 flex max-w-[70%] flex-wrap justify-end gap-3 rounded-lg bg-panel/90 px-3 py-1.5 text-[10px] text-muted shadow-paper ring-1 ring-line">
       {items.map(([k, l]) => (
         <span key={k} className="flex items-center gap-1.5">
           <span className="h-[2px] w-4 rounded" style={{ background: edgeColor[k] }} />
@@ -270,6 +285,7 @@ function Legend() {
       <span className="flex items-center gap-1.5">
         <span className="rounded border border-dashed border-muted px-1 leading-none">öneri</span> önerilen araç
       </span>
+      {hint && <span className="w-full text-right text-muted/80">{hint}</span>}
     </div>
   );
 }

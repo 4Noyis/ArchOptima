@@ -6,9 +6,13 @@ dayanan **3–5 farklı karakterde** mimari öneri üretir. Her önerinin **nede
 **hangi kaynağa** (kitap bölümü, standart, bulut çerçevesi, mühendislik blogu) dayandığı gösterilir.
 
 - 🧭 **Planlayıcı** — form değiştikçe öneriler anında güncellenir.
-- 🎞️ **Canlı diyagram** — hat ve ortam topolojisi animasyonlu akar; "Akışı oynat" ile bir commit'in
-  CI → güvenlik kapıları → registry → GitOps → ortamlar yolculuğu adım adım izlenir.
-  **Düz** moda geçilebilir ve diyagram **Mermaid** olarak kopyalanıp indirilebilir.
+- 🧊 **3D topoloji (three.js)** — hat, kâğıt bir diorama gibi dört şerit (CI → tedarik zinciri →
+  dağıtım/ortamlar → işletim) üzerinde kabarık kartlarla çizilir; bağlantılarda akan parçacıklar,
+  "Akışı oynat" ile bir commit'in yolculuğu adım adım izlenir (aktif kart yükselir, tamamlananlar ✓ alır).
+  Fareyle döndürülebilir/yakınlaştırılabilir.
+- ▭ **2D ve düz görünüm** — aynı topoloji React Flow ile 2D çizilir; **Düz** modda animasyon kapanır
+  ve diyagram **Mermaid** olarak kopyalanıp indirilebilir.
+- 🏷️ **Logolar** — formda, öneri kartlarında, araç envanterinde ve diyagram kartlarında araç/platform logoları.
 - 📚 **Kaynak kütüphanesi** — `resources/` altında 80+ kaynak; her öneri bunlara bağlı.
 
 ## Hızlı başlangıç
@@ -43,7 +47,8 @@ Profil (sihirbaz) ──► etiketler ──► desen eleme (requires/excludes)
 | `catalog/stages.yaml` | Hat aşamaları; varsayılan araç önerileri ve kaynakları |
 | `catalog/patterns/*.yaml` | Mimari desenler: uygunluk kuralları, sinyaller, aşamalar, artı/eksi, kaynakça |
 | `src/lib/engine/` | Öneri motoru (saf TypeScript, test edilebilir) |
-| `src/components/diagram/` | React Flow tabanlı animasyonlu/düz diyagram |
+| `src/components/diagram3d/` | three.js / React Three Fiber 3D topoloji |
+| `src/components/diagram/` | React Flow tabanlı 2D diyagram, ortak şeritli yerleşim |
 
 ### Desen karakterleri
 
@@ -63,6 +68,15 @@ Kubernetes'e, BDDK/ISO 27001 kapsamında, `dev → test → uat → prod`:
 3. **Strangler Fig ile Kademeli Modernizasyon** (80)
 4. **İç Geliştirici Platformu** (65)
 5. **Lift-and-Shift Taşıma** (60)
+
+## Tasarım
+
+Sıcak, kâğıt benzeri nötrler ve terracotta/kil vurgu (`src/lib/theme.ts`, `src/app/globals.css`);
+başlıklarda Fraunces, gövdede Geist.
+
+Logolar [Simple Icons](https://simpleicons.org) (CC0-1.0) paketinden gelir ve yalnızca aracı tanımlamak
+için kullanılır; markalar sahiplerinindir. Simple Icons'ta bulunmayan markalar (AWS, Azure, CrowdStrike,
+Semgrep…) için logo taklit edilmez, marka renginde monogram gösterilir (`src/lib/logos.ts`).
 
 ## Katkı
 

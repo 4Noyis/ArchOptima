@@ -7,6 +7,7 @@ import { recommend } from "@/lib/engine/recommend";
 import { examples } from "@/lib/examples";
 import { archetypeMeta } from "@/lib/labels";
 import { ProfileSchema, type ProfileInput } from "@/lib/schema";
+import { ToolLogo } from "@/components/ToolLogo";
 import { ProfileForm } from "./ProfileForm";
 
 const FIELD_LABEL: Record<string, string> = {
@@ -30,8 +31,8 @@ export function Planner() {
   return (
     <div className="mx-auto grid w-full max-w-[1600px] gap-6 px-5 py-6 lg:grid-cols-[380px_minmax(0,1fr)]">
       <aside className="lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:pr-2">
-        <div className="rounded-2xl border border-line bg-panel p-5">
-          <h1 className="text-lg font-semibold tracking-tight">Sisteminizi tanımlayın</h1>
+        <div className="rounded-2xl border border-line bg-panel p-5 shadow-paper">
+          <h1 className="font-display text-xl font-semibold tracking-tight">Sisteminizi tanımlayın</h1>
           <p className="mb-5 mt-1 text-xs leading-relaxed text-muted">
             Seçimleriniz değiştikçe öneriler anında güncellenir. Her öneri, kaynak kütüphanesindeki kitap, standart ve
             dokümanlara bağlıdır.
@@ -67,7 +68,7 @@ export function Planner() {
                     key={r.pattern.id}
                     onClick={() => setSelected(i)}
                     className={`group rounded-xl border p-3 text-left transition ${
-                      on ? "border-accent/60 bg-accent/5" : "border-line bg-panel hover:border-muted/40"
+                      on ? "border-accent/70 bg-accent/[0.06] shadow-paper" : "border-line bg-panel hover:border-accent/40"
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -77,7 +78,15 @@ export function Planner() {
                       <ScoreRing score={r.score} color={meta.color} />
                     </div>
                     <div className="mt-1.5 text-sm font-medium leading-snug">{r.pattern.name}</div>
-                    <div className="mt-1 text-[11px] text-muted">{r.delivery.runtimeLabel}</div>
+                    <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-muted">
+                      <ToolLogo id={r.delivery.runtime} size={12} />
+                      {r.delivery.runtimeLabel}
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {r.tools.kept.slice(0, 7).map((t) => (
+                        <ToolLogo key={t.id} id={t.id} size={13} />
+                      ))}
+                    </div>
                   </button>
                 );
               })}
@@ -116,7 +125,7 @@ function ScoreRing({ score, color }: { score: number; color: string }) {
   const c = 2 * Math.PI * r;
   return (
     <svg width="36" height="36" viewBox="0 0 36 36" aria-label={`Uyum ${score}/100`}>
-      <circle cx="18" cy="18" r={r} fill="none" stroke="#1d2943" strokeWidth="3" />
+      <circle cx="18" cy="18" r={r} fill="none" stroke="#e6dccb" strokeWidth="3" />
       <circle
         cx="18"
         cy="18"
@@ -130,7 +139,7 @@ function ScoreRing({ score, color }: { score: number; color: string }) {
         transform="rotate(-90 18 18)"
         style={{ transition: "stroke-dashoffset .6s" }}
       />
-      <text x="18" y="22" textAnchor="middle" fontSize="10" fontWeight="600" fill="#e6edf7">
+      <text x="18" y="22" textAnchor="middle" fontSize="10" fontWeight="600" fill="#2e2823">
         {score}
       </text>
     </svg>

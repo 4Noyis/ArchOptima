@@ -1,4 +1,5 @@
 import type { Graph, GraphEdge, GraphNode } from "@/lib/engine/types";
+import { laneColor } from "@/lib/theme";
 
 export const NODE_WIDTH = 230;
 const GAP_X = 56;
@@ -17,10 +18,10 @@ export function nodeHeight(n: GraphNode): number {
 }
 
 export const LANES = [
-  { id: "ci", label: "1 · CI — derleme, test ve kod güvenliği", color: "#22d3ee" },
-  { id: "supply", label: "2 · Paketleme ve tedarik zinciri", color: "#60a5fa" },
-  { id: "deploy", label: "3 · Dağıtım ve ortam terfisi", color: "#34d399" },
-  { id: "operate", label: "4 · İşletim", color: "#f472b6" },
+  { id: "ci", label: "1 · CI — derleme, test ve kod güvenliği", color: laneColor.ci },
+  { id: "supply", label: "2 · Paketleme ve tedarik zinciri", color: laneColor.supply },
+  { id: "deploy", label: "3 · Dağıtım ve ortam terfisi", color: laneColor.deploy },
+  { id: "operate", label: "4 · İşletim", color: laneColor.operate },
 ] as const;
 type LaneId = (typeof LANES)[number]["id"];
 

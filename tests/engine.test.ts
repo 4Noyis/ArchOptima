@@ -122,3 +122,14 @@ describe("test senaryosu: .NET + Jenkins + SonarQube + Fortify + CrowdStrike + A
     expect(m).toContain("Argo CD");
   });
 });
+
+describe("logolar", () => {
+  it("katalogdaki her teknolojinin ve barındırma/çalışma ortamının bir logosu var", async () => {
+    const { techLogos, hostingLogos, runtimeLogos } = await import("@/lib/logos");
+    const { hostingOptions, runtimeOptions } = await import("@/lib/schema");
+    const missing = Object.keys(catalog.technologies).filter((id) => !techLogos[id]);
+    expect(missing).toEqual([]);
+    hostingOptions.forEach((h) => expect(hostingLogos[h], h).toBeDefined());
+    runtimeOptions.filter((r) => r !== "undecided").forEach((r) => expect(runtimeLogos[r], r).toBeDefined());
+  });
+});
