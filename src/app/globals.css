@@ -104,3 +104,146 @@ body {
   background: transparent !important;
   opacity: 0.4;
 }
+
+/*
+ * From Uiverse.io by risabbir - https://uiverse.io/risabbir/good-chicken-7
+ * MIT License, Copyright (c) risabbir (R. Sabbir)
+ *
+ * Animasyonlu cam seçim düğmesi. Sınıflar "ao-glass-" önekiyle kapsandı.
+ * Orijinal neon mavi/magenta/limon tonları, temanın kil/leylak/adaçayı tonlarıyla
+ * değiştirildi; koyu cam zemin yerine kâğıt üzerinde açık cam kullanılıyor.
+ * Girdi görsel olarak gizli ama klavyeyle erişilebilir (orijinalde display:none).
+ */
+.ao-glass-group {
+  background-color: rgba(251, 248, 242, 0.7);
+  padding: 6px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(46, 40, 35, 0.07);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: all 0.3s ease;
+}
+.ao-glass-group--row {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 18px;
+}
+
+.ao-glass-label {
+  --tone: #c0623f;
+  display: flex;
+  align-items: center;
+  margin: 9px 0;
+  cursor: pointer;
+  position: relative;
+  user-select: none;
+}
+.ao-glass-label[data-tone="1"] {
+  --tone: #7f6a9a;
+}
+.ao-glass-label[data-tone="2"] {
+  --tone: #5f7f52;
+}
+
+.ao-glass-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ao-glass-custom {
+  width: 18px;
+  height: 18px;
+  background-color: transparent;
+  border: 2px solid #c9b8a0;
+  border-radius: 50%;
+  margin-right: 12px;
+  position: relative;
+  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.ao-glass-custom::before {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: #a8998a;
+  border-radius: 50%;
+  transform: scale(0);
+  transition: all 0.3s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.ao-glass-custom::after {
+  content: "";
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  border-top-color: var(--tone);
+  opacity: 0;
+  transform: scale(0.8);
+  transition: all 0.4s ease;
+}
+
+.ao-glass-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #7c6f62;
+  transition: color 0.3s ease;
+}
+
+.ao-glass-label:hover .ao-glass-input:not(:checked) + .ao-glass-custom {
+  transform: scale(1.1);
+  border-color: #a8998a;
+}
+.ao-glass-label:hover .ao-glass-text {
+  color: #2e2823;
+}
+.ao-glass-input:focus-visible + .ao-glass-custom {
+  outline: 2px solid var(--tone);
+  outline-offset: 3px;
+}
+
+.ao-glass-input:checked + .ao-glass-custom {
+  border-color: var(--tone);
+  transform: scale(0.9);
+}
+.ao-glass-input:checked + .ao-glass-custom::before {
+  transform: scale(1);
+  background-color: var(--tone);
+}
+.ao-glass-input:checked + .ao-glass-custom::after {
+  opacity: 1;
+  transform: scale(1.3);
+  animation: ao-orbit 2.5s infinite linear;
+  box-shadow:
+    0 0 18px color-mix(in srgb, var(--tone) 55%, transparent),
+    0 0 40px color-mix(in srgb, var(--tone) 18%, transparent);
+}
+.ao-glass-input:checked ~ .ao-glass-text {
+  color: #2e2823;
+  font-weight: 700;
+}
+
+@keyframes ao-orbit {
+  from {
+    transform: rotate(0deg) scale(1.3);
+  }
+  to {
+    transform: rotate(360deg) scale(1.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ao-glass-input:checked + .ao-glass-custom::after {
+    animation: none;
+  }
+}

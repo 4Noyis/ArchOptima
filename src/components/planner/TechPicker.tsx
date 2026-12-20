@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { RefChip } from "@/components/results/RefChip";
 import { ToolLogo } from "@/components/ToolLogo";
+import { GlassGroup, GlassOption } from "@/components/ui/GlassOption";
 import { catalog } from "@/lib/catalog/client";
 import { resolveRef } from "@/lib/engine/recommend";
 import type { SuggestionResult, TechSuggestion } from "@/lib/engine/suggest";
@@ -130,10 +131,12 @@ export function TechPicker({ selected, onToggle, suggestions }: Props) {
                 </span>
               </button>
               {isOpen && (
-                <div className="flex flex-wrap gap-1.5 px-3 pb-3 pt-0.5">
-                  {list.map((t) => (
+                <div className="px-2 pb-2">
+                  <GlassGroup label={categoryLabels[cat]}>
+                  {list.map((t, i) => (
                     <TechChip
                       key={t.id}
+                      tone={i}
                       tech={t}
                       on={selected.has(t.id)}
                       suggestion={starred.get(t.id)}
@@ -142,6 +145,7 @@ export function TechPicker({ selected, onToggle, suggestions }: Props) {
                       onLeave={hideHover}
                     />
                   ))}
+                  </GlassGroup>
                 </div>
               )}
             </div>
@@ -198,6 +202,7 @@ function SuggestionBanner({
 function TechChip({
   tech,
   on,
+  tone,
   suggestion,
   onToggle,
   onHover,
@@ -205,36 +210,31 @@ function TechChip({
 }: {
   tech: Technology;
   on: boolean;
+  tone: number;
   suggestion?: TechSuggestion;
   onToggle: (id: string) => void;
   onHover: (t: Technology, el: HTMLElement) => void;
   onLeave: () => void;
 }) {
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={() => onToggle(tech.id)}
+    <GlassOption
+      type="checkbox"
+      checked={on}
+      tone={tone}
+      onChange={() => onToggle(tech.id)}
       onMouseEnter={(e) => onHover(tech, e.currentTarget)}
       onMouseLeave={onLeave}
       onFocus={(e) => onHover(tech, e.currentTarget)}
       onBlur={onLeave}
-      className={`relative inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition ${
-        on
-          ? "bg-accent/10 text-accent-deep ring-1 ring-accent/50"
-          : suggestion
-            ? "bg-gate/6 text-text ring-1 ring-gate/45 hover:ring-gate"
-            : "bg-panel text-muted ring-1 ring-line hover:text-text"
-      }`}
     >
-      <ToolLogo id={tech.id} size={13} className={on || suggestion ? "" : "opacity-80 grayscale-[35%]"} />
+      <ToolLogo id={tech.id} size={14} className={on || suggestion ? "" : "opacity-75 grayscale-[35%]"} />
       {tech.name}
       {suggestion && (
-        <span className="text-[11px] leading-none text-gate" aria-label="önerilen">
+        <span className="text-[12px] leading-none text-gate" title="Önerilen" aria-label="önerilen">
           ★
         </span>
       )}
-    </button>
+    </GlassOption>
   );
 }
 

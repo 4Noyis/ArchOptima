@@ -6,6 +6,7 @@ import { catalog } from "@/lib/catalog/client";
 import { examples } from "@/lib/examples";
 import { suggestTechnologies, looseProfile } from "@/lib/engine/suggest";
 import { complianceLabels, hostingLabels, runtimeLabels } from "@/lib/labels";
+import { GlassGroup, GlassOption } from "@/components/ui/GlassOption";
 import { TechPicker } from "./TechPicker";
 import {
   complianceOptions,
@@ -82,18 +83,23 @@ export function ProfileForm({ value, onChange, errors }: Props) {
         <Chips
           options={hostingOptions.map((h) => [h, hostingLabels[h]])}
           selected={new Set(value.current?.hosting ?? [])}
+          label="Mevcut barındırma"
           onToggle={(h) => toggleHosting("current", h as Hosting)}
         />
         <div className="mb-1.5 mt-3 text-xs text-muted">Hedef barındırma</div>
         <Chips
           options={hostingOptions.map((h) => [h, hostingLabels[h]])}
           selected={new Set(value.target?.hosting ?? [])}
+          label="Hedef barındırma"
           onToggle={(h) => toggleHosting("target", h as Hosting)}
         />
         <div className="mb-1.5 mt-3 text-xs text-muted">Hedef çalışma ortamı</div>
         <Chips
           options={runtimeOptions.map((r) => [r, runtimeLabels[r]])}
           selected={new Set([value.target?.runtime ?? "undecided"])}
+          type="radio"
+          name="target-runtime"
+          label="Hedef çalışma ortamı"
           onToggle={(r) => set({ target: { hosting: value.target?.hosting ?? [], runtime: r as ProfileInput["target"]["runtime"] } })}
         />
       </Section>
@@ -107,6 +113,7 @@ export function ProfileForm({ value, onChange, errors }: Props) {
         <Chips
           options={complianceOptions.map((c) => [c, complianceLabels[c]])}
           selected={new Set(constraints.compliance ?? [])}
+          label="Uyumluluk"
           onToggle={(c) => {
             const cur = constraints.compliance ?? [];
             const k = c as (typeof complianceOptions)[number];
@@ -167,31 +174,29 @@ function Chips({
   options,
   selected,
   onToggle,
+  type = "checkbox",
+  name,
+  label,
 }: {
   options: (readonly [string, string])[] | [string, string][];
   selected: Set<string>;
   onToggle: (id: string) => void;
+  type?: "radio" | "checkbox";
+  name?: string;
+  label?: string;
 }) {
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {options.map(([id, label]) => {
+    <GlassGroup row label={label}>
+      {options.map(([id, text], i) => {
         const on = selected.has(id);
         return (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={on}
-            onClick={() => onToggle(id)}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition ${
-              on ? "bg-accent/10 text-accent-deep ring-1 ring-accent/50" : "bg-panel text-muted ring-1 ring-line hover:text-text"
-            }`}
-          >
-            <ToolLogo id={id} size={13} className={on ? "" : "opacity-80 grayscale-[35%]"} />
-            {label}
-          </button>
+          <GlassOption key={id} type={type} name={name} checked={on} tone={i} onChange={() => onToggle(id)}>
+            <ToolLogo id={id} size={14} className={on ? "" : "opacity-75 grayscale-[35%]"} />
+            {text}
+          </GlassOption>
         );
       })}
-    </div>
+    </GlassGroup>
   );
 }
 
@@ -206,23 +211,17 @@ function Segment({
   options: [string, string][];
   onChange: (v: string) => void;
 }) {
+  const name = `segment-${label}`;
   return (
     <div className="mt-3">
       <div className="mb-1.5 text-xs text-muted">{label}</div>
-      <div className="flex rounded-lg bg-ink p-0.5 ring-1 ring-line">
-        {options.map(([v, l]) => (
-          <button
-            key={v}
-            type="button"
-            onClick={() => onChange(v)}
-            className={`flex-1 rounded-md px-2 py-1 text-xs transition ${
-              value === v ? "bg-panel text-text shadow-paper ring-1 ring-line" : "text-muted hover:text-text"
-            }`}
-          >
+      <GlassGroup row label={label}>
+        {options.map(([v, l], i) => (
+          <GlassOption key={v} name={name} checked={value === v} tone={i} onChange={() => onChange(v)}>
             {l}
-          </button>
+          </GlassOption>
         ))}
-      </div>
+      </GlassGroup>
     </div>
   );
 }
