@@ -18,6 +18,7 @@ try {
     teknoloji: Object.keys(catalog.technologies).length,
     aşama: Object.keys(catalog.stages).length,
     desen: catalog.patterns.length,
+    "öneri kuralı": catalog.techRules.length,
   };
   if (!checkOnly) {
     const out = path.join(process.cwd(), "src", "generated", "catalog.json");

@@ -1,29 +1,21 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ToolLogo } from "@/components/ToolLogo";
 import { catalog } from "@/lib/catalog/client";
 import { examples } from "@/lib/examples";
-import { categoryLabels, complianceLabels, hostingLabels, runtimeLabels } from "@/lib/labels";
+import { suggestTechnologies, looseProfile } from "@/lib/engine/suggest";
+import { complianceLabels, hostingLabels, runtimeLabels } from "@/lib/labels";
+import { TechPicker } from "./TechPicker";
 import {
   complianceOptions,
   hostingOptions,
   runtimeOptions,
-  techCategories,
   type Hosting,
   type ProfileInput,
-  type TechCategory,
 } from "@/lib/schema";
 
 type Props = { value: ProfileInput; onChange: (p: ProfileInput) => void; errors: string[] };
-
-const techByCategory = (() => {
-  const m = new Map<TechCategory, { id: string; name: string }[]>();
-  for (const t of Object.values(catalog.technologies)) {
-    m.set(t.category, [...(m.get(t.category) ?? []), { id: t.id, name: t.name }]);
-  }
-  return m;
-})();
 
 const ENV_PRESETS = [
   ["dev", "test", "uat", "prod"],
@@ -38,6 +30,7 @@ export function ProfileForm({ value, onChange, errors }: Props) {
   const setC = (patch: Partial<NonNullable<ProfileInput["constraints"]>>) =>
     set({ constraints: { ...constraints, ...patch } });
   const techs = new Set(value.technologies ?? []);
+  const suggestions = useMemo(() => suggestTechnologies(looseProfile(value), catalog), [value]);
   const toggleTech = (id: string) => {
     const next = new Set(techs);
     if (next.has(id)) next.delete(id);
@@ -80,17 +73,8 @@ export function ProfileForm({ value, onChange, errors }: Props) {
         />
       </Section>
 
-      <Section n={2} title="Kullanılan teknolojiler" hint="Mevcut araçlarınızı seçin; eksik aşamalar için ArchOptima öneri yapar.">
-        {techCategories.map((cat) => (
-          <div key={cat} className="mb-3">
-            <div className="mb-1.5 text-xs text-muted">{categoryLabels[cat]}</div>
-            <Chips
-              options={(techByCategory.get(cat) ?? []).map((t) => [t.id, t.name])}
-              selected={techs}
-              onToggle={toggleTech}
-            />
-          </div>
-        ))}
+      <Section n={2} title="Kullanılan teknolojiler" hint="Kategoriyi açın veya arayın; araçların üzerine gelince faydaları görünür. Dil ve kaynak kontrol seçince ★ öneriler açılır.">
+        <TechPicker selected={techs} onToggle={toggleTech} suggestions={suggestions} />
       </Section>
 
       <Section n={3} title="Nerede çalışıyor, nereye gidecek?">

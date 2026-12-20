@@ -1,0 +1,488 @@
+# Teknoloji rehberi
+#
+# benefits: formda bir aracın üzerine gelindiğinde gösterilen faydalar (kendi cümlelerimizle, kısa).
+# rules:    profil etiketleri `when` koşulunu sağlarsa `recommend` içindeki araçlar ★ ile önerilir.
+#           Etiketler için bkz. src/lib/engine/tags.ts (tech:<id>, lang:*, scm:*, target:*, compliance:* ...).
+#           Öneriler, kullanıcı en az bir dil ve bir kaynak kontrol sistemi seçtikten sonra gösterilir.
+
+benefits:
+  # --- Diller ---------------------------------------------------------------
+  dotnet:
+    - "Çapraz platform: Linux konteynerlerinde ve Windows'ta çalışır"
+    - "SDK, kalıp dosyası olmadan konteyner imajı üretebilir"
+    - "Uzun süreli destek (LTS) sürümleriyle öngörülebilir yükseltme takvimi"
+  dotnet-framework:
+    - "Mevcut Windows/IIS uygulamaları değişmeden çalışmaya devam eder"
+    - "Olgun kurumsal kütüphane ve araç ekosistemi"
+    - "Kademeli olarak .NET 8+'a taşımak için başlangıç noktası"
+  java:
+    - "Çok geniş kurumsal ekosistem (Spring, Jakarta EE)"
+    - "Maven/Gradle ile tekrarlanabilir derleme ve bağımlılık yönetimi"
+    - "Olgun SAST/SCA ve izleme desteği"
+  go:
+    - "Tek, statik ikili dosya: çok küçük konteyner imajları"
+    - "Hızlı derleme ve düşük bellek kullanımı"
+    - "Bulut-yerel araçların (Kubernetes vb.) dili"
+  rust:
+    - "Bellek güvenliği derleme anında garanti edilir"
+    - "Yüksek performans, çöp toplayıcı yok"
+    - "Cargo ile tekrarlanabilir derleme (Cargo.lock)"
+  nodejs:
+    - "Ön yüz ve arka yüzde tek dil (TypeScript)"
+    - "Sunucusuz (serverless) platformlarda yaygın destek"
+    - "Çok büyük paket ekosistemi; SCA taraması bu yüzden önemli"
+  python:
+    - "Hızlı geliştirme, veri ve otomasyon işleri için güçlü kütüphaneler"
+    - "Sunucusuz platformlarda yaygın destek"
+    - "pytest ile basit test yazımı"
+
+  # --- Kaynak kontrol -------------------------------------------------------
+  github:
+    - "Pull request incelemesi, dal koruma ve zorunlu kontroller"
+    - "GitHub Actions, Dependabot ve gizli bilgi taraması ile yerleşik entegrasyon"
+    - "Açık kaynak dünyasında en yaygın platform"
+  gitlab:
+    - "Kaynak kontrol, CI/CD, registry ve güvenlik taraması tek üründe"
+    - "Kendi sunucunuzda (self-managed) da çalıştırılabilir"
+    - "Merge request onay kuralları ve denetim kayıtları"
+  bitbucket:
+    - "Jira ve Confluence ile sıkı entegrasyon"
+    - "Data Center sürümüyle şirket içinde barındırma"
+    - "Pull request onay ve birleştirme kontrolleri"
+  azure-repos:
+    - "Azure DevOps (Boards, Pipelines, Artifacts) ile tek çatı"
+    - "Microsoft Entra ID ile kimlik ve yetki yönetimi"
+    - "Dal politikaları ile zorunlu inceleme ve derleme doğrulaması"
+
+  # --- CI -------------------------------------------------------------------
+  jenkins:
+    - "Açık kaynak, binlerce eklentiyle her ortama uyarlanabilir"
+    - "Jenkinsfile ile pipeline as code"
+    - "Şirket içi (on-prem) ve kapalı ağlarda çalışabilir"
+  github-actions:
+    - "GitHub ile yerleşik: ayrı CI sunucusu yönetmek gerekmez"
+    - "OIDC ile buluta uzun ömürlü anahtar olmadan kimlik doğrulama"
+    - "Hazır eylem (action) pazarı ve kendi runner'ınızı kullanma seçeneği"
+  gitlab-ci:
+    - "GitLab ile yerleşik; .gitlab-ci.yml ile pipeline as code"
+    - "Yerleşik güvenlik taramaları ve ortam takibi"
+    - "Kendi runner'larınızla şirket içinde çalıştırılabilir"
+  azure-pipelines:
+    - "Windows, Linux ve macOS ajanları; .NET için güçlü destek"
+    - "Ortam onayları ve dağıtım geçmişi yerleşik"
+    - "Azure'a hizmet bağlantılarıyla doğrudan dağıtım"
+  tekton:
+    - "Kubernetes-yerel: pipeline adımları pod olarak çalışır"
+    - "Tedarik zinciri güvenliği için Tekton Chains (imza/provenance)"
+    - "OpenShift Pipelines olarak Red Hat desteği"
+  teamcity:
+    - "Güçlü derleme zinciri ve test geçmişi analizi"
+    - "Kotlin DSL ile pipeline as code"
+    - ".NET ve Java projeleri için olgun destek"
+
+  # --- Kalite & güvenlik ----------------------------------------------------
+  sonarqube:
+    - "Kalite kapısı: hata, kod kokusu ve kapsama eşiği tutmazsa hat durur"
+    - "Pull request üzerinde yalnızca yeni koda odaklanan analiz"
+    - "30'dan fazla dil için kural seti"
+  fortify:
+    - "Kurumsal SAST: derin veri akışı analiziyle güvenlik açığı tespiti"
+    - "Denetim ve uyumluluk raporları (OWASP, PCI DSS vb.)"
+    - "Merkezi bulgu yönetimi (Software Security Center)"
+  checkmarx:
+    - "Derleme gerektirmeyen kaynak kod analizi (SAST)"
+    - "SCA ile açık kaynak bağımlılık riskleri"
+    - "IDE ve pull request entegrasyonu"
+  semgrep:
+    - "Hızlı, açık kaynak SAST; kuralları kod gibi okunur"
+    - "Kendi kurumsal kurallarınızı kolayca yazma"
+    - "Her pull request'te saniyeler içinde çalışır"
+  snyk:
+    - "Bağımlılık, konteyner ve IaC açıklarını tek araçta tarar"
+    - "Düzeltme için otomatik pull request önerir"
+    - "Geliştirici dostu IDE ve CLI entegrasyonu"
+  owasp-dependency-check:
+    - "Açık kaynak ve ücretsiz SCA"
+    - "Bilinen açıkları (CVE) bağımlılıklarla eşleştirir"
+    - "Maven, Gradle, Jenkins eklentileri; CI'da kolay kurulum"
+  mend:
+    - "Açık kaynak lisans uyumluluğu ve güvenlik açığı yönetimi"
+    - "Önceliklendirme: açığa ulaşan kod yolunun analizi"
+    - "Otomatik bağımlılık güncelleme (Renovate)"
+  gitleaks:
+    - "Commit'lerde parola, token ve anahtar sızıntısını yakalar"
+    - "Pre-commit kancası olarak da çalışır; sızıntı repoya girmeden durur"
+    - "Açık kaynak, hızlı ve CI'a kolay eklenir"
+  trivy:
+    - "Tek araçla imaj, dosya sistemi, IaC ve SBOM taraması"
+    - "Açık kaynak, hızlı ve kurulumu kolay"
+    - "CycloneDX/SPDX SBOM üretebilir"
+  crowdstrike:
+    - "İmaj taraması ve çalışma zamanı koruması tek platformda"
+    - "Konteyner ve sunucularda davranış tabanlı tehdit tespiti"
+    - "Kurumsal güvenlik operasyon merkeziyle (SOC) entegrasyon"
+  prisma-cloud:
+    - "CNAPP: imaj, IaC, çalışma zamanı ve bulut yapılandırma güvenliği"
+    - "Çoklu bulut görünürlüğü"
+    - "Uyumluluk çerçevelerine göre hazır raporlar"
+  owasp-zap:
+    - "Açık kaynak DAST: çalışan uygulamaya saldırgan gibi bakar"
+    - "Test ortamında otomatik taramayla CI'a eklenebilir"
+    - "API (OpenAPI) taraması desteği"
+  cosign:
+    - "İmajları imzalar; yalnızca imzalı imajların çalışması sağlanabilir"
+    - "Anahtarsız imzalama (OIDC) ile anahtar yönetimi yükü azalır"
+    - "SLSA provenance ve SBOM eklerini imajla birlikte saklar"
+  syft:
+    - "İmaj ve dizinlerden SBOM (CycloneDX/SPDX) üretir"
+    - "Bileşen envanteri: yeni bir CVE çıktığında etkilenenleri bulmak kolay"
+    - "Açık kaynak, Grype ile birlikte açık taraması"
+  falco:
+    - "Açık kaynak çalışma zamanı tehdit tespiti (CNCF)"
+    - "Konteynerde şüpheli sistem çağrılarını (shell açma vb.) yakalar"
+    - "Kural tabanlı; Kubernetes denetim kayıtlarını da izler"
+
+  # --- Derleme & paketleme --------------------------------------------------
+  docker:
+    - "Her ortamda aynı çalışan, değişmez artefakt"
+    - "Çok aşamalı derleme ile küçük ve güvenli imajlar"
+    - "BuildKit önbelleği ile hızlı derleme"
+  buildah:
+    - "Daemon ve root yetkisi gerektirmeden imaj derleme"
+    - "OpenShift/RHEL ekosistemiyle uyumlu"
+    - "OCI uyumlu imajlar"
+  kaniko:
+    - "Kubernetes içinde, Docker daemon olmadan imaj derleme"
+    - "Ayrıcalıksız (non-privileged) CI ajanlarına uygun"
+    - "Katman önbelleğini registry'de tutabilir"
+  nuget-zip:
+    - "Konteyner kullanmayan Windows/IIS dağıtımları için sürümlü paket"
+    - "Octopus ve Web Deploy ile doğrudan uyumlu"
+    - "Aynı paketin tüm ortamlara terfisi"
+  rpm:
+    - "RHEL sunucularında yerel paket yöneticisiyle kurulum ve geri alma"
+    - "Bağımlılık ve sürüm bilgisi paketin içinde"
+    - "İmzalı paketlerle bütünlük doğrulaması"
+
+  # --- Artefakt / imaj deposu -----------------------------------------------
+  artifactory:
+    - "Maven, NuGet, npm, Docker ve daha fazlası için tek depo"
+    - "Uzak depoları önbelleğe alır: dış bağımlılık kesintilerine dayanıklılık"
+    - "Artefakt terfisi (dev → prod depoları) ve izlenebilirlik"
+  nexus:
+    - "Maven, NuGet, npm ve Docker depoları"
+    - "Uzak depoları vekil (proxy) ile önbelleğe alma"
+    - "Ücretsiz sürümüyle şirket içinde kolay başlangıç"
+  harbor:
+    - "Açık kaynak (CNCF) kurumsal konteyner registry'si"
+    - "Yerleşik açık taraması ve imza doğrulama politikaları"
+    - "Projeler arası yetki ve çoğaltma (replication)"
+  ecr:
+    - "AWS'de yönetilen registry; IAM ile yetkilendirme"
+    - "Gönderimde otomatik imaj taraması"
+    - "EKS/ECS ile düşük gecikmeli çekme"
+  acr:
+    - "Azure'da yönetilen registry; Entra ID ile yetki"
+    - "Coğrafi çoğaltma (Premium)"
+    - "AKS ile yerleşik entegrasyon"
+  gar:
+    - "Google Cloud'da konteyner ve dil paketleri için tek depo"
+    - "IAM ile yetki ve otomatik açık taraması"
+    - "GKE ve Cloud Run ile doğrudan kullanım"
+  ghcr:
+    - "GitHub deposuyla aynı yetki modeli"
+    - "GitHub Actions'tan ek kimlik bilgisi olmadan gönderim"
+    - "Açık kaynak paketler için ücretsiz"
+
+  # --- Dağıtım (CD) ---------------------------------------------------------
+  argocd:
+    - "GitOps: Git'teki istenen durum kümeye otomatik uygulanır"
+    - "Sapma (drift) tespiti ve tek tıkla geri alma (git revert)"
+    - "CI'ın kümeye erişim yetkisi olmaz: daha küçük saldırı yüzeyi"
+  flux:
+    - "Hafif, Kubernetes-yerel GitOps (CNCF mezun projesi)"
+    - "Helm ve Kustomize ile doğal çalışır"
+    - "Yeni imaj etiketlerini otomatik Git'e yazabilir"
+  openshift-gitops:
+    - "Argo CD'nin Red Hat destekli OpenShift dağıtımı"
+    - "OpenShift yetki modeliyle entegre"
+    - "Kurumsal destek ve sertifikasyon"
+  argo-rollouts:
+    - "Canary ve blue-green dağıtımlar Kubernetes'te"
+    - "Metriklere göre otomatik terfi veya geri alma"
+    - "Argo CD ile birlikte GitOps uyumlu"
+  flagger:
+    - "Servis ağı veya ingress üzerinden kademeli trafik kaydırma"
+    - "Prometheus metrikleriyle otomatik canary analizi"
+    - "Flux ile birlikte GitOps uyumlu"
+  kustomize:
+    - "Şablonsuz, ortam başına yama (overlay) ile manifest yönetimi"
+    - "kubectl ve Argo CD'de yerleşik"
+    - "Ortam farkları küçük ve okunur kalır"
+  helm:
+    - "Kubernetes uygulamalarını sürümlü paket (chart) olarak dağıtma"
+    - "Değer dosyalarıyla ortam bazlı yapılandırma"
+    - "Geniş hazır chart ekosistemi"
+  octopus:
+    - "Windows/IIS ve VM dağıtımları için güçlü sürüm ve ortam yönetimi"
+    - "Ortam terfisi, onaylar ve dağıtım geçmişi tek ekranda"
+    - "Runbook'larla operasyon işlerinin otomasyonu"
+  spinnaker:
+    - "Çoklu bulut sürekli teslimat (Netflix kökenli)"
+    - "Kayenta ile otomatik canary analizi"
+    - "Karmaşık dağıtım stratejileri için güçlü pipeline modeli"
+  aws-codedeploy:
+    - "EC2, ECS ve Lambda'ya yönetilen dağıtım"
+    - "Blue-green ve kademeli dağıtım, otomatik geri alma"
+    - "AWS servisleriyle yerleşik entegrasyon"
+  web-deploy:
+    - "IIS sitelerine paket tabanlı, tekrarlanabilir dağıtım"
+    - "Yapılandırma dönüşümleriyle ortam bazlı ayarlar"
+    - "Mevcut Windows altyapısını değiştirmeden otomasyon"
+
+  # --- Altyapı kodu ---------------------------------------------------------
+  terraform:
+    - "Çoklu bulut ve şirket içi altyapı tek dille (HCL)"
+    - "Plan çıktısıyla değişiklik uygulanmadan önce incelenir"
+    - "Geniş sağlayıcı ekosistemi; OpenTofu açık kaynak alternatif"
+  ansible:
+    - "Ajan gerektirmeyen (SSH/WinRM) yapılandırma yönetimi"
+    - "VM ve şirket içi sunucularda dağıtım otomasyonu"
+    - "Okunur YAML playbook'lar"
+  cloudformation:
+    - "AWS'ye yerleşik, ek araç gerektirmeyen altyapı kodu"
+    - "CDK ile TypeScript/Python gibi dillerde tanımlama"
+    - "Değişiklik kümeleri ve otomatik geri alma"
+  bicep:
+    - "Azure'a yerleşik, ARM'dan daha okunur altyapı dili"
+    - "Yeni Azure özellikleri ilk günden desteklenir"
+    - "Durum (state) dosyası yönetmek gerekmez"
+  pulumi:
+    - "Altyapıyı genel amaçlı dillerle (TS, Go, C#, Python) yazma"
+    - "Test edilebilir, yeniden kullanılabilir bileşenler"
+    - "Çoklu bulut desteği"
+
+  # --- Gözlemlenebilirlik ---------------------------------------------------
+  prometheus-grafana:
+    - "Açık kaynak metrik toplama ve panolar (CNCF)"
+    - "Kubernetes ile doğal entegrasyon"
+    - "Canary analizi için metrik kaynağı"
+  datadog:
+    - "Metrik, log ve izleri tek SaaS platformda birleştirir"
+    - "Hazır entegrasyonlarla hızlı kurulum"
+    - "Dağıtım takibi: sürüm başına hata ve gecikme"
+  dynatrace:
+    - "Otomatik keşif ve bağımlılık haritası"
+    - "Yapay zekâ destekli kök neden analizi"
+    - "Kurumsal APM ve kullanıcı deneyimi izleme"
+  elastic:
+    - "Güçlü log arama ve analizi"
+    - "APM ve güvenlik (SIEM) yetenekleri"
+    - "Şirket içinde veya bulutta çalıştırılabilir"
+  opentelemetry:
+    - "Üretici bağımsız telemetri standardı (CNCF)"
+    - "Bir kez enstrümante et, istediğin arka uca gönder"
+    - "Metrik, log ve izler için ortak model"
+
+  # --- Taşıma ---------------------------------------------------------------
+  aws-mgn:
+    - "Sunucuları AWS'ye sürekli blok düzeyi çoğaltmayla taşır"
+    - "Kesintiyi en aza indiren kesme (cutover) planı"
+    - "Lift-and-shift taşımalarda önerilen AWS servisi"
+  azure-migrate:
+    - "Keşif, değerlendirme ve taşıma tek merkezde"
+    - "Sunucu, veritabanı ve web uygulaması taşıma"
+    - "Maliyet ve boyutlandırma tahmini"
+  velero:
+    - "Kubernetes kaynaklarını ve kalıcı diskleri yedekler"
+    - "Kümeler arası taşıma ve felaket kurtarma"
+    - "Açık kaynak, bulut bağımsız"
+
+rules:
+  # --- Kaynak kontrol sistemine göre ---------------------------------------
+  - id: github-native-ci
+    when: [scm:github]
+    recommend: [github-actions, ghcr]
+    reason: "Kod GitHub'da olduğu için yerleşik CI ve registry ayrı sunucu işletme yükünü kaldırır; OIDC ile buluta uzun ömürlü anahtar gerekmez."
+    refs:
+      - { resource: github-actions-docs, why: "GitHub ile yerleşik CI/CD." }
+      - { resource: github-actions-hardening, why: "OIDC ve en az yetki ile güvenli kurulum." }
+  - id: gitlab-native-ci
+    when: [scm:gitlab]
+    recommend: [gitlab-ci]
+    reason: "Kod GitLab'da olduğu için yerleşik CI, merge request ve güvenlik taramalarını tek akışta toplar."
+    refs:
+      - { resource: fowler-continuous-integration, why: "Her değişikliğin otomatik derlenip test edilmesi." }
+  - id: azure-repos-native-ci
+    when: [scm:azure-repos]
+    recommend: [azure-pipelines]
+    reason: "Azure Repos ile aynı platformdaki Azure Pipelines, dal politikalarında derleme doğrulamasını doğrudan zorunlu kılar."
+    refs:
+      - { resource: azure-well-architected, section: "Operational Excellence", why: "Otomatik ve tekrarlanabilir teslimat." }
+  - id: bitbucket-ci
+    when: [scm:bitbucket]
+    unless: [has:ci]
+    recommend: [jenkins]
+    reason: "Bitbucket Data Center kullanan kurumlarda Jenkins, şirket içi ağda çalışan yaygın bir CI tercihidir."
+    refs:
+      - { resource: jenkins-pipeline-docs, why: "Pipeline as code (Jenkinsfile)." }
+  - id: secrets-scan-everywhere
+    when: [has:scm]
+    unless: [has:secrets-scan]
+    recommend: [gitleaks]
+    reason: "Gizli bilgiler bir kez commit'lenince geçmişten silmek zordur; taramayı hattın ilk adımı yapmak sızıntıyı kaynağında durdurur."
+    refs:
+      - { resource: owasp-cicd-top10, section: "CICD-SEC-6 Insufficient Credential Hygiene", why: "Kodda ve hatta kimlik bilgisi sızıntısı." }
+      - { resource: nist-ssdf, section: "PS.1 Protect all forms of code", why: "Kodun yetkisiz erişim ve sızıntıdan korunması." }
+  - id: quality-gate-on-pr
+    when: [has:scm]
+    unless: [has:quality-gate]
+    recommend: [sonarqube]
+    reason: "Pull request'lere kalite kapısı eklemek, yeni kodun hata ve kapsama eşiğini tutmadan birleşmesini engeller."
+    refs:
+      - { resource: sonarqube-quality-gates, why: "Kalite kapısı koşulları ve PR analizi." }
+      - { resource: accelerate, why: "Sürekli test ve kod kalitesi, teslimat performansıyla ilişkili." }
+
+  # --- Dile göre -----------------------------------------------------------
+  - id: dotnet-containers
+    when: [lang:dotnet]
+    recommend: [docker, sonarqube]
+    reason: ".NET 8+ Linux konteynerlerinde çalışır; konteyner imajı her ortamda aynı artefaktı taşır. SonarQube C# için olgun kural seti sunar."
+    refs:
+      - { resource: dotnet-container-build, why: ".NET uygulamalarını konteynerleştirme." }
+      - { resource: dotnet-microservices-ebook, why: ".NET ile konteyner tabanlı mimari." }
+  - id: dotnet-framework-windows
+    when: [lang:dotnet-framework]
+    recommend: [nuget-zip, octopus]
+    reason: ".NET Framework yalnızca Windows'ta çalışır; sürümlü paket ve Octopus ile IIS'e tekrarlanabilir, onaylı dağıtım yapılır."
+    refs:
+      - { resource: octopus-docs, why: "Windows/IIS için ortam terfisi ve onaylar." }
+      - { resource: dotnet-modernize-containers, why: "İleride Windows konteynerlerine veya .NET 8+'a geçiş yolu." }
+  - id: dotnet-framework-webdeploy
+    when: [lang:dotnet-framework, "!tech:octopus"]
+    recommend: [web-deploy]
+    reason: "Octopus yoksa IIS Web Deploy, mevcut sunuculara paket tabanlı dağıtımı otomatikleştirmenin en kısa yoludur."
+    refs:
+      - { resource: iis-web-deploy, why: "IIS'e paket tabanlı dağıtım." }
+  - id: java-dependencies
+    when: [lang:java]
+    recommend: [owasp-dependency-check, nexus, sonarqube]
+    reason: "Java projeleri çok sayıda Maven/Gradle bağımlılığı taşır; SCA taraması ve bağımlılıkları önbelleğe alan bir depo hem güvenlik hem dayanıklılık sağlar."
+    refs:
+      - { resource: owasp-dependency-check, why: "Bağımlılıklardaki bilinen açıkları bulur." }
+      - { resource: owasp-devsecops-guideline, why: "SCA'nın hattaki yeri." }
+  - id: go-supply-chain
+    when: [lang:go]
+    recommend: [docker, trivy, semgrep]
+    reason: "Go statik ikili ürettiği için çok küçük (distroless) imajlar mümkündür; Trivy imajı ve go.mod'u, Semgrep kodu hızla tarar."
+    refs:
+      - { resource: docker-build-best-practices, why: "Çok aşamalı derleme ve küçük taban imajlar." }
+      - { resource: trivy-docs, why: "İmaj ve bağımlılık taraması." }
+  - id: node-sca
+    when: [lang:node]
+    recommend: [snyk, semgrep]
+    reason: "npm ekosisteminde dolaylı bağımlılık sayısı çok yüksektir; sürekli SCA ve hızlı SAST bu riski yönetmenin temelidir."
+    refs:
+      - { resource: owasp-devsecops-guideline, why: "SCA ve SAST'ın hattaki yeri." }
+      - { resource: slsa, why: "Bağımlılık ve derleme bütünlüğü." }
+  - id: python-sca
+    when: [lang:python]
+    recommend: [trivy, semgrep]
+    reason: "Python bağımlılıkları ve imajı Trivy ile, kodu Semgrep ile taramak düşük maliyetli ve açık kaynak bir başlangıçtır."
+    refs:
+      - { resource: trivy-docs, why: "Bağımlılık ve imaj taraması." }
+      - { resource: owasp-devsecops-guideline, why: "SAST ve SCA'nın hattaki yeri." }
+  - id: rust-supply-chain
+    when: [lang:rust]
+    recommend: [trivy, docker]
+    reason: "Rust bellek güvenliğini sağlar ama bağımlılık açıklarını değil; Cargo.lock ve imaj taraması yine gerekir."
+    refs:
+      - { resource: trivy-docs, why: "Cargo.lock ve imaj taraması." }
+  - id: container-supply-chain
+    when: [container-ready]
+    unless: [has:sbom]
+    recommend: [syft, cosign]
+    reason: "Konteyner imajları için SBOM üretmek ve imzalamak, tedarik zinciri saldırılarına karşı SLSA ve NIST'in önerdiği temel kontrollerdir."
+    refs:
+      - { resource: slsa, why: "Derleme bütünlüğü ve provenance seviyeleri." }
+      - { resource: nist-800-204d, why: "CI/CD hatlarında tedarik zinciri güvenliği." }
+      - { resource: sigstore, why: "Anahtarsız imzalama." }
+  - id: container-image-scan
+    when: [container-ready]
+    unless: [has:image-scan]
+    recommend: [trivy]
+    reason: "İmajdaki işletim sistemi paketleri de açık taşır; registry'ye göndermeden önce imaj taraması önerilir."
+    refs:
+      - { resource: trivy-docs, why: "İmaj taraması." }
+      - { resource: cncf-tag-security, why: "Bulut-yerel güvenlik en iyi uygulamaları." }
+
+  # --- Hedef platforma göre --------------------------------------------------
+  - id: aws-registry-iac
+    when: [target:aws]
+    recommend: [ecr, terraform]
+    reason: "AWS hedefinde yönetilen registry (ECR) IAM ile yetkilendirilir; altyapının kod olarak tanımlanması ortamları tekrarlanabilir kılar."
+    refs:
+      - { resource: aws-well-architected, section: "Operational Excellence", why: "Altyapıyı kod olarak yönetmek." }
+      - { resource: infrastructure-as-code-2e, why: "Tekrarlanabilir ortamlar." }
+  - id: azure-registry-iac
+    when: [target:azure]
+    recommend: [acr, bicep]
+    reason: "Azure hedefinde ACR ve Bicep, Entra ID yetkileriyle uyumlu, yerleşik bir başlangıç sunar."
+    refs:
+      - { resource: azure-well-architected, why: "Azure'da operasyonel mükemmellik." }
+  - id: gcp-registry
+    when: [target:gcp]
+    recommend: [gar, terraform]
+    reason: "Google Cloud hedefinde Artifact Registry ve Terraform yaygın, iyi desteklenen bir başlangıçtır."
+    refs:
+      - { resource: google-cloud-architecture-framework, why: "Google Cloud mimari çerçevesi." }
+  - id: onprem-registry
+    when: [target:onprem]
+    unless: [has:artifact-registry]
+    recommend: [harbor, ansible]
+    reason: "Şirket içi hedefte açık kaynak Harbor imajları ağ içinde tutar; Ansible sunucu yapılandırmasını kodla yönetir."
+    refs:
+      - { resource: ansible-docs, why: "Ajansız yapılandırma ve dağıtım." }
+
+  # --- Dağıtım modeline göre --------------------------------------------------
+  - id: kubernetes-gitops
+    when: [container-ready, "!target:onprem-windows"]
+    unless: [gitops]
+    recommend: [argocd]
+    reason: "Kubernetes'e dağıtımda GitOps, CI'ın kümeye erişimini kaldırır ve her değişikliği Git'te denetlenebilir kılar."
+    refs:
+      - { resource: opengitops-principles, why: "GitOps ilkeleri." }
+      - { resource: argocd-docs, why: "Argo CD ile GitOps." }
+  - id: gitops-progressive
+    when: [gitops]
+    recommend: [argo-rollouts, kustomize]
+    reason: "GitOps kullanılıyorsa Kustomize ortam farklarını yönetir; Argo Rollouts canary ile riskli sürümleri otomatik geri alır."
+    refs:
+      - { resource: argo-rollouts-docs, why: "Canary ve otomatik analiz." }
+      - { resource: fowler-canary, why: "Canary sürümün mantığı." }
+  - id: observability-standard
+    when: [has:scm]
+    unless: [has:observability]
+    recommend: [opentelemetry, prometheus-grafana]
+    reason: "Teslimatın etkisini ölçmek (hata oranı, gecikme) için standart telemetri gerekir; OpenTelemetry üretici bağımlılığını önler."
+    refs:
+      - { resource: opentelemetry-docs, why: "Üretici bağımsız telemetri." }
+      - { resource: google-sre-book, why: "Dört altın sinyal." }
+
+  # --- Uyumluluğa göre ---------------------------------------------------------
+  - id: compliance-sast
+    when: [compliance:any]
+    unless: [has:sast]
+    recommend: [fortify, checkmarx]
+    reason: "Düzenlemeye tabi sektörlerde denetçiler kurumsal SAST raporlarını ve bulgu takibini kanıt olarak ister."
+    refs:
+      - { resource: nist-ssdf, section: "PW.7 Review and/or analyze human-readable code", why: "Kodun güvenlik açısından incelenmesi." }
+      - { resource: owasp-samm, why: "Güvenlik olgunluk modeli." }
+  - id: compliance-runtime
+    when: [compliance:any]
+    unless: [runtime-protection]
+    recommend: [crowdstrike, falco]
+    reason: "Uyumluluk kapsamındaki sistemlerde çalışma zamanı tehdit tespiti ve kayıt tutma beklenir."
+    refs:
+      - { resource: cncf-tag-security, why: "Çalışma zamanı güvenliği." }
+      - { resource: crowdstrike-cloud-security, why: "Konteyner ve sunucu koruması." }

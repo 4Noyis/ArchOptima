@@ -133,3 +133,35 @@ describe("logolar", () => {
     runtimeOptions.filter((r) => r !== "undecided").forEach((r) => expect(runtimeLogos[r], r).toBeDefined());
   });
 });
+
+describe("teknoloji önerileri (★)", () => {
+  it("dil ve kaynak kontrol seçilmeden öneri yapmaz", async () => {
+    const { suggestTechnologies, looseProfile } = await import("@/lib/engine/suggest");
+    const r = suggestTechnologies(looseProfile({ technologies: ["dotnet"] } as never), catalog);
+    expect(r.ready).toBe(false);
+    expect(r.missing).toEqual(["scm"]);
+    expect(r.byTech.size).toBe(0);
+  });
+
+  it(".NET + GitHub için GitHub Actions, gizli bilgi taraması ve konteyner önerir; gerekçe ve kaynak verir", async () => {
+    const { suggestTechnologies, looseProfile } = await import("@/lib/engine/suggest");
+    const r = suggestTechnologies(looseProfile({ technologies: ["dotnet", "github"] } as never), catalog);
+    expect(r.ready).toBe(true);
+    for (const id of ["github-actions", "gitleaks", "docker", "sonarqube"]) expect(r.byTech.has(id), id).toBe(true);
+    const gha = r.byTech.get("github-actions")!;
+    expect(gha.reasons[0].text.length).toBeGreaterThan(20);
+    expect(gha.reasons[0].refs.length).toBeGreaterThan(0);
+  });
+
+  it("kullanıcının zaten doldurduğu yuva için öneri yapmaz (unless)", async () => {
+    const { suggestTechnologies, looseProfile } = await import("@/lib/engine/suggest");
+    const r = suggestTechnologies(looseProfile({ technologies: ["java", "gitlab", "gitleaks", "sonarqube"] } as never), catalog);
+    expect(r.byTech.get("gitleaks")?.reasons.some((x) => x.ruleId === "secrets-scan-everywhere")).not.toBe(true);
+    expect(r.byTech.has("gitlab-ci")).toBe(true);
+  });
+
+  it("her teknolojinin fayda açıklaması var", () => {
+    const missing = Object.values(catalog.technologies).filter((t) => t.benefits.length === 0).map((t) => t.id);
+    expect(missing).toEqual([]);
+  });
+});

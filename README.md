@@ -14,6 +14,11 @@ dayanan **3–5 farklı karakterde** mimari öneri üretir. Her önerinin **nede
   görünür. Zemin noktalı defter sayfasıdır.
 - ▭ **2D ve düz görünüm** — aynı topoloji React Flow ile 2D çizilir; **Düz** modda animasyon kapanır
   ve diyagram **Mermaid** olarak kopyalanıp indirilebilir.
+- 🔎 **Aranabilir teknoloji seçici** — araçlar açılır kategorilerde; arama kutusu ad, kategori ve
+  fayda metninde arar. Bir aracın üzerine gelince faydaları görünür (`catalog/tech-guidance.yaml`).
+- ★ **En iyi uygulama önerileri** — dil ve kaynak kontrol sistemi seçilince, seçimlere (dil, SCM,
+  hedef platform, uyumluluk) göre önerilen araçlar yıldızla işaretlenir; üzerine gelince neden
+  önerildiği ve dayandığı kaynaklar görünür. Kurallar aynı YAML dosyasında, PR ile genişletilebilir.
 - 🏷️ **Logolar** — formda, öneri kartlarında, araç envanterinde ve diyagram kartlarında araç/platform logoları.
 - 📚 **Kaynak kütüphanesi** — `resources/` altında 80+ kaynak; her öneri bunlara bağlı.
 

@@ -11,6 +11,7 @@ import {
   PatternSchema,
   ResourceFileSchema,
   StageSchema,
+  TechGuidanceSchema,
   TechnologySchema,
   type Catalog,
 } from "../schema";
@@ -44,7 +45,7 @@ function parse<T>(schema: z.ZodType<T>, data: unknown, where: string, problems: 
 
 export function loadCatalog(root = process.cwd()): Catalog {
   const problems: string[] = [];
-  const catalog: Catalog = { resources: {}, technologies: {}, stages: {}, patterns: [] };
+  const catalog: Catalog = { resources: {}, technologies: {}, stages: {}, patterns: [], techRules: [] };
 
   // Kaynaklar
   for (const file of yamlFiles(path.join(root, "resources"))) {
@@ -69,6 +70,20 @@ export function loadCatalog(root = process.cwd()): Catalog {
   }
 
   // Aşamalar
+  const guidance = parse(
+    TechGuidanceSchema,
+    readYaml(path.join(root, "catalog", "tech-guidance.yaml")),
+    "catalog/tech-guidance.yaml",
+    problems,
+  );
+  if (guidance) {
+    for (const [id, benefits] of Object.entries(guidance.benefits)) {
+      if (catalog.technologies[id]) catalog.technologies[id].benefits = benefits;
+      else problems.push(`catalog/tech-guidance.yaml: bilinmeyen teknoloji "${id}" (benefits)`);
+    }
+    catalog.techRules = guidance.rules;
+  }
+
   const stages = parse(
     z.object({ stages: z.array(StageSchema) }),
     readYaml(path.join(root, "catalog", "stages.yaml")),
@@ -110,6 +125,13 @@ export function checkIntegrity(c: Catalog): string[] {
     if (t.primary && !t.slots.includes(t.primary)) {
       out.push(`teknoloji ${t.id}: primary "${t.primary}" slots içinde değil`);
     }
+  }
+  for (const t of Object.values(c.technologies)) {
+    if (!t.benefits.length) out.push(`teknoloji ${t.id}: catalog/tech-guidance.yaml içinde faydası yazılmamış`);
+  }
+  for (const r of c.techRules) {
+    r.recommend.forEach((t) => tech(t, `öneri kuralı ${r.id}`));
+    r.refs.forEach((x) => res(x.resource, `öneri kuralı ${r.id}`));
   }
   for (const s of Object.values(c.stages)) {
     s.references.forEach((r) => res(r.resource, `aşama ${s.id}`));

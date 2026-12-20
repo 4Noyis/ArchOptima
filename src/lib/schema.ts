@@ -109,8 +109,31 @@ export const TechnologySchema = z.object({
   /** İlgili kaynak id'leri. */
   docs: z.array(z.string()).default([]),
   openSource: z.boolean().optional(),
+  /** Aracın faydaları (catalog/tech-guidance.yaml'dan birleştirilir). */
+  benefits: z.array(z.string()).default([]),
 });
 export type Technology = z.infer<typeof TechnologySchema>;
+
+/**
+ * Teknoloji önerisi kuralı: profil etiketleri `when` koşulunu sağlarsa
+ * `recommend` içindeki araçlar formda ★ ile önerilir.
+ */
+export const TechRuleSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  /** Hepsi gereken etiketler ("!etiket" olumsuzlar). */
+  when: z.array(z.string()).min(1),
+  /** Bu etiketlerden biri varsa kural çalışmaz (ör. kullanıcı yuvayı zaten doldurmuş). */
+  unless: z.array(z.string()).default([]),
+  recommend: z.array(z.string()).min(1),
+  reason: z.string(),
+  refs: z.array(RefSchema).default([]),
+});
+export type TechRule = z.infer<typeof TechRuleSchema>;
+
+export const TechGuidanceSchema = z.object({
+  benefits: z.record(z.string(), z.array(z.string()).min(1)),
+  rules: z.array(TechRuleSchema),
+});
 
 /* ------------------------------------------------------------------ */
 /* Ortam / barındırma seçenekleri                                      */
@@ -286,4 +309,5 @@ export type Catalog = {
   technologies: Record<string, Technology>;
   stages: Record<string, Stage>;
   patterns: Pattern[];
+  techRules: TechRule[];
 };
