@@ -41,6 +41,16 @@ body {
   background-size: 32px 32px;
 }
 
+/* Noktalı defter sayfası: kâğıt zemin, düzenli nokta ızgarası ve solda kil renkli kenar çizgisi. */
+.notebook {
+  background-color: #fbf7ef;
+  background-image:
+    linear-gradient(90deg, transparent 46px, rgba(192, 98, 63, 0.28) 46px, rgba(192, 98, 63, 0.28) 47.5px, transparent 47.5px),
+    radial-gradient(circle at 1px 1px, #c9b8a0 1.3px, transparent 1.6px);
+  background-size: 100% 100%, 20px 20px;
+  background-position: 0 0, 10px 10px;
+}
+
 .shadow-paper {
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.7) inset,

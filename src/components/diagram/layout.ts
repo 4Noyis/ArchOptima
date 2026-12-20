@@ -34,13 +34,29 @@ function laneOf(n: GraphNode): LaneId {
   return "ci";
 }
 
-export type LaneBox = { id: string; label: string; color: string; x: number; y: number; width: number; height: number };
+export type LaneBox = {
+  id: string;
+  label: string;
+  color: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** 3D ızgara için: şeridin ilk global satırı ve satır sayısı. */
+  rowStart: number;
+  rowCount: number;
+  laneIndex: number;
+};
+/** Düğümün ızgaradaki yeri (3D sahne bunu kullanır). */
+export type Cell = { col: number; row: number; laneIndex: number };
 export type EdgeHandles = { sourceHandle: "r" | "b"; targetHandle: "l" | "t" | "bt" };
 
 export type Layout = {
   positions: Map<string, { x: number; y: number }>;
   handles: Map<string, EdgeHandles>;
   lanes: LaneBox[];
+  cells: Map<string, Cell>;
+  cols: number;
 };
 
 /**
@@ -56,6 +72,9 @@ export function layout(graph: Graph): Layout {
 
   const positions = new Map<string, { x: number; y: number }>();
   const rowOf = new Map<string, number>(); // global satır numarası
+  const cells = new Map<string, Cell>();
+  let laneIndex = 0;
+  let maxCols = 0;
   const lanes: LaneBox[] = [];
   let y = 0;
   let globalRow = 0;
@@ -65,6 +84,7 @@ export function layout(graph: Graph): Layout {
     const nodes = byLane.get(lane.id) ?? [];
     if (!nodes.length) continue;
     const top = y;
+    const rowStart = globalRow;
     y += LANE_PAD_TOP;
     for (let i = 0; i < nodes.length; i += MAX_PER_ROW) {
       const row = nodes.slice(i, i + MAX_PER_ROW);
@@ -74,20 +94,35 @@ export function layout(graph: Graph): Layout {
       row.forEach((n, j) => {
         positions.set(n.id, { x: 24 + offset + j * (NODE_WIDTH + GAP_X), y: y + (rowH - nodeHeight(n)) / 2 });
         rowOf.set(n.id, globalRow);
+        const col = j + offset / (NODE_WIDTH + GAP_X);
+        cells.set(n.id, { col, row: globalRow, laneIndex });
+        maxCols = Math.max(maxCols, col + 1);
       });
       maxWidth = Math.max(maxWidth, offset + row.length * (NODE_WIDTH + GAP_X));
       y += rowH + GAP_Y;
       globalRow++;
     }
     y += LANE_PAD_BOTTOM - GAP_Y;
-    lanes.push({ id: lane.id, label: lane.label, color: lane.color, x: 0, y: top, width: 0, height: y - top });
+    lanes.push({
+      id: lane.id,
+      label: lane.label,
+      color: lane.color,
+      x: 0,
+      y: top,
+      width: 0,
+      height: y - top,
+      rowStart,
+      rowCount: globalRow - rowStart,
+      laneIndex,
+    });
+    laneIndex++;
     y += LANE_GAP;
   }
   lanes.forEach((l) => (l.width = maxWidth + 24 - GAP_X + 24));
 
   const handles = new Map<string, EdgeHandles>();
   for (const e of graph.edges) handles.set(e.id, pickHandles(e, rowOf, positions));
-  return { positions, handles, lanes };
+  return { positions, handles, lanes, cells, cols: maxCols };
 }
 
 const prodId = (g: Graph) => {

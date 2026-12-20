@@ -5,9 +5,10 @@ import { Background, BackgroundVariant, Controls, MarkerType, MiniMap, ReactFlow
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { toMermaid } from "@/lib/engine/mermaid";
-import type { Graph } from "@/lib/engine/types";
-import { palette } from "@/lib/theme";
+import type { Graph, Recommendation } from "@/lib/engine/types";
 import { layout, type Layout } from "./layout";
+import { nodeInfo } from "./nodeInfo";
+import { NodeInfoPanel } from "./NodeInfoPanel";
 import {
   ArchNode,
   edgeColor,
@@ -39,9 +40,14 @@ const useReducedMotion = () =>
   useSyncExternalStore(subscribeMotion, () => window.matchMedia(reducedMotionQuery).matches, () => false);
 
 type View = "3d" | "2d";
-type Props = { graph: Graph; title: string; runtime?: string };
+type Props = { rec: Recommendation };
 
-export function ArchitectureDiagram({ graph, title, runtime }: Props) {
+export function ArchitectureDiagram({ rec }: Props) {
+  const { graph } = rec;
+  const title = rec.pattern.name;
+  const runtime = rec.delivery.runtime;
+  const [selected, setSelected] = useState<string | null>(null);
+  const info = useMemo(() => (selected ? nodeInfo(rec, selected) : null), [rec, selected]);
   const reducedMotion = useReducedMotion();
   const [chosenView, setView] = useState<View | null>(null);
   const [chosenMode, setMode] = useState<DiagramMode | null>(null);
@@ -143,15 +149,25 @@ export function ArchitectureDiagram({ graph, title, runtime }: Props) {
         </div>
       </div>
 
-      <div className={`relative h-[680px] ${view === "2d" && mode === "animated" ? "bg-grid" : ""}`}>
+      <div className="notebook relative h-[680px]">
         {view === "3d" ? (
-          <Topology3D key={`${title}-${camKey}`} graph={graph} lay={lay} step={step} animated={mode === "animated"} runtime={runtime} />
+          <Topology3D
+            key={`${title}-${camKey}`}
+            graph={graph}
+            lay={lay}
+            step={step}
+            animated={mode === "animated"}
+            runtime={runtime}
+            selected={selected}
+            onSelect={setSelected}
+          />
         ) : (
           <ReactFlowProvider>
-            <Flow2D graph={graph} lay={lay} mode={mode} step={step} title={title} />
+            <Flow2D graph={graph} lay={lay} mode={mode} step={step} title={title} onSelect={setSelected} />
           </ReactFlowProvider>
         )}
-        <Legend hint={view === "3d" ? "sürükle: döndür · sağ tık: kaydır · tekerlek: yakınlaş" : undefined} />
+        <Legend hint={view === "3d" ? "tıkla: ayrıntı · sürükle: döndür · sağ tık: kaydır · tekerlek: yakınlaş" : "tıkla: ayrıntı"} />
+        {info && <NodeInfoPanel info={info} runtime={runtime} onClose={() => setSelected(null)} />}
       </div>
 
       {showCode && (
@@ -161,7 +177,21 @@ export function ArchitectureDiagram({ graph, title, runtime }: Props) {
   );
 }
 
-function Flow2D({ graph, lay, mode, step, title }: { graph: Graph; lay: Layout; mode: DiagramMode; step: number | null; title: string }) {
+function Flow2D({
+  graph,
+  lay,
+  mode,
+  step,
+  title,
+  onSelect,
+}: {
+  graph: Graph;
+  lay: Layout;
+  mode: DiagramMode;
+  step: number | null;
+  title: string;
+  onSelect: (id: string | null) => void;
+}) {
   const orderOf = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n.order])), [graph]);
   const simOf = (order: number): SimState =>
     step === null ? "idle" : order < step ? "done" : order === step ? "active" : "pending";
@@ -224,8 +254,11 @@ function Flow2D({ graph, lay, mode, step, title }: { graph: Graph; lay: Layout; 
       maxZoom={1.6}
       nodesConnectable={false}
       elementsSelectable={false}
+      onNodeClick={(_, n) => n.type === "arch" && onSelect(n.id)}
+      onPaneClick={() => onSelect(null)}
+      style={{ background: "transparent" }}
     >
-      <Background variant={BackgroundVariant.Dots} gap={22} size={1} color={palette.line} />
+      <Background variant={BackgroundVariant.Dots} gap={20} size={1.6} color="#c9b8a0" />
       <Controls showInteractive={false} position="bottom-left" />
       <MiniMap
         pannable

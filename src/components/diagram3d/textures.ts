@@ -232,3 +232,48 @@ export function checkTexture(): THREE.CanvasTexture {
   ctx.stroke();
   return finish(canvas);
 }
+
+/**
+ * Küpün üst yüzü: kâğıt zemin, tür renginde ince çerçeve ve ortada büyük logo
+ * (logo yoksa tür simgesi). Kapılarda köşede okra elmas.
+ */
+export function topTexture(n: GraphNode, runtime?: string): THREE.CanvasTexture {
+  const s = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = s;
+  canvas.height = s;
+  const ctx = canvas.getContext("2d")!;
+  const color = kindStyle[n.kind].color;
+  ctx.fillStyle = palette.card;
+  ctx.fillRect(0, 0, s, s);
+  ctx.strokeStyle = `${color}`;
+  ctx.globalAlpha = 0.55;
+  ctx.lineWidth = 6;
+  roundRect(ctx, 14, 14, s - 28, s - 28, 22);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  const id = primaryLogoId(n, runtime);
+  const logo = id ? logoFor(id) : undefined;
+  const ls = 116;
+  if (logo) {
+    drawLogo(ctx, logo, (s - ls) / 2, (s - ls) / 2, ls);
+  } else {
+    ctx.fillStyle = color;
+    ctx.font = `700 64px ${fontFamily()}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(kindStyle[n.kind].icon, s / 2, s / 2 + 4);
+  }
+  if (n.kind === "gate" || n.gate) {
+    ctx.fillStyle = kindColor.gate;
+    ctx.beginPath();
+    ctx.moveTo(s - 40, 26);
+    ctx.lineTo(s - 24, 42);
+    ctx.lineTo(s - 40, 58);
+    ctx.lineTo(s - 56, 42);
+    ctx.closePath();
+    ctx.fill();
+  }
+  return finish(canvas);
+}

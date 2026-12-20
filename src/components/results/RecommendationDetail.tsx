@@ -37,7 +37,7 @@ export function RecommendationDetail({ rec }: { rec: Recommendation }) {
         </div>
       </div>
 
-      <ArchitectureDiagram graph={rec.graph} title={rec.pattern.name} runtime={rec.delivery.runtime} />
+      <ArchitectureDiagram rec={rec} />
 
       <div className="grid gap-5 xl:grid-cols-2">
         {/* Neden */}

@@ -1,19 +1,23 @@
 "use client";
 
-import { ContactShadows, Line, OrbitControls, RoundedBox } from "@react-three/drei";
+import { ContactShadows, Edges, Line, OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { Graph, GraphEdge, GraphNode } from "@/lib/engine/types";
 import { edgeKindColor, kindColor, palette } from "@/lib/theme";
-import { NODE_WIDTH, type Layout } from "../diagram/layout";
+import type { Layout } from "../diagram/layout";
 import type { SimState } from "../diagram/parts";
-import { cardTexture, checkTexture, laneLabelTexture } from "./textures";
+import { topTexture } from "./textures";
 
-/** 1 sahne birimi = 100 yerleşim pikseli. */
-const S = 0.01;
-const BLOCK_H = 0.2;
-const TOP = BLOCK_H + 0.004;
+/* İzometrik mimari çizim: ızgara aralıkları (sahne birimi) */
+const PX = 2.5;
+const PZ = 2.5;
+const LANE_GAP = 1.1;
+const FLOOR_Y = 0.035;
+/** Kamera açısı: azimut +z'den +x'e, yükseklik yerden. */
+const AZIMUTH = THREE.MathUtils.degToRad(34);
+const ELEVATION = THREE.MathUtils.degToRad(33);
 
 export type Topology3DProps = {
   graph: Graph;
@@ -21,14 +25,39 @@ export type Topology3DProps = {
   step: number | null;
   animated: boolean;
   runtime?: string;
+  selected: string | null;
+  onSelect: (id: string | null) => void;
 };
 
-type Placed = { node: GraphNode; x: number; z: number; w: number; d: number; tex: THREE.CanvasTexture };
+type Shape = { kind: "box" | "cylinder"; f: number; h: number };
+type Pos = { node: GraphNode; x: number; z: number; shape: Shape };
+type Placed = Pos & { tex: THREE.CanvasTexture };
+/** Etiket katmanı: dünya konumu → ekran konumu, her karede kameradan yansıtılır. */
+type Anchors = Map<string, { world: THREE.Vector3; el: HTMLElement | null }>;
+type LaneRect = { lane: Layout["lanes"][number]; x0: number; x1: number; z0: number; z1: number };
 
 const mix = (a: string, b: string, t: number) => `#${new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString()}`;
 
+function shapeOf(n: GraphNode, isProd: boolean): Shape {
+  switch (n.kind) {
+    case "registry":
+    case "repo":
+      return { kind: "cylinder", f: 1.1, h: 0.85 };
+    case "env":
+      return isProd ? { kind: "box", f: 1.5, h: 1.25 } : { kind: "box", f: 1.3, h: 1.0 };
+    case "cd":
+      return { kind: "box", f: 1.15, h: 1.0 };
+    case "ci":
+      return { kind: "box", f: 1.1, h: 0.9 };
+    case "gate":
+      return { kind: "box", f: 0.95, h: 0.45 };
+    default:
+      return { kind: "box", f: 1.0, h: 0.7 };
+  }
+}
+
 export default function Topology3D(props: Topology3DProps) {
-  // Kanvas dokuları web fontları yüklendikten sonra çizilmeli.
+  // Kanvas dokuları web fontları yüklendikten sonra çizilir.
   const [fontsReady, setFontsReady] = useState(false);
   useEffect(() => {
     let alive = true;
@@ -38,69 +67,168 @@ export default function Topology3D(props: Topology3DProps) {
     };
   }, []);
 
-  const bounds = useMemo(() => {
-    const maxX = Math.max(...props.lay.lanes.map((l) => l.x + l.width));
-    const maxZ = Math.max(...props.lay.lanes.map((l) => l.y + l.height));
-    return { cx: (maxX * S) / 2, cz: (maxZ * S) / 2, w: maxX * S, d: maxZ * S };
-  }, [props.lay]);
+  const { graph, lay, step, selected, onSelect } = props;
+  const extent = useMemo(() => {
+    const rows = Math.max(...lay.lanes.map((l) => l.rowStart + l.rowCount));
+    const lanes = lay.lanes.length;
+    const w = (lay.cols - 1) * PX;
+    const d = (rows - 1) * PZ + (lanes - 1) * LANE_GAP;
+    return { cx: w / 2, cz: d / 2, w: w + PX, d: d + PZ };
+  }, [lay]);
 
-  const dist = Math.max(bounds.w * 0.95, bounds.d * 1.7, 8);
+  const positions = useMemo(() => {
+    const envs = graph.nodes.filter((n) => n.kind === "env");
+    const prodId = envs[envs.length - 1]?.id;
+    const m = new Map<string, Pos>();
+    for (const n of graph.nodes) {
+      const c = lay.cells.get(n.id) ?? { col: 0, row: 0, laneIndex: 0 };
+      m.set(n.id, {
+        node: n,
+        shape: shapeOf(n, n.id === prodId),
+        x: c.col * PX - extent.cx,
+        z: c.row * PZ + c.laneIndex * LANE_GAP - extent.cz,
+      });
+    }
+    return m;
+  }, [graph, lay, extent]);
+
+  const laneRects = useMemo<LaneRect[]>(
+    () =>
+      lay.lanes.map((l) => {
+        const cols = [...lay.cells.values()].filter((c) => c.laneIndex === l.laneIndex).map((c) => c.col);
+        return laneRect(l, Math.min(...cols), Math.max(...cols), extent.cx, extent.cz);
+      }),
+    [lay, extent],
+  );
+
+  // Etiket bağlantı noktaları: küpün kameraya bakan alt kenarı; şerit adı şeridin ön-sol köşesi.
+  const anchors = useMemo<Anchors>(() => {
+    const m: Anchors = new Map();
+    positions.forEach((p, id) => {
+      const r = p.shape.f * 0.62;
+      m.set(id, { world: new THREE.Vector3(p.x + Math.sin(AZIMUTH) * r, 0, p.z + Math.cos(AZIMUTH) * r), el: null });
+    });
+    laneRects.forEach((b) => m.set(`lane:${b.lane.id}`, { world: new THREE.Vector3(b.x0 + 0.1, 0, b.z1 - 0.05), el: null }));
+    return m;
+  }, [positions, laneRects]);
+  const bind = (id: string) => (el: HTMLElement | null) => {
+    const a = anchors.get(id);
+    if (a) a.el = el;
+  };
+  const simOf = (order: number): SimState => (step === null ? "idle" : order < step ? "done" : order === step ? "active" : "pending");
 
   return (
+    <div className="relative h-full w-full">
     <Canvas
-      shadows={false}
+      orthographic
       flat
       dpr={[1, 2]}
-      camera={{ position: [0, dist * 0.78, dist * 0.72], fov: 34, near: 0.1, far: 200 }}
-      gl={{ antialias: true }}
+      camera={{ position: [30, 30, 30], zoom: 40, near: 0.1, far: 1000 }}
+      gl={{ antialias: true, alpha: true }}
       fallback={<div className="grid h-full place-items-center text-sm text-muted">Tarayıcınız WebGL desteklemiyor; 2D görünümü kullanın.</div>}
     >
-      <color attach="background" args={[palette.paper]} />
-      <fog attach="fog" args={[palette.paper, dist * 2, dist * 4]} />
-      <hemisphereLight args={["#fffaf1", "#efe2cf", 1.25]} />
-      <directionalLight position={[6, 12, 8]} intensity={1.5} color="#fff1df" />
-      <directionalLight position={[-8, 6, -4]} intensity={0.35} color="#f3d9c4" />
+      <ambientLight intensity={0.95} color="#fff6ea" />
+      <directionalLight position={[4, 10, 7]} intensity={1.15} color="#fff1df" />
+      <directionalLight position={[-6, 4, -3]} intensity={0.25} color="#f2d7c2" />
 
-      {fontsReady && <Scene {...props} bounds={bounds} />}
-      <CameraRig w={bounds.w} d={bounds.d} />
+      {fontsReady && <Scene {...props} positions={positions} laneRects={laneRects} />}
+      <Projector anchors={anchors} />
 
-      <mesh rotation-x={-Math.PI / 2} position-y={-0.081}>
-        <planeGeometry args={[400, 400]} />
-        <meshBasicMaterial color={palette.paper} />
-      </mesh>
-      <ContactShadows position={[0, -0.08, 0]} scale={[bounds.w + 6, bounds.d + 6]} opacity={0.22} blur={2.6} far={1.6} color="#6b4a32" />
-      <OrbitControls
-        makeDefault
-        enableDamping
-        dampingFactor={0.08}
-        maxPolarAngle={1.22}
-        minDistance={3}
-        maxDistance={dist * 2}
-        target={[0, 0, 0]}
-      />
+      <ContactShadows position={[0, -0.01, 0]} scale={[extent.w + 4, extent.d + 4]} opacity={0.28} blur={2.2} far={1.6} color="#5d3f2a" />
+      <CameraRig w={extent.w} d={extent.d} />
+      <OrbitControls makeDefault enableDamping dampingFactor={0.1} maxPolarAngle={1.35} target={[0, 0, 0]} />
     </Canvas>
+
+    {fontsReady && (
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        {laneRects.map(({ lane }) => (
+          <div
+            key={lane.id}
+            ref={bind(`lane:${lane.id}`)}
+            className="absolute left-0 top-0 whitespace-nowrap font-mono text-[10px] font-semibold uppercase tracking-[0.14em]"
+            style={{ color: lane.color, visibility: "hidden" }}
+          >
+            <span className="-ml-2 inline-block -translate-x-full -translate-y-1/2 rounded bg-panel/90 px-1.5 py-0.5 ring-1 ring-line">{lane.label}</span>
+          </div>
+        ))}
+        {[...positions.values()].map(({ node }) => {
+          const sim = simOf(node.order);
+          const isSel = selected === node.id;
+          return (
+            <div key={node.id} ref={bind(node.id)} className="absolute left-0 top-0" style={{ visibility: "hidden" }}>
+              <button
+                onClick={() => onSelect(isSel ? null : node.id)}
+                className={`pointer-events-auto flex -translate-x-1/2 translate-y-1 items-center gap-1 whitespace-nowrap rounded px-1.5 py-px text-[10.5px] font-semibold leading-tight transition-opacity ${
+                  isSel ? "bg-accent text-white shadow-paper" : "bg-panel/90 text-text ring-1 ring-line hover:ring-accent/70"
+                }`}
+                style={{ opacity: sim === "pending" ? 0.35 : 1 }}
+              >
+                {sim === "done" && <span className="text-env">✓</span>}
+                {sim === "active" && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />}
+                {node.label}
+                {(node.kind === "gate" || node.gate) && <span className={isSel ? "text-white/80" : "text-gate"}>◆</span>}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    )}
+    </div>
   );
 }
 
-/** Sahneyi kadraja tam sığdıran kamera: genişlik ve derinlik için gereken uzaklığın büyüğü. */
+/** Etiket katmanını her karede kameraya göre konumlandırır: tek DOM katmanı, React yeniden çizimi yok. */
+function Projector({ anchors }: { anchors: Anchors }) {
+  const v = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera, size }) => {
+    anchors.forEach(({ world, el }, id) => {
+      if (!el) return;
+      v.copy(world).project(camera);
+      const visible = v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2;
+      el.style.visibility = visible ? "visible" : "hidden";
+      let x = ((v.x + 1) / 2) * size.width;
+      // Şerit adları köşenin soluna yazılır; kadrajdan taşmasın.
+      if (id.startsWith("lane:")) x = Math.max(x, el.offsetWidth + 14);
+      el.style.transform = `translate(${x}px, ${((1 - v.y) / 2) * size.height}px)`;
+    });
+  });
+  return null;
+}
+
+function laneRect(lane: Layout["lanes"][number], minCol: number, maxCol: number, cx: number, cz: number): LaneRect {
+  const z0 = lane.rowStart * PZ + lane.laneIndex * LANE_GAP - cz - PZ / 2 + 0.15;
+  const z1 = (lane.rowStart + lane.rowCount - 1) * PZ + lane.laneIndex * LANE_GAP - cz + PZ / 2 - 0.15;
+  const x0 = minCol * PX - cx - PX / 2 + 0.1;
+  const x1 = maxCol * PX - cx + PX / 2 - 0.1;
+  return { lane, x0, x1, z0, z1 };
+}
+
+/** Ortografik kamerayı izometrik açıya yerleştirir ve sahneyi kadraja sığdırır. */
 function CameraRig({ w, d }: { w: number; d: number }) {
   const size = useThree((st) => st.size);
   const controls = useThree((st) => st.controls);
   const get = useThree((st) => st.get);
   useEffect(() => {
-    // Kamera, three.js'in değiştirilebilir nesnesidir; React durumundan değil sahneden alınır.
-    const cam = get().camera as THREE.PerspectiveCamera;
-    const elev = THREE.MathUtils.degToRad(56);
-    const vfov = THREE.MathUtils.degToRad(cam.fov);
-    const aspect = size.width / size.height;
-    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
-    const distW = (w / 2 + 0.4) / Math.tan(hfov / 2);
-    const distD = ((d * Math.sin(elev) + 0.6) / 2) / Math.tan(vfov / 2) + (d / 2) * Math.cos(elev);
-    const dist = Math.max(distW, distD) * 1.02;
-    cam.position.set(0, dist * Math.sin(elev), dist * Math.cos(elev));
-    cam.near = 0.1;
-    cam.far = dist * 6;
+    const cam = get().camera as THREE.OrthographicCamera;
+    const dir = new THREE.Vector3(Math.sin(AZIMUTH) * Math.cos(ELEVATION), Math.sin(ELEVATION), Math.cos(AZIMUTH) * Math.cos(ELEVATION));
+    cam.position.copy(dir.multiplyScalar(80));
     cam.lookAt(0, 0, 0);
+    cam.updateMatrixWorld();
+    const inv = cam.matrixWorldInverse;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const x of [-w / 2, w / 2])
+      for (const y of [0, 1.4])
+        for (const z of [-d / 2, d / 2]) {
+          const v = new THREE.Vector3(x, y, z).applyMatrix4(inv);
+          minX = Math.min(minX, v.x);
+          maxX = Math.max(maxX, v.x);
+          minY = Math.min(minY, v.y);
+          maxY = Math.max(maxY, v.y);
+        }
+    cam.zoom = Math.min(size.width / (maxX - minX), size.height / (maxY - minY + 0.8)) * 0.94;
     cam.updateProjectionMatrix();
     const c = controls as unknown as { target?: THREE.Vector3; update?: () => void } | null;
     c?.target?.set(0, 0, 0);
@@ -109,46 +237,43 @@ function CameraRig({ w, d }: { w: number; d: number }) {
   return null;
 }
 
-function Scene({ graph, lay, step, animated, runtime, bounds }: Topology3DProps & { bounds: { cx: number; cz: number } }) {
+function Scene({
+  graph,
+  lay,
+  step,
+  animated,
+  runtime,
+  selected,
+  onSelect,
+  positions,
+  laneRects,
+}: Topology3DProps & { positions: Map<string, Pos>; laneRects: LaneRect[] }) {
   const [hovered, setHovered] = useState<string | null>(null);
-
   const placed = useMemo(() => {
     const m = new Map<string, Placed>();
-    for (const n of graph.nodes) {
-      const p = lay.positions.get(n.id) ?? { x: 0, y: 0 };
-      const { tex, depthPx } = cardTexture(n, runtime);
-      m.set(n.id, {
-        node: n,
-        tex,
-        w: NODE_WIDTH * S,
-        d: depthPx * S,
-        x: (p.x + NODE_WIDTH / 2) * S - bounds.cx,
-        z: (p.y + depthPx / 2) * S - bounds.cz,
-      });
-    }
+    positions.forEach((p, id) => m.set(id, { ...p, tex: topTexture(p.node, runtime) }));
     return m;
-  }, [graph, lay, runtime, bounds]);
-
+  }, [positions, runtime]);
   useEffect(() => () => placed.forEach((p) => p.tex.dispose()), [placed]);
 
-  const check = useMemo(() => checkTexture(), []);
-  const orderOf = (id: string) => placed.get(id)?.node.order ?? 0;
   const simOf = (order: number): SimState =>
     step === null ? "idle" : order < step ? "done" : order === step ? "active" : "pending";
+  const orderOf = (id: string) => placed.get(id)?.node.order ?? 0;
 
   return (
     <group>
-      {lay.lanes.map((l) => (
-        <Lane key={l.id} lane={l} cx={bounds.cx} cz={bounds.cz} />
+      {laneRects.map((r) => (
+        <LaneTile key={r.lane.id} r={r} />
       ))}
       {[...placed.values()].map((p) => (
-        <Block
+        <Cube
           key={p.node.id}
           p={p}
           sim={simOf(p.node.order)}
           hovered={hovered === p.node.id}
+          selected={selected === p.node.id}
           onHover={setHovered}
-          check={check}
+          onSelect={onSelect}
         />
       ))}
       {graph.edges.map((e) => {
@@ -158,7 +283,7 @@ function Scene({ graph, lay, step, animated, runtime, bounds }: Topology3DProps 
         const so = orderOf(e.source);
         const to = orderOf(e.target);
         return (
-          <Edge3D
+          <FloorEdge
             key={e.id}
             edge={e}
             from={a}
@@ -176,94 +301,104 @@ function Scene({ graph, lay, step, animated, runtime, bounds }: Topology3DProps 
 
 /* ------------------------------------------------------------------ */
 
-function Lane({ lane, cx, cz }: { lane: Layout["lanes"][number]; cx: number; cz: number }) {
-  const label = useMemo(() => laneLabelTexture(lane.label, lane.color), [lane.label, lane.color]);
-  useEffect(() => () => label.tex.dispose(), [label]);
-  const w = lane.width * S;
-  const d = lane.height * S;
-  const x = lane.x * S + w / 2 - cx;
-  const z = lane.y * S + d / 2 - cz;
-  const lh = 0.2;
+function LaneTile({ r }: { r: LaneRect }) {
+  const w = r.x1 - r.x0;
+  const d = r.z1 - r.z0;
+  const color = r.lane.color;
   return (
-    <group position={[x, 0, z]}>
-      <RoundedBox args={[w, 0.08, d]} radius={0.035} smoothness={3} position-y={-0.04}>
-        <meshStandardMaterial color={mix(palette.card, lane.color, 0.07)} roughness={0.95} />
-      </RoundedBox>
-      {/* şeridin ön kenarındaki renkli kâğıt bandı */}
-      <mesh position={[0, -0.02, d / 2 + 0.002]}>
-        <planeGeometry args={[w - 0.1, 0.05]} />
-        <meshStandardMaterial color={lane.color} roughness={0.9} />
-      </mesh>
-      <mesh rotation-x={-Math.PI / 2} position={[-w / 2 + 0.16 + (lh * label.aspect) / 2, 0.003, -d / 2 + 0.17]}>
-        <planeGeometry args={[lh * label.aspect, lh]} />
-        <meshBasicMaterial map={label.tex} transparent toneMapped={false} />
-      </mesh>
-    </group>
+    <mesh position={[r.x0 + w / 2, -0.02, r.z0 + d / 2]}>
+      <boxGeometry args={[w, 0.04, d]} />
+      <meshLambertMaterial color={mix(palette.card, color, 0.12)} transparent opacity={0.8} />
+      <Edges color={mix(color, palette.card, 0.35)} threshold={15} />
+    </mesh>
   );
 }
 
-function Block({
+type Mat = THREE.MeshLambertMaterial | THREE.MeshBasicMaterial;
+
+function Cube({
   p,
   sim,
   hovered,
+  selected,
   onHover,
-  check,
+  onSelect,
 }: {
   p: Placed;
   sim: SimState;
   hovered: boolean;
+  selected: boolean;
   onHover: (id: string | null) => void;
-  check: THREE.Texture;
+  onSelect: (id: string | null) => void;
 }) {
   const group = useRef<THREE.Group>(null);
-  const body = useRef<THREE.MeshStandardMaterial>(null);
-  const top = useRef<THREE.MeshBasicMaterial>(null);
-  const color = kindColor[p.node.kind];
-  const isGate = p.node.kind === "gate" || p.node.gate;
-  const bodyColor = useMemo(() => mix(palette.dune, color, isGate || p.node.kind === "env" ? 0.45 : 0.22), [color, isGate, p.node.kind]);
+  const mats = useRef<(Mat | null)[]>([]);
+  const { node, shape } = p;
+  const color = kindColor[node.kind];
+  const side = useMemo(() => mix(palette.card, color, 0.5), [color]);
+  const edge = useMemo(() => mix(color, palette.ink, 0.35), [color]);
+  const { f, h } = shape;
 
   useFrame(({ clock }, dt) => {
-    if (!group.current || !body.current || !top.current) return;
-    const lift = sim === "active" ? 0.32 : hovered ? 0.12 : 0;
-    group.current.position.y = THREE.MathUtils.damp(group.current.position.y, lift, 8, dt);
-    const pulse = sim === "active" ? 0.25 + 0.2 * Math.sin(clock.elapsedTime * 6) : 0;
-    body.current.emissiveIntensity = pulse;
-    const op = sim === "pending" ? 0.4 : 1;
-    body.current.opacity = THREE.MathUtils.damp(body.current.opacity, op, 6, dt);
-    top.current.opacity = body.current.opacity;
+    if (!group.current) return;
+    const lift = sim === "active" ? 0.45 : selected ? 0.2 : hovered ? 0.12 : 0;
+    group.current.position.y = THREE.MathUtils.damp(group.current.position.y, lift, 9, dt);
+    const opacity = sim === "pending" ? 0.32 : 1;
+    const glow = sim === "active" ? 0.25 + 0.2 * Math.sin(clock.elapsedTime * 6) : 0;
+    for (const m of mats.current) {
+      if (!m) continue;
+      m.opacity = THREE.MathUtils.damp(m.opacity, opacity, 6, dt);
+      if (m instanceof THREE.MeshLambertMaterial) m.emissiveIntensity = glow;
+    }
   });
 
-  const onOver = (e: ThreeEvent<PointerEvent>) => {
-    e.stopPropagation();
-    onHover(p.node.id);
-    document.body.style.cursor = "pointer";
+  const handlers = {
+    onPointerOver: (e: ThreeEvent<PointerEvent>) => {
+      e.stopPropagation();
+      onHover(node.id);
+      document.body.style.cursor = "pointer";
+    },
+    onPointerOut: () => {
+      onHover(null);
+      document.body.style.cursor = "";
+    },
+    onClick: (e: ThreeEvent<MouseEvent>) => {
+      e.stopPropagation();
+      if (e.delta > 6) return; // döndürme sürüklemesi tıklama sayılmaz
+      onSelect(selected ? null : node.id);
+    },
   };
-  const onOut = () => {
-    onHover(null);
-    document.body.style.cursor = "";
+
+  const setMat = (i: number) => (m: Mat | null) => {
+    mats.current[i] = m;
   };
+  const sideMat = (i: number) => (
+    <meshLambertMaterial key={i} ref={setMat(i)} attach={`material-${i}`} color={side} emissive={color} emissiveIntensity={0} transparent />
+  );
+  const topMat = (i: number) => <meshBasicMaterial key={i} ref={setMat(i)} attach={`material-${i}`} map={p.tex} transparent toneMapped={false} />;
 
   return (
     <group position={[p.x, 0, p.z]}>
-      <group ref={group}>
-        <RoundedBox
-          args={[p.w, BLOCK_H, p.d]}
-          radius={0.05}
-          smoothness={4}
-          position-y={BLOCK_H / 2}
-          onPointerOver={onOver}
-          onPointerOut={onOut}
-        >
-          <meshStandardMaterial ref={body} color={bodyColor} emissive={color} emissiveIntensity={0} roughness={0.85} transparent />
-        </RoundedBox>
-        <mesh rotation-x={-Math.PI / 2} position-y={TOP}>
-          <planeGeometry args={[p.w - 0.02, p.d - 0.02]} />
-          <meshBasicMaterial ref={top} map={p.tex} transparent toneMapped={false} />
+      {selected && (
+        <mesh rotation-x={-Math.PI / 2} position-y={0.012}>
+          <ringGeometry args={[f * 0.78, f * 0.78 + 0.09, 64]} />
+          <meshBasicMaterial color={palette.clay} toneMapped={false} />
         </mesh>
-        {sim === "done" && (
-          <mesh rotation-x={-Math.PI / 2} position={[p.w / 2 - 0.06, TOP + 0.01, -p.d / 2 + 0.06]}>
-            <circleGeometry args={[0.09, 24]} />
-            <meshBasicMaterial map={check} transparent toneMapped={false} />
+      )}
+      <group ref={group}>
+        {shape.kind === "box" ? (
+          <mesh position-y={h / 2} {...handlers}>
+            <boxGeometry args={[f, h, f]} />
+            {[0, 1, 3, 4, 5].map(sideMat)}
+            {topMat(2)}
+            <Edges color={edge} threshold={15} />
+          </mesh>
+        ) : (
+          <mesh position-y={h / 2} {...handlers}>
+            <cylinderGeometry args={[f / 2, f / 2, h, 48]} />
+            {[0, 2].map(sideMat)}
+            {topMat(1)}
+            <Edges color={edge} threshold={20} />
           </mesh>
         )}
       </group>
@@ -273,47 +408,30 @@ function Block({
 
 /* ------------------------------------------------------------------ */
 
-function anchor(p: Placed, h: string): THREE.Vector3 {
-  const left = p.x - p.w / 2;
-  const front = p.z + p.d / 2;
-  const back = p.z - p.d / 2;
-  switch (h) {
-    case "r":
-      return new THREE.Vector3(p.x + p.w / 2, TOP * 0.6, p.z);
-    case "l":
-      return new THREE.Vector3(left, TOP * 0.6, p.z);
-    case "b":
-      return new THREE.Vector3(left + p.w * 0.65, TOP * 0.6, front);
-    case "bt":
-      return new THREE.Vector3(left + p.w * 0.35, TOP * 0.6, front);
-    default: // "t"
-      return new THREE.Vector3(p.x, TOP * 0.6, back);
-  }
-}
-
-function curveFor(from: Placed, to: Placed, h: { sourceHandle: string; targetHandle: string }) {
-  const a = anchor(from, h.sourceHandle);
-  const b = anchor(to, h.targetHandle);
-  const dist = a.distanceTo(b);
-  const lift = 0.18 + Math.min(1.1, dist * 0.09);
-  let c1: THREE.Vector3;
-  let c2: THREE.Vector3;
+/** Zeminde dik açılı yönlendirilen bağlantı; uçları küplerin kenarına kırpılır. */
+function routeFor(from: Placed, to: Placed, h: { sourceHandle: string; targetHandle: string }): THREE.Vector3[] {
+  const a = new THREE.Vector3(from.x, FLOOR_Y, from.z);
+  const b = new THREE.Vector3(to.x, FLOOR_Y, to.z);
+  let pts: THREE.Vector3[];
   if (h.sourceHandle === "b" && h.targetHandle === "bt") {
-    c1 = a.clone().add(new THREE.Vector3(0, lift + 0.2, 0.9));
-    c2 = b.clone().add(new THREE.Vector3(0, lift + 0.2, 0.9));
-  } else if (h.sourceHandle === "b") {
-    const k = Math.max(0.45, Math.abs(b.z - a.z) * 0.5);
-    c1 = a.clone().add(new THREE.Vector3(0, lift, k));
-    c2 = b.clone().add(new THREE.Vector3(0, lift, -k));
+    const zz = a.z + PZ * 0.42;
+    pts = [a, new THREE.Vector3(a.x, FLOOR_Y, zz), new THREE.Vector3(b.x, FLOOR_Y, zz), b];
+  } else if (Math.abs(a.z - b.z) > 0.01) {
+    const mid = (a.z + b.z) / 2;
+    pts = [a, new THREE.Vector3(a.x, FLOOR_Y, mid), new THREE.Vector3(b.x, FLOOR_Y, mid), b];
   } else {
-    const k = Math.max(0.35, Math.abs(b.x - a.x) * 0.4);
-    c1 = a.clone().add(new THREE.Vector3(k, lift, 0));
-    c2 = b.clone().add(new THREE.Vector3(-k, lift, 0));
+    pts = [a, b];
   }
-  return new THREE.CubicBezierCurve3(a, c1, c2, b);
+  const clip = (p: THREE.Vector3, toward: THREE.Vector3, r: number) => {
+    const d = toward.clone().sub(p);
+    return d.length() > r ? p.clone().addScaledVector(d.normalize(), r) : p.clone();
+  };
+  pts[0] = clip(pts[0], pts[1], from.shape.f / 2 + 0.08);
+  pts[pts.length - 1] = clip(pts[pts.length - 1], pts[pts.length - 2], to.shape.f / 2 + 0.14);
+  return pts.filter((p, i) => i === 0 || p.distanceTo(pts[i - 1]) > 1e-3);
 }
 
-function Edge3D({
+function FloorEdge({
   edge,
   from,
   to,
@@ -331,22 +449,27 @@ function Edge3D({
   dim: boolean;
 }) {
   const color = edgeKindColor[edge.kind];
-  const curve = useMemo(() => curveFor(from, to, handles), [from, to, handles]);
-  const points = useMemo(() => curve.getPoints(48), [curve]);
+  const points = useMemo(() => routeFor(from, to, handles), [from, to, handles]);
+  const path = useMemo(() => {
+    const cp = new THREE.CurvePath<THREE.Vector3>();
+    for (let i = 1; i < points.length; i++) cp.add(new THREE.LineCurve3(points[i - 1], points[i]));
+    return cp;
+  }, [points]);
   const arrow = useMemo(() => {
-    const end = curve.getPointAt(1);
-    const tan = curve.getTangentAt(0.98).normalize();
-    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), tan);
-    return { pos: end.clone().addScaledVector(tan, -0.05), q };
-  }, [curve]);
+    const end = points[points.length - 1];
+    const prev = points[points.length - 2];
+    const dir = end.clone().sub(prev).normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    return { pos: end.clone().addScaledVector(dir, 0.04), q };
+  }, [points]);
   const line = useRef<React.ComponentRef<typeof Line>>(null);
   const dashed = edge.kind === "sync" || edge.kind === "monitor";
 
   useFrame((_, dt) => {
-    if (animated && line.current && !dashed) line.current.material.dashOffset -= dt * 0.6;
+    if (animated && line.current && !dashed) line.current.material.dashOffset -= dt * 0.8;
   });
 
-  const opacity = dim ? 0.15 : hot ? 1 : 0.75;
+  const opacity = dim ? 0.15 : hot ? 1 : 0.85;
   const count = !animated || dim ? 0 : edge.kind === "flow" || edge.kind === "promote" ? 2 : 1;
 
   return (
@@ -355,42 +478,40 @@ function Edge3D({
         ref={line}
         points={points}
         color={color}
-        lineWidth={hot ? 3.2 : 1.8}
+        lineWidth={hot ? 3.4 : 2}
         transparent
         opacity={opacity}
         dashed={dashed || animated}
-        dashSize={dashed ? 0.08 : 0.16}
-        gapSize={dashed ? 0.07 : animated ? 0.06 : 0}
+        dashSize={dashed ? 0.1 : 0.22}
+        gapSize={dashed ? 0.09 : animated ? 0.08 : 0}
       />
       <mesh position={arrow.pos} quaternion={arrow.q}>
-        <coneGeometry args={[0.045, 0.12, 12]} />
-        <meshStandardMaterial color={color} transparent opacity={opacity} />
+        <coneGeometry args={[0.08, 0.2, 14]} />
+        <meshBasicMaterial color={color} transparent opacity={opacity} toneMapped={false} />
       </mesh>
-      {count > 0 && <Particles curve={curve} color={color} count={count} hot={hot} kind={edge.kind} />}
+      {count > 0 && <Particles path={path} color={color} count={count} hot={hot} kind={edge.kind} />}
     </group>
   );
 }
 
-function Particles({ curve, color, count, hot, kind }: { curve: THREE.Curve<THREE.Vector3>; color: string; count: number; hot: boolean; kind: GraphEdge["kind"] }) {
+function Particles({ path, color, count, hot, kind }: { path: THREE.Curve<THREE.Vector3>; color: string; count: number; hot: boolean; kind: GraphEdge["kind"] }) {
   const refs = useRef<(THREE.Mesh | null)[]>([]);
-  const dur = kind === "sync" ? 3.2 : kind === "monitor" ? 2.6 : 1.8;
+  const dur = (kind === "sync" ? 3.2 : kind === "monitor" ? 2.6 : 1.8) * Math.max(0.7, path.getLength() / 2.5);
   const tmp = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ clock }) => {
     refs.current.forEach((m, i) => {
       if (!m) return;
-      const t = ((clock.elapsedTime / dur + i / count) % 1 + 1) % 1;
-      curve.getPointAt(t, tmp);
-      m.position.copy(tmp);
-      const s = 0.6 + 0.4 * Math.sin(t * Math.PI);
-      m.scale.setScalar(s);
+      const t = (((clock.elapsedTime / dur + i / count) % 1) + 1) % 1;
+      path.getPointAt(t, tmp);
+      m.position.set(tmp.x, tmp.y + 0.06, tmp.z);
     });
   });
   return (
     <>
       {Array.from({ length: count }).map((_, i) => (
         <mesh key={i} ref={(el) => void (refs.current[i] = el)}>
-          <sphereGeometry args={[hot ? 0.065 : 0.05, 16, 16]} />
-          <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.6} roughness={0.4} />
+          <sphereGeometry args={[hot ? 0.09 : 0.07, 16, 16]} />
+          <meshBasicMaterial color={color} toneMapped={false} />
         </mesh>
       ))}
     </>

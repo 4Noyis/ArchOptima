@@ -6,10 +6,12 @@ dayanan **3–5 farklı karakterde** mimari öneri üretir. Her önerinin **nede
 **hangi kaynağa** (kitap bölümü, standart, bulut çerçevesi, mühendislik blogu) dayandığı gösterilir.
 
 - 🧭 **Planlayıcı** — form değiştikçe öneriler anında güncellenir.
-- 🧊 **3D topoloji (three.js)** — hat, kâğıt bir diorama gibi dört şerit (CI → tedarik zinciri →
-  dağıtım/ortamlar → işletim) üzerinde kabarık kartlarla çizilir; bağlantılarda akan parçacıklar,
-  "Akışı oynat" ile bir commit'in yolculuğu adım adım izlenir (aktif kart yükselir, tamamlananlar ✓ alır).
-  Fareyle döndürülebilir/yakınlaştırılabilir.
+- 🧊 **3D mimari görünüm (three.js)** — hat, izometrik bir mimari çizim gibi dört şerit
+  (CI → tedarik zinciri → dağıtım/ortamlar → işletim) üzerinde logolu küplerle çizilir; depolar
+  silindir, ortamlar daha büyük bloklar, onay kapıları alçak bloklardır. Bağlantılarda akan parçacıklar,
+  "Akışı oynat" ile bir commit'in yolculuğu adım adım izlenir. **Bir küpe tıklayınca** açılan panelde
+  aşamanın ne yaptığı, araçlar (mevcut/öneri), araç dokümanları, önceki/sonraki adımlar ve kaynakları
+  görünür. Zemin noktalı defter sayfasıdır.
 - ▭ **2D ve düz görünüm** — aynı topoloji React Flow ile 2D çizilir; **Düz** modda animasyon kapanır
   ve diyagram **Mermaid** olarak kopyalanıp indirilebilir.
 - 🏷️ **Logolar** — formda, öneri kartlarında, araç envanterinde ve diyagram kartlarında araç/platform logoları.
