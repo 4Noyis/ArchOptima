@@ -2,11 +2,19 @@ id: devsecops-supply-chain
 name: Güvenlik Kapılı DevSecOps Hattı
 archetype: security-compliance
 tagline: "Her aşamada otomatik güvenlik kapısı, imzalı artefakt, kanıt üreten hat."
-summary: >
-  Regüle sektörler için tasarlanmış, güvenliği hattın içine gömen desen. Sır
-  taraması, kalite kapısı, SAST, SCA, imaj taraması, SBOM ve imzalama zorunlu
-  kapılardır. Test ortamında DAST çalışır; UAT ve prod'a geçiş onaylıdır. Hattın
-  çıktıları (tarama raporları, SBOM, imza) denetim kanıtı olarak saklanır.
+summary:
+  - when: artifact:image
+    text: >-
+      Regüle sektörler için tasarlanmış, güvenliği hattın içine gömen desen. Sır taraması,
+      kalite kapısı, SAST, SCA, imaj taraması, SBOM ve imzalama zorunlu kapılardır. Prod
+      öncesi bir ortamda DAST çalışır; onay gerektiren ortam geçişleri onaylıdır. Hattın
+      çıktıları (tarama raporları, SBOM, imza) denetim kanıtı olarak saklanır.
+  - >-
+    Regüle sektörler için tasarlanmış, güvenliği hattın içine gömen desen. Sır taraması,
+    kalite kapısı, SAST, SCA, SBOM ve {artifact} imzalama zorunlu kapılardır; konteyner
+    kullanılmadığından ayrı bir konteyner taraması yoktur. Prod öncesi bir ortamda DAST
+    çalışır; onay gerektiren ortam geçişleri onaylıdır. Hattın çıktıları (tarama raporları,
+    SBOM, imza) denetim kanıtı olarak saklanır.
 fit:
   requires: []
   excludes: []
@@ -16,7 +24,7 @@ fit:
     - { when: compliance:pci-dss, weight: 2, reason: "PCI-DSS güvenli geliştirme ve zafiyet yönetimi kanıtı ister.", refs: [nist-ssdf] }
     - { when: enterprise-sast, weight: 3, reason: "Kurumsal SAST aracı (Fortify/Checkmarx) zaten mevcut; kapı olarak konumlanır.", refs: [fortify-sca-docs, owasp-devsecops-guideline] }
     - { when: has:quality-gate, weight: 2, reason: "Kalite kapısı aracı mevcut; hat kalite eşiğinde durdurulabilir.", refs: [sonarqube-quality-gates] }
-    - { when: has:image-scan, weight: 2, reason: "İmaj tarama aracı mevcut; dağıtım öncesi politika kontrolü yapılabilir.", refs: [cncf-tag-security] }
+    - { when: [has:image-scan, artifact:image], weight: 2, reason: "İmaj tarama aracı mevcut; dağıtım öncesi politika kontrolü yapılabilir.", refs: [cncf-tag-security] }
     - { when: runtime-protection, weight: 2, reason: "Çalışma zamanı koruması (EDR/CWPP) hattın güvenlik sinyalleriyle tamamlanır.", refs: [crowdstrike-cloud-security] }
     - { when: has:sast, weight: 1, reason: "SAST zaten kullanılıyor.", refs: [nist-ssdf] }
     - { when: availability:mission-critical, weight: 1, reason: "Kritik sistemlerde tedarik zinciri saldırısının etkisi yüksektir.", refs: [slsa] }
@@ -29,7 +37,8 @@ delivery:
 pros:
   - "Uyumluluk denetimlerinde istenen kanıtlar (SAST/SCA raporu, SBOM, imza, onay kaydı) otomatik oluşur."
   - "Zafiyetler prod'a varmadan, düzeltmesi en ucuz anda yakalanır (shift-left)."
-  - "İmzasız veya taranmamış imaj kümeye kabul edilmez."
+  - { when: [artifact:image, "!resolved:managed-containers"], text: "Kümede kabul politikası yapılandırılırsa imzasız veya taranmamış imaj çalıştırılmaz." }
+  - { when: artifact:package, text: "Dağıtım aracı imzayı doğrulayacak şekilde yapılandırılırsa imzasız {artifact} sunucuya kurulmaz." }
 cons:
   - "Hat süresi uzar; tarama adımlarının paralelleştirilmesi ve artımlı tarama gerekir."
   - "Yanlış pozitif yönetimi ve istisna (waiver) süreci tasarlanmazsa ekipleri yavaşlatır."
@@ -42,3 +51,7 @@ references:
   - { resource: slsa, why: "Artefakt kökeninin doğrulanabilir olması." }
   - { resource: devops-handbook, section: "Kısım VI – Integrating Information Security, Change Management, and Compliance", why: "Güvenlik ve uyumluluğun hattın parçası yapılması." }
   - { resource: aws-deployment-pipeline-reference, section: "Application Pipeline", why: "Her aşamadaki güvenlik kontrollerinin referans listesi." }
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: "2026-12-20"

@@ -40,12 +40,35 @@ npm run dev        # http://localhost:3000
 ## Nasıl çalışır?
 
 ```
-Profil (sihirbaz) ──► etiketler ──► desen eleme (requires/excludes)
-                                  └► puanlama (sinyaller + kaynaklar)
+Profil (sihirbaz) ──► etiketler ──► 1. uygunluk filtresi (requires/excludes, puandan önce)
+                                  └► 2. karar bağlamı: çalışma ortamı, model, artefakt (imaj / paket)
+                                  └► 3. sıralama: sinyaller bağlama göre (girdi → etki → kaynak)
                                   └► çeşitlendirme (her karakterden en iyisi, 3–5 öneri)
-                                  └► aşamalara araç yerleştirme (mevcut ✓ / önerilen ✦)
+                                  └► hat: aynı artefakt zinciri (paket/imaj → SBOM → imza → depo → dağıtım)
+                                  └► önkoşullar ve varsayımlar (sağlandı / sağlanmıyor / doğrulama gerekli)
                                   └► topoloji çizgesi ──► canlı diyagram / Mermaid
 ```
+
+### Tutarlılık kuralları
+
+- Tüm metinler (alt başlık, özet, artı/eksi, aşama açıklaması) aynı karar bağlamından **koşullu** üretilir:
+  `{ text, when }` varyantları ve `{artifact}`, `{envs}`, `{env}`, `{runtime}` yer tutucuları. Seçilmemiş
+  bir dil hakkında metin çıkmaz.
+- Yetenek ürün adından kesin çıkarılmaz: aracın asıl görevi `has:<yuva>`, yan yetenekleri `can:<yuva>` sayılır.
+  Yan yetenekle doldurulan aşama "?" ile işaretlenir ve doğrulanacak varsayım olarak listelenir.
+- Bilinmeyen bilgi "yok" sayılmaz (ör. mevcut küme: var / yok / bilmiyorum). Bilinmiyorsa öneride
+  "doğrulama gerekli" ve açık soru çıkar.
+- Ortama bağlı aşamalar (DAST) yalnız profildeki, prod olmayan bir ortama yerleşir; uygun ortam yoksa not düşülür.
+- Puan **göreli uygunluktur** (olasılık / sertifika değildir); bileşenleri ve ham kural ifadeleri sonuçta gösterilir.
+- Bu değişmezler `tests/scenarios.test.ts` içinde, `tests/fixtures/scenarios.ts` senaryolarıyla otomatik sınanır.
+
+### Kural yönetişimi
+
+Her desen ve öneri kuralı bir `review` bloğu taşır: `status` (`draft` / `expert-reviewed`), `owner`,
+`reviewer`, `date`, `appliesTo`. `expert-reviewed` için gözden geçiren ve tarih zorunludur. Şu anda tüm
+desenler **taslak** durumundadır. Katalog derlemesi bir içerik özeti (`version`) üretir; sonuç ekranında
+gösterilir, böylece aynı girdinin sonucu kural değişikliği yüzünden mi değişti görülebilir. Araçlar için
+"beyan edilen" (formda seçilen) ve "önerilen" ayrımı yapılır; ArchOptima doğrulanmış kanıt üretmez.
 
 | Klasör | İçerik |
 | --- | --- |
@@ -99,3 +122,8 @@ Semgrep…) için logo taklit edilmez, marka renginde monogram gösterilir (`src
 - [ ] Daha fazla desen: çok bölgeli aktif-aktif, hibrit bulut, veri/ML hatları, mobil teslimat
 - [ ] Serbest metinden profil çıkaran ve yalnızca katalog kaynaklarına dayanan LLM asistanı
 - [ ] İngilizce arayüz (i18n)
+- [ ] Alan uzmanı incelemesi: desenleri ve öneri kurallarını gözden geçirip `review.status: expert-reviewed` yapmak; beklenen kararlar ve karşı örnekler matrisi
+- [ ] 5–8 hedef kullanıcıyla görev bazlı kullanılabilirlik testi (profil seçme, çoklu hedef, eksik bilgiyi düzeltme, sonucu açıklama)
+- [ ] Üretilen hatları güvenli bir test ortamında gerçekten çalıştırıp uygulanabilirliğini doğrulamak
+- [ ] Kaynaklarda bölüm düzeyinde bağlantı ve son erişim tarihi; erişilemeyen kaynakları otomatik işaretleme
+- [ ] Ekip/bütçe gibi alanlar için "bilmiyorum" seçeneği ve eksik bilginin puana etkisinin gösterilmesi

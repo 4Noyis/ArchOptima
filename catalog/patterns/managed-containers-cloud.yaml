@@ -37,3 +37,7 @@ references:
   - { resource: aws-well-architected, section: "Operational Excellence Pillar", why: "Yönetilen servislerle operasyon yükünü azaltma ilkesi." }
   - { resource: aws-blue-green-whitepaper, why: "Yönetilen servislerde blue/green dağıtım teknikleri." }
   - { resource: cloud-run-docs, why: "Trafik bölme ile kademeli sürüm (GCP karşılığı)." }
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: "2026-12-20"

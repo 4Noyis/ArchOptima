@@ -37,3 +37,7 @@ references:
   - { resource: openshift-gitops-docs, why: "Argo CD tabanlı, desteklenen GitOps operatörü." }
   - { resource: kubernetes-patterns-2e, why: "Platform üzerindeki dağıtım desenleri (Red Hat yazarları)." }
   - { resource: team-topologies, section: "Bölüm 5 – The Four Fundamental Team Topologies", why: "Ortak platformu işletecek platform ekibi modeli." }
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: "2026-12-20"

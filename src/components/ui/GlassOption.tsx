@@ -3,7 +3,7 @@
  * MIT License, Copyright (c) risabbir (R. Sabbir)
  *
  * Animasyonlu cam seçim düğmesi (stiller: src/app/globals.css → .ao-glass-*).
- * Tek seçim için type="radio", çoklu seçim için type="checkbox".
+ * Tek seçim için type="radio" (yuvarlak), çoklu seçim için type="checkbox" (kare + onay işareti).
  */
 import type { HTMLAttributes, ReactNode } from "react";
 
@@ -19,7 +19,7 @@ type Props = {
 
 export function GlassOption({ type = "radio", name, checked, onChange, tone = 0, children, ...rest }: Props) {
   return (
-    <label className="ao-glass-label" data-tone={tone % 3} {...rest}>
+    <label className="ao-glass-label" data-tone={tone % 3} data-kind={type} {...rest}>
       <input type={type} name={name} checked={checked} onChange={onChange} className="ao-glass-input" />
       <span className="ao-glass-custom" />
       <span className="ao-glass-text">{children}</span>
@@ -27,9 +27,23 @@ export function GlassOption({ type = "radio", name, checked, onChange, tone = 0,
   );
 }
 
-export function GlassGroup({ row, children, label }: { row?: boolean; children: ReactNode; label?: string }) {
+export function GlassGroup({
+  row,
+  children,
+  label,
+  kind = "checkbox",
+}: {
+  row?: boolean;
+  children: ReactNode;
+  label?: string;
+  kind?: "radio" | "checkbox";
+}) {
   return (
-    <div role="group" aria-label={label} className={`ao-glass-group ${row ? "ao-glass-group--row" : ""}`}>
+    <div
+      role={kind === "radio" ? "radiogroup" : "group"}
+      aria-label={label}
+      className={`ao-glass-group ${row ? "ao-glass-group--row" : ""}`}
+    >
       {children}
     </div>
   );

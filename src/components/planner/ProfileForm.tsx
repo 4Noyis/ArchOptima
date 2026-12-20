@@ -26,6 +26,10 @@ const ENV_PRESETS = [
 ];
 
 export function ProfileForm({ value, onChange, errors }: Props) {
+  /** Son yüklenen örnek; bundan farklıysa kullanıcı elle değişiklik yapmıştır. */
+  const [baseline, setBaseline] = useState(() => JSON.stringify(value));
+  const [pending, setPending] = useState<string>("");
+  const dirty = JSON.stringify(value) !== baseline;
   const set = (patch: Partial<ProfileInput>) => onChange({ ...value, ...patch });
   const constraints = value.constraints ?? {};
   const setC = (patch: Partial<NonNullable<ProfileInput["constraints"]>>) =>
@@ -50,11 +54,8 @@ export function ProfileForm({ value, onChange, errors }: Props) {
         <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted">Örnekten başla</label>
         <select
           className="w-full rounded-lg bg-ink px-3 py-2 text-sm ring-1 ring-line focus:outline-none focus:ring-accent"
-          value=""
-          onChange={(e) => {
-            const ex = examples.find((x) => x.id === e.target.value);
-            if (ex) onChange(structuredClone(ex.profile));
-          }}
+          value={pending}
+          onChange={(e) => setPending(e.target.value)}
         >
           <option value="">Bir örnek profil seç…</option>
           {examples.map((e) => (
@@ -63,6 +64,20 @@ export function ProfileForm({ value, onChange, errors }: Props) {
             </option>
           ))}
         </select>
+        {pending && (
+          <ExamplePreview
+            id={pending}
+            dirty={dirty}
+            onApply={() => {
+              const ex = examples.find((x) => x.id === pending)!;
+              const next = structuredClone(ex.profile);
+              setBaseline(JSON.stringify(next));
+              setPending("");
+              onChange(next);
+            }}
+            onCancel={() => setPending("")}
+          />
+        )}
       </div>
 
       <Section n={1} title="Sistem">
@@ -79,37 +94,67 @@ export function ProfileForm({ value, onChange, errors }: Props) {
       </Section>
 
       <Section n={3} title="Nerede çalışıyor, nereye gidecek?">
-        <div className="mb-1.5 text-xs text-muted">Mevcut barındırma (taşıma yoksa boş bırakın)</div>
+        <FieldLabel multi>Mevcut barındırma (taşıma yoksa boş bırakın)</FieldLabel>
         <Chips
           options={hostingOptions.map((h) => [h, hostingLabels[h]])}
           selected={new Set(value.current?.hosting ?? [])}
           label="Mevcut barındırma"
           onToggle={(h) => toggleHosting("current", h as Hosting)}
         />
-        <div className="mb-1.5 mt-3 text-xs text-muted">Hedef barındırma</div>
+        <FieldLabel multi className="mt-3">Hedef barındırma</FieldLabel>
         <Chips
           options={hostingOptions.map((h) => [h, hostingLabels[h]])}
           selected={new Set(value.target?.hosting ?? [])}
           label="Hedef barındırma"
           onToggle={(h) => toggleHosting("target", h as Hosting)}
         />
-        <div className="mb-1.5 mt-3 text-xs text-muted">Hedef çalışma ortamı</div>
+        {(value.target?.hosting?.length ?? 0) > 1 && (
+          <Segment
+            label="Birden fazla hedef ne anlama geliyor?"
+            value={value.target?.mode ?? "unknown"}
+            options={[
+              ["alternatives", "Alternatifler (biri seçilecek)"],
+              ["hybrid", "Birlikte (hibrit)"],
+              ["unknown", "Bilmiyorum"],
+            ]}
+            onChange={(m) => set({ target: { ...value.target!, mode: m as "unknown" } })}
+          />
+        )}
+        <FieldLabel className="mt-3">Hedef çalışma ortamı</FieldLabel>
         <Chips
           options={runtimeOptions.map((r) => [r, runtimeLabels[r]])}
           selected={new Set([value.target?.runtime ?? "undecided"])}
           type="radio"
           name="target-runtime"
           label="Hedef çalışma ortamı"
-          onToggle={(r) => set({ target: { hosting: value.target?.hosting ?? [], runtime: r as ProfileInput["target"]["runtime"] } })}
+          onToggle={(r) =>
+            set({ target: { ...value.target, hosting: value.target?.hosting ?? [], runtime: r as ProfileInput["target"]["runtime"] } })
+          }
         />
+        <Segment
+          label="Kullanabileceğiniz bir Kubernetes/OpenShift kümesi var mı?"
+          value={value.existing?.cluster ?? "unknown"}
+          options={[
+            ["yes", "Var"],
+            ["no", "Yok"],
+            ["unknown", "Bilmiyorum"],
+          ]}
+          onChange={(c) => set({ existing: { cluster: c as "unknown" } })}
+        />
+        <p className="mt-1 text-[11px] text-muted">&ldquo;Bilmiyorum&rdquo; hiçbir zaman &ldquo;yok&rdquo; sayılmaz; öneride doğrulama sorusu olarak çıkar.</p>
+        <Conflicts value={value} />
       </Section>
 
-      <Section n={4} title="Ortamlar (stage)" hint="Sıra, terfi sırasıdır. UAT/preprod/prod geçişleri onaylı kabul edilir.">
+      <Section
+        n={4}
+        title="Ortamlar (stage)"
+        hint="Sıra, terfi sırasıdır; son ortam prod kabul edilir. UAT/preprod/prod geçişleri onaylı kabul edilir. Test/staging ortamı yoksa DAST gibi aşamalar başka ortama kayar ve öneride not edilir."
+      >
         <EnvEditor envs={value.environments ?? []} onChange={(environments) => set({ environments })} />
       </Section>
 
       <Section n={5} title="Kısıtlar">
-        <div className="mb-1.5 text-xs text-muted">Uyumluluk</div>
+        <FieldLabel multi>Uyumluluk (yoksa boş bırakın)</FieldLabel>
         <Chips
           options={complianceOptions.map((c) => [c, complianceLabels[c]])}
           selected={new Set(constraints.compliance ?? [])}
@@ -186,7 +231,7 @@ function Chips({
   label?: string;
 }) {
   return (
-    <GlassGroup row label={label}>
+    <GlassGroup row label={label} kind={type}>
       {options.map(([id, text], i) => {
         const on = selected.has(id);
         return (
@@ -214,8 +259,8 @@ function Segment({
   const name = `segment-${label}`;
   return (
     <div className="mt-3">
-      <div className="mb-1.5 text-xs text-muted">{label}</div>
-      <GlassGroup row label={label}>
+      <FieldLabel>{label}</FieldLabel>
+      <GlassGroup row label={label} kind="radio">
         {options.map(([v, l], i) => (
           <GlassOption key={v} name={name} checked={value === v} tone={i} onChange={() => onChange(v)}>
             {l}
@@ -291,5 +336,80 @@ function EnvEditor({ envs, onChange }: { envs: string[]; onChange: (e: string[])
         ))}
       </div>
     </div>
+  );
+}
+
+/** Alan başlığı + tekli/çoklu seçim ipucu. */
+function FieldLabel({ children, multi, className = "" }: { children: ReactNode; multi?: boolean; className?: string }) {
+  return (
+    <div className={`mb-1.5 flex items-baseline justify-between gap-2 text-xs text-muted ${className}`}>
+      <span>{children}</span>
+      <span className="shrink-0 text-[10px] italic text-muted/80">
+        {multi ? "▢ birden fazla seçebilirsiniz" : "◯ birini seçin"}
+      </span>
+    </div>
+  );
+}
+
+/** Örnek profilin hangi alanları dolduracağını gösterir; onay olmadan seçimlerin üzerine yazmaz. */
+function ExamplePreview({ id, dirty, onApply, onCancel }: { id: string; dirty: boolean; onApply: () => void; onCancel: () => void }) {
+  const ex = examples.find((x) => x.id === id);
+  if (!ex) return null;
+  const p = ex.profile;
+  const names = (p.technologies ?? []).map((t) => catalog.technologies[t]?.name ?? t);
+  const rows: [string, string][] = [
+    ["Teknolojiler", `${names.length}: ${names.slice(0, 6).join(", ")}${names.length > 6 ? "…" : ""}`],
+    ["Mevcut", (p.current?.hosting ?? []).map((h) => hostingLabels[h]).join(", ") || "—"],
+    ["Hedef", `${(p.target?.hosting ?? []).map((h) => hostingLabels[h]).join(", ")} · ${runtimeLabels[p.target?.runtime ?? "undecided"]}`],
+    ["Ortamlar", (p.environments ?? []).join(" → ")],
+    ["Uyumluluk", (p.constraints?.compliance ?? []).map((c) => complianceLabels[c]).join(", ") || "—"],
+  ];
+  return (
+    <div className="mt-2 rounded-lg bg-panel-2 p-3 text-xs ring-1 ring-line">
+      <div className="mb-1.5 font-semibold">{ex.title} şunları dolduracak:</div>
+      <dl className="grid grid-cols-[80px_minmax(0,1fr)] gap-x-2 gap-y-0.5">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-muted">{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {dirty && <p className="mt-2 text-gate">Elle yaptığınız seçimler bu örnekle değiştirilecek.</p>}
+      <div className="mt-2 flex gap-2">
+        <button type="button" onClick={onApply} className="rounded-md bg-accent px-2.5 py-1 font-medium text-white hover:bg-accent-deep">
+          {dirty ? "Üzerine yaz ve uygula" : "Uygula"}
+        </button>
+        <button type="button" onClick={onCancel} className="rounded-md px-2.5 py-1 text-muted ring-1 ring-line hover:text-text">
+          Vazgeç
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Birbiriyle çelişen seçimler için alanın yanında düzeltme önerisi. */
+function Conflicts({ value }: { value: ProfileInput }) {
+  const out: string[] = [];
+  const hosting = value.target?.hosting ?? [];
+  const runtime = value.target?.runtime ?? "undecided";
+  const techs = new Set(value.technologies ?? []);
+  const cloud = hosting.some((h) => ["aws", "azure", "gcp"].includes(h));
+  const onprem = hosting.some((h) => h.startsWith("onprem"));
+  if (runtime === "managed-containers" && !cloud)
+    out.push("Yönetilen konteyner servisi bulut gerektirir; hedefe AWS/Azure/GCP ekleyin veya çalışma ortamını değiştirin.");
+  if (runtime === "serverless" && !cloud) out.push("Sunucusuz çalışma ortamı bulut gerektirir.");
+  if (runtime === "windows-iis" && hosting.length && hosting.every((h) => h === "onprem-linux" || h === "onprem-rhel"))
+    out.push("Windows/IIS hedefi seçildi ama hedef barındırma yalnız Linux; Windows sunucu ekleyin.");
+  if (runtime === "serverless" && techs.has("dotnet-framework")) out.push(".NET Framework sunucusuz platformlarda çalışmaz.");
+  if (cloud && onprem && (value.target?.mode ?? "unknown") === "unknown")
+    out.push("Hem bulut hem şirket içi hedef seçildi; yukarıda bunların alternatif mi, hibrit mi olduğunu belirtin.");
+  if (!out.length) return null;
+  return (
+    <ul className="mt-2 space-y-1 rounded-lg bg-gate/10 p-2.5 text-[11px] text-gate ring-1 ring-gate/30">
+      {out.map((x) => (
+        <li key={x}>⚠ {x}</li>
+      ))}
+    </ul>
   );
 }

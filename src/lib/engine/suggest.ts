@@ -22,7 +22,12 @@ export function looseProfile(input: ProfileInput): Profile {
     name: input.name ?? "",
     technologies: input.technologies ?? [],
     current: { hosting: input.current?.hosting ?? [] },
-    target: { hosting: input.target?.hosting ?? [], runtime: input.target?.runtime ?? "undecided" },
+    target: {
+      hosting: input.target?.hosting ?? [],
+      runtime: input.target?.runtime ?? "undecided",
+      mode: input.target?.mode ?? "unknown",
+    },
+    existing: { cluster: input.existing?.cluster ?? "unknown" },
     environments: input.environments ?? [],
     constraints: {
       compliance: c.compliance ?? [],

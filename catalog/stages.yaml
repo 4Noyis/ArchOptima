@@ -6,7 +6,9 @@ stages:
     name: Derleme
     phase: build
     slot: build
-    description: "Kaynak kod bir kez derlenir; aynı artefakt tüm ortamlara terfi eder."
+    description: "Kaynak kod bir kez derlenir; aynı artefakt ({artifact}) tüm ortamlara terfi eder."
+    input: "kaynak kod"
+    output: "derleme çıktısı"
     references:
       - resource: continuous-delivery
         section: "Bölüm 5 – Anatomy of the Deployment Pipeline"
@@ -21,6 +23,8 @@ stages:
     slot: unit-test
     gate: true
     description: "Hızlı geri bildirim için her commit'te çalışan otomatik testler."
+    input: "derleme çıktısı"
+    output: "test raporu"
     references:
       - resource: fowler-continuous-integration
         why: "Kendini test eden derleme, sürekli entegrasyonun temel pratiğidir."
@@ -31,6 +35,8 @@ stages:
     slot: secrets-scan
     gate: true
     description: "Depoya sızmış parola, token ve anahtarların tespiti."
+    input: "kaynak kod ve git geçmişi"
+    output: "bulgu raporu"
     defaults: [{ tools: [gitleaks] }]
     references:
       - resource: owasp-devsecops-guideline
@@ -42,6 +48,8 @@ stages:
     slot: quality-gate
     gate: true
     description: "Yeni koddaki hata, zafiyet ve test kapsamı eşiklerini kontrol eder; eşik aşılırsa hat durur."
+    input: "kaynak kod + test kapsamı"
+    output: "kapı kararı"
     defaults: [{ tools: [sonarqube] }]
     references:
       - resource: sonarqube-quality-gates
@@ -52,7 +60,9 @@ stages:
     phase: secure
     slot: sast
     gate: true
-    description: "Kaynak kodu derlemeden önce zafiyet kalıplarına karşı tarar."
+    description: "Kaynak kodu zafiyet kalıplarına karşı statik olarak tarar."
+    input: "kaynak kod"
+    output: "SAST raporu"
     defaults: [{ tools: [semgrep] }]
     references:
       - resource: nist-ssdf
@@ -67,6 +77,8 @@ stages:
     slot: sca
     gate: true
     description: "Üçüncü taraf paketlerdeki bilinen zafiyetlerin (CVE) ve lisans risklerinin tespiti."
+    input: "bağımlılık listesi"
+    output: "SCA raporu"
     defaults: [{ tools: [owasp-dependency-check] }]
     references:
       - resource: owasp-dependency-check
@@ -80,6 +92,8 @@ stages:
     phase: package
     slot: container-build
     description: "Çok aşamalı Dockerfile ile minimal, root olmayan çalışma imajı üretilir."
+    input: "derleme çıktısı"
+    output: "{artifact}"
     defaults:
       - { when: "runtime:openshift", tools: [buildah] }
       - { tools: [docker] }
@@ -93,7 +107,9 @@ stages:
     name: Artefakt paketleme
     phase: package
     slot: package
-    description: "Konteyner kullanılmayan hedefler için sürümlü paket (zip/NuGet/RPM) üretilir."
+    description: "Konteyner kullanılmayan hedef için sürümlü, değiştirilemez {artifact} üretilir."
+    input: "derleme çıktısı"
+    output: "{artifact}"
     defaults:
       - { when: "target:onprem-rhel", tools: [rpm] }
       - { tools: [nuget-zip] }
@@ -108,6 +124,8 @@ stages:
     slot: image-scan
     gate: true
     description: "Konteyner imajındaki işletim sistemi ve kütüphane zafiyetleri, politika ihlalleri."
+    input: "{artifact}"
+    output: "tarama raporu"
     defaults: [{ tools: [trivy] }]
     references:
       - resource: cncf-tag-security
@@ -119,7 +137,9 @@ stages:
     name: SBOM üretimi
     phase: secure
     slot: sbom
-    description: "Her sürüm için bileşen envanteri (CycloneDX/SPDX) üretilir ve artefaktla saklanır."
+    description: "Her sürüm için bileşen envanteri (CycloneDX/SPDX) üretilir ve {artifact} ile birlikte saklanır."
+    input: "{artifact}"
+    output: "SBOM"
     defaults: [{ tools: [syft] }]
     references:
       - resource: cyclonedx
@@ -131,7 +151,16 @@ stages:
     name: İmza ve köken (provenance)
     phase: secure
     slot: sign
-    description: "Artefakt imzalanır ve SLSA köken bilgisi eklenir; küme yalnızca imzalı imajı kabul eder."
+    description:
+      - when: [artifact:image, resolved:kubernetes]
+        text: "İmaj imzalanır ve SLSA köken bilgisi eklenir. Kümede kabul politikası (admission) yapılandırılırsa yalnızca imzalı imaj çalıştırılır."
+      - when: [artifact:image, resolved:openshift]
+        text: "İmaj imzalanır ve SLSA köken bilgisi eklenir. Kümede kabul politikası (admission) yapılandırılırsa yalnızca imzalı imaj çalıştırılır."
+      - when: artifact:image
+        text: "İmaj imzalanır ve SLSA köken bilgisi eklenir; dağıtım öncesinde imza doğrulanmalıdır."
+      - "{artifact} imzalanır ve SLSA köken bilgisi eklenir; dağıtım aracı kurulumdan önce imzayı doğrulamalıdır."
+    input: "{artifact} + SBOM"
+    output: "imza ve köken kaydı"
     defaults: [{ tools: [cosign] }]
     references:
       - resource: slsa
@@ -143,7 +172,9 @@ stages:
     name: Artefakt deposu
     phase: package
     slot: artifact-registry
-    description: "Sürümlü imaj/paket, değiştirilemez etiketle merkezi depoya yüklenir."
+    description: "Sürümlü {artifact}, değiştirilemez sürüm etiketiyle merkezi depoya yüklenir."
+    input: "imzalı {artifact}"
+    output: "depodaki sürüm"
     defaults:
       - { when: "target:aws", tools: [ecr] }
       - { when: "target:azure", tools: [acr] }
@@ -159,6 +190,8 @@ stages:
     phase: release
     slot: gitops-update
     description: "CI, ortam manifest deposunda yeni imaj etiketini commit'ler / PR açar. Küme kimlik bilgisi CI'da tutulmaz."
+    input: "depodaki sürüm"
+    output: "ortam deposu commit'i"
     defaults: [{ tools: [kustomize] }]
     references:
       - resource: argocd-docs
@@ -172,6 +205,8 @@ stages:
     phase: deploy
     slot: gitops-sync
     description: "Küme içindeki denetleyici, Git'teki istenen durumu çeker ve sürekli uzlaştırır (drift'i düzeltir)."
+    input: "ortam deposu"
+    output: "ortamlardaki çalışan sürüm"
     defaults:
       - { when: "runtime:openshift", tools: [openshift-gitops] }
       - { tools: [argocd] }
@@ -185,7 +220,9 @@ stages:
     name: Dağıtım
     phase: deploy
     slot: deploy
-    description: "CI/CD aracı hedef ortama doğrudan dağıtım yapar (push modeli)."
+    description: "Dağıtım aracı depodaki {artifact} sürümünü sırayla ortamlara kurar (push modeli): {envs}."
+    input: "depodaki sürüm"
+    output: "ortamlardaki çalışan sürüm"
     defaults:
       - { when: "runtime:windows-iis", tools: [octopus] }
       - { when: "runtime:vm-linux", tools: [ansible] }
@@ -203,7 +240,9 @@ stages:
     gate: true
     placement: env-gate
     afterEnv: [test, qa, sit, staging]
-    description: "Test ortamında çalışan uygulama dışarıdan saldırgan gözüyle taranır."
+    description: "{env} ortamında çalışan uygulama dışarıdan saldırgan gözüyle taranır; bulgu eşiği aşılırsa sonraki ortama geçilmez."
+    input: "{env} ortamındaki çalışan uygulama"
+    output: "DAST raporu"
     defaults: [{ tools: [owasp-zap] }]
     references:
       - resource: owasp-devsecops-guideline
@@ -219,6 +258,8 @@ stages:
     gate: true
     placement: pre-prod
     description: "Yeni sürüm prod trafiğinin küçük bir kısmıyla açılır; metrikler kötüleşirse otomatik geri alınır."
+    input: "prod trafiği + metrikler"
+    output: "terfi / geri alma kararı"
     defaults: [{ tools: [argo-rollouts] }]
     references:
       - resource: google-sre-workbook
@@ -234,7 +275,9 @@ stages:
     phase: operate
     slot: runtime-security
     placement: operate
-    description: "Kümede/sunucuda çalışan iş yüklerinde tehdit tespiti ve anormal davranış izleme."
+    description: "Çalışan iş yüklerinde ({runtime}) tehdit tespiti ve anormal davranış izleme."
+    input: "çalışan uygulama"
+    output: "güvenlik olayları"
     defaults:
       - { when: "runtime:kubernetes", tools: [falco] }
       - { when: "runtime:openshift", tools: [falco] }
@@ -248,6 +291,8 @@ stages:
     slot: observability
     placement: operate
     description: "Metrik, log ve izler toplanır; SLO'lar ve DORA metrikleri izlenir."
+    input: "çalışan uygulama"
+    output: "metrik, log, iz"
     defaults: [{ tools: [opentelemetry, prometheus-grafana] }]
     references:
       - resource: google-sre-book

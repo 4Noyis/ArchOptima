@@ -44,3 +44,7 @@ references:
   - { resource: aws-mgn, why: "AWS'ye lift-and-shift aracı." }
   - { resource: azure-migrate, why: "Azure'a keşif ve taşıma aracı." }
   - { resource: azure-cloud-adoption-framework, why: "Taşıma öncesi landing zone hazırlığı." }
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: "2026-12-20"

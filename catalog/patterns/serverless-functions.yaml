@@ -37,3 +37,7 @@ references:
   - { resource: aws-serverless-lens, why: "Sunucusuz iş yükleri için Well-Architected değerlendirmesi." }
   - { resource: twelve-factor, why: "Durumsuz süreçler ve ortamdan okunan yapılandırma, sunucusuzun ön koşuludur." }
   - { resource: infrastructure-as-code-2e, why: "Ortamların aynı şablondan üretilmesi." }
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: "2026-12-20"

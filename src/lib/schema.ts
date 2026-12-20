@@ -43,6 +43,27 @@ export const ResourceFileSchema = z.object({
   items: z.array(ResourceSchema),
 });
 
+/**
+ * Kural yönetişimi: bir desenin / öneri kuralının kimin sorumluluğunda olduğu,
+ * en son ne zaman ve kim tarafından gözden geçirildiği.
+ *   draft            → katkıcı yazdı, alan uzmanı incelemedi
+ *   expert-reviewed  → alan uzmanı inceledi (reviewer ve date zorunlu)
+ */
+export const ReviewSchema = z
+  .object({
+    status: z.enum(["draft", "expert-reviewed"]).default("draft"),
+    owner: z.string().default("archoptima-maintainers"),
+    reviewer: z.string().optional(),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    /** Kuralın geçerli olduğu araç / platform sürümleri veya koşullar. */
+    appliesTo: z.string().optional(),
+  })
+  .refine((r) => r.status === "draft" || (r.reviewer && r.date), {
+    message: "expert-reviewed için reviewer ve date gerekli",
+  })
+  .default({ status: "draft", owner: "archoptima-maintainers" });
+export type Review = z.infer<typeof ReviewSchema>;
+
 /** Bir desenin / aşamanın / sinyalin kaynağa bağlantısı. */
 export const RefSchema = z.object({
   resource: z.string(),
@@ -50,6 +71,20 @@ export const RefSchema = z.object({
   why: z.string().min(5),
 });
 export type Ref = z.infer<typeof RefSchema>;
+
+/** Etiket ifadesi: "etiket", "!etiket" ya da hepsi gereken liste. */
+export const TagExprSchema = z.union([z.string(), z.array(z.string())]);
+
+/**
+ * Koşullu metin. Düz metin her zaman geçerlidir; `{ text, when }` yalnızca
+ * profil/öneri bağlamı `when` ifadesini sağlarsa kullanılır.
+ * Metinlerde {artifact}, {envs}, {env}, {runtime} yer tutucuları doldurulur.
+ */
+export const TextVariantSchema = z.union([z.string(), z.object({ text: z.string(), when: TagExprSchema })]);
+export type TextVariant = z.infer<typeof TextVariantSchema>;
+/** Tek metin: liste verilirse koşulu sağlayan ilk seçenek kullanılır. */
+export const ConditionalTextSchema = z.union([z.string(), z.array(TextVariantSchema).min(1)]);
+export type ConditionalText = z.infer<typeof ConditionalTextSchema>;
 
 /* ------------------------------------------------------------------ */
 /* Teknolojiler (catalog/technologies.yaml)                            */
@@ -127,6 +162,7 @@ export const TechRuleSchema = z.object({
   recommend: z.array(z.string()).min(1),
   reason: z.string(),
   refs: z.array(RefSchema).default([]),
+  review: ReviewSchema,
 });
 export type TechRule = z.infer<typeof TechRuleSchema>;
 
@@ -191,7 +227,10 @@ export const StageSchema = z.object({
   name: z.string(),
   phase: z.enum(phases),
   slot: z.enum(slots),
-  description: z.string(),
+  description: ConditionalTextSchema,
+  /** Aşamanın üzerinde çalıştığı girdi ve ürettiği çıktı ({artifact}, {env} yer tutucuları). */
+  input: z.string().optional(),
+  output: z.string().optional(),
   /** Başarısızsa hattı durduran kapı mı? */
   gate: z.boolean().default(false),
   /**
@@ -238,8 +277,8 @@ export const PatternSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   name: z.string(),
   archetype: z.enum(archetypes),
-  tagline: z.string(),
-  summary: z.string(),
+  tagline: ConditionalTextSchema,
+  summary: ConditionalTextSchema,
   fit: z.object({
     /** Her grup için en az bir etiket eşleşmeli. */
     requires: z.array(z.array(z.string())).default([]),
@@ -266,12 +305,13 @@ export const PatternSchema = z.object({
   migration: z
     .object({
       strategy: z.enum(["rehost", "replatform", "refactor", "relocate", "repurchase"]),
-      steps: z.array(z.string()).min(1),
+      steps: z.array(TextVariantSchema).min(1),
     })
     .optional(),
-  pros: z.array(z.string()).min(1),
-  cons: z.array(z.string()).min(1),
+  pros: z.array(TextVariantSchema).min(1),
+  cons: z.array(TextVariantSchema).min(1),
   references: z.array(RefSchema).min(1),
+  review: ReviewSchema,
 });
 export type Pattern = z.infer<typeof PatternSchema>;
 
@@ -287,7 +327,18 @@ export const ProfileSchema = z.object({
   target: z.object({
     hosting: z.array(z.enum(hostingOptions)).min(1),
     runtime: z.enum(runtimeOptions).default("undecided"),
+    /**
+     * Birden fazla hedef seçildiğinde anlamı: alternatifler (birini seç)
+     * ya da birlikte (hibrit). Bilinmiyorsa öneride doğrulama sorusu çıkar.
+     */
+    mode: z.enum(["alternatives", "hybrid", "unknown"]).default("unknown"),
   }),
+  /** Mevcut altyapı hakkında bilinenler. "unknown" hiçbir zaman "yok" sayılmaz. */
+  existing: z
+    .object({
+      cluster: z.enum(["yes", "no", "unknown"]).default("unknown"),
+    })
+    .default({ cluster: "unknown" }),
   environments: z.array(z.string().min(1)).min(1),
   constraints: z.object({
     compliance: z.array(z.enum(complianceOptions)).default([]),
@@ -310,4 +361,6 @@ export type Catalog = {
   stages: Record<string, Stage>;
   patterns: Pattern[];
   techRules: TechRule[];
+  /** Kural ve kaynakların içerik özeti; sonuçla birlikte kaydedilir (karar neden değişti?). */
+  version?: string;
 };

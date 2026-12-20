@@ -5,6 +5,7 @@
  *   npm run catalog:build   → doğrula + üret
  *   npm run catalog:check   → yalnızca doğrula
  */
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { CatalogError, loadCatalog } from "../src/lib/catalog/load";
@@ -23,6 +24,8 @@ try {
   if (!checkOnly) {
     const out = path.join(process.cwd(), "src", "generated", "catalog.json");
     fs.mkdirSync(path.dirname(out), { recursive: true });
+    // İçerik özeti: aynı girdinin sonucu katalog değiştiği için mi değişti, görülebilsin.
+    catalog.version = crypto.createHash("sha256").update(JSON.stringify(catalog)).digest("hex").slice(0, 10);
     fs.writeFileSync(out, JSON.stringify(catalog));
   }
   console.log(

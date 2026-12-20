@@ -1,7 +1,7 @@
 "use client";
 
 import { ArchitectureDiagram } from "@/components/diagram/ArchitectureDiagram";
-import type { Recommendation } from "@/lib/engine/types";
+import type { Check, Reason, Recommendation } from "@/lib/engine/types";
 import { accessLabels, archetypeMeta, hostingLabels, migrationStrategyLabels, resourceTypeLabels } from "@/lib/labels";
 import { ToolLogo } from "@/components/ToolLogo";
 import { RefChip } from "./RefChip";
@@ -9,8 +9,26 @@ import { RefChip } from "./RefChip";
 const MODEL_LABEL = { "pull-gitops": "GitOps (pull)", push: "Push (CI/CD dağıtır)" } as const;
 const STRATEGY_LABEL = { rolling: "Rolling", "blue-green": "Blue-Green", canary: "Canary", recreate: "Recreate" } as const;
 
-export function RecommendationDetail({ rec }: { rec: Recommendation }) {
+const CHECK_META: Record<Check["status"], { label: string; cls: string; icon: string }> = {
+  met: { label: "sağlandı", cls: "bg-env/15 text-env", icon: "✓" },
+  unmet: { label: "sağlanmıyor", cls: "bg-gate/20 text-gate", icon: "✕" },
+  unknown: { label: "doğrulama gerekli", cls: "bg-accent/15 text-accent-deep", icon: "?" },
+  info: { label: "not", cls: "bg-panel-2 text-muted ring-1 ring-line", icon: "i" },
+};
+
+export function RecommendationDetail({
+  rec,
+  runnerUp,
+  catalogVersion,
+}: {
+  rec: Recommendation;
+  runnerUp?: Recommendation;
+  catalogVersion?: string;
+}) {
   const meta = archetypeMeta[rec.pattern.archetype];
+  const prereqs = rec.checks.filter((c) => c.kind === "prerequisite");
+  const assumptions = rec.checks.filter((c) => c.kind === "assumption");
+  const open = rec.checks.filter((c) => c.question);
 
   return (
     <div className="space-y-5">
@@ -29,57 +47,77 @@ export function RecommendationDetail({ rec }: { rec: Recommendation }) {
             <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted">{rec.pattern.summary}</p>
           </div>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-xs">
-            <Fact k="Uyum" v={`${rec.score}/100`} />
+            <Fact k="Göreli uygunluk" v={`${rec.score}/100`} />
             <Fact k="Model" v={MODEL_LABEL[rec.delivery.model]} />
             <Fact k="Çalışma ortamı" v={rec.delivery.runtimeLabel} logo={rec.delivery.runtime} />
             <Fact k="Prod stratejisi" v={STRATEGY_LABEL[rec.delivery.strategy]} />
+            <Fact k="Artefakt" v={rec.delivery.artifact.label} />
           </dl>
         </div>
+        <p className="mt-4 border-t border-line pt-3 text-[11px] leading-relaxed text-muted">
+          <b className="font-semibold text-text">{rec.score}/100</b> bir olasılık ya da sertifika değildir: bu girdiler ve
+          katalogdaki kural ağırlıklarıyla, diğer desenlere göre <i>göreli uygunluktur</i>. Maliyet, kapasite ve performans
+          tahmini yapılmadı. Desen kuralları:{" "}
+          {rec.pattern.review.status === "expert-reviewed" ? (
+            <b className="font-medium text-env">
+              uzman incelemeli ({rec.pattern.review.reviewer}, {rec.pattern.review.date})
+            </b>
+          ) : (
+            <b className="font-medium text-gate">taslak, alan uzmanı incelemesi bekliyor</b>
+          )}
+          {" "}· sorumlu: {rec.pattern.review.owner}
+          {catalogVersion && <> · katalog sürümü <code className="font-mono">{catalogVersion}</code></>}.
+          {runnerUp && (
+            <>
+              {" "}
+              Sonraki aday <b className="font-medium text-text">{runnerUp.pattern.name}</b> ({runnerUp.score}/100)
+              {rec.score - runnerUp.score <= 5
+                ? " çok yakın; seçim aşağıdaki varsayımlara ve açık sorulara göre değişebilir."
+                : "."}
+            </>
+          )}
+        </p>
       </div>
+
+      {/* Karar özeti: önkoşullar, varsayımlar, açık sorular */}
+      {rec.checks.length > 0 && (
+        <Card title="Önkoşullar ve varsayımlar">
+          <div className="grid gap-5 lg:grid-cols-2">
+            <CheckList title="Önkoşullar" items={prereqs} empty="Bu öneri için girdilerden çıkan ek önkoşul yok." />
+            <CheckList title="Varsayımlar ve sınırlar" items={assumptions} empty="Etiketli varsayım yok." />
+          </div>
+          {open.length > 0 && (
+            <div className="mt-4 rounded-xl border border-dashed border-accent/50 bg-accent/[0.04] p-3">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-accent-deep">
+                Kararı değiştirebilecek açık sorular
+              </div>
+              <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm">
+                {open.map((c) => (
+                  <li key={c.id}>{c.question}</li>
+                ))}
+              </ul>
+              <p className="mt-1.5 text-[11px] text-muted">Bazılarını soldaki formdan yanıtlayabilirsiniz; yanıt öneriyi günceller.</p>
+            </div>
+          )}
+        </Card>
+      )}
 
       <ArchitectureDiagram rec={rec} />
 
       <div className="grid gap-5 xl:grid-cols-2">
-        {/* Neden */}
-        <Card title="Neden bu öneri?">
-          <ul className="space-y-2.5">
-            {rec.reasons.map((r) => (
-              <li key={r.text} className="flex gap-2 text-sm">
-                <span className="mt-0.5 font-mono text-[11px] text-env">+{r.weight}</span>
-                <span className="leading-relaxed">
-                  {r.text}{" "}
-                  {r.refs.map((ref) => (
-                    <RefChip key={ref.resource} r={ref} />
-                  ))}
-                </span>
-              </li>
-            ))}
-            {rec.reasons.length === 0 && <li className="text-sm text-muted">Belirgin bir pozitif sinyal yok; çeşitlilik için eklendi.</li>}
-          </ul>
-          {rec.cautions.length > 0 && (
-            <>
-              <h4 className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wider text-gate">Dikkat</h4>
-              <ul className="space-y-2.5">
-                {rec.cautions.map((r) => (
-                  <li key={r.text} className="flex gap-2 text-sm">
-                    <span className="mt-0.5 font-mono text-[11px] text-gate">{r.weight}</span>
-                    <span className="leading-relaxed text-muted">
-                      {r.text}{" "}
-                      {r.refs.map((ref) => (
-                        <RefChip key={ref.resource} r={ref} />
-                      ))}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
+        {/* Neden: puan bileşenleri (girdi → etki → kaynak) */}
+        <Card title="Neden bu öneri? · puan bileşenleri">
+          <ScoreBreakdown rec={rec} />
         </Card>
 
         {/* Araçlar */}
         <Card title="Araç envanteri">
-          <ToolRow label="Korunan (mevcut)" tools={rec.tools.kept} tone="kept" />
-          <ToolRow label="Önerilen (eklenecek)" tools={rec.tools.suggested} tone="suggested" />
+          <ToolRow label="Beyan edilen (formda seçtiğiniz, korunur)" tools={rec.tools.kept} tone="kept" />
+          <ToolRow label="Önerilen kontrol / araç (eklenecek)" tools={rec.tools.suggested} tone="suggested" />
+          <p className="mb-3 text-[11px] text-muted">
+            Doğrulanmış kanıt: <b className="font-medium">yok</b>. ArchOptima araçların kurulu veya yapılandırılmış olduğunu
+            doğrulamaz; &ldquo;?&rdquo; işaretli araçlar bir aşamayı yan yeteneğiyle dolduruyor ve ayrıca doğrulanmalı.
+          </p>
           {rec.tools.unused.length > 0 && (
             <ToolRow label="Bu desende kullanılmayan" tools={rec.tools.unused} tone="unused" />
           )}
@@ -96,7 +134,7 @@ export function RecommendationDetail({ rec }: { rec: Recommendation }) {
       </div>
 
       {/* Hat aşamaları */}
-      <Card title="Hat aşamaları">
+      <Card title={`Hat aşamaları · ${rec.steps.length} adım · artefakt: ${rec.delivery.artifact.label}`}>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="text-[11px] uppercase tracking-wider text-muted">
@@ -115,6 +153,7 @@ export function RecommendationDetail({ rec }: { rec: Recommendation }) {
                   <td className="py-2.5 pr-4 whitespace-nowrap">
                     {s.name}
                     {s.gate && <span className="ml-2 rounded bg-gate/15 px-1 text-[9px] font-semibold uppercase text-gate">kapı</span>}
+                    {s.env && <div className="text-[10px] text-env">ortam: {s.env}</div>}
                   </td>
                   <td className="py-2.5 pr-4">
                     <div className="flex flex-wrap gap-1">
@@ -127,12 +166,24 @@ export function RecommendationDetail({ rec }: { rec: Recommendation }) {
                         >
                           <ToolLogo id={t.id} size={12} />
                           {t.name}
+                          {t.assumed && (
+                            <span title="Bu yetenek aracın asıl görevi değil; yapılandırıldığı varsayıldı." className="text-accent-deep">
+                              ?
+                            </span>
+                          )}
                         </span>
                       ))}
                       {s.tools.length === 0 && <span className="text-xs text-muted">—</span>}
                     </div>
                   </td>
-                  <td className="py-2.5 pr-4 text-xs leading-relaxed text-muted">{s.description}</td>
+                  <td className="py-2.5 pr-4 text-xs leading-relaxed text-muted">
+                    {s.description}
+                    {(s.input || s.output) && (
+                      <div className="mt-1 font-mono text-[10px] text-text/70">
+                        {s.input} <span className="text-accent">→</span> {s.output}
+                      </div>
+                    )}
+                  </td>
                   <td className="py-2.5">
                     <div className="flex flex-wrap gap-1">
                       {s.references.map((r) => (
@@ -255,5 +306,105 @@ function ToolRow({ label, tools, tone }: { label: string; tools: Recommendation[
         )}
       </div>
     </div>
+  );
+}
+
+function CheckList({ title, items, empty }: { title: string; items: Check[]; empty: string }) {
+  return (
+    <div>
+      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">{title}</h4>
+      {items.length === 0 ? (
+        <p className="text-sm text-muted">{empty}</p>
+      ) : (
+        <ul className="space-y-2">
+          {items.map((c) => {
+            const m = CHECK_META[c.status];
+            return (
+              <li key={c.id} className="flex gap-2 text-sm">
+                <span
+                  className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full text-[10px] font-bold ${m.cls}`}
+                  title={m.label}
+                  aria-hidden
+                >
+                  {m.icon}
+                </span>
+                <span className="leading-relaxed">
+                  <span className={`mr-1.5 rounded px-1 py-px text-[9px] font-semibold uppercase tracking-wide ${m.cls}`}>{m.label}</span>
+                  {c.text}{" "}
+                  {c.refs.map((r) => (
+                    <RefChip key={r.resource} r={r} />
+                  ))}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function ScoreBreakdown({ rec }: { rec: Recommendation }) {
+  const all = [...rec.reasons, ...rec.cautions];
+  const max = Math.max(1, ...all.map((r) => Math.abs(r.weight)));
+  const row = (r: Reason, i: number) => (
+    <li key={`${r.rule}-${i}`} className="grid grid-cols-[44px_minmax(0,1fr)] gap-2 text-sm">
+      <div className="pt-1">
+        <div className={`font-mono text-[11px] ${r.weight >= 0 ? "text-env" : "text-gate"}`}>
+          {r.weight > 0 ? "+" : ""}
+          {r.weight}
+        </div>
+        <div className="mt-0.5 h-1 rounded bg-line">
+          <div
+            className={`h-1 rounded ${r.weight >= 0 ? "bg-env" : "bg-gate"}`}
+            style={{ width: `${(Math.abs(r.weight) / max) * 100}%` }}
+          />
+        </div>
+      </div>
+      <div className="leading-relaxed">
+        <span className={r.weight < 0 ? "text-muted" : undefined}>{r.text}</span>{" "}
+        {r.refs.map((ref) => (
+          <RefChip key={ref.resource} r={ref} />
+        ))}
+        <div className="mt-0.5 flex flex-wrap gap-1">
+          {r.inputs.map((x) => (
+            <span key={x} className="rounded bg-panel-2 px-1.5 py-px text-[10px] text-muted ring-1 ring-line">
+              {x}
+            </span>
+          ))}
+        </div>
+      </div>
+    </li>
+  );
+  return (
+    <>
+      <ul className="space-y-3">
+        {rec.reasons.map(row)}
+        {rec.reasons.length === 0 && <li className="text-sm text-muted">Belirgin bir pozitif sinyal yok; çeşitlilik için eklendi.</li>}
+      </ul>
+      {rec.cautions.length > 0 && (
+        <>
+          <h4 className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wider text-gate">Puanı düşürenler</h4>
+          <ul className="space-y-3">{rec.cautions.map(row)}</ul>
+        </>
+      )}
+      <div className="mt-4 flex items-center justify-between border-t border-line pt-2 text-xs text-muted">
+        <span>
+          Toplam ham puan <b className="font-mono text-text">{rec.rawScore > 0 ? "+" : ""}{rec.rawScore}</b> → {rec.score}/100
+        </span>
+        <span title="puan = 100 / (1 + e^(−ham/5)); 0 → 50">ölçek: lojistik, 0 = 50</span>
+      </div>
+      <details className="mt-2 text-[11px] text-muted">
+        <summary className="cursor-pointer">Ayrıntı: ham kural ifadeleri</summary>
+        <ul className="mt-1 space-y-0.5 font-mono">
+          {all.map((r, i) => (
+            <li key={i}>
+              {r.weight > 0 ? "+" : ""}
+              {r.weight} · {r.rule}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </>
   );
 }

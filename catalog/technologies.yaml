@@ -69,7 +69,7 @@ technologies:
   - { id: octopus, name: "Octopus Deploy", category: cd, primary: deploy, slots: [deploy], tags: [cd:octopus, cd:push], docs: [octopus-docs] }
   - { id: spinnaker, name: "Spinnaker", category: cd, primary: deploy, slots: [deploy, progressive-delivery], tags: [cd:spinnaker, cd:push], docs: [netflix-spinnaker-global-cd], openSource: true }
   - { id: aws-codedeploy, name: "AWS CodeDeploy", category: cd, primary: deploy, slots: [deploy], tags: [cd:codedeploy, cd:push] }
-  - { id: web-deploy, name: "IIS Web Deploy", category: cd, primary: deploy, slots: [deploy], tags: [cd:webdeploy, windows-only], docs: [iis-web-deploy] }
+  - { id: web-deploy, name: "IIS Web Deploy", category: cd, primary: deploy, slots: [deploy], tags: [cd:webdeploy, windows-tooling], docs: [iis-web-deploy] }
 
   # --- Altyapı kodu -----------------------------------------------------------
   - { id: terraform, name: "Terraform / OpenTofu", category: iac, primary: iac, slots: [iac], tags: [iac:terraform], docs: [terraform-docs] }

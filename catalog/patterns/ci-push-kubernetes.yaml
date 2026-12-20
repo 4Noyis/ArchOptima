@@ -24,7 +24,8 @@ delivery:
   strategy: rolling
   stages: [build, unit-test, quality-gate, sast, sca, container-build, image-scan, publish, deploy, observability]
 pros:
-  - "Ek altyapı yok; ekip mevcut aracı kullanmaya devam eder."
+  - { when: cluster:yes, text: "Ek altyapı yok: mevcut küme kullanılır; ekip mevcut CI aracını kullanmaya devam eder." }
+  - { when: "!cluster:yes", text: "Yeni bir CD aracı kurulmaz; ekip mevcut CI aracını kullanmaya devam eder (küme ayrıca gerekir)." }
   - "Hızlı devreye alma."
 cons:
   - "CI sistemi tüm kümelere yazma yetkisi taşır (OWASP CICD-SEC-2/5)."
@@ -33,3 +34,7 @@ references:
   - { resource: continuous-delivery, section: "Bölüm 10 – Deploying and Releasing Applications", why: "Push tabanlı otomatik dağıtım hattının temel anlatımı." }
   - { resource: helm-docs, why: "Ortam başına değer dosyalarıyla aynı chart'ın dağıtılması." }
   - { resource: owasp-cicd-top10, why: "Push modelinin kimlik bilgisi risklerinin farkında olunması için." }
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: "2026-12-20"

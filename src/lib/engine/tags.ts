@@ -7,7 +7,9 @@ const CLOUD = new Set(["aws", "azure", "gcp"]);
  *
  *   tech:<id>            seçilen her teknoloji
  *   <teknoloji etiketi>  ör. lang:dotnet, gitops, enterprise-sast
- *   has:<slot>           kullanıcının o yuvayı dolduran bir aracı var
+ *   has:<slot>           kullanıcının o yuvayı asıl görevi olarak dolduran bir aracı var
+ *   can:<slot>           seçili bir araç o yuvayı yan yetenek olarak doldurabilir (doğrulanmalı)
+ *   cluster:<yes|no|unknown>  mevcut küme bilgisi; "unknown" hiçbir zaman "no" sayılmaz
  *   target:<hosting>     target:cloud / target:onprem de eklenir
  *   current:<hosting>    current:cloud / current:onprem de eklenir
  *   migrating            mevcut ve hedef barındırma farklı
@@ -24,7 +26,10 @@ export function profileTags(profile: Profile, catalog: Catalog): Set<string> {
     if (!t) continue;
     tags.add(`tech:${id}`);
     t.tags.forEach((x) => tags.add(x));
-    if (t.category !== "language") t.slots.forEach((s) => tags.add(`has:${s}`));
+    // Yetenek ürün adından kesin çıkarılmaz: yalnızca aracın asıl görevi "has:" sayılır;
+    // diğer yuvalar "can:" (araç bunu yapabilir, yapılandırıldığı bilinmiyor) olarak kalır.
+    if (t.category !== "language")
+      t.slots.forEach((s) => tags.add(s === t.primary || t.slots.length === 1 ? `has:${s}` : `can:${s}`));
   }
 
   for (const h of profile.target.hosting) {
@@ -41,6 +46,8 @@ export function profileTags(profile: Profile, catalog: Catalog): Set<string> {
   }
 
   tags.add(`runtime:${profile.target.runtime}`);
+  if (profile.target.hosting.length > 1) tags.add("targets:multiple");
+  tags.add(`cluster:${profile.existing.cluster}`);
 
   const c = profile.constraints;
   c.compliance.forEach((x) => tags.add(`compliance:${x}`));

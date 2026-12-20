@@ -40,3 +40,7 @@ references:
   - { resource: argocd-docs, section: "Best Practices", why: "Uygulama ve ortam depolarının ayrılması önerisi." }
   - { resource: gitops-and-kubernetes, why: "Ortam terfisinin Git üzerinden yapılmasının uygulamalı anlatımı." }
   - { resource: accelerate, section: "Bölüm 4 – Technical Practices", why: "Dağıtım otomasyonu ve versiyon kontrolündeki yapılandırmanın teslimat performansına etkisi." }
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: "2026-12-20"

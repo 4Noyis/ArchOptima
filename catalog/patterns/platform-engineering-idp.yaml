@@ -35,3 +35,7 @@ references:
   - { resource: cncf-platforms-whitepaper, why: "İç geliştirici platformlarının yetenekleri ve olgunluk modeli." }
   - { resource: team-topologies, section: "Bölüm 5 – The Four Fundamental Team Topologies", why: "Platform ekibi kavramı." }
   - { resource: backstage-docs, why: "Spotify'ın açık kaynak geliştirici portalı ve yazılım şablonları." }
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: "2026-12-20"

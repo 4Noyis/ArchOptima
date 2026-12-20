@@ -132,6 +132,19 @@ items:
       Deployment, Service, Ingress, probe'lar, namespace ve RBAC gibi temel
       nesneler; rolling update davranışı.
 
+  - id: kubernetes-windows
+    title: "Windows containers in Kubernetes"
+    type: tool-doc
+    publisher: CNCF / Kubernetes
+    url: https://kubernetes.io/docs/concepts/windows/intro/
+    access: open
+    license: "CC BY 4.0"
+    topics: [kubernetes, windows, containers]
+    summary: >
+      Windows iş yüklerinin yalnızca Windows node'larda çalıştığını, kontrol
+      düzleminin Linux kaldığını ve Windows node'larının sürüm uyumu ile
+      sınırlamalarını açıklar. Windows desteği, hazır bir küme olduğu anlamına gelmez.
+
   - id: helm-docs
     title: "Helm Documentation"
     type: tool-doc

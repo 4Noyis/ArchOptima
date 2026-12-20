@@ -41,3 +41,7 @@ references:
   - { resource: fowler-canary, why: "Canary sürüm tekniğinin tanımı." }
   - { resource: argo-rollouts-docs, why: "Kubernetes'te metrik analizli canary uygulaması." }
   - { resource: netflix-kayenta, why: "Netflix'in otomatik canary analizi pratiği." }
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: "2026-12-20"

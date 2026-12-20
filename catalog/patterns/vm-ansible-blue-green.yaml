@@ -35,3 +35,7 @@ references:
   - { resource: fowler-blue-green, why: "Blue-green dağıtım tekniğinin tanımı." }
   - { resource: ansible-docs, why: "Rolling ve serial oynatma ile sunucu grubu bazında dağıtım." }
   - { resource: continuous-delivery, section: "Bölüm 10 – Deploying and Releasing Applications", why: "Blue-green ve geri alma stratejileri." }
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: "2026-12-20"

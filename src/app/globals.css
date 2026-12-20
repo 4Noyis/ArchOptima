@@ -233,6 +233,30 @@ body {
   font-weight: 700;
 }
 
+/*
+ * Çoklu seçim (checkbox): tekli seçimden ayırt edilsin diye kare kutu ve onay
+ * işareti. Animasyon (yörünge yayı) aynı kalır; yalnız şekil değişir.
+ */
+.ao-glass-label[data-kind="checkbox"] .ao-glass-custom {
+  border-radius: 5px;
+}
+.ao-glass-label[data-kind="checkbox"] .ao-glass-custom::after {
+  border-radius: 9px;
+}
+.ao-glass-label[data-kind="checkbox"] .ao-glass-custom::before {
+  width: 5px;
+  height: 9px;
+  border-radius: 0;
+  background: transparent !important;
+  border: solid var(--tone);
+  border-width: 0 2.5px 2.5px 0;
+  margin-top: -2px;
+  transform: rotate(45deg) scale(0);
+}
+.ao-glass-label[data-kind="checkbox"] .ao-glass-input:checked + .ao-glass-custom::before {
+  transform: rotate(45deg) scale(1);
+}
+
 @keyframes ao-orbit {
   from {
     transform: rotate(0deg) scale(1.3);

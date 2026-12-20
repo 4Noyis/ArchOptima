@@ -5,7 +5,7 @@ import { RecommendationDetail } from "@/components/results/RecommendationDetail"
 import { catalog } from "@/lib/catalog/client";
 import { recommend } from "@/lib/engine/recommend";
 import { examples } from "@/lib/examples";
-import { archetypeMeta } from "@/lib/labels";
+import { archetypeMeta, complianceLabels, hostingLabels, runtimeLabels } from "@/lib/labels";
 import { ProfileSchema, type ProfileInput } from "@/lib/schema";
 import { ToolLogo } from "@/components/ToolLogo";
 import { ProfileForm } from "./ProfileForm";
@@ -18,6 +18,8 @@ const FIELD_LABEL: Record<string, string> = {
 export function Planner() {
   const [profile, setProfile] = useState<ProfileInput>(() => structuredClone(examples[0].profile));
   const [selected, setSelected] = useState(0);
+  /** Son değişiklikten önceki puanlar: "son değişikliğin etkisi" için. */
+  const [prev, setPrev] = useState<Map<string, number> | null>(null);
 
   const parsed = useMemo(() => ProfileSchema.safeParse(profile), [profile]);
   const result = useMemo(() => (parsed.success ? recommend(parsed.data, catalog) : null), [parsed]);
@@ -40,6 +42,7 @@ export function Planner() {
           <ProfileForm
             value={profile}
             onChange={(p) => {
+              setPrev(new Map(recs.map((r) => [r.pattern.id, r.score])));
               setProfile(p);
               setSelected(0);
             }}
@@ -49,6 +52,8 @@ export function Planner() {
       </aside>
 
       <main className="min-w-0 space-y-5">
+        {parsed.success && <InputSummary profile={parsed.data} />}
+        {prev && recs.length > 0 && <ChangeEffect prev={prev} recs={recs} />}
         {recs.length > 0 && (
           <div>
             <div className="mb-2 flex items-baseline justify-between">
@@ -56,7 +61,7 @@ export function Planner() {
                 {recs.length} öneri <span className="font-normal text-muted">· {profile.name || "isimsiz sistem"}</span>
               </h2>
               <span className="text-[11px] text-muted">
-                {result!.excluded.length} desen uygun olmadığı için elendi
+                puan: bu girdilerle göreli uygunluk · {result!.excluded.length} desen zorunlu koşullarda elendi
               </span>
             </div>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -95,7 +100,7 @@ export function Planner() {
         )}
 
         {active ? (
-          <RecommendationDetail rec={active} />
+          <RecommendationDetail rec={active} runnerUp={recs.find((r) => r !== active)} catalogVersion={result?.catalogVersion} />
         ) : (
           <div className="grid h-80 place-items-center rounded-2xl border border-dashed border-line text-sm text-muted">
             Öneri üretmek için soldaki zorunlu alanları doldurun.
@@ -109,7 +114,15 @@ export function Planner() {
               {result.excluded.map((e) => (
                 <li key={e.id}>
                   <span className="font-medium">{e.name}</span>
-                  <span className="text-muted"> — {e.reasons.join(" ")}</span>
+                  <ul className="ml-4 list-disc text-muted">
+                    {e.reasons.map((x) => (
+                      <li key={x}>{x}</li>
+                    ))}
+                  </ul>
+                  <details className="ml-4 text-[11px] text-muted/80">
+                    <summary className="cursor-pointer">ayrıntı</summary>
+                    <code className="block whitespace-pre-wrap">{e.rules.join("\n")}</code>
+                  </details>
                 </li>
               ))}
             </ul>
@@ -124,7 +137,7 @@ function ScoreRing({ score, color }: { score: number; color: string }) {
   const r = 14;
   const c = 2 * Math.PI * r;
   return (
-    <svg width="36" height="36" viewBox="0 0 36 36" aria-label={`Uyum ${score}/100`}>
+    <svg width="36" height="36" viewBox="0 0 36 36" aria-label={`Göreli uygunluk ${score}/100`}>
       <circle cx="18" cy="18" r={r} fill="none" stroke="#e6dccb" strokeWidth="3" />
       <circle
         cx="18"
@@ -143,5 +156,56 @@ function ScoreRing({ score, color }: { score: number; color: string }) {
         {score}
       </text>
     </svg>
+  );
+}
+
+function InputSummary({ profile }: { profile: import("@/lib/schema").Profile }) {
+  const techs = profile.technologies.map((t) => catalog.technologies[t]?.name ?? t);
+  const rows: [string, string][] = [
+    ["Teknolojiler", techs.join(", ") || "—"],
+    [
+      "Barındırma",
+      `${profile.current.hosting.map((h) => hostingLabels[h]).join(", ") || "—"} → ${profile.target.hosting.map((h) => hostingLabels[h]).join(", ")}${
+        profile.target.hosting.length > 1
+          ? ` (${{ alternatives: "alternatifler", hybrid: "hibrit", unknown: "anlamı belirtilmedi" }[profile.target.mode]})`
+          : ""
+      }`,
+    ],
+    ["Çalışma ortamı", runtimeLabels[profile.target.runtime]],
+    ["Mevcut küme", { yes: "var", no: "yok", unknown: "bilinmiyor" }[profile.existing.cluster]],
+    ["Ortamlar", profile.environments.join(" → ")],
+    ["Uyumluluk", profile.constraints.compliance.map((c) => complianceLabels[c]).join(", ") || "—"],
+  ];
+  return (
+    <details className="rounded-2xl border border-line bg-panel px-5 py-3 text-xs">
+      <summary className="cursor-pointer text-sm font-semibold">
+        Girdi özeti <span className="font-normal text-muted">· öneriler yalnızca bu bilgilere dayanır</span>
+      </summary>
+      <dl className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-[120px_minmax(0,1fr)]">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-muted">{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
+
+function ChangeEffect({ prev, recs }: { prev: Map<string, number>; recs: import("@/lib/engine/types").Recommendation[] }) {
+  const changes = recs
+    .map((r) => ({ name: r.pattern.name, now: r.score, before: prev.get(r.pattern.id) }))
+    .filter((c) => c.before !== c.now);
+  const dropped = [...prev.keys()].filter((id) => !recs.some((r) => r.pattern.id === id)).length;
+  if (!changes.length && !dropped) return <p className="text-[11px] text-muted">Son değişiklik önerileri ve puanları değiştirmedi.</p>;
+  return (
+    <p className="text-[11px] text-muted">
+      <span className="font-semibold text-text">Son değişikliğin etkisi:</span>{" "}
+      {changes
+        .map((c) => (c.before === undefined ? `${c.name} listeye girdi (${c.now})` : `${c.name} ${c.before} → ${c.now}`))
+        .join(" · ")}
+      {dropped > 0 && ` · ${dropped} öneri listeden çıktı`}
+    </p>
   );
 }

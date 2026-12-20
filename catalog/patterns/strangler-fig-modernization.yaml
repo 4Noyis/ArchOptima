@@ -2,11 +2,17 @@ id: strangler-fig-modernization
 name: Strangler Fig ile Kademeli Modernizasyon
 archetype: modernization
 tagline: "Eski sistem çalışmaya devam eder; işlevler tek tek yeni platforma taşınır."
-summary: >
-  Mevcut (çoğunlukla Windows/VM üzerindeki) uygulamanın önüne bir yönlendirme
-  katmanı konur. Yeni yazılan veya .NET 8+'a taşınan modüller konteyner
-  platformunda çalışır; trafik modül modül yeni sisteme kaydırılır. Büyük patlama
-  (big-bang) geçişin riskini ortadan kaldırır.
+summary:
+  - when: windows-only
+    text: >-
+      Mevcut (Windows/IIS üzerindeki) uygulamanın önüne bir yönlendirme katmanı konur.
+      Yeni yazılan veya .NET 8+'a taşınan modüller konteyner platformunda çalışır; trafik
+      modül modül yeni sisteme kaydırılır. Büyük patlama (big-bang) geçişin riskini
+      ortadan kaldırır.
+  - >-
+    Mevcut uygulamanın önüne bir yönlendirme katmanı konur. Yeni yazılan veya
+    konteynerleştirilen modüller konteyner platformunda çalışır; trafik modül modül yeni
+    sisteme kaydırılır. Büyük patlama (big-bang) geçişin riskini ortadan kaldırır.
 fit:
   requires:
     - [migrating, legacy, windows-only]
@@ -33,7 +39,8 @@ migration:
   steps:
     - "Mevcut uygulamanın uç noktalarını envanterle; iş yeteneklerine göre modüllere ayır."
     - "Eski sistemin önüne yönlendirme katmanı (API gateway / reverse proxy) koy; ilk aşamada tüm trafik eskiye gider."
-    - "İlk modülü (düşük riskli, az bağımlı) .NET 8+ ile konteynerleştirip yeni platforma dağıt."
+    - { when: windows-only, text: "İlk modülü (düşük riskli, az bağımlı) .NET 8+ ile konteynerleştirip yeni platforma dağıt." }
+    - { when: "!windows-only", text: "İlk modülü (düşük riskli, az bağımlı) konteynerleştirip yeni platforma dağıt." }
     - "Yönlendirme katmanında o modülün trafiğini kademeli olarak (canary) yeni sisteme kaydır."
     - "Veri sahipliğini modül bazında ayır; paylaşılan veritabanını kademeli böl."
     - "Tüm modüller taşındığında eski sistemi emekliye ayır."
@@ -49,3 +56,7 @@ references:
   - { resource: monolith-to-microservices, section: "Bölüm 3 – Splitting the Monolith", why: "Strangler Fig, Branch by Abstraction, Parallel Run teknikleri." }
   - { resource: dotnet-modernize-containers, why: ".NET Framework uygulamaları için modernizasyon yolu." }
   - { resource: aws-migration-strategies, section: "Rehost / Replatform / Refactor", why: "Refactor stratejisinin diğer taşıma stratejileriyle karşılaştırması." }
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: "2026-12-20"
