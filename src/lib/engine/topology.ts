@@ -1,3 +1,4 @@
+import { m, mAll, tTr, type T } from "../../i18n/core";
 import type { EdgeKind, EnvStep, Graph, GraphEdge, GraphNode, PipelineStep, ToolUse } from "./types";
 
 type Input = {
@@ -8,14 +9,15 @@ type Input = {
   model: "push" | "pull-gitops";
   strategy: "rolling" | "blue-green" | "canary" | "recreate";
   runtimeLabel: string;
+  t?: T;
 };
 
-const STRATEGY_LABEL = {
+const STRATEGY_LABEL = mAll({
   rolling: "Rolling update",
   "blue-green": "Blue-Green",
-  canary: "Canary %10 → %50 → %100",
+  canary: m("Canary %10 → %50 → %100"),
   recreate: "Recreate",
-} as const;
+} as const);
 
 /**
  * Önerinin topolojisini yönlü, döngüsüz bir çizge olarak kurar:
@@ -24,6 +26,7 @@ const STRATEGY_LABEL = {
  *          → dev → [env-gate] → [onay] → … → [canary] → prod → izleme
  */
 export function buildGraph(input: Input): Graph {
+  const t = input.t ?? tTr;
   const nodes: GraphNode[] = [];
   const edges: GraphEdge[] = [];
   const add = (n: Omit<GraphNode, "order">) => {
@@ -45,9 +48,9 @@ export function buildGraph(input: Input): Graph {
     });
 
   /* --- Kaynak ve CI ------------------------------------------------ */
-  let prev = add({ id: "source", kind: "source", label: "Kaynak kod", sublabel: "commit / PR", tools: input.scm });
-  const ci = add({ id: "ci", kind: "ci", label: "CI hattı", sublabel: "pipeline as code", tools: input.ci });
-  link(prev, ci, "flow", "tetikler");
+  let prev = add({ id: "source", kind: "source", label: t("Kaynak kod"), sublabel: "commit / PR", tools: input.scm });
+  const ci = add({ id: "ci", kind: "ci", label: t("CI hattı"), sublabel: "pipeline as code", tools: input.ci });
+  link(prev, ci, "flow", t("tetikler"));
   prev = ci;
 
   const ciSteps = input.steps.filter((s) => s.placement === "ci" && !["gitops-sync", "deploy"].includes(s.stageId));
@@ -60,14 +63,14 @@ export function buildGraph(input: Input): Graph {
   /* --- Dağıtım mekanizması ---------------------------------------- */
   let deployer: string;
   if (input.model === "pull-gitops") {
-    const repo = add({ id: "env-repo", kind: "repo", label: "Ortam deposu (Git)", sublabel: "istenen durum · manifestler", tools: [] });
-    link(prev, repo, "commit", "imaj etiketi");
+    const repo = add({ id: "env-repo", kind: "repo", label: t("Ortam deposu (Git)"), sublabel: t("istenen durum · manifestler"), tools: [] });
+    link(prev, repo, "commit", t("imaj etiketi"));
     const sync = input.steps.find((s) => s.stageId === "gitops-sync");
-    deployer = sync ? stageNode(sync, "cd") : add({ id: "cd", kind: "cd", label: "GitOps denetleyicisi", tools: [] });
-    link(repo, deployer, "flow", "çeker");
+    deployer = sync ? stageNode(sync, "cd") : add({ id: "cd", kind: "cd", label: t("GitOps denetleyicisi"), tools: [] });
+    link(repo, deployer, "flow", t("çeker"));
   } else {
     const dep = input.steps.find((s) => s.stageId === "deploy");
-    deployer = dep ? stageNode(dep, "cd") : add({ id: "cd", kind: "cd", label: "Dağıtım", tools: [] });
+    deployer = dep ? stageNode(dep, "cd") : add({ id: "cd", kind: "cd", label: t("Dağıtım"), tools: [] });
     link(prev, deployer, "flow");
   }
 
@@ -78,18 +81,18 @@ export function buildGraph(input: Input): Graph {
       id: `env-${i}`,
       kind: "env",
       label: e.name,
-      sublabel: e.isProd ? `${input.runtimeLabel} · ${STRATEGY_LABEL[input.strategy]}` : input.runtimeLabel,
+      sublabel: e.isProd ? `${input.runtimeLabel} · ${t(STRATEGY_LABEL[input.strategy])}` : input.runtimeLabel,
       tools: [],
     }),
   );
-  envIds.forEach((id, i) => link(deployer, id, "sync", i === 0 ? (input.model === "pull-gitops" ? "sync" : "dağıtır") : undefined));
+  envIds.forEach((id, i) => link(deployer, id, "sync", i === 0 ? (input.model === "pull-gitops" ? "sync" : t("dağıtır")) : undefined));
 
   // env-gate aşamalarını hangi ortamın arkasına koyacağımızı belirle.
   const gateAfter = new Map<number, PipelineStep[]>();
   for (const s of input.steps.filter((x) => x.placement === "env-gate")) {
-    const names = (s.stageId === "dast" ? ["test", "qa", "sit", "staging"] : []).map((x) => x.toLowerCase());
-    let idx = envs.findIndex((e, i) => i < envs.length - 1 && names.includes(e.name.toLowerCase()));
-    if (idx < 0) idx = envs.length >= 3 ? 1 : 0;
+    // Motor (recommend.ts → gateEnv) aşamanın ortamını zaten seçti; çizge aynı kararı kullanır.
+    const idx = envs.findIndex((e) => e.name === s.env);
+    if (idx < 0) continue;
     gateAfter.set(idx, [...(gateAfter.get(idx) ?? []), s]);
   }
   const preProd = input.steps.filter((s) => s.placement === "pre-prod");
@@ -109,12 +112,12 @@ export function buildGraph(input: Input): Graph {
       const g = add({
         id: `approval-${i + 1}`,
         kind: "gate",
-        label: `${next.name} onayı`,
-        sublabel: input.model === "pull-gitops" ? "PR onayı" : "Manuel onay",
+        label: t("{env} onayı", { env: next.name }),
+        sublabel: input.model === "pull-gitops" ? t("PR onayı") : t("Manuel onay"),
         gate: true,
         tools: [],
       });
-      link(cur, g, "promote", input.model === "pull-gitops" ? "PR ile terfi" : "terfi");
+      link(cur, g, "promote", input.model === "pull-gitops" ? t("PR ile terfi") : t("terfi"));
       cur = g;
     }
     if (next && i + 1 === envIds.length - 1) {
@@ -124,7 +127,7 @@ export function buildGraph(input: Input): Graph {
         cur = id;
       }
     }
-    link(cur, envIds[i + 1], "promote", next.approval ? undefined : "otomatik");
+    link(cur, envIds[i + 1], "promote", next.approval ? undefined : t("otomatik"));
   }
 
   /* --- Çalışma zamanı ---------------------------------------------- */
@@ -134,12 +137,12 @@ export function buildGraph(input: Input): Graph {
       id: `stage-${s.stageId}`,
       kind: "operate",
       label: s.name,
-      sublabel: "tüm ortamlar",
+      sublabel: t("tüm ortamlar"),
       phase: s.phase,
       tools: s.tools,
       stageId: s.stageId,
     });
-    link(prod, id, "monitor", s.stageId === "observability" ? "telemetri" : undefined);
+    link(prod, id, "monitor", s.stageId === "observability" ? t("telemetri") : undefined);
   }
 
   assignOrder(nodes, edges);

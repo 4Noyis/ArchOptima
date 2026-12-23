@@ -1,0 +1,15 @@
+{
+  "dotnet build / dotnet test": "dotnet build / dotnet test",
+  "msbuild / vstest": "msbuild / vstest",
+  "mvn / gradle": "mvn / gradle",
+  "go build / go test": "go build / go test",
+  "cargo build / cargo test": "cargo build / cargo test",
+  "npm ci / npm test": "npm ci / npm test",
+  "bundle install / rspec": "bundle install / rspec",
+  "composer install / phpunit": "composer install / phpunit",
+  "pip / pytest": "pip / pytest",
+  "{artifact}": "{artifact}",
+  "SBOM": "SBOM",
+  "{artifact} + SBOM": "{artifact} + SBOM",
+  "put(key, value) / get(key)": "put(key, value) / get(key)"
+}

@@ -1,0 +1,189 @@
+# ArchOptima genel referans tasarımı — kendi çizimimizdir, kaynaklardaki diyagramların kopyası değildir.
+id: web-scale-out
+title: Ölçeklenen web uygulaması (sıfırdan milyonlarca kullanıcıya)
+category: temel
+summary: "Klasik katmanlı web mimarisi: DNS ve CDN'den yük dengeleyiciye, durumsuz web/uygulama sunucularına, önbellek, birincil/kopya veritabanı, nesne deposu ve kuyruk + işçilere. Çoğu sistem tasarımı bu iskeletten türetilir."
+requirements:
+  functional:
+    - Kullanıcılar web/mobil istemciden sayfa ve API çağırır
+    - Dosya/görsel yükleme
+    - Ağır işler arka planda yapılır
+  nonFunctional:
+    - Yatay ölçeklenme
+    - Tek sunucu düşünce hizmetin sürmesi
+    - Okumada düşük gecikme
+nodes:
+  - id: users
+    kind: client
+    label: Kullanıcılar
+    tools: []
+    at:
+      - 0
+      - 2
+  - id: dns
+    kind: dns
+    label: DNS
+    tools:
+      - route53
+      - cloudflare
+    at:
+      - 1
+      - 0
+  - id: cdn
+    kind: cdn
+    label: CDN (statik içerik)
+    tools:
+      - cloudfront
+      - cloudflare
+    at:
+      - 1
+      - 4
+  - id: lb
+    kind: lb
+    label: Yük dengeleyici
+    tools:
+      - haproxy
+      - nginx
+      - aws-alb
+    at:
+      - 2
+      - 2
+  - id: web
+    kind: web
+    label: Web sunucuları
+    tools:
+      - nginx
+      - kubernetes
+    at:
+      - 3
+      - 2
+    replicas: 3
+  - id: app
+    kind: service
+    label: Uygulama sunucuları
+    tools:
+      - kubernetes
+      - docker
+    at:
+      - 4
+      - 2
+    replicas: 3
+  - id: cache
+    kind: cache
+    label: Önbellek
+    tools:
+      - redis
+      - memcached
+    at:
+      - 5
+      - 0
+  - id: db
+    kind: sql
+    label: Veritabanı (birincil + kopyalar)
+    tools:
+      - postgresql
+      - mysql
+    at:
+      - 5
+      - 2
+    replicas: 2
+  - id: obj
+    kind: object
+    label: Nesne deposu
+    tools:
+      - s3
+      - minio
+    at:
+      - 5
+      - 4
+  - id: mq
+    kind: queue
+    label: Mesaj kuyruğu
+    tools:
+      - rabbitmq
+      - sqs
+      - kafka
+    at:
+      - 6
+      - 3
+  - id: workers
+    kind: worker
+    label: İşçi servisleri
+    tools:
+      - celery
+      - kubernetes
+    at:
+      - 7
+      - 3
+    replicas: 2
+edges:
+  - from: users
+    to: dns
+    kind: sync
+    label: ad çözümleme
+  - from: users
+    to: cdn
+    kind: data
+    label: statik dosyalar
+  - from: users
+    to: lb
+    kind: sync
+    label: HTTPS
+  - from: lb
+    to: web
+    kind: sync
+  - from: web
+    to: app
+    kind: sync
+  - from: app
+    to: cache
+    kind: sync
+    label: önce önbellek
+  - from: app
+    to: db
+    kind: sync
+  - from: app
+    to: obj
+    kind: data
+  - from: app
+    to: mq
+    kind: async
+    label: iş bırak
+  - from: mq
+    to: workers
+    kind: async
+  - from: workers
+    to: db
+    kind: sync
+  - from: cdn
+    to: obj
+    kind: data
+    label: kaynak (origin)
+decisions:
+  - title: Durumsuz uygulama katmanı
+    why: Oturum bilgisi sunucuda değil önbellek/veritabanında tutulursa sunucu eklemek ve çıkarmak serbestleşir; yük dengeleyici herhangi birine gönderebilir.
+  - title: Okuma kopyaları + önbellek
+    why: Çoğu web trafiği okumadır; okumaları kopyalara ve önbelleğe dağıtmak birincil veritabanını yazmalara ayırır. Bedeli kopyalardaki gecikmeli tutarlılıktır.
+  - title: Ağır işleri kuyruğa almak
+    why: Görsel işleme, e-posta gibi işler isteği bekletmeden kuyruğa bırakılır; işçi sayısı kuyruk derinliğine göre ölçeklenir.
+refs:
+  - resource: bytebytego-sdi-course
+    section: Scale From Zero To Millions Of Users
+    why: Bu iskeletin adım adım nasıl büyüdüğünü anlatan bölüm.
+  - resource: primer-scaling-aws
+    why: Aynı büyümenin AWS servisleriyle açık kaynak anlatımı.
+  - resource: c4-container-diagram
+    why: Bu çizim C4'teki container diyagramına karşılık gelir.
+seenAt:
+  - company: Facebook
+    year: 2013
+    note: Veritabanının önüne memcached tabanlı dağıtık önbellek katmanı; saniyede milyarlarca istek.
+    resource: facebook-memcache-2013
+  - company: Stack Overflow
+    year: 2016
+    note: HAProxy yük dengeleyici, Redis önbellek, SQL Server ve az sayıda güçlü sunucu.
+    resource: stackoverflow-architecture-2016
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: 2026-12-20

@@ -1,0 +1,120 @@
+# ArchOptima genel referans tasarımı — kendi çizimimizdir, kaynaklardaki diyagramların kopyası değildir.
+id: ad-click-aggregation
+title: Reklam tıklama olayı toplama
+category: veri
+summary: Yüksek hacimli tıklama olayları akış log'una yazılır; akış işleme dakika pencerelerinde toplar, sonuçlar analitik veritabanında sorgulanır. Ham veri yeniden hesaplama için saklanır.
+requirements:
+  functional:
+    - Son M dakikadaki tıklama sayısı
+    - En çok tıklanan reklamlar
+    - Filtreleme (ülke, cihaz)
+  nonFunctional:
+    - Saniyede çok sayıda olay
+    - Doğruluk (faturalamaya girer)
+    - Geç gelen olayların işlenmesi
+nodes:
+  - id: logs
+    kind: client
+    label: Tıklama kayıtları
+    tools: []
+    at:
+      - 0
+      - 2
+  - id: ingest
+    kind: stream
+    label: Olay log'u
+    tools:
+      - kafka
+      - pulsar
+    at:
+      - 1
+      - 2
+  - id: agg
+    kind: worker
+    label: Akış toplayıcı (pencere)
+    tools: []
+    at:
+      - 2
+      - 1
+    replicas: 3
+  - id: raw
+    kind: nosql
+    label: Ham olaylar
+    tools:
+      - cassandra
+    at:
+      - 2
+      - 3
+  - id: out
+    kind: stream
+    label: Toplanmış sonuçlar
+    tools:
+      - kafka
+    at:
+      - 3
+      - 1
+  - id: olap
+    kind: nosql
+    label: Analitik veritabanı
+    tools:
+      - clickhouse
+    at:
+      - 4
+      - 2
+  - id: query
+    kind: service
+    label: Sorgu API'si
+    tools: []
+    at:
+      - 5
+      - 2
+  - id: recalc
+    kind: worker
+    label: Yeniden hesaplama (toplu)
+    tools: []
+    at:
+      - 3
+      - 3
+edges:
+  - from: logs
+    to: ingest
+    kind: async
+  - from: ingest
+    to: agg
+    kind: async
+  - from: ingest
+    to: raw
+    kind: data
+  - from: agg
+    to: out
+    kind: async
+  - from: out
+    to: olap
+    kind: data
+  - from: query
+    to: olap
+    kind: sync
+  - from: raw
+    to: recalc
+    kind: data
+  - from: recalc
+    to: olap
+    kind: data
+    label: düzeltme
+decisions:
+  - title: Olay zamanı ve filigran
+    why: Toplama olayın oluştuğu zamana göre yapılır; filigran geç gelen olayların ne kadar bekleneceğini belirler.
+  - title: Ham veriyi saklamak
+    why: Toplama hatası bulunursa ham olaylardan yeniden hesaplama yapılabilir.
+refs:
+  - resource: bytebytego-sdi-course
+    section: Ad Click Event Aggregation
+    why: Pencereleme, tam bir kez işleme ve mutabakat.
+  - resource: designing-data-intensive-applications
+    section: Ch11 Stream Processing
+    why: Akış işlemenin kuramsal temeli.
+seenAt: []
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: 2026-12-20

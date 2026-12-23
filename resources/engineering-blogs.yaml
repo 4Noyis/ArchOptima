@@ -36,3 +36,241 @@ items:
     summary: >
       GitOps'un push tabanlı CI/CD'den farkı; pull modeli, drift tespiti ve
       denetlenebilirlik avantajları.
+
+  # Şirket mimarileri — kamuya açık yazılar (yazıldıkları yılın durumu; güncel mimari farklı olabilir).
+  - id: stackoverflow-architecture-2016
+    title: "Stack Overflow: The Architecture - 2016 Edition"
+    type: engineering-blog
+    authors: [Nick Craver]
+    publisher: nickcraver.com (Stack Overflow mühendisi)
+    year: 2016
+    url: https://nickcraver.com/blog/2016/02/17/stack-overflow-the-architecture-2016-edition/
+    access: open
+    topics: [architecture, dotnet, windows, caching, search, on-prem]
+    summary: >
+      Stack Overflow'un 2016'daki altyapısı: Windows Server üzerinde IIS ve ASP.NET MVC,
+      iki veri merkezinde yedekli sunucular, SQL Server AlwaysOn kümeleri, Redis ve Elasticsearch.
+
+  - id: stackoverflow-deployment-2016
+    title: "Stack Overflow: How We Do Deployment - 2016 Edition"
+    type: engineering-blog
+    authors: [Nick Craver]
+    publisher: nickcraver.com (Stack Overflow mühendisi)
+    year: 2016
+    url: https://nickcraver.com/blog/2016/05/03/stack-overflow-how-we-do-deployment-2016-edition/
+    access: open
+    topics: [ci, cd, dotnet, teamcity, deployment]
+    summary: >
+      Kod GitLab'da, derleme TeamCity'de; PowerShell betiğiyle sunucular HAProxy'den
+      sırayla çıkarılıp güncelleniyor. Veritabanı geçişleri koddan önce çalışıyor; günde
+      birkaç kez prod'a dağıtım.
+
+  - id: github-kubernetes-2017
+    title: "Kubernetes at GitHub"
+    type: engineering-blog
+    authors: [Jesse Newland]
+    publisher: GitHub Blog
+    year: 2017
+    url: https://github.blog/engineering/infrastructure/kubernetes-at-github/
+    access: open
+    topics: [kubernetes, ruby, chatops, feature-flags, on-prem]
+    summary: >
+      github.com'u çalıştıran Ruby on Rails uygulamasının kendi veri merkezlerindeki
+      Kubernetes kümelerine taşınması; sohbet üzerinden (ChatOps) dağıtım, özellik bayrağıyla
+      kademeli trafik geçişi, günde onlarca dağıtım.
+
+  - id: shopify-google-cloud-2018
+    title: "Shopify's Infrastructure Collaboration with Google"
+    type: engineering-blog
+    authors: [Dale Neufeld]
+    publisher: Shopify Engineering
+    year: 2018
+    url: https://shopify.engineering/shopify-infrastructure-collaboration-with-google
+    access: open
+    topics: [kubernetes, gcp, migration, ruby]
+    summary: >
+      Shopify'ın Google Cloud'a geçişi ve üretim servislerini Kubernetes üzerinde bir PaaS'ta
+      toplaması; ana Rails monoliti ve günde yüzlerce dağıtım.
+
+  - id: shopify-kafka-kubernetes-2018
+    title: "Running Apache Kafka on Kubernetes at Shopify"
+    type: engineering-blog
+    authors: [Sam Obeid]
+    publisher: Shopify Engineering
+    year: 2018
+    url: https://shopify.engineering/running-apache-kafka-on-kubernetes-at-shopify
+    access: open
+    topics: [kafka, kubernetes, gcp, streaming]
+    summary: >
+      Kafka'nın veri merkezinden Google Cloud'da Kubernetes üzerine (StatefulSet) taşınması
+      ve VM ile konteyner seçeneklerinin karşılaştırılması.
+
+  - id: slack-job-queue-2017
+    title: "Scaling Slack's Job Queue"
+    type: engineering-blog
+    authors: [Saroj Yadav, Matthew Smillie, Mike Demmer, Tyson Johnson]
+    publisher: Slack Engineering
+    year: 2017
+    url: https://slack.engineering/scaling-slacks-job-queue/
+    access: open
+    topics: [queues, kafka, redis, aws, go]
+    summary: >
+      PHP/Hack uygulamasının Redis tabanlı iş kuyruğunun önüne Kafka konması; Go ile yazılmış
+      ara servisler, çift yazma ve kademeli geçiş. AWS üzerinde.
+
+  - id: discord-trillions-messages-2023
+    title: "How Discord Stores Trillions of Messages"
+    type: engineering-blog
+    authors: [Bo Ingram]
+    publisher: Discord Blog
+    year: 2023
+    url: https://discord.com/blog/how-discord-stores-trillions-of-messages
+    access: open
+    topics: [database, scylladb, cassandra, rust, scalability]
+    summary: >
+      Mesaj veritabanının Cassandra'dan ScyllaDB'ye taşınması (177 düğümden 72'ye) ve
+      veritabanı önüne Rust ile yazılmış veri servisleri konması.
+
+  # --- Sistem tasarımı şablonlarının sektördeki karşılıkları (20 Aralık 2026'da okundu) ---
+  - id: stripe-rate-limiters-2017
+    title: "Scaling your API with rate limiters"
+    type: engineering-blog
+    authors: [Paul Tarjan]
+    publisher: Stripe
+    year: 2017
+    url: https://stripe.com/blog/rate-limiters
+    access: open
+    topics: [rate-limiting, redis, api]
+    summary: >
+      Stripe'ın API'sinde token bucket algoritmasıyla istek sınırlama ve yük atma;
+      sayaçlar Redis'te tutuluyor.
+
+  - id: facebook-memcache-2013
+    title: "Scaling Memcache at Facebook (NSDI '13)"
+    type: research
+    authors: [Rajesh Nishtala, Hans Fugal, Steven Grimm, Marc Kwiatkowski, Herman Lee, Harry C. Li, Ryan McElroy, Mike Paleczny, Daniel Peek, Paul Saab, David Stafford, Tony Tung, Venkateshwaran Venkataramani]
+    publisher: USENIX
+    year: 2013
+    url: https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala
+    access: open
+    topics: [caching, memcached, scalability]
+    summary: >
+      Facebook'un memcached'i dağıtık bir önbellek katmanının yapı taşı olarak kullanması;
+      saniyede milyarlarca istek ve önbellek geçersiz kılmanın replikasyonla ilişkisi.
+
+  - id: amazon-dynamo-2007
+    title: "Dynamo: Amazon's Highly Available Key-value Store (SOSP 2007)"
+    type: research
+    authors: [Giuseppe DeCandia, Deniz Hastorun, Madan Jampani, Gunavardhan Kakulapati, Avinash Lakshman, Alex Pilchin, Swaminathan Sivasubramanian, Peter Vosshall, Werner Vogels]
+    publisher: ACM / All Things Distributed
+    year: 2007
+    url: https://www.allthingsdistributed.com/2007/10/amazons_dynamo.html
+    access: open
+    topics: [key-value, consistent-hashing, replication]
+    summary: >
+      Tutarlı özetleme (consistent hashing) ile bölümleme ve replikasyon, gossip tabanlı
+      üyelik, vektör saatler, gevşek yeter sayı (sloppy quorum) ve Merkle ağaçları.
+
+  - id: dropbox-magic-pocket-2016
+    title: "Inside the Magic Pocket"
+    type: engineering-blog
+    authors: [James Cowling]
+    publisher: Dropbox Tech
+    year: 2016
+    url: https://dropbox.tech/infrastructure/inside-the-magic-pocket
+    access: open
+    topics: [object-storage, mysql, sharding, erasure-coding]
+    summary: >
+      Dropbox'ın blok depolama sistemi: blok indeksi bölümlenmiş bir MySQL kümesinde,
+      veriler silme kodlamasıyla birden çok coğrafi bölgede saklanıyor.
+
+  - id: uber-h3-2018
+    title: "H3: Uber's Hexagonal Hierarchical Spatial Index"
+    type: engineering-blog
+    authors: [Isaac Brodsky]
+    publisher: Uber Engineering
+    year: 2018
+    url: https://www.uber.com/blog/h3/
+    access: open
+    license: "H3 kütüphanesi Apache 2.0"
+    topics: [geospatial, indexing]
+    summary: >
+      Dünyayı altıgen hücrelere bölen hiyerarşik mekânsal indeks; konumları 64 bitlik
+      hücre kimliğine çeviren açık kaynak C kütüphanesi.
+
+  - id: uber-push-platform-2020
+    title: "Uber's Real-Time Push Platform"
+    type: engineering-blog
+    authors: [Madan Thangavelu, Anirudh Raja, Nilesh Mahajan]
+    publisher: Uber Engineering
+    year: 2020
+    url: https://www.uber.com/blog/real-time-push-platform/
+    access: open
+    topics: [push, realtime, cassandra, redis]
+    summary: >
+      Uygulamalara anlık bildirim iten platform: SSE ile kalıcı bağlantılar, kalıcı depo
+      olarak Cassandra, üzerinde kapasite önbelleği olarak Redis.
+
+  - id: slack-realtime-messaging-2023
+    title: "Real-time Messaging"
+    type: engineering-blog
+    authors: [Sameera Thangudu]
+    publisher: Slack Engineering
+    year: 2023
+    url: https://slack.engineering/real-time-messaging/
+    access: open
+    topics: [websocket, realtime, consistent-hashing]
+    summary: >
+      Her istemcinin kalıcı WebSocket bağlantısı; bölgelere dağıtılmış ağ geçidi sunucuları
+      ve tutarlı özetlemeyle kanallara atanan durumlu kanal sunucuları.
+
+  - id: discord-billions-messages-2017
+    title: "How Discord Stores Billions of Messages"
+    type: engineering-blog
+    authors: [Stanislav Vishnevskiy]
+    publisher: Discord Blog
+    year: 2017
+    url: https://discord.com/blog/how-discord-stores-billions-of-messages
+    access: open
+    topics: [database, cassandra, chat]
+    summary: >
+      Mesajların tek MongoDB replika setinden Cassandra'ya taşınması; 12 düğüm, replikasyon
+      faktörü 3.
+
+  - id: netflix-open-connect
+    title: "Netflix Open Connect"
+    type: tool-doc
+    publisher: Netflix
+    url: https://openconnect.netflix.com/en/
+    access: open
+    topics: [cdn, video, streaming]
+    summary: >
+      Netflix'in içerik dağıtım cihazları (Open Connect Appliance); internet servis
+      sağlayıcılarının ağına ya da internet değişim noktalarına yerleştirilir.
+
+  - id: linkedin-feed-2026
+    title: "Engineering the next generation of LinkedIn's Feed"
+    type: engineering-blog
+    authors: [Hristo Danchev]
+    publisher: LinkedIn Engineering
+    year: 2026
+    url: https://www.linkedin.com/blog/engineering/feed/engineering-the-next-generation-of-linkedins-feed
+    access: open
+    topics: [news-feed, ranking, key-value]
+    summary: >
+      Akış sıralamasında LLM ve GPU tabanlı yeni sistem; sürekli çalışan yakın-gerçek zamanlı
+      hatlar ve çevrimiçi erişim için anahtar-değer depoları.
+
+  - id: shopify-pods-2018
+    title: "A Pods Architecture To Allow Shopify To Scale"
+    type: engineering-blog
+    authors: [Xavier Denis]
+    publisher: Shopify Engineering
+    year: 2018
+    url: https://shopify.engineering/a-pods-architecture-to-allow-shopify-to-scale
+    access: open
+    topics: [multi-tenancy, sharding, cells]
+    summary: >
+      Mağazaların tamamen yalıtılmış veri depolarına sahip "pod"lara bölünmesi; yük
+      dengeleyicideki yönlendirici istekleri doğru pod'a gönderir.
+

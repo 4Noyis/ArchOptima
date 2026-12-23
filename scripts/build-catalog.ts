@@ -9,6 +9,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { CatalogError, loadCatalog } from "../src/lib/catalog/load";
+import { loadCatalogDict, localize } from "../src/lib/catalog/localize";
 
 const checkOnly = process.argv.includes("--check");
 
@@ -27,6 +28,10 @@ try {
     // İçerik özeti: aynı girdinin sonucu katalog değiştiği için mi değişti, görülebilsin.
     catalog.version = crypto.createHash("sha256").update(JSON.stringify(catalog)).digest("hex").slice(0, 10);
     fs.writeFileSync(out, JSON.stringify(catalog));
+    const en = localize(catalog, loadCatalogDict("en"));
+    fs.writeFileSync(out.replace(/\.json$/, ".en.json"), JSON.stringify(en.catalog));
+    // Üretimi durdurmaz (metin Türkçe görünür); npm test eksik çeviride başarısız olur.
+    if (en.missing.length) console.warn(`⚠ ${en.missing.length} katalog metninin İngilizcesi eksik (catalog/i18n/en/)`);
   }
   console.log(
     `✓ Katalog geçerli — ${Object.entries(counts)

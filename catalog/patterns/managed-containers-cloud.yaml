@@ -4,8 +4,10 @@ archetype: cost-optimized
 tagline: "Küme işletmeden konteyner: ECS Fargate / Azure Container Apps / Cloud Run."
 summary: >
   Kubernetes kontrol düzlemi ve düğüm yönetimi olmadan, bulut sağlayıcının
-  yönetilen konteyner servisi kullanılır. CI imajı registry'ye koyar ve servis
-  tanımını günceller; ölçekleme ve yama sağlayıcıdadır. Az sayıda servisi olan
+  yönetilen konteyner servisi kullanılır. CI imajı registry'ye koyar ve servisi
+  sağlayıcının kendi dağıtım yoluyla günceller (ECS: servis/görev tanımı güncellemesi,
+  rolling update; Container Apps / Cloud Run: yeni revizyon). Helm ve Argo CD kullanılmaz;
+  bunlar Kubernetes içindir. Ölçekleme ve yama sağlayıcıdadır. Az sayıda servisi olan
   ekipler için en düşük operasyon maliyeti.
 fit:
   requires:
@@ -24,7 +26,7 @@ fit:
 delivery:
   model: push
   runtime: managed-containers
-  strategy: blue-green
+  strategy: rolling
   stages: [build, unit-test, quality-gate, sast, sca, container-build, image-scan, publish, deploy, observability]
 pros:
   - "Sunucu ve küme yönetimi yok; ölçekleme otomatik."
@@ -35,7 +37,8 @@ cons:
 references:
   - { resource: aws-ecs-docs, why: "Fargate ile sunucusuz konteyner çalıştırma." }
   - { resource: aws-well-architected, section: "Operational Excellence Pillar", why: "Yönetilen servislerle operasyon yükünü azaltma ilkesi." }
-  - { resource: aws-blue-green-whitepaper, why: "Yönetilen servislerde blue/green dağıtım teknikleri." }
+  - { resource: aws-ecs-rolling-deploy, why: "ECS servisini görev tanımı sürümüyle güncelleme (rolling update) ve otomatik geri dönüş." }
+  - { resource: aws-blue-green-whitepaper, why: "Rolling yerine blue/green istenirse uygulanabilecek teknikler." }
   - { resource: cloud-run-docs, why: "Trafik bölme ile kademeli sürüm (GCP karşılığı)." }
 review:
   status: draft

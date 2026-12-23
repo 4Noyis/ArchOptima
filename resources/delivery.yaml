@@ -280,6 +280,50 @@ items:
     summary: >
       Yönetilen konteyner orkestrasyonu; Fargate ile sunucu yönetimi olmadan çalıştırma.
 
+  - id: aws-ecs-rolling-deploy
+    title: "Deploy Amazon ECS services by replacing tasks (rolling update)"
+    type: tool-doc
+    publisher: Amazon Web Services
+    url: https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-ecs.html
+    access: open
+    topics: [aws, containers, managed, deployment]
+    summary: >
+      Rolling update: ECS servis zamanlayıcısı çalışan görevleri yeni görevlerle değiştirir;
+      minimumHealthyPercent / maximumPercent ile hız sınırlanır, devre kesici ve CloudWatch
+      alarmlarıyla önceki servis sürümüne geri dönülebilir. Kubernetes veya Helm kullanılmaz.
+
+  - id: azure-container-apps-revisions
+    title: "Update and deploy changes in Azure Container Apps (revisions)"
+    type: tool-doc
+    publisher: Microsoft
+    url: https://learn.microsoft.com/en-us/azure/container-apps/revisions
+    access: open
+    license: "CC BY 4.0 (Microsoft Learn içerikleri)"
+    topics: [azure, containers, managed, deployment]
+    summary: >
+      Container Apps her yapılandırma/imaj değişikliğinde yeni revizyon oluşturur;
+      trafik revizyonlar arasında bölünebilir.
+
+  - id: cloud-run-deploying
+    title: "Deploying container images to Cloud Run"
+    type: tool-doc
+    publisher: Google Cloud
+    url: https://cloud.google.com/run/docs/deploying
+    access: open
+    topics: [gcp, containers, managed, deployment]
+    summary: >
+      Her dağıtım yeni bir Cloud Run revizyonu oluşturur; trafik revizyonlara bölünebilir.
+
+  - id: aws-sam-docs
+    title: "AWS Serverless Application Model (SAM) Developer Guide"
+    type: tool-doc
+    publisher: Amazon Web Services
+    url: https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/what-is-sam.html
+    access: open
+    topics: [aws, serverless, deployment]
+    summary: >
+      Lambda tabanlı uygulamaları şablonla paketleyip dağıtan açık kaynak çerçeve.
+
   - id: aws-eks-docs
     title: "Amazon EKS User Guide"
     type: tool-doc
@@ -334,3 +378,127 @@ items:
     summary: >
       Satıcıdan bağımsız iz, metrik ve log toplama standardı; .NET, Java, Go
       gibi diller için SDK'lar.
+
+  # Uyumluluk kurallarının dayandığı belgeler (catalog/compatibility.yaml) — 20 Aralık 2026'da okundu.
+  - id: dotnet-vs-framework
+    title: "Choose between .NET and .NET Framework for server apps"
+    type: tool-doc
+    publisher: Microsoft
+    url: https://learn.microsoft.com/en-us/dotnet/standard/choosing-core-framework-server
+    access: open
+    license: "CC BY 4.0 (Microsoft Learn içerikleri)"
+    topics: [dotnet, windows, migration]
+    summary: >
+      .NET Framework'ün bir Windows bileşeni olduğunu; platformlar arası ve konteyner
+      senaryolarında modern .NET'in seçilmesi gerektiğini anlatır.
+
+  - id: aws-lambda-runtimes
+    title: "Lambda runtimes"
+    type: tool-doc
+    publisher: Amazon Web Services
+    url: https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html
+    access: open
+    topics: [aws, serverless, runtimes]
+    summary: >
+      Lambda'nın yönetilen çalışma zamanları (Java, Python, Node.js, .NET, Ruby) ve
+      sürümleri; .NET çalışma zamanları modern .NET'tir, .NET Framework listede yoktur.
+
+  - id: cloud-run-container-contract
+    title: "Cloud Run container runtime contract"
+    type: tool-doc
+    publisher: Google Cloud
+    url: https://cloud.google.com/run/docs/container-contract
+    access: open
+    topics: [gcp, containers, runtime]
+    summary: >
+      Konteyner imajındaki çalıştırılabilir dosyalar 64-bit Linux için derlenmiş olmalıdır.
+
+  - id: azure-container-apps-containers
+    title: "Containers in Azure Container Apps"
+    type: tool-doc
+    publisher: Microsoft
+    url: https://learn.microsoft.com/en-us/azure/container-apps/containers
+    access: open
+    license: "CC BY 4.0 (Microsoft Learn içerikleri)"
+    topics: [azure, containers, runtime]
+    summary: >
+      Container Apps yalnızca Linux tabanlı (linux/amd64) konteyner imajlarını çalıştırır.
+
+  - id: github-actions-events
+    title: "Events that trigger workflows (GitHub Actions)"
+    type: tool-doc
+    publisher: GitHub
+    url: https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows
+    access: open
+    topics: [ci, github]
+    summary: >
+      İş akışları iş akışının bulunduğu GitHub deposundaki olaylarla (push, pull request vb.)
+      veya zamanlama / dış tetikleyicilerle çalışır.
+
+  - id: gitlab-ci-external-repos
+    title: "GitLab CI/CD for external repositories"
+    type: tool-doc
+    publisher: GitLab
+    url: https://docs.gitlab.com/ci/ci_cd_for_external_repos/
+    access: open
+    topics: [ci, gitlab]
+    summary: >
+      GitLab CI/CD; GitHub, Bitbucket Cloud veya başka bir Git sunucusundaki depolarla
+      kullanılabilir. Özellik Premium ve Ultimate katmanlarındadır.
+
+  - id: falco-getting-started
+    title: "Falco — Getting Started"
+    type: tool-doc
+    publisher: Falco (CNCF)
+    url: https://falco.org/docs/getting-started/
+    access: open
+    license: "Apache 2.0"
+    topics: [runtime-security, linux, kubernetes]
+    summary: >
+      Falco Linux ana makinelerinde veya Kubernetes kümelerinde, Linux çekirdeği olaylarını
+      izleyerek çalışır.
+
+  - id: kaniko-readme
+    title: "kaniko — Build Images In Kubernetes (README)"
+    type: tool-doc
+    publisher: Google (GoogleContainerTools)
+    url: https://github.com/GoogleContainerTools/kaniko
+    access: open
+    license: "Apache 2.0"
+    topics: [containers, build]
+    summary: >
+      Kubernetes içinde Docker daemon olmadan imaj derleme. Windows konteynerlerini derlemeyi
+      desteklemez. Depo Haziran 2025'ten beri arşivde (salt okunur).
+
+  - id: tekton-overview
+    title: "Tekton — Overview"
+    type: tool-doc
+    publisher: Tekton (CD Foundation)
+    url: https://tekton.dev/docs/concepts/overview/
+    access: open
+    license: "Apache 2.0"
+    topics: [ci, kubernetes]
+    summary: >
+      Tekton bir Kubernetes kümesine eklenti olarak kurulur ve orada çalışır; çalışan bir
+      Kubernetes kümesi gerektirir.
+
+  - id: aws-cloudformation-docs
+    title: "What is AWS CloudFormation?"
+    type: tool-doc
+    publisher: Amazon Web Services
+    url: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html
+    access: open
+    topics: [aws, iac]
+    summary: >
+      AWS kaynaklarını şablonla tanımlayıp sağlayan altyapı-kod servisi.
+
+  - id: azure-bicep-docs
+    title: "What is Bicep?"
+    type: tool-doc
+    publisher: Microsoft
+    url: https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/overview
+    access: open
+    license: "CC BY 4.0 (Microsoft Learn içerikleri)"
+    topics: [azure, iac]
+    summary: >
+      Azure kaynaklarını tanımlamak için Azure'un yerel altyapı-kod dili.

@@ -224,10 +224,17 @@ stages:
     input: "depodaki sürüm"
     output: "ortamlardaki çalışan sürüm"
     defaults:
+      # Varsayılan araç, motorun seçtiği somut çalışma ortamına (runtime:) ve önerinin
+      # etiketlendiği sağlayıcıya (provider:) göre seçilir. Helm yalnızca Kubernetes içindir.
       - { when: "runtime:windows-iis", tools: [octopus] }
       - { when: "runtime:vm-linux", tools: [ansible] }
-      - { when: "runtime:managed-containers", tools: [helm] }
-      - { tools: [helm] }
+      - { when: [runtime:managed-containers, provider:aws], tools: [ecs-deploy] }
+      - { when: [runtime:managed-containers, provider:azure], tools: [container-apps-deploy] }
+      - { when: [runtime:managed-containers, provider:gcp], tools: [cloud-run-deploy] }
+      - { when: [runtime:serverless, provider:aws], tools: [aws-sam] }
+      - { when: [runtime:serverless, provider:gcp], tools: [cloud-run-deploy] }
+      - { when: "runtime:kubernetes", tools: [helm] }
+      - { when: "runtime:openshift", tools: [helm] }
     references:
       - resource: continuous-delivery
         section: "Bölüm 10 – Deploying and Releasing Applications"

@@ -1,0 +1,122 @@
+# ArchOptima genel referans tasarımı — kendi çizimimizdir, kaynaklardaki diyagramların kopyası değildir.
+id: metrics-monitoring
+title: Metrik izleme ve uyarı
+category: altyapi
+summary: Servislerden metrikler toplanır, zaman serisi veritabanında saklanır; panolar sorgular, uyarı motoru eşik aşılınca bildirim gönderir.
+requirements:
+  functional:
+    - Metrik toplama (CPU, istek, hata)
+    - Panolar
+    - Eşik ve anomali uyarıları
+  nonFunctional:
+    - Yüksek yazma hacmi
+    - Eski verinin aşağı örneklenmesi
+    - İzleme sistemi kendisi ayakta kalmalı
+nodes:
+  - id: svc
+    kind: service
+    label: İzlenen servisler
+    tools: []
+    at:
+      - 0
+      - 2
+    replicas: 3
+  - id: collect
+    kind: monitor
+    label: Toplayıcılar (çekme)
+    tools:
+      - prometheus
+      - opentelemetry
+    at:
+      - 1
+      - 2
+  - id: stream
+    kind: stream
+    label: Tampon
+    tools:
+      - kafka
+    at:
+      - 2
+      - 1
+  - id: tsdb
+    kind: nosql
+    label: Zaman serisi veritabanı
+    tools:
+      - influxdb
+      - clickhouse
+    at:
+      - 3
+      - 2
+  - id: alert
+    kind: service
+    label: Uyarı motoru
+    tools: []
+    at:
+      - 4
+      - 1
+  - id: dash
+    kind: monitor
+    label: Panolar
+    tools:
+      - grafana
+    at:
+      - 4
+      - 3
+  - id: notify
+    kind: external
+    label: E-posta / sohbet / nöbet
+    tools:
+      - smtp
+    at:
+      - 5
+      - 1
+  - id: disc
+    kind: coord
+    label: Servis keşfi
+    tools:
+      - consul
+      - etcd
+    at:
+      - 1
+      - 0
+edges:
+  - from: collect
+    to: svc
+    kind: sync
+    label: çek
+  - from: disc
+    to: collect
+    kind: manage
+    label: hedefler
+  - from: collect
+    to: stream
+    kind: async
+  - from: stream
+    to: tsdb
+    kind: data
+  - from: alert
+    to: tsdb
+    kind: sync
+    label: kural sorgusu
+  - from: dash
+    to: tsdb
+    kind: sync
+  - from: alert
+    to: notify
+    kind: async
+decisions:
+  - title: Çekme mi itme mi?
+    why: Çekme modelinde toplayıcı hedefleri servis keşfinden bulur ve ölü servisi fark eder; kısa ömürlü işler için itme gerekebilir.
+  - title: Önde kuyruk
+    why: Veritabanı yavaşladığında metrik kaybını önlemek için toplayıcı ile depo arasına kuyruk konur.
+refs:
+  - resource: bytebytego-sdi-course
+    section: Metrics Monitoring and Alerting System
+    why: Toplama modeli, depolama ve uyarı.
+  - resource: google-sre-workbook
+    why: İzleme ve uyarı uygulamaları (SRE).
+seenAt: []
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: 2026-12-20

@@ -11,6 +11,10 @@ import {
   PatternSchema,
   ResourceFileSchema,
   StageSchema,
+  CompatRuleSchema,
+  DesignBlockSchema,
+  SdDesignSchema,
+  SdToolSchema,
   TechGuidanceSchema,
   TechnologySchema,
   type Catalog,
@@ -45,7 +49,7 @@ function parse<T>(schema: z.ZodType<T>, data: unknown, where: string, problems: 
 
 export function loadCatalog(root = process.cwd()): Catalog {
   const problems: string[] = [];
-  const catalog: Catalog = { resources: {}, technologies: {}, stages: {}, patterns: [], techRules: [] };
+  const catalog: Catalog = { resources: {}, technologies: {}, stages: {}, patterns: [], techRules: [], compat: [], design: [], sdTools: {}, sdDesigns: [] };
 
   // Kaynaklar
   for (const file of yamlFiles(path.join(root, "resources"))) {
@@ -82,6 +86,40 @@ export function loadCatalog(root = process.cwd()): Catalog {
       else problems.push(`catalog/tech-guidance.yaml: bilinmeyen teknoloji "${id}" (benefits)`);
     }
     catalog.techRules = guidance.rules;
+  }
+
+  const compat = parse(
+    z.object({ rules: z.array(CompatRuleSchema) }),
+    readYaml(path.join(root, "catalog", "compatibility.yaml")),
+    "catalog/compatibility.yaml",
+    problems,
+  );
+  catalog.compat = compat?.rules ?? [];
+
+  const design = parse(
+    z.object({ blocks: z.array(DesignBlockSchema) }),
+    readYaml(path.join(root, "catalog", "system-design.yaml")),
+    "catalog/system-design.yaml",
+    problems,
+  );
+  catalog.design = design?.blocks ?? [];
+
+  // Sistem tasarımı: araçlar ve şablonlar
+  const sdTools = parse(
+    z.object({ tools: z.array(SdToolSchema) }),
+    readYaml(path.join(root, "catalog", "system-design", "tools.yaml")),
+    "catalog/system-design/tools.yaml",
+    problems,
+  );
+  for (const t of sdTools?.tools ?? []) {
+    if (catalog.sdTools[t.id]) problems.push(`Sistem tasarımı aracı tekrar ediyor: ${t.id}`);
+    catalog.sdTools[t.id] = t;
+  }
+  for (const file of yamlFiles(path.join(root, "catalog", "system-design", "designs"))) {
+    const d = parse(SdDesignSchema, readYaml(file), path.relative(root, file), problems);
+    if (!d) continue;
+    if (path.basename(file).replace(/\.ya?ml$/, "") !== d.id) problems.push(`${path.relative(root, file)}: dosya adı tasarım id'si ile aynı olmalı (${d.id})`);
+    catalog.sdDesigns.push(d);
   }
 
   const stages = parse(
@@ -132,6 +170,40 @@ export function checkIntegrity(c: Catalog): string[] {
   for (const r of c.techRules) {
     r.recommend.forEach((t) => tech(t, `öneri kuralı ${r.id}`));
     r.refs.forEach((x) => res(x.resource, `öneri kuralı ${r.id}`));
+  }
+  for (const r of c.compat) {
+    r.refs.forEach((x) => res(x.resource, `uyumluluk kuralı ${r.id}`));
+    r.when.forEach((w) => {
+      const m = /^!?tech:(.+)$/.exec(w);
+      if (m) tech(m[1], `uyumluluk kuralı ${r.id}`);
+    });
+  }
+  for (const t of Object.values(c.sdTools)) t.docs.forEach((d) => res(d, `sistem tasarımı aracı ${t.id}`));
+  for (const d of c.sdDesigns) {
+    const where = `sistem tasarımı ${d.id}`;
+    const ids = new Set<string>();
+    const cells = new Set<string>();
+    for (const n of d.nodes) {
+      if (ids.has(n.id)) out.push(`${where}: düğüm id tekrar ediyor (${n.id})`);
+      ids.add(n.id);
+      const cell = n.at.join(",");
+      if (cells.has(cell)) out.push(`${where}: ${n.id} başka bir düğümle aynı hücrede (${cell})`);
+      cells.add(cell);
+      for (const t of n.tools) {
+        const tool = c.sdTools[t];
+        if (!tool) out.push(`${where}: bilinmeyen araç "${t}" (${n.id})`);
+        else if (!tool.kinds.includes(n.kind)) out.push(`${where}: ${tool.name} "${n.kind}" türünde kullanılamaz (${n.id})`);
+      }
+    }
+    for (const e of d.edges) {
+      if (!ids.has(e.from) || !ids.has(e.to)) out.push(`${where}: bağlantı bilinmeyen düğüme gidiyor (${e.from} → ${e.to})`);
+    }
+    d.refs.forEach((x) => res(x.resource, where));
+    d.seenAt.forEach((x) => res(x.resource, `${where} (${x.company})`));
+  }
+  for (const b of c.design) {
+    b.refs.forEach((x) => res(x.resource, `tasarım yapı taşı ${b.id}`));
+    b.seenAt.forEach((x) => res(x.resource, `tasarım yapı taşı ${b.id} (${x.company})`));
   }
   for (const s of Object.values(c.stages)) {
     s.references.forEach((r) => res(r.resource, `aşama ${s.id}`));

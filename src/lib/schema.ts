@@ -1,3 +1,4 @@
+import { m } from "../i18n/core";
 import { z } from "zod";
 
 /* ------------------------------------------------------------------ */
@@ -59,7 +60,7 @@ export const ReviewSchema = z
     appliesTo: z.string().optional(),
   })
   .refine((r) => r.status === "draft" || (r.reviewer && r.date), {
-    message: "expert-reviewed için reviewer ve date gerekli",
+    message: m("expert-reviewed için reviewer ve date gerekli"),
   })
   .default({ status: "draft", owner: "archoptima-maintainers" });
 export type Review = z.infer<typeof ReviewSchema>;
@@ -144,6 +145,13 @@ export const TechnologySchema = z.object({
   /** İlgili kaynak id'leri. */
   docs: z.array(z.string()).default([]),
   openSource: z.boolean().optional(),
+  /**
+   * Aracın çalışabildiği somut çalışma ortamları. Boşsa kısıt yok. Örn. Helm yalnızca
+   * Kubernetes/OpenShift kümesine kurar; ECS hedefinde beyan edilse bile dağıtıma konmaz.
+   */
+  runtimes: z.array(z.string()).default([]),
+  /** Sağlayıcıya özgü araç (ör. ECS servis güncellemesi yalnız AWS). Boşsa kısıt yok. */
+  hosting: z.array(z.string()).default([]),
   /** Aracın faydaları (catalog/tech-guidance.yaml'dan birleştirilir). */
   benefits: z.array(z.string()).default([]),
 });
@@ -165,6 +173,129 @@ export const TechRuleSchema = z.object({
   review: ReviewSchema,
 });
 export type TechRule = z.infer<typeof TechRuleSchema>;
+
+/**
+ * Uyumluluk kuralı: `when` etiketlerinin hepsi profilde varsa seçimler birlikte çalışmaz (error)
+ * ya da doğrulama gerektirir (warning). Formda bir seçeneği işaretlemek yeni bir "error"
+ * doğuracaksa o seçenek kapatılır ve nedeni gösterilir.
+ * Araçların `runtimes` / `hosting` kısıtlarından türeyen kurallar ayrıca otomatik üretilir.
+ */
+export const CompatRuleSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  severity: z.enum(["error", "warning"]),
+  when: z.array(z.string()).min(2),
+  title: z.string(),
+  why: z.string().min(10),
+  fix: z.string().optional(),
+  refs: z.array(RefSchema).min(1),
+  review: ReviewSchema,
+});
+export type CompatRule = z.infer<typeof CompatRuleSchema>;
+
+/** Sistem tasarımı yapı taşı (catalog/system-design.yaml). */
+export const DesignBlockSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  name: z.string(),
+  /** Şemadaki yeri: istemci kenarı, giriş, uygulama, veri, asenkron. */
+  tier: z.enum(["edge", "entry", "app", "data", "async"]),
+  summary: z.string().min(20),
+  /** Bir kural eşleşirse önerilir; neden metni o kuraldan gelir. */
+  rules: z.array(z.object({ when: TagExprSchema, why: z.string().min(10) })).min(1),
+  benefits: z.array(z.string()).min(1),
+  tradeoffs: z.array(z.string()).min(1),
+  /** Yaygın gerçekleştirmeler (yalnız ad; katalog aracı değildir). */
+  options: z.array(z.string()).default([]),
+  refs: z.array(RefSchema).min(1),
+  /** Kamuya açık yazılarda bu yapı taşını kullandığı belirtilen şirketler. */
+  seenAt: z.array(z.object({ company: z.string(), year: z.number().int(), note: z.string(), resource: z.string() })).default([]),
+  review: ReviewSchema,
+});
+export type DesignBlock = z.infer<typeof DesignBlockSchema>;
+
+/* ------------------------------------------------------------------ */
+/* Sistem tasarımı (çalışma zamanı mimarisi) şablonları ve araçları    */
+/* ------------------------------------------------------------------ */
+
+/** Sistem tasarımı bileşen türleri (C4 "container" ve altyapı düğümleri). */
+export const sdKinds = [
+  "client",
+  "dns",
+  "cdn",
+  "lb",
+  "gateway",
+  "web",
+  "service",
+  "worker",
+  "cache",
+  "sql",
+  "nosql",
+  "object",
+  "queue",
+  "stream",
+  "search",
+  "coord",
+  "monitor",
+  "ops",
+  "external",
+] as const;
+export type SdKind = (typeof sdKinds)[number];
+
+/** Bağlantı türü: istek/yanıt, asenkron mesaj, veri / toplu akış, replikasyon, yönetim (provisioning). */
+export const sdEdgeKinds = ["sync", "async", "data", "replication", "manage"] as const;
+export type SdEdgeKind = (typeof sdEdgeKinds)[number];
+
+/** Tasarıma yerleştirilebilen gerçek araç (HAProxy, RabbitMQ, Kafka, Ansible …). */
+export const SdToolSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  name: z.string(),
+  /** Hangi bileşen türlerinde kullanılabilir. */
+  kinds: z.array(z.enum(sdKinds)).min(1),
+  summary: z.string().min(10),
+  benefits: z.array(z.string()).min(1),
+  openSource: z.boolean().default(false),
+  docs: z.array(z.string()).default([]),
+});
+export type SdTool = z.infer<typeof SdToolSchema>;
+
+export const sdCategories = ["temel", "veri", "iletisim", "medya", "konum", "altyapi", "finans"] as const;
+
+export const SdNodeSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  kind: z.enum(sdKinds),
+  label: z.string(),
+  /** Yaygın gerçekleştirmeler (sd-tools kimlikleri). */
+  tools: z.array(z.string()).default([]),
+  /** Izgara konumu [sütun, satır]; 2D ve 3D aynı yerleşimi kullanır. */
+  at: z.tuple([z.number(), z.number()]),
+  note: z.string().optional(),
+  /** Aynı türden kaç örnek (ölçeklenen katman). */
+  replicas: z.number().int().min(1).max(9).optional(),
+});
+export type SdNode = z.infer<typeof SdNodeSchema>;
+
+export const SdEdgeSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  kind: z.enum(sdEdgeKinds).default("sync"),
+  label: z.string().optional(),
+});
+export type SdEdge = z.infer<typeof SdEdgeSchema>;
+
+export const SdDesignSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  title: z.string(),
+  category: z.enum(sdCategories),
+  summary: z.string().min(20),
+  requirements: z.object({ functional: z.array(z.string()).min(1), nonFunctional: z.array(z.string()).min(1) }),
+  nodes: z.array(SdNodeSchema).min(3),
+  edges: z.array(SdEdgeSchema).min(2),
+  /** Kilit tasarım kararları ve ödünleşimler (kendi cümlelerimizle). */
+  decisions: z.array(z.object({ title: z.string(), why: z.string().min(10) })).min(1),
+  refs: z.array(RefSchema).min(1),
+  seenAt: z.array(z.object({ company: z.string(), year: z.number().int(), note: z.string(), resource: z.string() })).default([]),
+  review: ReviewSchema,
+});
+export type SdDesign = z.infer<typeof SdDesignSchema>;
 
 export const TechGuidanceSchema = z.object({
   benefits: z.record(z.string(), z.array(z.string()).min(1)),
@@ -244,7 +375,7 @@ export const StageSchema = z.object({
   afterEnv: z.array(z.string()).optional(),
   /** Kullanıcının bu yuvada aracı yoksa önerilecek araçlar (etikete göre). */
   defaults: z
-    .array(z.object({ when: z.string().optional(), tools: z.array(z.string()) }))
+    .array(z.object({ when: TagExprSchema.optional(), tools: z.array(z.string()) }))
     .default([]),
   references: z.array(RefSchema).default([]),
 });
@@ -319,6 +450,25 @@ export type Pattern = z.infer<typeof PatternSchema>;
 /* Kullanıcı profili (sihirbaz girdisi)                                */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Uygulamanın (backend) iş yükü özellikleri: sistem tasarımı yapı taşlarını
+ * (kuyruk, önbellek, CDN, bölümleme …) önermek için. Seçilmeyen özellik "yok" demek değildir.
+ */
+export const designTraits = [
+  "async-jobs",
+  "read-heavy",
+  "high-write",
+  "realtime",
+  "spiky",
+  "global",
+  "large-files",
+  "search",
+  "event-stream",
+  "public-api",
+] as const;
+export type DesignTrait = (typeof designTraits)[number];
+export const designScales = ["small", "medium", "large", "unknown"] as const;
+
 export const ProfileSchema = z.object({
   name: z.string().default(""),
   /** Teknoloji id'leri (dil, CI, güvenlik, registry, CD ...). */
@@ -340,6 +490,12 @@ export const ProfileSchema = z.object({
     })
     .default({ cluster: "unknown" }),
   environments: z.array(z.string().min(1)).min(1),
+  design: z
+    .object({
+      traits: z.array(z.enum(designTraits)).default([]),
+      scale: z.enum(designScales).default("unknown"),
+    })
+    .default({ traits: [], scale: "unknown" }),
   constraints: z.object({
     compliance: z.array(z.enum(complianceOptions)).default([]),
     teamSize: z.enum(["small", "medium", "large"]).default("medium"),
@@ -361,6 +517,12 @@ export type Catalog = {
   stages: Record<string, Stage>;
   patterns: Pattern[];
   techRules: TechRule[];
+  compat: CompatRule[];
+  design: DesignBlock[];
+  sdTools: Record<string, SdTool>;
+  sdDesigns: SdDesign[];
   /** Kural ve kaynakların içerik özeti; sonuçla birlikte kaydedilir (karar neden değişti?). */
   version?: string;
+  /** Motorun ürettiği metinlerin çevirisi; verilmezse Türkçe. Üretilen JSON'da yoktur. */
+  t?: import("../i18n/core").T;
 };

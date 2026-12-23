@@ -44,6 +44,8 @@ import {
   siRedhat,
   siRedhatopenshift,
   siRust,
+  siRuby,
+  siPhp,
   siSnyk,
   siSonarqubeserver,
   siSonatype,
@@ -55,6 +57,7 @@ import {
   siZap,
   type SimpleIcon,
 } from "simple-icons";
+import { m } from "../i18n/core";
 
 export type Logo =
   | { kind: "icon"; title: string; hex: string; path: string }
@@ -74,6 +77,8 @@ export const techLogos: Record<string, Logo> = {
   java: icon(siOpenjdk),
   go: icon(siGo),
   rust: icon(siRust),
+  ruby: icon(siRuby),
+  php: icon(siPhp),
   nodejs: icon(siNodedotjs),
   python: icon(siPython),
   // kaynak kontrol
@@ -129,6 +134,10 @@ export const techLogos: Record<string, Logo> = {
   octopus: icon(siOctopusdeploy),
   spinnaker: icon(siSpinnaker),
   "aws-codedeploy": AWS,
+  "ecs-deploy": AWS,
+  "aws-sam": AWS,
+  "container-apps-deploy": AZURE,
+  "cloud-run-deploy": icon(siGooglecloud),
   "web-deploy": MS,
   // IaC
   terraform: icon(siTerraform),
@@ -163,7 +172,7 @@ export const runtimeLogos: Record<string, Logo> = {
   "managed-containers": icon(siDocker),
   "vm-linux": icon(siLinux, "#3b3229"),
   "windows-iis": mono("IIS", "#0067b8", "Windows / IIS"),
-  serverless: mono("λ", "#c0623f", "Sunucusuz"),
+  serverless: mono("λ", "#c0623f", m("Sunucusuz")),
 };
 
 export const logoFor = (id: string): Logo | undefined => techLogos[id] ?? hostingLogos[id] ?? runtimeLogos[id];

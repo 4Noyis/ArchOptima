@@ -1,0 +1,141 @@
+# ArchOptima genel referans tasarımı — kendi çizimimizdir, kaynaklardaki diyagramların kopyası değildir.
+id: payment-system
+title: Ödeme sistemi
+category: finans
+summary: Ödeme isteği bir ödeme servisinde idempotent biçimde kaydedilir, ödeme sağlayıcısına (PSP) iletilir; sonuçlar çift kayıtlı defterde tutulur ve düzenli mutabakat yapılır.
+requirements:
+  functional:
+    - Ödeme alma ve iade
+    - Satıcıya ödeme
+    - Mutabakat
+  nonFunctional:
+    - Çift tahsilat olmamalı
+    - Denetlenebilirlik
+    - Ağ hatalarında doğru sonuç
+nodes:
+  - id: client
+    kind: client
+    label: Ödeme sayfası
+    tools: []
+    at:
+      - 0
+      - 2
+  - id: pay
+    kind: service
+    label: Ödeme servisi
+    tools: []
+    at:
+      - 1
+      - 2
+    replicas: 2
+  - id: db
+    kind: sql
+    label: Ödeme olayları (idempotency key)
+    tools:
+      - postgresql
+      - mysql
+    at:
+      - 2
+      - 0
+  - id: exec
+    kind: service
+    label: Ödeme yürütücü
+    tools: []
+    at:
+      - 2
+      - 2
+  - id: psp
+    kind: external
+    label: Ödeme sağlayıcısı (PSP)
+    tools:
+      - stripe
+    at:
+      - 3
+      - 2
+  - id: ledger
+    kind: sql
+    label: Defter (çift kayıt)
+    tools:
+      - postgresql
+    at:
+      - 3
+      - 0
+  - id: wallet
+    kind: service
+    label: Cüzdan / bakiye
+    tools: []
+    at:
+      - 3
+      - 4
+  - id: q
+    kind: queue
+    label: Yeniden deneme / ölü mektup
+    tools:
+      - kafka
+      - rabbitmq
+    at:
+      - 2
+      - 4
+  - id: recon
+    kind: worker
+    label: Mutabakat işi
+    tools: []
+    at:
+      - 4
+      - 2
+edges:
+  - from: client
+    to: pay
+    kind: sync
+    label: öde
+  - from: pay
+    to: db
+    kind: sync
+  - from: pay
+    to: exec
+    kind: sync
+  - from: exec
+    to: psp
+    kind: sync
+  - from: psp
+    to: pay
+    kind: async
+    label: webhook
+  - from: pay
+    to: ledger
+    kind: data
+  - from: pay
+    to: wallet
+    kind: sync
+  - from: exec
+    to: q
+    kind: async
+    label: başarısız
+  - from: q
+    to: exec
+    kind: async
+    label: yeniden dene
+  - from: recon
+    to: psp
+    kind: data
+    label: günlük rapor
+  - from: recon
+    to: ledger
+    kind: sync
+decisions:
+  - title: İdempotency anahtarı
+    why: Aynı istek tekrar gelirse (yeniden deneme, çift tıklama) aynı anahtar ikinci tahsilatı engeller.
+  - title: Mutabakat
+    why: Dağıtık sistemde sonuçlar kaybolabilir; PSP raporlarıyla defteri düzenli karşılaştırmak tutarsızlıkları yakalar.
+refs:
+  - resource: bytebytego-sdi-course
+    section: Payment System
+    why: PSP entegrasyonu, idempotency ve mutabakat.
+  - resource: bytebytego-sdi-course
+    section: Digital Wallet
+    why: Bakiye ve olay kaynaklı (event sourcing) tasarım.
+seenAt: []
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: 2026-12-20

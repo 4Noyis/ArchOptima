@@ -29,6 +29,7 @@ export function looseProfile(input: ProfileInput): Profile {
     },
     existing: { cluster: input.existing?.cluster ?? "unknown" },
     environments: input.environments ?? [],
+    design: { traits: input.design?.traits ?? [], scale: input.design?.scale ?? "unknown" },
     constraints: {
       compliance: c.compliance ?? [],
       teamSize: c.teamSize ?? "medium",

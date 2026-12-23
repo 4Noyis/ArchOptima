@@ -1,15 +1,16 @@
+import { mAll } from "../i18n/core";
 import type { Archetype, Hosting, Runtime, TechCategory } from "./schema";
 
-export const hostingLabels: Record<Hosting, string> = {
+export const hostingLabels: Record<Hosting, string> = mAll({
   aws: "AWS",
   azure: "Azure",
   gcp: "Google Cloud",
   "onprem-linux": "On-prem Linux",
   "onprem-rhel": "On-prem Red Hat (RHEL)",
   "onprem-windows": "On-prem Windows Server",
-};
+});
 
-export const runtimeLabels: Record<Runtime, string> = {
+export const runtimeLabels: Record<Runtime, string> = mAll({
   kubernetes: "Kubernetes",
   openshift: "OpenShift",
   "managed-containers": "Yönetilen konteyner",
@@ -17,7 +18,7 @@ export const runtimeLabels: Record<Runtime, string> = {
   "windows-iis": "Windows / IIS",
   serverless: "Sunucusuz",
   undecided: "Karar verilmedi",
-};
+});
 
 export const complianceLabels: Record<string, string> = {
   "pci-dss": "PCI-DSS",
@@ -29,7 +30,7 @@ export const complianceLabels: Record<string, string> = {
   hipaa: "HIPAA",
 };
 
-export const categoryLabels: Record<TechCategory, string> = {
+export const categoryLabels: Record<TechCategory, string> = mAll({
   language: "Diller",
   scm: "Kaynak kontrol",
   ci: "CI",
@@ -40,32 +41,32 @@ export const categoryLabels: Record<TechCategory, string> = {
   iac: "Altyapı kodu",
   observability: "Gözlemlenebilirlik",
   migration: "Taşıma araçları",
-};
+});
 
-export const archetypeMeta: Record<Archetype, { label: string; color: string }> = {
+export const archetypeMeta: Record<Archetype, { label: string; color: string }> = mAll({
   "minimal-change": { label: "Minimum değişiklik", color: "#8a7d70" },
   "cloud-native": { label: "Bulut-yerel", color: "#4f7a8a" },
   "security-compliance": { label: "Güvenlik & uyumluluk", color: "#c0623f" },
   "cost-optimized": { label: "Maliyet odaklı", color: "#5f7f52" },
   modernization: { label: "Modernizasyon", color: "#7f6a9a" },
   "enterprise-platform": { label: "Kurumsal platform", color: "#b9832b" },
-};
+});
 
-export const migrationStrategyLabels: Record<string, string> = {
+export const migrationStrategyLabels: Record<string, string> = mAll({
   rehost: "Rehost (lift-and-shift)",
   replatform: "Replatform",
   refactor: "Refactor (yeniden yapılandırma)",
   relocate: "Relocate",
   repurchase: "Repurchase",
-};
+});
 
-export const accessLabels = {
+export const accessLabels = mAll({
   open: "Açık erişim",
   "free-online": "Ücretsiz çevrim içi",
   proprietary: "Satın alınmalı",
-} as const;
+} as const);
 
-export const resourceTypeLabels: Record<string, string> = {
+export const resourceTypeLabels: Record<string, string> = mAll({
   book: "Kitap",
   framework: "Çerçeve",
   "reference-architecture": "Referans mimari",
@@ -79,4 +80,25 @@ export const resourceTypeLabels: Record<string, string> = {
   research: "Araştırma",
   methodology: "Metodoloji",
   pattern: "Desen",
-};
+});
+
+/** Uygulamanın iş yükü özellikleri (sistem tasarımı soruları). */
+export const designTraitLabels: Record<import("./schema").DesignTrait, { label: string; hint: string }> = mAll({
+  "async-jobs": { label: "Arka plan işleri", hint: "E-posta, rapor, dosya işleme gibi isteği bekletmemesi gereken uzun işler." },
+  "read-heavy": { label: "Okuma ağırlıklı", hint: "Okuma, yazmadan çok daha fazla (katalog, içerik, profil sayfaları)." },
+  "high-write": { label: "Yoğun yazma / büyük veri", hint: "Saniyede çok sayıda yazma ya da tek sunucuya sığmayacak veri hacmi." },
+  realtime: { label: "Anlık iletişim", hint: "Sohbet, canlı bildirim, anlık güncellenen ekranlar." },
+  spiky: { label: "Ani trafik dalgalanması", hint: "Kampanya, etkinlik ya da gün içi tepe saatlerde trafik birkaç katına çıkıyor." },
+  global: { label: "Dünya geneli kullanıcı", hint: "Kullanıcılar farklı kıtalarda; gecikme önemli." },
+  "large-files": { label: "Büyük dosya / medya", hint: "Kullanıcılar dosya, görsel ya da video yüklüyor ve indiriyor." },
+  search: { label: "Tam metin arama", hint: "Ürün, içerik ya da kayıtlar içinde serbest metinle arama." },
+  "event-stream": { label: "Olay akışı / analitik", hint: "Servisler arası olaylar, olay kaydı, analitik veri hattı." },
+  "public-api": { label: "Dışa açık API", hint: "Üçüncü tarafların ya da müşterilerin doğrudan çağırdığı API." },
+});
+
+export const designScaleLabels: Record<import("./schema").Profile["design"]["scale"], string> = mAll({
+  small: "Küçük (binlerce kullanıcı)",
+  medium: "Orta (yüz binlerce)",
+  large: "Büyük (milyonlarca)",
+  unknown: "Bilmiyorum",
+});

@@ -1,0 +1,139 @@
+# ArchOptima genel referans tasarımı — kendi çizimimizdir, kaynaklardaki diyagramların kopyası değildir.
+id: video-streaming
+title: Video yükleme ve yayın (YouTube benzeri)
+category: medya
+summary: Yüklenen ham video nesne deposuna gider, kod dönüştürme işçileri farklı çözünürlüklere çevirir; izleyiciler videoyu CDN üzerinden uyarlanabilir akışla izler.
+requirements:
+  functional:
+    - Video yükleme
+    - Farklı cihaz/çözünürlükte izleme
+    - Meta veri ve arama
+  nonFunctional:
+    - Küresel düşük gecikme
+    - Depolama ve CDN maliyetinin denetimi
+    - Büyük dosyaların güvenilir yüklenmesi
+nodes:
+  - id: client
+    kind: client
+    label: İzleyici / yükleyici
+    tools: []
+    at:
+      - 0
+      - 2
+  - id: api
+    kind: service
+    label: API sunucuları
+    tools:
+      - kubernetes
+    at:
+      - 1
+      - 1
+    replicas: 2
+  - id: meta
+    kind: sql
+    label: Video meta verisi
+    tools:
+      - mysql
+      - postgresql
+    at:
+      - 2
+      - 0
+  - id: raw
+    kind: object
+    label: Ham video deposu
+    tools:
+      - s3
+      - minio
+    at:
+      - 1
+      - 3
+  - id: q
+    kind: queue
+    label: Kod dönüştürme kuyruğu
+    tools:
+      - sqs
+      - rabbitmq
+      - kafka
+    at:
+      - 2
+      - 3
+  - id: enc
+    kind: worker
+    label: Kod dönüştürücüler
+    tools: []
+    at:
+      - 3
+      - 3
+    replicas: 4
+  - id: out
+    kind: object
+    label: İşlenmiş video deposu
+    tools:
+      - s3
+      - ceph
+    at:
+      - 4
+      - 3
+  - id: cdn
+    kind: cdn
+    label: CDN
+    tools:
+      - cloudfront
+      - cloudflare
+    at:
+      - 4
+      - 1
+edges:
+  - from: client
+    to: api
+    kind: sync
+    label: yükleme URL'si al
+  - from: api
+    to: meta
+    kind: sync
+  - from: client
+    to: raw
+    kind: data
+    label: doğrudan yükleme
+  - from: raw
+    to: q
+    kind: async
+    label: yüklendi
+  - from: q
+    to: enc
+    kind: async
+  - from: enc
+    to: out
+    kind: data
+  - from: enc
+    to: meta
+    kind: sync
+    label: hazır
+  - from: out
+    to: cdn
+    kind: data
+    label: kaynak
+  - from: client
+    to: cdn
+    kind: data
+    label: izle
+decisions:
+  - title: Doğrudan nesne deposuna yükleme
+    why: İmzalı URL ile istemci büyük dosyayı API sunucusundan geçirmeden yükler (valet key deseni).
+  - title: Uyarlanabilir akış
+    why: Video parçalara ve çözünürlüklere bölünür; oynatıcı bant genişliğine göre kaliteyi değiştirir.
+refs:
+  - resource: bytebytego-sdi-course
+    section: Design YouTube
+    why: Yükleme, kod dönüştürme ve CDN maliyeti.
+  - resource: azure-pattern-valet-key
+    why: İstemcinin depoya doğrudan, sınırlı yetkiyle erişmesi.
+seenAt:
+  - company: Netflix
+    year: 2026
+    note: "Open Connect: içerik cihazları internet servis sağlayıcılarının ağına ya da değişim noktalarına yerleştirilir (sayfa tarihsiz; 2026'da okundu)."
+    resource: netflix-open-connect
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: 2026-12-20

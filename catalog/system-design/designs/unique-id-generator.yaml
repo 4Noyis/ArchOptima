@@ -1,0 +1,86 @@
+# ArchOptima genel referans tasarımı — kendi çizimimizdir, kaynaklardaki diyagramların kopyası değildir.
+id: unique-id-generator
+title: Dağıtık benzersiz kimlik üretici
+category: veri
+summary: "Birden çok sunucunun koordinasyon olmadan, zamana göre sıralanabilir 64 bitlik kimlikler üretmesi: zaman damgası + makine kimliği + sıra numarası."
+requirements:
+  functional:
+    - Benzersiz, sayısal kimlik
+    - Kabaca zamana göre sıralanabilir
+  nonFunctional:
+    - Saniyede çok sayıda kimlik
+    - Merkezi darboğaz olmaması
+nodes:
+  - id: svc
+    kind: service
+    label: Uygulama servisleri
+    tools: []
+    at:
+      - 0
+      - 1
+    replicas: 3
+  - id: gen1
+    kind: service
+    label: Kimlik üretici (makine 1)
+    tools: []
+    at:
+      - 1
+      - 0
+  - id: gen2
+    kind: service
+    label: Kimlik üretici (makine 2)
+    tools: []
+    at:
+      - 1
+      - 2
+  - id: coord
+    kind: coord
+    label: Makine kimliği ataması
+    tools:
+      - zookeeper
+      - etcd
+    at:
+      - 2
+      - 1
+  - id: db
+    kind: sql
+    label: Veritabanı
+    tools:
+      - postgresql
+      - mysql
+    at:
+      - 2
+      - 3
+edges:
+  - from: svc
+    to: gen1
+    kind: sync
+    label: yeni kimlik
+  - from: svc
+    to: gen2
+    kind: sync
+  - from: coord
+    to: gen1
+    kind: manage
+    label: makine no
+  - from: coord
+    to: gen2
+    kind: manage
+  - from: svc
+    to: db
+    kind: data
+    label: kimlikli kayıt
+decisions:
+  - title: Bit düzeni
+    why: Üst bitlerde zaman damgası olması kimliklerin kabaca sıralı olmasını sağlar; makine ve sıra bitleri çakışmayı önler.
+  - title: Saat geri giderse
+    why: NTP düzeltmesiyle saat geri kayarsa aynı kimlik tekrar üretilebilir; üretici bu durumda beklemeli veya hata vermeli.
+refs:
+  - resource: bytebytego-sdi-course
+    section: Design A Unique ID Generator In Distributed Systems
+    why: UUID, veritabanı sırası ve zaman tabanlı yaklaşımların karşılaştırması.
+seenAt: []
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: 2026-12-20

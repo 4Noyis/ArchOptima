@@ -1,0 +1,268 @@
+"use client";
+
+import { ToolLogo } from "@/components/ToolLogo";
+import { useT } from "@/i18n/context";
+import { CELLS, HEX, hexAt, hexCenter, hexCorners, linkPath, SPAN_X, SPAN_Y, type Pt } from "@/lib/game/hex";
+import { SPECS } from "@/lib/game/components";
+import { SOURCE_ROLES } from "@/lib/game/board";
+import { canConnect, label, linkKey, shortLabel, type Board, type Cell, type Link } from "@/lib/game/board";
+import { useEffect, useRef } from "react";
+import { IsoIcon } from "./IsoIcon";
+import { StatusIcon } from "./StatusIcon";
+import { GAME_LOGOS, gameLogo, heat, heatLabel, LINK_KIND, linkKind, linkTraffic, packetCount, PACKET_PATH, TONE_COLOR, toneOf, type LinkKind, type StatusTone, type ViewProps } from "./shared";
+import styles from "./game.module.css";
+
+/** Altıgenin kenarı (çizim birimi). */
+const U = 100;
+const W = (SPAN_X + HEX) * U;
+const H = (SPAN_Y + 2) * U;
+/** Parça, hücresinden küçüktür: komşu parçalar arasında bağlantı görünür. */
+const NODE = 0.82;
+const at = (p: Pt): Pt => ({ x: (p.x + HEX / 2) * U, y: (p.y + 1) * U });
+const center = (c: Cell) => at(hexCenter(c));
+const polygon = (o: Pt, r: number) => hexCorners(r * U).map((p) => `${(o.x + p.x).toFixed(1)},${(o.y + p.y).toFixed(1)}`).join(" ");
+const SHAPE = hexCorners().map((p) => `${p.x.toFixed(3)},${p.y.toFixed(3)}`).join(" ");
+
+/** Bağlantının çizim noktaları, uzunluğu ve ortası. */
+function route(b: Board, l: Link): { mid: Pt; len: number; pts: Pt[] } {
+  const cellOf = (id: string) => b.nodes.find((n) => n.id === id)!.at;
+  const pts = linkPath(cellOf(l.from), cellOf(l.to), b.nodes.filter((n) => n.id !== l.from && n.id !== l.to).map((n) => n.at), NODE * 0.94).map(at);
+  const len = pts.slice(1).reduce((s, v, i) => s + Math.hypot(v.x - pts[i].x, v.y - pts[i].y), 0);
+  return { mid: pointAt(pts, 0.5), len, pts };
+}
+
+function pointAt(pts: Pt[], t: number): Pt {
+  const segs = pts.slice(1).map((v, i) => ({ a: pts[i], b: v, l: Math.hypot(v.x - pts[i].x, v.y - pts[i].y) }));
+  let left = t * segs.reduce((s, x) => s + x.l, 0);
+  for (const sg of segs) {
+    if (left <= sg.l || sg === segs[segs.length - 1]) {
+      const k = sg.l ? Math.min(1, left / sg.l) : 0;
+      return { x: sg.a.x + (sg.b.x - sg.a.x) * k, y: sg.a.y + (sg.b.y - sg.a.y) * k };
+    }
+    left -= sg.l;
+  }
+  return pts[0];
+}
+
+/** Noktalardan geçen çizgi. */
+const line = (pts: Pt[]) => pts.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join("");
+
+/** Bağlantı üzerinde ilerleyen istek paketleri: trafik arttıkça aynı anda daha çok paket. */
+function Packets({ d, pts, len, count, kind, overload, playing, animated }: { d: string; pts: Pt[]; len: number; count: number; kind: LinkKind; overload: number; playing: boolean; animated: boolean }) {
+  if (!count) return null;
+  const speed = (playing ? 240 : 110) + count * 6; // birim/sn
+  const dur = Math.max(0.6, len / speed);
+  const red = Math.ceil(count * Math.min(0.6, overload));
+  return (
+    <g>
+      {Array.from({ length: count }, (_, i) => {
+        const drop = i % Math.max(1, Math.round(count / Math.max(red, 1))) === 0 && red > 0;
+        const body = (
+          <>
+            <path d={drop ? PACKET_PATH.circle : PACKET_PATH[LINK_KIND[kind].shape]} fill={drop ? TONE_COLOR.bad : LINK_KIND[kind].color} stroke="#fff" strokeWidth={2.5} paintOrder="stroke" />
+            {drop && <path d="M-2.4-2.4L2.4 2.4M2.4-2.4L-2.4 2.4" stroke="#fff" strokeWidth={1.8} strokeLinecap="round" />}
+          </>
+        );
+        if (!animated) {
+          const p = pointAt(pts, (i + 0.5) / count);
+          return (
+            <g key={i} transform={`translate(${p.x} ${p.y})`}>
+              {body}
+            </g>
+          );
+        }
+        return (
+          // Hız ya da sayı değişince animasyon yeniden kurulur; yoksa paketler öbeklenir.
+          <g key={`${i}/${count}/${dur}`}>
+            {body}
+            <animateMotion dur={`${dur}s`} begin={`-${((i / count) * dur).toFixed(2)}s`} repeatCount="indefinite" path={d} />
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+export default function Board2D(props: ViewProps) {
+  const { board, topo, forecast, selection, tool, editable, hover, dragging, playing, reducedMotion, onNodeActivate, onNodePointerDown, onPortPointerDown, onNodeKey, onBackground, onDisconnect, onHover, resolverRef, apiRef } = props;
+  const t = useT();
+  const grid = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const errorNodes = new Set(topo.issues.filter((i) => i.level === "error").flatMap((i) => i.nodes));
+  const idle = new Set(topo.idle);
+
+  useEffect(() => {
+    resolverRef.current = (x, y) => {
+      const r = grid.current?.getBoundingClientRect();
+      if (!r || x < r.left || y < r.top || x > r.right || y > r.bottom) return null;
+      return hexAt({ x: ((x - r.left) / r.width) * (W / U) - HEX / 2, y: ((y - r.top) / r.height) * (H / U) - 1 });
+    };
+    apiRef.current = {
+      zoomIn: () => grid.current?.style.setProperty("--zoom", String(Math.min(1.6, Number(grid.current.style.getPropertyValue("--zoom") || 1) + 0.15))),
+      zoomOut: () => grid.current?.style.setProperty("--zoom", String(Math.max(0.7, Number(grid.current.style.getPropertyValue("--zoom") || 1) - 0.15))),
+      fit: () => {
+        grid.current?.style.setProperty("--zoom", "1");
+        scroller.current?.scrollTo({ left: 0, top: 0, behavior: "smooth" });
+      },
+    };
+    const api = apiRef.current;
+    const resolver = resolverRef.current;
+    return () => {
+      if (resolverRef.current === resolver) resolverRef.current = null;
+      if (apiRef.current === api) apiRef.current = null;
+    };
+  }, [resolverRef, apiRef]);
+
+  const flowing = !reducedMotion;
+  const sel = selection;
+
+  return (
+    <div ref={scroller} className={styles.board2dScroll} onPointerDown={(e) => e.target === e.currentTarget && onBackground()}>
+      <div ref={grid} className={styles.board2d} style={{ "--ratio": W / H } as React.CSSProperties} onClick={(e) => e.target === e.currentTarget && onBackground()}>
+        {/* Altıgen hücreler */}
+        <svg className={styles.cells} viewBox={`0 0 ${W} ${H}`} aria-hidden>
+          {CELLS.map((c) => {
+            const on = hover && hover.cell[0] === c[0] && hover.cell[1] === c[1];
+            const o = center(c);
+            return (
+              <g key={c.join()} className={`${styles.cell} ${on ? (hover.ok ? styles.cellOk : styles.cellBad) : ""}`} onClick={onBackground}>
+                <polygon points={polygon(o, 0.94)} />
+                <path d={on ? (hover.ok ? "M-12 1L-3 10L13-8" : "M-10-10L10 10M10-10L-10 10") : "M-8 0H8M0-8V8"} transform={`translate(${o.x} ${o.y})`} />
+              </g>
+            );
+          })}
+        </svg>
+
+        <svg className={styles.links} viewBox={`0 0 ${W} ${H}`} aria-hidden>
+          <defs>
+            {Object.entries(LINK_KIND).map(([k, v]) => (
+              <marker key={k} id={`arrow-${k}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                <path d="M0,0L10,5L0,10z" fill={v.color} />
+              </marker>
+            ))}
+          </defs>
+          {board.links.map((l) => {
+            const a = board.nodes.find((n) => n.id === l.from);
+            const b = board.nodes.find((n) => n.id === l.to);
+            if (!a || !b) return null;
+            const kind = linkKind(board, l);
+            const traffic = linkTraffic(board, forecast?.loads, l);
+            const targetUtil = forecast?.loads[l.to]?.util ?? 0;
+            const live = !idle.has(l.from) && !idle.has(l.to);
+            const focus = sel === l.from || sel === l.to;
+            const { len, pts } = route(board, l);
+            const d = line(pts);
+            return (
+              <g key={linkKey(l)} opacity={live ? 1 : 0.45}>
+                <path d={d} fill="none" stroke="#fff" strokeWidth={focus ? 13 : 10} strokeLinecap="round" strokeLinejoin="round" />
+                <path d={d} fill="none" stroke={LINK_KIND[kind].color} strokeWidth={focus ? 6.5 : 4.5} strokeLinecap="round" strokeLinejoin="round" markerEnd={`url(#arrow-${kind})`} strokeDasharray={live ? undefined : "8 9"} />
+                {live && <Packets d={d} pts={pts} len={len} count={Math.min(packetCount(traffic, playing), len < 90 ? (targetUtil > 1 ? 2 : 1) : Infinity)} kind={kind} overload={targetUtil > 1 ? (targetUtil - 1) / targetUtil : 0} playing={playing} animated={flowing} />}
+              </g>
+            );
+          })}
+        </svg>
+
+        {/* Seçili bileşenin bağlantılarını kaldırma düğmeleri */}
+        {editable &&
+          board.links
+            .filter((l) => sel === l.from || sel === l.to)
+            .map((l) => {
+              const { mid: m, len, pts } = route(board, l);
+              // Kısa bağlantıda düğme oku örtmesin: çizginin üstüne kayar.
+              const [p, q] = [pts[0], pts[pts.length - 1]];
+              const off = len < 90 ? 34 * (q.x < p.x ? -1 : 1) : 0;
+              const mid = { x: m.x + ((q.y - p.y) / len) * off, y: m.y - ((q.x - p.x) / len) * off };
+              return (
+                <button
+                  key={`x-${linkKey(l)}`}
+                  type="button"
+                  className={styles.unlink}
+                  style={{ left: `${(mid.x / W) * 100}%`, top: `${(mid.y / H) * 100}%` }}
+                  onClick={() => onDisconnect(l.from, l.to)}
+                  aria-label={t("{from} → {to} bağlantısını kaldır", { from: label(board, l.from, t), to: label(board, l.to, t) })}
+                  title={t("Bağlantıyı kaldır")}
+                >
+                  ×
+                </button>
+              );
+            })}
+
+        {board.nodes.map((n) => {
+          const spec = SPECS[n.kind];
+          const { x, y } = center(n.at);
+          const load = forecast?.loads[n.id];
+          const down = !!load?.down;
+          const util = n.kind === "client" || down ? undefined : load?.util;
+          /** 3B görünümle aynı durum dili. */
+          const tone: StatusTone = down || errorNodes.has(n.id) ? "bad" : idle.has(n.id) || n.kind === "client" ? "off" : toneOf(util);
+          const isSel = sel === n.id;
+          const connectSrc = tool.type === "connect" && tool.from === n.id;
+          const target = tool.type === "connect" && tool.from !== n.id ? canConnect(board, tool.from, n.id, t) : null;
+          const canStart = editable && SOURCE_ROLES.includes(spec.role);
+          const name = label(board, n.id, t);
+          const status = down ? t("olay nedeniyle arızalı, trafik almıyor") : errorNodes.has(n.id) ? t("hata var") : idle.has(n.id) ? t("boşta, trafik yolunda değil") : util !== undefined ? t("tahmini doluluk %{pct} ({level})", { pct: Math.round(util * 100), level: heatLabel(util, t) }) : n.kind === "client" && load ? t("{n} istek/sn üretir", { n: load.load }) : "";
+          const where = t("{name}, {role}, sütun {col} satır {row}", { name, role: t(spec.roleLabel), col: n.at[0] + 1, row: n.at[1] + 1 });
+          return (
+            <div
+              key={n.id}
+              className={`${styles.node2d} ${down ? styles.nodeDown : util !== undefined && util >= 1 ? styles.nodeOver : util !== undefined && util >= 0.85 ? styles.nodeHot : ""} ${isSel ? styles.nodeSel : ""} ${idle.has(n.id) ? styles.nodeIdle : ""} ${dragging === n.id ? styles.nodeDragging : ""} ${connectSrc ? styles.nodeSource : ""} ${target ? (target.ok ? styles.nodeTarget : styles.nodeNoTarget) : ""}`}
+              style={{ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%`, width: `${((HEX * U * NODE) / W) * 100}%`, height: `${((2 * U * NODE) / H) * 100}%`, "--status": TONE_COLOR[tone] } as React.CSSProperties}
+            >
+              <svg className={styles.hexArt} viewBox="-0.9 -1.03 1.8 2.16" preserveAspectRatio="none" aria-hidden>
+                {/* Plakanın kalınlığı, üst yüzü ve durum halkası */}
+                <polygon points={SHAPE} className={styles.hexEdge} transform="translate(0 0.1)" />
+                <polygon points={SHAPE} className={styles.hexShape} />
+                <polygon points={SHAPE} className={styles.hexStatus} transform="scale(0.9)" />
+              </svg>
+              <button
+                type="button"
+                className={styles.nodeBtn}
+                aria-pressed={isSel}
+                aria-label={`${where}${status ? `, ${status}` : ""}${target && !target.ok ? `. ${t("Bağlanamaz: {reason}", { reason: target.reason })}` : ""}`}
+                onPointerEnter={(e) => onHover({ id: n.id, rect: e.currentTarget.getBoundingClientRect() })}
+                onPointerLeave={() => onHover(null)}
+                onFocus={(e) => e.currentTarget.matches(":focus-visible") && onHover({ id: n.id, rect: e.currentTarget.getBoundingClientRect() })}
+                onBlur={() => onHover(null)}
+                onPointerDown={(e) => e.button === 0 && onNodePointerDown(n.id, e.nativeEvent)}
+                onClick={(e) => {
+                  if (e.detail === 0) onNodeActivate(n.id); // klavye etkinleştirmesi; fare tıklaması sürükleme denetleyicisinden gelir
+                }}
+                onKeyDown={(e) => onNodeKey(n.id, e)}
+              >
+                <span className={styles.nodeArt}>
+                  <IsoIcon kind={n.kind} led={TONE_COLOR[tone]} />
+                  {GAME_LOGOS[n.kind] && (
+                    <span className={styles.logoChip}>
+                      <ToolLogo logo={gameLogo(n.kind, t)} size={14} />
+                    </span>
+                  )}
+                </span>
+                <b>{shortLabel(board, n.id, t)}</b>
+                <small>
+                  {(n.kind !== "client" || errorNodes.has(n.id)) && <StatusIcon tone={tone} size={13} />}
+                  {n.kind === "client" ? (load ? t("{n} istek/sn", { n: load.load }) : "") : down ? t("ARIZA") : idle.has(n.id) ? t("boşta") : util !== undefined ? t("%{n}", { n: Math.round(util * 100) }) : ""}
+                </small>
+                {n.kind !== "client" && (
+                  <span className={styles.meter} aria-hidden>
+                    <i style={{ width: `${Math.min(100, (util ?? 0) * 100)}%`, background: heat(util) }} />
+                  </span>
+                )}
+              </button>
+              {canStart && (
+                <span
+                  className={styles.port}
+                  role="presentation"
+                  title={t("Sürükleyip başka bir bileşene bırakarak bağla")}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    if (e.button === 0) onPortPointerDown(n.id, e.nativeEvent);
+                  }}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

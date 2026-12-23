@@ -1,0 +1,109 @@
+# ArchOptima genel referans tasarımı — kendi çizimimizdir, kaynaklardaki diyagramların kopyası değildir.
+id: rate-limiter
+title: İstek sınırlayıcı (rate limiter)
+category: temel
+summary: Bir istemcinin belirli sürede yapabileceği istek sayısını sınırlar. Sayaçlar tüm sunucuların paylaştığı hızlı bir depoda tutulur; kurallar ayrı yönetilir.
+requirements:
+  functional:
+    - Kullanıcı / IP / API anahtarı başına sınır
+    - Aşanlara 429 ve yeniden deneme süresi
+    - Kuralların çalışma anında değişmesi
+  nonFunctional:
+    - İsteğe eklenen gecikme çok düşük olmalı
+    - Sınırlayıcı düşerse API ayakta kalmalı
+    - Birden çok sunucu arasında tutarlı sayım
+nodes:
+  - id: client
+    kind: client
+    label: İstemci
+    tools: []
+    at:
+      - 0
+      - 1
+  - id: gw
+    kind: gateway
+    label: API ağ geçidi + sınırlayıcı
+    tools:
+      - kong
+      - envoy
+      - nginx
+    at:
+      - 1
+      - 1
+  - id: counters
+    kind: cache
+    label: Sayaçlar (token bucket)
+    tools:
+      - redis
+    at:
+      - 2
+      - 0
+  - id: rules
+    kind: coord
+    label: Kural deposu
+    tools:
+      - etcd
+      - consul
+    at:
+      - 2
+      - 2
+  - id: api
+    kind: service
+    label: API sunucuları
+    tools:
+      - kubernetes
+    at:
+      - 3
+      - 1
+    replicas: 3
+  - id: metrics
+    kind: monitor
+    label: Sınırlanan istek metrikleri
+    tools:
+      - prometheus
+      - grafana
+    at:
+      - 3
+      - 3
+edges:
+  - from: client
+    to: gw
+    kind: sync
+  - from: gw
+    to: counters
+    kind: sync
+    label: sayaç artır
+  - from: rules
+    to: gw
+    kind: data
+    label: kurallar
+  - from: gw
+    to: api
+    kind: sync
+    label: izin verilirse
+  - from: gw
+    to: metrics
+    kind: async
+    label: 429 sayısı
+decisions:
+  - title: "Algoritma: token bucket"
+    why: Kısa ani yüklere izin verirken ortalama hızı sınırlar; sliding window daha adil ama daha pahalıdır.
+  - title: Merkezi sayaç deposu
+    why: Sayaçlar her sunucuda ayrı tutulursa toplam sınır aşılır; paylaşılan hızlı bir depo (Redis) tutarlı sayım sağlar.
+  - title: Açık kalma (fail-open)
+    why: Sayaç deposu erişilemezse istekleri reddetmek yerine geçirmek, sınırlayıcının kendisinin kesinti kaynağı olmasını önler.
+refs:
+  - resource: bytebytego-sdi-course
+    section: Design A Rate Limiter
+    why: Algoritmalar ve dağıtık sayım sorunları.
+  - resource: azure-pattern-rate-limiting
+    why: Azure mimari merkezinde istek sınırlama deseni.
+seenAt:
+  - company: Stripe
+    year: 2017
+    note: Token bucket algoritması; sayaçlar Redis'te. Ayrıca yük altında düşük öncelikli istekleri atan bir yük atıcı.
+    resource: stripe-rate-limiters-2017
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: 2026-12-20

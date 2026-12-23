@@ -1,0 +1,128 @@
+# ArchOptima genel referans tasarımı — kendi çizimimizdir, kaynaklardaki diyagramların kopyası değildir.
+id: distributed-message-queue
+title: Dağıtık mesaj kuyruğu / olay log'u
+category: altyapi
+summary: Üreticiler mesajları bölümlenmiş, diske yazılan bir log'a ekler; tüketici grupları kendi konumlarını (offset) tutarak okur. Aracılar kopyalarla dayanıklılık sağlar.
+requirements:
+  functional:
+    - Yayınla / tüket
+    - Mesajları yeniden oynatma
+    - Birden çok tüketici grubu
+  nonFunctional:
+    - Çok yüksek hacim
+    - Ayarlanabilir teslim garantisi
+    - Bir aracı düşünce veri kaybı olmaması
+nodes:
+  - id: producers
+    kind: service
+    label: Üreticiler
+    tools: []
+    at:
+      - 0
+      - 2
+    replicas: 2
+  - id: b1
+    kind: stream
+    label: Aracı 1 (bölüm lideri)
+    tools:
+      - kafka
+      - pulsar
+    at:
+      - 1
+      - 1
+  - id: b2
+    kind: stream
+    label: Aracı 2 (kopya)
+    tools:
+      - kafka
+      - pulsar
+    at:
+      - 1
+      - 3
+  - id: coord
+    kind: coord
+    label: Koordinasyon / meta veri
+    tools:
+      - zookeeper
+      - etcd
+    at:
+      - 2
+      - 0
+  - id: cg1
+    kind: worker
+    label: Tüketici grubu A
+    tools: []
+    at:
+      - 2
+      - 2
+    replicas: 2
+  - id: cg2
+    kind: worker
+    label: Tüketici grubu B
+    tools: []
+    at:
+      - 2
+      - 4
+  - id: sink
+    kind: nosql
+    label: Hedef depo
+    tools:
+      - clickhouse
+      - cassandra
+    at:
+      - 3
+      - 3
+edges:
+  - from: producers
+    to: b1
+    kind: async
+    label: yayınla
+  - from: b1
+    to: b2
+    kind: replication
+  - from: coord
+    to: b1
+    kind: manage
+    label: lider seçimi
+  - from: coord
+    to: b2
+    kind: manage
+  - from: b1
+    to: cg1
+    kind: async
+  - from: b1
+    to: cg2
+    kind: async
+  - from: cg2
+    to: sink
+    kind: data
+decisions:
+  - title: Bölüm (partition)
+    why: Sıra yalnız bir bölüm içinde garanti edilir; anahtar seçimi hem sıralamayı hem paralelliği belirler.
+  - title: Kuyruk mu, log mu?
+    why: İş kuyruğunda (RabbitMQ) mesaj tüketilince silinir; olay log'unda (Kafka) saklanır ve yeniden okunabilir.
+  - title: Teslim garantisi
+    why: En az bir kez, en fazla bir kez ve tam bir kez arasında seçim; onay ayarı ve tüketicide tekrar ayıklama bunu belirler.
+refs:
+  - resource: bytebytego-sdi-course
+    section: Distributed Message Queue
+    why: Bölümler, aracılar, tüketici grupları ve teslim garantisi.
+  - resource: kafka-intro
+    why: Kafka'nın temel kavramları.
+  - resource: rabbitmq-tutorials
+    why: İş kuyruğu ve yayınla/abone ol örnekleri.
+  - resource: azure-pattern-queue-load-leveling
+    why: Kuyrukla yük dengeleme deseni.
+seenAt:
+  - company: Slack
+    year: 2017
+    note: İş kuyruğunda Redis'in önüne Kafka konarak dayanıklılık artırıldı.
+    resource: slack-job-queue-2017
+  - company: Shopify
+    year: 2018
+    note: Kafka'yı Kubernetes üzerinde çalıştırma.
+    resource: shopify-kafka-kubernetes-2018
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: 2026-12-20

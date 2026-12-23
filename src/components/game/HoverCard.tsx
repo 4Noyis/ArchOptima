@@ -1,0 +1,63 @@
+"use client";
+
+import { ToolLogo } from "@/components/ToolLogo";
+import { useT } from "@/i18n/context";
+import type { T } from "@/i18n/core";
+import { SPECS, type ComponentKind } from "@/lib/game/components";
+import type { NodeLoad } from "@/lib/game/simulation";
+import { IsoIcon } from "./IsoIcon";
+import { StatusIcon } from "./StatusIcon";
+import { gameLogo, heatLabel, toneOf } from "./shared";
+import styles from "./game.module.css";
+
+export type Rect = { left: number; top: number; width: number; height: number };
+
+/** Katalog değerleri; önbelleğin isabeti senaryoya göre değişir. */
+export const shopStats = (kind: ComponentKind, hit: number, t: T) =>
+  SPECS[kind].role === "cache" ? [t("%{pct} okuma isabeti", { pct: Math.round(Math.max(0, hit + (SPECS[kind].hitDelta ?? 0)) * 100) }), t("{n} işlem/sn", { n: SPECS[kind].capacity! })] : t(SPECS[kind].stats).split(" · ");
+/** Redis özetindeki varsayılan isabet, senaryonunkiyle değiştirilir (yüzde yazımı dile göre değişir). */
+export const shopSummary = (kind: ComponentKind, hit: number, t: T) => (kind === "redis" ? t(SPECS.redis.summary).replace(t("%65"), t("%{n}", { n: Math.round(hit * 100) })) : t(SPECS[kind].summary));
+
+const WIDTH = 270;
+
+/** Üzerine gelinen parçanın ayrıntısı: katalogda ve tahtada aynı kart. Fareyi engellemez. */
+export function HoverCard({ kind, rect, hit, load, missing }: { kind: ComponentKind; rect: Rect; hit: number; load?: NodeLoad; /** Almak için eksik para. */ missing?: number }) {
+  const t = useT();
+  const s = SPECS[kind];
+  const above = rect.top > 250;
+  const x = Math.max(10 + WIDTH / 2, Math.min(document.documentElement.clientWidth - 10 - WIDTH / 2, rect.left + rect.width / 2));
+  return (
+    <div role="tooltip" className={styles.tip} style={{ left: x, width: WIDTH, ...(above ? { bottom: window.innerHeight - rect.top + 10 } : { top: rect.top + rect.height + 10 }) }}>
+      <p className={styles.tipHead}>
+        <IsoIcon kind={kind} className={styles.tipArt} />
+        <span>
+          <b>{t(s.name)}</b>
+          <small>
+            {kind !== "client" && <ToolLogo logo={gameLogo(kind, t)} size={12} />} {t(s.roleLabel)}
+          </small>
+        </span>
+        {s.cost > 0 && <span className={styles.price}>${s.cost}</span>}
+      </p>
+      {kind !== "client" && (
+        <p className={styles.itemStats}>
+          {shopStats(kind, hit, t).map((x) => (
+            <span key={x}>{x}</span>
+          ))}
+        </p>
+      )}
+      <p>{shopSummary(kind, hit, t)}</p>
+      {load && kind !== "client" && (
+        <p className={`${styles.statusLine} ${styles[`is_${load.down ? "bad" : toneOf(load.util)}`]}`}>
+          <StatusIcon tone={load.down ? "bad" : toneOf(load.util)} />
+          {load.down ? t("ARIZA · trafik yok") : `${load.load} ${load.unit} · ${t("%{n}", { n: Math.round(load.util * 100) })} (${heatLabel(load.util, t)})`}
+        </p>
+      )}
+      {!!missing && missing > 0 && (
+        <p className={`${styles.statusLine} ${styles.bad}`}>
+          <StatusIcon tone="bad" />
+          {t("{amount} eksik", { amount: `$${missing}` })}
+        </p>
+      )}
+    </div>
+  );
+}

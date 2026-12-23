@@ -5,6 +5,9 @@
   --color-ink: #f5efe4; /* sayfa zemini (kâğıt) */
   --color-panel: #fbf8f2; /* kart */
   --color-panel-2: #f1e9dc; /* ikincil yüzey */
+  --color-card: #fbf8f2; /* kart yüzeyi (panel ile aynı) */
+  --color-sand: #efe7da;
+  --color-accent-soft: #f6e3d9;
   --color-line: #e0d5c3;
   --color-text: #2e2823;
   --color-muted: #7c6f62;
@@ -133,7 +136,7 @@ body {
   --tone: #c0623f;
   display: flex;
   align-items: center;
-  margin: 9px 0;
+  margin: 10px 0;
   cursor: pointer;
   position: relative;
   user-select: none;
@@ -193,8 +196,8 @@ body {
 .ao-glass-text {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 0.8rem;
+  gap: 7px;
+  font-size: 0.875rem;
   font-weight: 500;
   color: #7c6f62;
   transition: color 0.3s ease;
@@ -270,4 +273,38 @@ body {
   .ao-glass-input:checked + .ao-glass-custom::after {
     animation: none;
   }
+}
+
+/* 3D etiket katmanı: çakışan veya kadraj dışındaki etiket gizlenir ama klavye odağını alır;
+   odaklanınca görünür. (Topology3D → Projector) */
+.ao-3dlabel { will-change: transform; }
+.ao-3dlabel[data-hide="1"]:not(:focus-within) { opacity: 0; }
+.ao-3dlabel[data-hide="1"]:not(:focus-within) * { pointer-events: none !important; }
+.ao-3dlabel:focus-within { z-index: 5; }
+
+/* Uyumluluk durumları (GlassOption): seçilemez / hatanın parçası / doğrulama gerekli. */
+.ao-glass-label[data-blocked] { cursor: not-allowed; }
+.ao-glass-label[data-blocked] .ao-glass-text { color: var(--color-muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--color-muted) 55%, transparent); }
+.ao-glass-label[data-blocked] .ao-glass-custom { border-style: dashed; opacity: 0.55; }
+.ao-glass-label[data-blocked]:hover .ao-glass-input:not(:checked) + .ao-glass-custom { transform: none; }
+.ao-glass-label[data-flag="error"] .ao-glass-custom { border-color: #b23a2a; box-shadow: 0 0 0 2px rgb(178 58 42 / 0.18); }
+.ao-glass-label[data-flag="error"] .ao-glass-text { color: #8f2c20; }
+
+/* Sistem tasarımı haritası: bağlantı tutamaçları yalnız düzenlemede ve üzerine gelince belirgin. */
+.react-flow .sd-handle {
+  width: 10px;
+  height: 10px;
+  background: #fbf8f2;
+  border: 2px solid #c0623f;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.react-flow .react-flow__node:hover .sd-handle.connectable,
+.react-flow .react-flow__node:focus-within .sd-handle.connectable,
+.react-flow .sd-handle.connectingfrom,
+.react-flow .sd-handle.connectingto {
+  opacity: 1;
+}
+.react-flow .sd-handle:not(.connectable) {
+  pointer-events: none;
 }

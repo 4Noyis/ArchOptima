@@ -1,0 +1,155 @@
+# ArchOptima genel referans tasarımı — kendi çizimimizdir, kaynaklardaki diyagramların kopyası değildir.
+id: news-feed
+title: Haber akışı (news feed)
+category: iletisim
+summary: Kullanıcının takip ettiklerinin paylaşımlarını akış halinde gösterir. Paylaşım sırasında takipçilerin akışlarına yayma (fan-out on write) ile okuma anında toplama arasında seçim yapılır.
+requirements:
+  functional:
+    - Paylaşım yapma
+    - Takip edilenlerin paylaşımlarını görme
+    - Beğeni / yorum sayıları
+  nonFunctional:
+    - Akış hızlı açılmalı
+    - Çok takipçili hesaplar (ünlüler) sistemi tıkamamalı
+nodes:
+  - id: client
+    kind: client
+    label: İstemci
+    tools: []
+    at:
+      - 0
+      - 2
+  - id: lb
+    kind: lb
+    label: Yük dengeleyici
+    tools:
+      - nginx
+      - haproxy
+      - envoy
+    at:
+      - 1
+      - 2
+  - id: post
+    kind: service
+    label: Paylaşım servisi
+    tools: []
+    at:
+      - 2
+      - 1
+  - id: feed
+    kind: service
+    label: Akış servisi
+    tools: []
+    at:
+      - 2
+      - 3
+  - id: fanout
+    kind: worker
+    label: Yayma işçileri
+    tools: []
+    at:
+      - 3
+      - 0
+    replicas: 3
+  - id: q
+    kind: queue
+    label: Yayma kuyruğu
+    tools:
+      - kafka
+      - rabbitmq
+    at:
+      - 3
+      - 1
+  - id: graph
+    kind: nosql
+    label: Takip grafiği
+    tools:
+      - neo4j
+      - cassandra
+    at:
+      - 4
+      - 0
+  - id: feedcache
+    kind: cache
+    label: Akış önbelleği
+    tools:
+      - redis
+    at:
+      - 4
+      - 3
+  - id: posts
+    kind: sql
+    label: Paylaşım veritabanı
+    tools:
+      - mysql
+      - postgresql
+    at:
+      - 4
+      - 2
+  - id: media
+    kind: cdn
+    label: Medya CDN
+    tools:
+      - cloudfront
+    at:
+      - 1
+      - 4
+edges:
+  - from: client
+    to: lb
+    kind: sync
+  - from: lb
+    to: post
+    kind: sync
+    label: paylaş
+  - from: lb
+    to: feed
+    kind: sync
+    label: akış
+  - from: post
+    to: posts
+    kind: sync
+  - from: post
+    to: q
+    kind: async
+  - from: q
+    to: fanout
+    kind: async
+  - from: fanout
+    to: graph
+    kind: sync
+    label: takipçiler
+  - from: fanout
+    to: feedcache
+    kind: data
+    label: akışa ekle
+  - from: feed
+    to: feedcache
+    kind: sync
+  - from: feed
+    to: posts
+    kind: sync
+    label: ayrıntı
+  - from: client
+    to: media
+    kind: data
+decisions:
+  - title: Yazmada mı okumada mı yay?
+    why: Yazmada yayma akışı hızlı açar ama çok takipçili hesaplarda pahalıdır; karma yaklaşımda ünlülerin paylaşımı okuma anında çekilir.
+  - title: Akışta yalnız kimlik tutmak
+    why: Önbellekteki akış paylaşım kimliklerini tutar; içerik ayrı önbellekten gelir, böylece bellek tasarrufu sağlanır.
+refs:
+  - resource: bytebytego-sdi-course
+    section: Design A News Feed System
+    why: Fan-out on write / read ödünleşimi.
+  - resource: primer-twitter
+    why: Zaman akışı ve arama için açık kaynak çözüm.
+seenAt:
+  - company: LinkedIn
+    year: 2026
+    note: "Yeni nesil akış: LLM/GPU tabanlı sıralama, sürekli çalışan yakın-gerçek zamanlı hatlar, çevrimiçi erişim için anahtar-değer depoları."
+    resource: linkedin-feed-2026
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: 2026-12-20

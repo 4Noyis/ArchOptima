@@ -1,0 +1,151 @@
+# ArchOptima genel referans tasarımı — kendi çizimimizdir, kaynaklardaki diyagramların kopyası değildir.
+id: event-driven-microservices
+title: Olay güdümlü mikroservisler (Kafka + outbox)
+category: altyapi
+summary: Servisler kendi veritabanlarına sahiptir ve birbirlerine doğrudan çağrı yerine olay yayınlar. Outbox deseni veritabanı yazması ile olay yayınını tutarlı kılar.
+requirements:
+  functional:
+    - Sipariş, stok, ödeme gibi ayrı servisler
+    - Bir olayın birden çok servis tarafından işlenmesi
+  nonFunctional:
+    - Servislerin bağımsız dağıtılması
+    - Bir servisin arızası diğerlerini durdurmamalı
+    - Olayların kaybolmaması
+nodes:
+  - id: client
+    kind: client
+    label: İstemci
+    tools: []
+    at:
+      - 0
+      - 2
+  - id: gw
+    kind: gateway
+    label: API ağ geçidi
+    tools:
+      - kong
+      - envoy
+      - traefik
+    at:
+      - 1
+      - 2
+  - id: order
+    kind: service
+    label: Sipariş servisi
+    tools: []
+    at:
+      - 2
+      - 1
+  - id: orderdb
+    kind: sql
+    label: Sipariş DB + outbox
+    tools:
+      - postgresql
+    at:
+      - 2
+      - 3
+  - id: relay
+    kind: worker
+    label: Outbox aktarıcı (CDC)
+    tools: []
+    at:
+      - 3
+      - 3
+  - id: bus
+    kind: stream
+    label: Olay veri yolu
+    tools:
+      - kafka
+      - pulsar
+      - nats
+    at:
+      - 4
+      - 2
+  - id: stock
+    kind: service
+    label: Stok servisi
+    tools: []
+    at:
+      - 5
+      - 1
+  - id: pay
+    kind: service
+    label: Ödeme servisi
+    tools: []
+    at:
+      - 5
+      - 3
+  - id: search
+    kind: search
+    label: Okuma modeli / arama
+    tools:
+      - elasticsearch
+      - opensearch
+    at:
+      - 5
+      - 5
+  - id: k8s
+    kind: ops
+    label: Altyapı kodu + GitOps
+    tools:
+      - terraform
+      - ansible
+    at:
+      - 3
+      - 0
+edges:
+  - from: client
+    to: gw
+    kind: sync
+  - from: gw
+    to: order
+    kind: sync
+  - from: order
+    to: orderdb
+    kind: sync
+    label: kayıt + outbox
+  - from: orderdb
+    to: relay
+    kind: data
+  - from: relay
+    to: bus
+    kind: async
+    label: OrderCreated
+  - from: bus
+    to: stock
+    kind: async
+  - from: bus
+    to: pay
+    kind: async
+  - from: bus
+    to: search
+    kind: data
+    label: CQRS okuma modeli
+  - from: k8s
+    to: order
+    kind: manage
+  - from: k8s
+    to: stock
+    kind: manage
+decisions:
+  - title: Outbox deseni
+    why: Veritabanına yazıp ayrıca olay yayınlamak iki ayrı işlemdir; olay aynı işlemde outbox tablosuna yazılıp sonra aktarılırsa kayıp ya da hayalet olay olmaz.
+  - title: Koreografi mi orkestrasyon mu?
+    why: Servislerin olaylara tepki vermesi bağımlılığı azaltır ama akışı izlemek zorlaşır; uzun iş akışlarında saga orkestratörü düşünülür.
+refs:
+  - resource: azure-pattern-publisher-subscriber
+    why: Yayınla / abone ol deseni.
+  - resource: kafka-intro
+    why: Olay log'u kavramları.
+  - resource: designing-data-intensive-applications
+    section: Ch11 Stream Processing
+    why: Değişiklik verisi yakalama (CDC) ve olay kaynakları.
+seenAt:
+  - company: Shopify
+    year: 2018
+    note: Kafka'yı Kubernetes üzerinde çalıştırma.
+    resource: shopify-kafka-kubernetes-2018
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: 2026-12-20

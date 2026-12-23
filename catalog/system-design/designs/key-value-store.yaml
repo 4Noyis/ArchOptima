@@ -1,0 +1,130 @@
+# ArchOptima genel referans tasarımı — kendi çizimimizdir, kaynaklardaki diyagramların kopyası değildir.
+id: key-value-store
+title: Dağıtık anahtar-değer deposu
+category: veri
+summary: Veriyi tutarlı özetleme (consistent hashing) ile düğümlere böler ve birkaç kopya tutar. Okuma/yazma yeter sayıları (quorum) tutarlılık ile kullanılabilirlik arasındaki dengeyi ayarlar.
+requirements:
+  functional:
+    - put(key, value) / get(key)
+    - Düğüm ekleyip çıkarınca verinin yeniden dağılması
+  nonFunctional:
+    - Yüksek kullanılabilirlik
+    - Yatay ölçek
+    - Ayarlanabilir tutarlılık
+nodes:
+  - id: client
+    kind: client
+    label: İstemci
+    tools: []
+    at:
+      - 0
+      - 2
+  - id: coordinator
+    kind: service
+    label: Koordinatör düğüm
+    tools: []
+    at:
+      - 1
+      - 2
+  - id: n1
+    kind: nosql
+    label: Düğüm A (halka)
+    tools:
+      - cassandra
+      - scylladb
+      - dynamodb
+    at:
+      - 2
+      - 0
+  - id: n2
+    kind: nosql
+    label: Düğüm B (halka)
+    tools:
+      - cassandra
+      - scylladb
+    at:
+      - 3
+      - 1
+  - id: n3
+    kind: nosql
+    label: Düğüm C (halka)
+    tools:
+      - cassandra
+      - scylladb
+    at:
+      - 3
+      - 3
+  - id: n4
+    kind: nosql
+    label: Düğüm D (halka)
+    tools:
+      - cassandra
+      - scylladb
+    at:
+      - 2
+      - 4
+  - id: gossip
+    kind: coord
+    label: Üyelik / arıza tespiti (gossip)
+    tools: []
+    at:
+      - 4
+      - 2
+edges:
+  - from: client
+    to: coordinator
+    kind: sync
+  - from: coordinator
+    to: n1
+    kind: sync
+    label: W/R yeter sayısı
+  - from: coordinator
+    to: n2
+    kind: sync
+  - from: coordinator
+    to: n3
+    kind: sync
+  - from: n1
+    to: n2
+    kind: replication
+  - from: n2
+    to: n3
+    kind: replication
+  - from: n3
+    to: n4
+    kind: replication
+  - from: n4
+    to: n1
+    kind: replication
+  - from: n2
+    to: gossip
+    kind: manage
+  - from: n3
+    to: gossip
+    kind: manage
+decisions:
+  - title: Tutarlı özetleme
+    why: Düğüm eklenip çıkarıldığında yalnız komşu aralıktaki anahtarlar taşınır; sanal düğümler yükü dengeler.
+  - title: Ayarlanabilir yeter sayı
+    why: W + R > N seçilirse okumalar son yazmayı görür; daha küçük değerler gecikmeyi düşürür ama eski veri okunabilir.
+  - title: Çatışma çözümü
+    why: Ağ bölünmesinde iki tarafa yazılırsa sürüm vektörleri veya son yazan kazanır kuralı ile birleştirme gerekir.
+refs:
+  - resource: bytebytego-sdi-course
+    section: Design A Key-value Store
+    why: Bölümleme, replikasyon ve tutarlılık seçenekleri.
+  - resource: bytebytego-sdi-course
+    section: Design Consistent Hashing
+    why: Tutarlı özetleme ve sanal düğümler.
+  - resource: designing-data-intensive-applications
+    section: Ch5 Replication / Ch6 Partitioning
+    why: Replikasyon ve bölümlemenin kuramsal temeli.
+seenAt:
+  - company: Amazon
+    year: 2007
+    note: "Dynamo: tutarlı özetleme ile bölümleme ve replikasyon, gossip tabanlı üyelik, sloppy quorum ve Merkle ağaçları."
+    resource: amazon-dynamo-2007
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: 2026-12-20

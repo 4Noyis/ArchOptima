@@ -10,6 +10,8 @@ technologies:
   - { id: go, name: "Go", category: language, slots: [build, unit-test], tags: [lang:go, container-ready, linux-ok, serverless-ok], description: "go build / go test" }
   - { id: rust, name: "Rust", category: language, slots: [build, unit-test], tags: [lang:rust, container-ready, linux-ok], description: "cargo build / cargo test" }
   - { id: nodejs, name: "Node.js / TypeScript", category: language, slots: [build, unit-test], tags: [lang:node, container-ready, linux-ok, serverless-ok], description: "npm ci / npm test" }
+  - { id: ruby, name: "Ruby / Rails", category: language, slots: [build, unit-test], tags: [lang:ruby, container-ready, linux-ok], description: "bundle install / rspec" }
+  - { id: php, name: "PHP", category: language, slots: [build, unit-test], tags: [lang:php, container-ready, linux-ok], description: "composer install / phpunit" }
   - { id: python, name: "Python", category: language, slots: [build, unit-test], tags: [lang:python, container-ready, linux-ok, serverless-ok], description: "pip / pytest" }
 
   # --- Kaynak kontrol ----------------------------------------------------------
@@ -21,9 +23,9 @@ technologies:
   # --- CI ----------------------------------------------------------------------
   - { id: jenkins, name: "Jenkins", category: ci, primary: ci, slots: [ci], tags: [ci:jenkins, ci:self-hosted], docs: [jenkins-pipeline-docs], openSource: true }
   - { id: github-actions, name: "GitHub Actions", category: ci, primary: ci, slots: [ci], tags: [ci:github-actions, ci:saas], docs: [github-actions-docs, github-actions-hardening] }
-  - { id: gitlab-ci, name: "GitLab CI", category: ci, primary: ci, slots: [ci], tags: [ci:gitlab-ci] }
+  - { id: gitlab-ci, name: "GitLab CI", category: ci, primary: ci, slots: [ci], tags: [ci:gitlab-ci], docs: [gitlab-ci-external-repos] }
   - { id: azure-pipelines, name: "Azure Pipelines", category: ci, primary: ci, slots: [ci, deploy], tags: [ci:azure-pipelines] }
-  - { id: tekton, name: "Tekton / OpenShift Pipelines", category: ci, primary: ci, slots: [ci], tags: [ci:tekton, k8s-native], openSource: true }
+  - { id: tekton, name: "Tekton / OpenShift Pipelines", category: ci, primary: ci, slots: [ci], tags: [ci:tekton, k8s-native], openSource: true, docs: [tekton-overview] }
   - { id: teamcity, name: "TeamCity", category: ci, primary: ci, slots: [ci], tags: [ci:teamcity, ci:self-hosted] }
 
   # --- Kalite & güvenlik ------------------------------------------------------
@@ -45,7 +47,7 @@ technologies:
   # --- Derleme & paketleme ----------------------------------------------------
   - { id: docker, name: "Docker / BuildKit", category: build-package, primary: container-build, slots: [container-build], tags: [containers], docs: [docker-build-best-practices] }
   - { id: buildah, name: "Buildah", category: build-package, primary: container-build, slots: [container-build], tags: [containers, rootless-build], openSource: true }
-  - { id: kaniko, name: "Kaniko", category: build-package, primary: container-build, slots: [container-build], tags: [containers, k8s-native], openSource: true }
+  - { id: kaniko, name: "Kaniko", category: build-package, primary: container-build, slots: [container-build], tags: [containers, k8s-native], openSource: true, docs: [kaniko-readme] }
   - { id: nuget-zip, name: "NuGet / Zip paketi", category: build-package, primary: package, slots: [package], tags: [package:artifact] }
   - { id: rpm, name: "RPM paketi", category: build-package, primary: package, slots: [package], tags: [package:rpm] }
 
@@ -59,23 +61,27 @@ technologies:
   - { id: ghcr, name: "GitHub Container Registry", category: registry, primary: artifact-registry, slots: [artifact-registry], tags: [registry:ghcr, registry:cloud] }
 
   # --- Dağıtım (CD) -----------------------------------------------------------
-  - { id: argocd, name: "Argo CD", category: cd, primary: gitops-sync, slots: [gitops-sync], tags: [cd:argocd, gitops], docs: [argocd-docs, opengitops-principles], openSource: true }
-  - { id: flux, name: "Flux", category: cd, primary: gitops-sync, slots: [gitops-sync], tags: [cd:flux, gitops], docs: [flux-docs], openSource: true }
-  - { id: openshift-gitops, name: "OpenShift GitOps", category: cd, primary: gitops-sync, slots: [gitops-sync], tags: [cd:openshift-gitops, cd:argocd, gitops], docs: [openshift-gitops-docs] }
-  - { id: argo-rollouts, name: "Argo Rollouts", category: cd, primary: progressive-delivery, slots: [progressive-delivery], tags: [cd:argo-rollouts, progressive-delivery], docs: [argo-rollouts-docs], openSource: true }
-  - { id: flagger, name: "Flagger", category: cd, primary: progressive-delivery, slots: [progressive-delivery], tags: [cd:flagger, progressive-delivery], openSource: true }
-  - { id: kustomize, name: "Kustomize", category: cd, primary: gitops-update, slots: [gitops-update], tags: [k8s-config], openSource: true }
-  - { id: helm, name: "Helm", category: cd, primary: deploy, slots: [deploy, gitops-update], tags: [cd:helm, k8s-config], docs: [helm-docs], openSource: true }
+  - { id: argocd, name: "Argo CD", category: cd, primary: gitops-sync, slots: [gitops-sync], tags: [cd:argocd, gitops], docs: [argocd-docs, opengitops-principles], openSource: true, runtimes: [kubernetes, openshift] }
+  - { id: flux, name: "Flux", category: cd, primary: gitops-sync, slots: [gitops-sync], tags: [cd:flux, gitops], docs: [flux-docs], openSource: true, runtimes: [kubernetes, openshift] }
+  - { id: openshift-gitops, name: "OpenShift GitOps", category: cd, primary: gitops-sync, slots: [gitops-sync], tags: [cd:openshift-gitops, cd:argocd, gitops], docs: [openshift-gitops-docs], runtimes: [openshift, kubernetes] }
+  - { id: argo-rollouts, name: "Argo Rollouts", category: cd, primary: progressive-delivery, slots: [progressive-delivery], tags: [cd:argo-rollouts, progressive-delivery], docs: [argo-rollouts-docs], openSource: true, runtimes: [kubernetes, openshift] }
+  - { id: flagger, name: "Flagger", category: cd, primary: progressive-delivery, slots: [progressive-delivery], tags: [cd:flagger, progressive-delivery], openSource: true, runtimes: [kubernetes, openshift] }
+  - { id: kustomize, name: "Kustomize", category: cd, primary: gitops-update, slots: [gitops-update], tags: [k8s-config], openSource: true, runtimes: [kubernetes, openshift] }
+  - { id: helm, name: "Helm", category: cd, primary: deploy, slots: [deploy, gitops-update], tags: [cd:helm, k8s-config], docs: [helm-docs], openSource: true, runtimes: [kubernetes, openshift] }
   - { id: octopus, name: "Octopus Deploy", category: cd, primary: deploy, slots: [deploy], tags: [cd:octopus, cd:push], docs: [octopus-docs] }
   - { id: spinnaker, name: "Spinnaker", category: cd, primary: deploy, slots: [deploy, progressive-delivery], tags: [cd:spinnaker, cd:push], docs: [netflix-spinnaker-global-cd], openSource: true }
   - { id: aws-codedeploy, name: "AWS CodeDeploy", category: cd, primary: deploy, slots: [deploy], tags: [cd:codedeploy, cd:push] }
-  - { id: web-deploy, name: "IIS Web Deploy", category: cd, primary: deploy, slots: [deploy], tags: [cd:webdeploy, windows-tooling], docs: [iis-web-deploy] }
+  - { id: ecs-deploy, name: "Amazon ECS servis dağıtımı", category: cd, primary: deploy, slots: [deploy], tags: [cd:ecs, cd:push], docs: [aws-ecs-rolling-deploy, aws-ecs-docs], runtimes: [managed-containers], hosting: [aws] }
+  - { id: container-apps-deploy, name: "Azure Container Apps revizyonu", category: cd, primary: deploy, slots: [deploy], tags: [cd:container-apps, cd:push], docs: [azure-container-apps-revisions], runtimes: [managed-containers], hosting: [azure] }
+  - { id: cloud-run-deploy, name: "Cloud Run revizyon dağıtımı", category: cd, primary: deploy, slots: [deploy], tags: [cd:cloud-run, cd:push], docs: [cloud-run-deploying], runtimes: [managed-containers, serverless], hosting: [gcp] }
+  - { id: aws-sam, name: "AWS SAM", category: cd, primary: deploy, slots: [deploy], tags: [cd:sam, cd:push], docs: [aws-sam-docs], runtimes: [serverless], hosting: [aws], openSource: true }
+  - { id: web-deploy, name: "IIS Web Deploy", category: cd, primary: deploy, slots: [deploy], tags: [cd:webdeploy, windows-tooling], docs: [iis-web-deploy], runtimes: [windows-iis] }
 
   # --- Altyapı kodu -----------------------------------------------------------
   - { id: terraform, name: "Terraform / OpenTofu", category: iac, primary: iac, slots: [iac], tags: [iac:terraform], docs: [terraform-docs] }
   - { id: ansible, name: "Ansible", category: iac, primary: iac, slots: [iac, deploy], tags: [iac:ansible, cd:ansible], docs: [ansible-docs], openSource: true }
-  - { id: cloudformation, name: "AWS CloudFormation / CDK", category: iac, primary: iac, slots: [iac], tags: [iac:cloudformation] }
-  - { id: bicep, name: "Azure Bicep", category: iac, primary: iac, slots: [iac], tags: [iac:bicep] }
+  - { id: cloudformation, name: "AWS CloudFormation / CDK", category: iac, primary: iac, slots: [iac], tags: [iac:cloudformation], docs: [aws-cloudformation-docs], hosting: [aws] }
+  - { id: bicep, name: "Azure Bicep", category: iac, primary: iac, slots: [iac], tags: [iac:bicep], docs: [azure-bicep-docs], hosting: [azure] }
   - { id: pulumi, name: "Pulumi", category: iac, primary: iac, slots: [iac], tags: [iac:pulumi] }
 
   # --- Gözlemlenebilirlik -----------------------------------------------------
@@ -86,7 +92,7 @@ technologies:
   - { id: opentelemetry, name: "OpenTelemetry", category: observability, primary: observability, slots: [observability], tags: [obs:otel, metrics-ready], docs: [opentelemetry-docs], openSource: true }
 
   # --- Taşıma araçları --------------------------------------------------------
-  - { id: aws-mgn, name: "AWS Application Migration Service", category: migration, primary: migration, slots: [migration], tags: [migrate:aws-mgn], docs: [aws-mgn] }
-  - { id: azure-migrate, name: "Azure Migrate", category: migration, primary: migration, slots: [migration], tags: [migrate:azure-migrate], docs: [azure-migrate] }
+  - { id: aws-mgn, name: "AWS Application Migration Service", category: migration, primary: migration, slots: [migration], tags: [migrate:aws-mgn], docs: [aws-mgn], hosting: [aws] }
+  - { id: azure-migrate, name: "Azure Migrate", category: migration, primary: migration, slots: [migration], tags: [migrate:azure-migrate], docs: [azure-migrate], hosting: [azure] }
   - { id: velero, name: "Velero", category: migration, primary: migration, slots: [migration], tags: [migrate:velero], openSource: true }
-  - { id: falco, name: "Falco", category: quality-security, primary: runtime-security, slots: [runtime-security], tags: [sec:falco, runtime-protection], docs: [cncf-tag-security], openSource: true }
+  - { id: falco, name: "Falco", category: quality-security, primary: runtime-security, slots: [runtime-security], tags: [sec:falco, runtime-protection], docs: [falco-getting-started, cncf-tag-security], openSource: true }

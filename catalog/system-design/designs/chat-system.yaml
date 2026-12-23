@@ -1,0 +1,155 @@
+# ArchOptima genel referans tasarımı — kendi çizimimizdir, kaynaklardaki diyagramların kopyası değildir.
+id: chat-system
+title: Sohbet sistemi
+category: iletisim
+summary: İstemciler sohbet sunucularına kalıcı WebSocket bağlantısı kurar; mesajlar alıcının bağlı olduğu sunucuya pub/sub üzerinden iletilir ve yoğun yazmaya uygun bir depoda saklanır.
+requirements:
+  functional:
+    - Bire bir ve grup sohbeti
+    - Çevrimiçi durumu
+    - Çevrimdışıyken bildirim
+  nonFunctional:
+    - Düşük gecikme
+    - Mesaj sırası korunmalı
+    - Çok sayıda eş zamanlı bağlantı
+nodes:
+  - id: client
+    kind: client
+    label: İstemciler
+    tools: []
+    at:
+      - 0
+      - 2
+  - id: lb
+    kind: lb
+    label: Yük dengeleyici (WebSocket)
+    tools:
+      - haproxy
+      - envoy
+      - nginx
+    at:
+      - 1
+      - 2
+  - id: api
+    kind: service
+    label: HTTP API (giriş, profil)
+    tools: []
+    at:
+      - 2
+      - 0
+  - id: chat
+    kind: service
+    label: Sohbet sunucuları (durumlu)
+    tools: []
+    at:
+      - 2
+      - 2
+    replicas: 3
+  - id: presence
+    kind: service
+    label: Çevrimiçi durumu
+    tools: []
+    at:
+      - 2
+      - 4
+  - id: pubsub
+    kind: queue
+    label: Pub/sub
+    tools:
+      - redis
+      - nats
+      - kafka
+    at:
+      - 3
+      - 2
+  - id: kv
+    kind: nosql
+    label: Mesaj deposu
+    tools:
+      - cassandra
+      - scylladb
+    at:
+      - 4
+      - 2
+  - id: idgen
+    kind: service
+    label: Mesaj kimliği üretici
+    tools: []
+    at:
+      - 4
+      - 0
+  - id: push
+    kind: service
+    label: Bildirim servisi
+    tools: []
+    at:
+      - 4
+      - 4
+  - id: disc
+    kind: coord
+    label: Servis keşfi
+    tools:
+      - zookeeper
+      - consul
+    at:
+      - 3
+      - 0
+edges:
+  - from: client
+    to: lb
+    kind: sync
+  - from: lb
+    to: api
+    kind: sync
+  - from: lb
+    to: chat
+    kind: sync
+    label: WebSocket
+  - from: lb
+    to: presence
+    kind: sync
+  - from: chat
+    to: pubsub
+    kind: async
+  - from: pubsub
+    to: chat
+    kind: async
+    label: alıcı sunucu
+  - from: chat
+    to: kv
+    kind: data
+  - from: chat
+    to: idgen
+    kind: sync
+  - from: pubsub
+    to: push
+    kind: async
+    label: çevrimdışı
+  - from: api
+    to: disc
+    kind: manage
+    label: uygun sohbet sunucusu
+decisions:
+  - title: WebSocket
+    why: Sunucunun istemciye anında ileti göndermesi için kalıcı, çift yönlü bağlantı; uzun yoklamaya göre daha az yük.
+  - title: Yoğun yazmaya uygun depo
+    why: Sohbet geçmişi büyük ve çoğunlukla yeni mesajlar okunur; geniş sütunlu veritabanları bu erişim desenine uyar.
+refs:
+  - resource: bytebytego-sdi-course
+    section: Design A Chat System
+    why: Bağlantı türleri, durumlu sunucular ve mesaj deposu.
+  - resource: mdn-websockets
+    why: WebSocket API'si.
+seenAt:
+  - company: Slack
+    year: 2023
+    note: Her istemcinin kalıcı WebSocket bağlantısı; bölgelere dağıtılmış ağ geçidi sunucuları ve tutarlı özetlemeyle kanallara atanan kanal sunucuları.
+    resource: slack-realtime-messaging-2023
+  - company: Discord
+    year: 2017
+    note: Mesajlar tek MongoDB replika setinden Cassandra'ya taşındı (12 düğüm, replikasyon faktörü 3).
+    resource: discord-billions-messages-2017
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: 2026-12-20

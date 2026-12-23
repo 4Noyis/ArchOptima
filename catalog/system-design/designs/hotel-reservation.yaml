@@ -1,0 +1,124 @@
+# ArchOptima genel referans tasarımı — kendi çizimimizdir, kaynaklardaki diyagramların kopyası değildir.
+id: hotel-reservation
+title: Rezervasyon sistemi (otel / bilet)
+category: finans
+summary: Müsaitlik sorgusu önbellekten okunur, rezervasyon ise envanter tablosunda eş zamanlı çakışmayı önleyen bir kilit veya kısıtla yapılır; ödeme ayrı servise devredilir.
+requirements:
+  functional:
+    - Müsaitlik arama
+    - Rezervasyon ve iptal
+    - Fazla satışın kurala bağlı yönetimi
+  nonFunctional:
+    - Aynı oda iki kez satılmamalı
+    - Ani talep (tatil sezonu, bilet satışı)
+nodes:
+  - id: client
+    kind: client
+    label: İstemci
+    tools: []
+    at:
+      - 0
+      - 2
+  - id: gw
+    kind: gateway
+    label: API ağ geçidi
+    tools:
+      - kong
+      - nginx
+      - envoy
+    at:
+      - 1
+      - 2
+  - id: search
+    kind: service
+    label: Arama / müsaitlik
+    tools: []
+    at:
+      - 2
+      - 1
+    replicas: 2
+  - id: resv
+    kind: service
+    label: Rezervasyon servisi
+    tools: []
+    at:
+      - 2
+      - 3
+    replicas: 2
+  - id: cache
+    kind: cache
+    label: Müsaitlik önbelleği
+    tools:
+      - redis
+    at:
+      - 3
+      - 0
+  - id: inv
+    kind: sql
+    label: Envanter + rezervasyon (işlemsel)
+    tools:
+      - postgresql
+      - mysql
+    at:
+      - 3
+      - 2
+  - id: pay
+    kind: service
+    label: Ödeme servisi
+    tools: []
+    at:
+      - 3
+      - 4
+  - id: events
+    kind: stream
+    label: Rezervasyon olayları
+    tools:
+      - kafka
+    at:
+      - 4
+      - 3
+edges:
+  - from: client
+    to: gw
+    kind: sync
+  - from: gw
+    to: search
+    kind: sync
+  - from: gw
+    to: resv
+    kind: sync
+  - from: search
+    to: cache
+    kind: sync
+  - from: search
+    to: inv
+    kind: sync
+    label: önbellekte yoksa
+  - from: resv
+    to: inv
+    kind: sync
+    label: kilitle + yaz
+  - from: resv
+    to: pay
+    kind: sync
+  - from: resv
+    to: events
+    kind: async
+  - from: events
+    to: cache
+    kind: data
+    label: geçersiz kıl
+decisions:
+  - title: Eş zamanlılık denetimi
+    why: İyimser kilit (sürüm numarası) çakışma azken verimlidir; veritabanı kısıtı veya kötümser kilit yoğun talepte daha güvenlidir.
+  - title: İdempotent rezervasyon
+    why: İstemci tekrar gönderirse aynı rezervasyon kimliği ikinci kaydı engeller.
+refs:
+  - resource: bytebytego-sdi-course
+    section: Hotel Reservation System
+    why: Envanter modeli ve eş zamanlılık.
+seenAt: []
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: 2026-12-20

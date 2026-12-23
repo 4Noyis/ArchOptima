@@ -1,3 +1,4 @@
+import { tTr, type T } from "../../i18n/core";
 import type { Graph, GraphNode } from "./types";
 
 const esc = (s: string) => s.replace(/"/g, "'").replace(/[<>]/g, "");
@@ -22,14 +23,14 @@ const shape = (n: GraphNode, text: string) => {
  * Çizgeyi düz (animasyonsuz) bir Mermaid akış şemasına çevirir.
  * Dokümana, wiki'ye veya PR açıklamasına yapıştırılabilir.
  */
-export function toMermaid(graph: Graph, title?: string): string {
+export function toMermaid(graph: Graph, title?: string, t: T = tTr): string {
   const lines: string[] = [];
   if (title) lines.push("---", `title: ${esc(title)}`, "---");
   lines.push("flowchart LR");
   const ids = new Map(graph.nodes.map((n, i) => [n.id, `n${i}`]));
 
   for (const n of graph.nodes) {
-    const tools = n.tools.map((t) => (t.owned ? t.name : `${t.name}*`)).join(", ");
+    const tools = n.tools.map((tool) => (tool.owned ? tool.name : `${tool.name}*`)).join(", ");
     const text = [n.label, n.sublabel, tools].filter((x): x is string => !!x).map(esc).join("<br/>");
     lines.push(`  ${ids.get(n.id)}${shape(n, text)}`);
   }
@@ -52,6 +53,6 @@ export function toMermaid(graph: Graph, title?: string): string {
   for (const [k, v] of Object.entries(cls)) {
     if (styles[k]) lines.push(`  classDef ${k} ${styles[k]}`, `  class ${v.join(",")} ${k}`);
   }
-  lines.push("", "%% * = ArchOptima tarafından önerilen (mevcut olmayan) araç");
+  lines.push("", `%% * = ${t("ArchOptima tarafından önerilen (mevcut olmayan) araç")}`);
   return lines.join("\n");
 }

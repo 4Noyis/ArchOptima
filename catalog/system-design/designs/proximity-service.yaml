@@ -1,0 +1,124 @@
+# ArchOptima genel referans tasarımı — kendi çizimimizdir, kaynaklardaki diyagramların kopyası değildir.
+id: proximity-service
+title: Yakındaki yerler / konum servisi
+category: konum
+summary: Kullanıcının konumuna yakın işletmeleri ya da sürücüleri bulur. Konumlar geohash, quadtree veya altıgen hücre gibi bir mekânsal indekse göre gruplanır.
+requirements:
+  functional:
+    - Konum ve yarıçapa göre arama
+    - İşletme ekleme/güncelleme
+    - Sürücü konumlarının sık güncellenmesi
+  nonFunctional:
+    - Düşük arama gecikmesi
+    - Okuma ağırlıklı (yerler) veya yazma ağırlıklı (sürücüler) yük
+nodes:
+  - id: client
+    kind: client
+    label: Mobil istemci
+    tools: []
+    at:
+      - 0
+      - 2
+  - id: lb
+    kind: lb
+    label: Yük dengeleyici
+    tools:
+      - envoy
+      - nginx
+    at:
+      - 1
+      - 2
+  - id: search
+    kind: service
+    label: Konum arama servisi
+    tools: []
+    at:
+      - 2
+      - 1
+    replicas: 3
+  - id: biz
+    kind: service
+    label: İşletme servisi
+    tools: []
+    at:
+      - 2
+      - 3
+  - id: geo
+    kind: cache
+    label: Mekânsal indeks (geohash / H3)
+    tools:
+      - redis
+    at:
+      - 3
+      - 1
+  - id: db
+    kind: sql
+    label: İşletme veritabanı (birincil + kopyalar)
+    tools:
+      - postgresql
+      - mysql
+    at:
+      - 3
+      - 3
+    replicas: 2
+  - id: loc
+    kind: stream
+    label: Konum güncellemeleri
+    tools:
+      - kafka
+    at:
+      - 1
+      - 4
+edges:
+  - from: client
+    to: lb
+    kind: sync
+  - from: lb
+    to: search
+    kind: sync
+    label: yakınımdakiler
+  - from: lb
+    to: biz
+    kind: sync
+  - from: search
+    to: geo
+    kind: sync
+  - from: search
+    to: db
+    kind: sync
+    label: ayrıntı
+  - from: biz
+    to: db
+    kind: sync
+  - from: db
+    to: geo
+    kind: data
+    label: indeksi güncelle
+  - from: client
+    to: loc
+    kind: async
+    label: konum
+  - from: loc
+    to: geo
+    kind: data
+decisions:
+  - title: Mekânsal indeks seçimi
+    why: Geohash basit ve önek aramaya uygundur; quadtree yoğunluğa uyum sağlar; altıgen hücrelerde komşu mesafeleri eşittir.
+  - title: İndeksi bellekte tutmak
+    why: Yer verisi görece küçük ve okuma ağırlıklı olduğundan indeks bellekte kopyalanabilir.
+refs:
+  - resource: bytebytego-sdi-course
+    section: Proximity Service
+    why: Geohash, quadtree ve okuma ölçeklenmesi.
+  - resource: bytebytego-sdi-course
+    section: Nearby Friends
+    why: Sık konum güncellemesi ve pub/sub.
+seenAt:
+  - company: Uber
+    year: 2018
+    note: "H3: dünyayı altıgen hücrelere bölen hiyerarşik mekânsal indeks; konumları 64 bitlik hücre kimliğine çevirir."
+    resource: uber-h3-2018
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: 2026-12-20

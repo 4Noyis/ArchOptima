@@ -1,0 +1,167 @@
+# Uyumluluk kuralları: hangi seçimler birlikte çalışmaz (error) ya da doğrulama ister (warning).
+#
+# - `when`: hepsi profilde olmalı (profil etiketleri, src/lib/engine/tags.ts). "!" olumsuzlar.
+# - error: formda, bu hatayı doğuracak seçenek kapatılır ve nedeni gösterilir.
+# - warning: seçilebilir; sonuçta "doğrulama gerekli" olarak görünür.
+# - Yalnızca kaynakta yazan kısıtlar kural yapılır; kaynak doğrulanamadıysa error değil warning kullanılır.
+# - Araçların catalog/technologies.yaml'daki `runtimes` / `hosting` kısıtları (ör. Helm yalnız
+#   Kubernetes/OpenShift, CloudFormation yalnız AWS) ayrıca otomatik kural olur; burada tekrarlanmaz.
+rules:
+  # ---------------------------------------------------------------- .NET Framework (Windows bileşeni)
+  - id: dotnet-framework-linux-servers
+    severity: error
+    when: [tech:dotnet-framework, runtime:vm-linux]
+    title: ".NET Framework Linux sunucularda çalışmaz"
+    why: ".NET Framework bir Windows bileşenidir; Linux sunucuda çalıştırılamaz. Linux'a geçmek için uygulamanın modern .NET'e (.NET 8+) taşınması gerekir."
+    fix: "Çalışma ortamını Windows/IIS yapın ya da dili modern .NET olarak değiştirin (taşıma işi önerinin parçası olur)."
+    refs:
+      - { resource: dotnet-vs-framework, why: ".NET Framework'ün Windows bileşeni olduğu ve platformlar arası için modern .NET'in seçilmesi." }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  - id: dotnet-framework-linux-only-target
+    severity: error
+    when: [tech:dotnet-framework, target:linux-only]
+    title: ".NET Framework için hedefte Windows sunucu yok"
+    why: "Hedef barındırma yalnızca Linux sunuculardan oluşuyor; .NET Framework bir Windows bileşenidir ve bu sunucularda çalışmaz (Kubernetes'te de Windows node gerekir)."
+    fix: "Hedefe Windows sunucu ya da Windows destekleyen bir bulut ekleyin; veya uygulamayı modern .NET'e taşıyın."
+    refs:
+      - { resource: dotnet-vs-framework, why: ".NET Framework'ün Windows bileşeni olması." }
+      - { resource: kubernetes-windows, why: "Windows iş yükleri Windows node gerektirir." }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  - id: dotnet-framework-lambda
+    severity: error
+    when: [tech:dotnet-framework, runtime:serverless, target:aws, "!target:azure", "!target:gcp"]
+    title: ".NET Framework AWS Lambda'da çalışmaz"
+    why: "Lambda'nın yönetilen .NET çalışma zamanları modern .NET sürümleridir; .NET Framework bir Lambda çalışma zamanı değildir."
+    fix: "Sunucusuz yerine Windows/IIS veya Windows konteyner seçin; ya da fonksiyonları modern .NET'e taşıyın."
+    refs:
+      - { resource: aws-lambda-runtimes, why: "Lambda'nın desteklediği çalışma zamanları listesi." }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  - id: dotnet-framework-cloud-run
+    severity: error
+    when: [tech:dotnet-framework, runtime:managed-containers, target:gcp, "!target:aws", "!target:azure"]
+    title: ".NET Framework Cloud Run'da çalışmaz"
+    why: "Cloud Run imajındaki çalıştırılabilir dosyalar 64-bit Linux için derlenmiş olmalıdır; .NET Framework yalnız Windows'ta çalışır."
+    fix: "Cloud Run için uygulamayı modern .NET'e taşıyın; ya da Windows sunucu / Windows destekli bir hedef seçin."
+    refs:
+      - { resource: cloud-run-container-contract, why: "Konteynerin Linux 64-bit için derlenmiş olması şartı." }
+      - { resource: dotnet-vs-framework, why: ".NET Framework'ün Windows bileşeni olması." }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  - id: dotnet-framework-container-apps
+    severity: error
+    when: [tech:dotnet-framework, runtime:managed-containers, target:azure, "!target:aws", "!target:gcp"]
+    title: ".NET Framework Azure Container Apps'te çalışmaz"
+    why: "Azure Container Apps yalnızca Linux tabanlı (linux/amd64) imajları çalıştırır; .NET Framework Windows imajı gerektirir."
+    fix: "Container Apps için modern .NET'e taşıyın; ya da Azure VM / IIS seçin."
+    refs:
+      - { resource: azure-container-apps-containers, why: "Linux tabanlı imaj zorunluluğu." }
+      - { resource: dotnet-vs-framework, why: ".NET Framework'ün Windows bileşeni olması." }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  - id: dotnet-framework-fargate
+    severity: warning
+    when: [tech:dotnet-framework, runtime:managed-containers, target:aws]
+    title: ".NET Framework için ECS Fargate'te Windows konteyner gerekir"
+    why: ".NET Framework yalnız Windows'ta çalışır; ECS'de Windows konteyner kullanılmalıdır. Fargate'teki Windows desteği ve sınırları ArchOptima tarafından doğrulanmadı."
+    fix: "AWS belgelerinde Fargate Windows konteyner desteğini ve sınırlarını kontrol edin ya da EC2 Windows / IIS seçin."
+    refs:
+      - { resource: aws-ecs-docs, why: "ECS başlatma türleri ve platform desteği." }
+      - { resource: dotnet-vs-framework, why: ".NET Framework'ün Windows bileşeni olması." }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  - id: dotnet-framework-kubernetes
+    severity: warning
+    when: [tech:dotnet-framework, runtime:kubernetes]
+    title: ".NET Framework Kubernetes'te yalnız Windows node'larda çalışır"
+    why: "Kümede uyumlu Windows Server sürümünde Windows node bulunmalıdır; Linux node'larda çalışmaz."
+    fix: "Kümenizde Windows node olduğunu doğrulayın ya da uygulamayı modern .NET'e taşıyın."
+    refs:
+      - { resource: kubernetes-windows, why: "Windows node gereksinimi ve sınırlamaları." }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  - id: dotnet-framework-kaniko
+    severity: error
+    when: [tech:dotnet-framework, tech:kaniko]
+    title: "Kaniko .NET Framework imajı derleyemez"
+    why: ".NET Framework konteyneri Windows imajı olmalıdır; kaniko Windows konteyner derlemeyi desteklemez. (kaniko deposu Haziran 2025'ten beri arşivde.)"
+    fix: "Windows imajı için Windows üzerinde Docker kullanın ya da uygulamayı modern .NET'e taşıyın."
+    refs:
+      - { resource: kaniko-readme, why: "\"kaniko does not support building Windows containers\" notu." }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  # ---------------------------------------------------------------- Çalışma ortamı ↔ barındırma
+  - id: managed-containers-needs-cloud
+    severity: error
+    when: [runtime:managed-containers, targets:any, "!target:cloud"]
+    title: "Yönetilen konteyner servisi bulut gerektirir"
+    why: "ECS Fargate, Azure Container Apps ve Cloud Run bulut sağlayıcı servisleridir; şirket içi sunucuda çalışmazlar."
+    fix: "Hedefe AWS / Azure / Google Cloud ekleyin ya da çalışma ortamını Kubernetes / sunucu olarak değiştirin."
+    refs:
+      - { resource: aws-ecs-docs, why: "Fargate'in yönetilen bir AWS servisi olması." }
+      - { resource: cloud-run-docs, why: "Cloud Run'ın yönetilen bir Google Cloud servisi olması." }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  - id: serverless-needs-cloud
+    severity: error
+    when: [runtime:serverless, targets:any, "!target:cloud"]
+    title: "Sunucusuz çalışma ortamı bulut gerektirir"
+    why: "AWS Lambda, Azure Functions ve Cloud Run functions bulut servisleridir; şirket içi sunucu seçimiyle birlikte kullanılamaz."
+    fix: "Hedefe bir bulut ekleyin ya da çalışma ortamını değiştirin."
+    refs:
+      - { resource: aws-lambda-runtimes, why: "Lambda'nın yönetilen bir AWS servisi olması." }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  - id: iis-on-linux-only
+    severity: error
+    when: [runtime:windows-iis, target:linux-only]
+    title: "IIS için hedefte Windows sunucu yok"
+    why: "IIS, Windows Server'ın web sunucusudur; hedef barındırma yalnızca Linux sunuculardan oluşuyor. IIS'e kurulum yapan Web Deploy gibi araçlar da Windows/IIS gerektirir."
+    fix: "Hedefe On-prem Windows Server (veya bulut) ekleyin ya da çalışma ortamını Linux sunucu olarak değiştirin."
+    refs:
+      - { resource: iis-web-deploy, why: "Web Deploy'un IIS'e içerik ve yapılandırma senkronlaması." }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  # ---------------------------------------------------------------- Araç ↔ platform
+  - id: falco-windows
+    severity: error
+    when: [tech:falco, runtime:windows-iis]
+    title: "Falco Windows/IIS sunucularında çalışmaz"
+    why: "Falco Linux ana makinelerinde veya Kubernetes kümelerinde, Linux çekirdeği olaylarını izleyerek çalışır; Windows sunucuyu izlemez."
+    fix: "Windows sunucular için Windows'u destekleyen bir çalışma zamanı koruma aracı seçin (ör. EDR ajanı) ya da Falco'yu kaldırın."
+    refs:
+      - { resource: falco-getting-started, why: "Falco'nun Linux ana makinesi / Kubernetes üzerinde çalışması." }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  - id: tekton-needs-cluster
+    severity: warning
+    when: [tech:tekton, cluster:no, "!runtime:kubernetes", "!runtime:openshift"]
+    title: "Tekton bir Kubernetes kümesi gerektirir"
+    why: "Tekton bir Kubernetes kümesine eklenti olarak kurulur ve orada çalışır. Hedef Kubernetes değil ve mevcut küme yok: CI için ayrıca bir küme kurulup işletilmelidir."
+    fix: "CI için küme ayırın ya da Kubernetes gerektirmeyen bir CI aracı seçin."
+    refs:
+      - { resource: tekton-overview, why: "Tekton'un Kubernetes kümesinde çalışması." }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  # ---------------------------------------------------------------- Kaynak kontrol ↔ CI
+  - id: github-actions-without-github
+    severity: warning
+    when: [tech:github-actions, has:scm, "!tech:github"]
+    title: "GitHub Actions kod GitHub'da değilken tetiklenmez"
+    why: "GitHub Actions iş akışları, iş akışının bulunduğu GitHub deposundaki olaylarla çalışır. Kod başka bir sistemdeyse depo GitHub'a yansıtılmalı (mirror) veya CI başka bir araçla kurulmalıdır."
+    fix: "Kaynak kontrole GitHub ekleyin (yansıtma) ya da kaynak kontrolünüzle çalışan bir CI seçin."
+    refs:
+      - { resource: github-actions-events, why: "İş akışını tetikleyen olaylar." }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  - id: gitlab-ci-external-repo
+    severity: warning
+    when: [tech:gitlab-ci, has:scm, "!tech:gitlab"]
+    title: "GitLab CI başka bir depoyla Premium/Ultimate gerektirir"
+    why: "GitLab CI/CD; GitHub, Bitbucket Cloud veya başka bir Git sunucusundaki depolarla kullanılabilir, ancak bu özellik yalnızca Premium ve Ultimate katmanlarındadır."
+    fix: "GitLab lisans katmanınızı doğrulayın ya da kaynak kontrolünüzün kendi CI'ını kullanın."
+    refs:
+      - { resource: gitlab-ci-external-repos, why: "Dış depolar için GitLab CI/CD ve katmanı." }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }

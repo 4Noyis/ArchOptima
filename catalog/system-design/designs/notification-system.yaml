@@ -1,0 +1,161 @@
+# ArchOptima genel referans tasarımı — kendi çizimimizdir, kaynaklardaki diyagramların kopyası değildir.
+id: notification-system
+title: Bildirim sistemi
+category: iletisim
+summary: Servislerden gelen bildirim isteklerini kanal başına (anlık bildirim, SMS, e-posta) kuyruklara ayırır; işçiler üçüncü taraf sağlayıcılara gönderir, başarısızları yeniden dener.
+requirements:
+  functional:
+    - iOS/Android anlık bildirim, SMS, e-posta
+    - Kullanıcı tercihleri ve abonelikten çıkma
+    - Zamanlanmış gönderim
+  nonFunctional:
+    - Bir kanalın arızası diğerlerini etkilememeli
+    - En az bir kez teslim, tekrarları ayıklama
+    - Ani hacimlere dayanma
+nodes:
+  - id: services
+    kind: client
+    label: Uygulama servisleri
+    tools: []
+    at:
+      - 0
+      - 2
+  - id: api
+    kind: service
+    label: Bildirim servisi
+    tools: []
+    at:
+      - 1
+      - 2
+    replicas: 2
+  - id: prefs
+    kind: sql
+    label: Kullanıcı / cihaz / tercih
+    tools:
+      - postgresql
+      - mysql
+    at:
+      - 1
+      - 0
+  - id: cache
+    kind: cache
+    label: Tercih önbelleği
+    tools:
+      - redis
+    at:
+      - 1
+      - 4
+  - id: qpush
+    kind: queue
+    label: Anlık bildirim kuyruğu
+    tools:
+      - rabbitmq
+      - kafka
+      - sqs
+    at:
+      - 2
+      - 1
+  - id: qmail
+    kind: queue
+    label: E-posta kuyruğu
+    tools:
+      - rabbitmq
+      - sqs
+    at:
+      - 2
+      - 3
+  - id: wpush
+    kind: worker
+    label: Push işçileri
+    tools: []
+    at:
+      - 3
+      - 1
+    replicas: 2
+  - id: wmail
+    kind: worker
+    label: E-posta işçileri
+    tools: []
+    at:
+      - 3
+      - 3
+    replicas: 2
+  - id: apns
+    kind: external
+    label: APNs / FCM
+    tools:
+      - apns
+      - fcm
+    at:
+      - 4
+      - 1
+  - id: smtp
+    kind: external
+    label: E-posta sağlayıcısı
+    tools:
+      - smtp
+    at:
+      - 4
+      - 3
+  - id: log
+    kind: nosql
+    label: Gönderim kaydı
+    tools:
+      - cassandra
+    at:
+      - 4
+      - 5
+edges:
+  - from: services
+    to: api
+    kind: sync
+  - from: api
+    to: prefs
+    kind: sync
+  - from: api
+    to: cache
+    kind: sync
+  - from: api
+    to: qpush
+    kind: async
+  - from: api
+    to: qmail
+    kind: async
+  - from: qpush
+    to: wpush
+    kind: async
+  - from: qmail
+    to: wmail
+    kind: async
+  - from: wpush
+    to: apns
+    kind: sync
+  - from: wmail
+    to: smtp
+    kind: sync
+  - from: wpush
+    to: log
+    kind: data
+  - from: wmail
+    to: log
+    kind: data
+decisions:
+  - title: Kanal başına kuyruk
+    why: Bir sağlayıcı yavaşlarsa yalnız onun kuyruğu birikir; diğer kanallar etkilenmez.
+  - title: Yeniden deneme ve tekrar ayıklama
+    why: Gönderim başarısızsa kuyruğa geri konur; olay kimliğiyle aynı bildirimin iki kez gitmesi önlenir.
+refs:
+  - resource: bytebytego-sdi-course
+    section: Design A Notification System
+    why: Kanallar, kuyruklar ve güvenilir teslim.
+  - resource: azure-pattern-competing-consumers
+    why: Aynı kuyruğu birden çok işçinin tüketmesi deseni.
+seenAt:
+  - company: Uber
+    year: 2020
+    note: Uygulamalara kalıcı bağlantıyla anlık ileti iten platform; SSE, kalıcı depo Cassandra, üzerinde Redis kapasite önbelleği.
+    resource: uber-push-platform-2020
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: 2026-12-20

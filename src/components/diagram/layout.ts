@@ -1,5 +1,5 @@
 import type { Graph, GraphEdge, GraphNode } from "@/lib/engine/types";
-import { laneColor } from "@/lib/theme";
+import { LANES, laneOf, type LaneId } from "@/lib/engine/scene";
 
 export const NODE_WIDTH = 230;
 const GAP_X = 56;
@@ -17,23 +17,7 @@ export function nodeHeight(n: GraphNode): number {
   return h;
 }
 
-export const LANES = [
-  { id: "ci", label: "1 · CI — derleme, test ve kod güvenliği", color: laneColor.ci },
-  { id: "supply", label: "2 · Paketleme ve tedarik zinciri", color: laneColor.supply },
-  { id: "deploy", label: "3 · Dağıtım ve ortam terfisi", color: laneColor.deploy },
-  { id: "operate", label: "4 · İşletim", color: laneColor.operate },
-] as const;
-type LaneId = (typeof LANES)[number]["id"];
-
-const SUPPLY_STAGES = new Set(["container-build", "package", "image-scan", "sbom", "sign", "publish", "gitops-update"]);
-
-function laneOf(n: GraphNode): LaneId {
-  if (n.kind === "operate") return "operate";
-  if (n.kind === "env" || n.kind === "cd" || n.kind === "gate") return "deploy";
-  if (n.kind === "repo" || n.kind === "registry" || (n.stageId && SUPPLY_STAGES.has(n.stageId))) return "supply";
-  return "ci";
-}
-
+export { LANES } from "@/lib/engine/scene";
 export type LaneBox = {
   id: string;
   label: string;

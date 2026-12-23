@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { tTr, upper, type Lang, type T } from "@/i18n/core";
 import type { GraphNode } from "@/lib/engine/types";
 import { logoFor, readableHex, type Logo } from "@/lib/logos";
 import { kindColor, palette } from "@/lib/theme";
@@ -59,10 +60,10 @@ function finish(canvas: HTMLCanvasElement) {
   return tex;
 }
 
-const chipLabel = (t: GraphNode["tools"][number]) => (t.owned ? t.name : `${t.name} · öneri`);
+const chipLabel = (tool: GraphNode["tools"][number], t: T) => (tool.owned ? tool.name : t("{name} · öneri", { name: tool.name }));
 
 /** Kartın gereken yüksekliği (yerleşim pikseli): çip satırları kanvasta ölçülür. */
-function cardHeight(ctx: CanvasRenderingContext2D, n: GraphNode): number {
+function cardHeight(ctx: CanvasRenderingContext2D, n: GraphNode, t: T): number {
   const w = NODE_WIDTH * K;
   const pad = 12 * K;
   let h = 10 + 22 + 4 + (n.sublabel || n.phase ? 16 : 0) + 8;
@@ -70,8 +71,8 @@ function cardHeight(ctx: CanvasRenderingContext2D, n: GraphNode): number {
     ctx.font = `500 ${11 * K}px ${fontFamily()}`;
     let rows = 1;
     let x = pad;
-    for (const t of n.tools) {
-      const cw = Math.min(ctx.measureText(chipLabel(t)).width, w - pad * 2 - 24 * K) + 26 * K;
+    for (const tool of n.tools) {
+      const cw = Math.min(ctx.measureText(chipLabel(tool, t)).width, w - pad * 2 - 24 * K) + 26 * K;
       if (x + cw > w - pad) {
         rows++;
         x = pad;
@@ -84,10 +85,10 @@ function cardHeight(ctx: CanvasRenderingContext2D, n: GraphNode): number {
 }
 
 /** Düğümün üst yüzüne yapışan kart dokusu (başlık, alt başlık, logolu araç çipleri). */
-export function cardTexture(n: GraphNode, runtime?: string): { tex: THREE.CanvasTexture; depthPx: number } {
+export function cardTexture(n: GraphNode, runtime?: string, t: T = tTr, lang: Lang = "tr"): { tex: THREE.CanvasTexture; depthPx: number } {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d")!;
-  const depthPx = cardHeight(ctx, n);
+  const depthPx = cardHeight(ctx, n, t);
   const w = NODE_WIDTH * K;
   const h = depthPx * K;
   canvas.width = w;
@@ -143,11 +144,11 @@ export function cardTexture(n: GraphNode, runtime?: string): { tex: THREE.Canvas
     ctx.fill();
     ctx.fillStyle = kindColor.gate;
     ctx.font = `700 ${8.5 * K}px ${ff}`;
-    ctx.fillText("KAPI", w - pad - 29 * K, top + 14 * K);
+    ctx.fillText(t("KAPI"), w - pad - 29 * K, top + 14 * K);
   }
 
   let y = top + badge + 4 * K;
-  const sub = n.sublabel ?? (n.phase ? phaseLabel[n.phase].toUpperCase() : undefined);
+  const sub = n.sublabel ?? (n.phase ? upper(t(phaseLabel[n.phase]), lang) : undefined);
   if (sub) {
     const prod = n.kind === "env" && n.sublabel?.includes("·");
     ctx.fillStyle = prod ? kindColor.env : palette.muted;
@@ -162,8 +163,8 @@ export function cardTexture(n: GraphNode, runtime?: string): { tex: THREE.Canvas
     let x = pad;
     const chipH = 20 * K;
     ctx.font = `500 ${11 * K}px ${ff}`;
-    for (const t of n.tools) {
-      const label = chipLabel(t);
+    for (const tool of n.tools) {
+      const label = chipLabel(tool, t);
       const tw = Math.min(ctx.measureText(label).width, w - pad * 2 - 24 * K);
       const cw = tw + 26 * K;
       if (x + cw > w - pad) {
@@ -171,7 +172,7 @@ export function cardTexture(n: GraphNode, runtime?: string): { tex: THREE.Canvas
         y += chipH + 6 * K;
       }
       roundRect(ctx, x, y, cw, chipH, 5 * K);
-      if (t.owned) {
+      if (tool.owned) {
         ctx.fillStyle = palette.sand;
         ctx.fill();
         ctx.strokeStyle = palette.line;
@@ -183,9 +184,9 @@ export function cardTexture(n: GraphNode, runtime?: string): { tex: THREE.Canvas
       ctx.lineWidth = 1.2 * K;
       ctx.stroke();
       ctx.setLineDash([]);
-      const lg = logoFor(t.id);
+      const lg = logoFor(tool.id);
       if (lg) drawLogo(ctx, lg, x + 5 * K, y + 4 * K, 12 * K);
-      ctx.fillStyle = t.owned ? palette.ink : palette.muted;
+      ctx.fillStyle = tool.owned ? palette.ink : palette.muted;
       ctx.fillText(fitText(ctx, label, tw), x + 21 * K, y + 14 * K);
       x += cw + 5 * K;
     }
@@ -194,12 +195,12 @@ export function cardTexture(n: GraphNode, runtime?: string): { tex: THREE.Canvas
 }
 
 /** Şerit platformunun üstüne yatırılan şerit başlığı. */
-export function laneLabelTexture(label: string, color: string): { tex: THREE.CanvasTexture; aspect: number } {
+export function laneLabelTexture(label: string, color: string, lang: Lang = "tr"): { tex: THREE.CanvasTexture; aspect: number } {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d")!;
   const font = `600 ${13 * K}px ${fontFamily()}`;
   ctx.font = font;
-  const text = label.toLocaleUpperCase("tr-TR");
+  const text = upper(label, lang);
   const w = Math.ceil(ctx.measureText(text).width + 8 * K);
   const h = 20 * K;
   canvas.width = w;
@@ -253,10 +254,13 @@ export function topTexture(n: GraphNode, runtime?: string): THREE.CanvasTexture 
   ctx.stroke();
   ctx.globalAlpha = 1;
 
-  const id = primaryLogoId(n, runtime);
+  // Araçları olan bölgelerde logolar üstteki nesnelerde (araç pulları) durur; yüz sade kalır.
+  const id = n.tools.length ? undefined : primaryLogoId(n, runtime);
   const logo = id ? logoFor(id) : undefined;
   const ls = 116;
-  if (logo) {
+  if (n.tools.length) {
+    // yalnız çerçeve
+  } else if (logo) {
     drawLogo(ctx, logo, (s - ls) / 2, (s - ls) / 2, ls);
   } else {
     ctx.fillStyle = color;
@@ -275,5 +279,37 @@ export function topTexture(n: GraphNode, runtime?: string): THREE.CanvasTexture 
     ctx.closePath();
     ctx.fill();
   }
+  return finish(canvas);
+}
+
+/**
+ * Araç nesnesinin (pul) üst yüzü. Beyan edilen araç düz kenarlı; önerilen araç
+ * kesik çizgili kil kenarlı — iki durum görsel olarak karışmaz.
+ */
+export function toolTexture(toolId: string, status: "declared" | "recommended"): THREE.CanvasTexture {
+  const s = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = s;
+  canvas.height = s;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = palette.card;
+  ctx.beginPath();
+  ctx.arc(s / 2, s / 2, s / 2 - 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 7;
+  if (status === "recommended") {
+    ctx.strokeStyle = palette.clay;
+    ctx.setLineDash([12, 9]);
+  } else {
+    ctx.strokeStyle = palette.ink;
+    ctx.globalAlpha = 0.55;
+  }
+  ctx.beginPath();
+  ctx.arc(s / 2, s / 2, s / 2 - 6, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+  const logo = logoFor(toolId);
+  if (logo) drawLogo(ctx, logo, s * 0.25, s * 0.25, s * 0.5);
   return finish(canvas);
 }

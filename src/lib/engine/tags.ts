@@ -1,6 +1,7 @@
 import type { Catalog, Profile } from "../schema";
 
 const CLOUD = new Set(["aws", "azure", "gcp"]);
+const LINUX_ONPREM = new Set(["onprem-linux", "onprem-rhel"]);
 
 /**
  * Profili desen kurallarının çalıştığı düz bir etiket kümesine çevirir.
@@ -14,6 +15,11 @@ const CLOUD = new Set(["aws", "azure", "gcp"]);
  *   current:<hosting>    current:cloud / current:onprem de eklenir
  *   migrating            mevcut ve hedef barındırma farklı
  *   runtime:<x>          hedef çalışma ortamı
+ *   trait:<x>            uygulamanın iş yükü özelliği (sistem tasarımı)
+ *   scale:<x>            beklenen ölçek (small / medium / large / unknown)
+ *   targets:any          en az bir hedef barındırma seçildi (boş seçim "yok" sayılmaz)
+ *   target:linux-only    hedeflerin hepsi şirket içi Linux sunucu
+ *   target-mode:<m>      birden fazla hedefte: alternatives / hybrid / unknown
  *   compliance:<x>       compliance:any de eklenir
  *   team:<x>, availability:<x>, budget:<x>, release:<x>
  *   envs:many            4 veya daha fazla ortam
@@ -46,7 +52,14 @@ export function profileTags(profile: Profile, catalog: Catalog): Set<string> {
   }
 
   tags.add(`runtime:${profile.target.runtime}`);
-  if (profile.target.hosting.length > 1) tags.add("targets:multiple");
+  for (const t of profile.design?.traits ?? []) tags.add(`trait:${t}`);
+  tags.add(`scale:${profile.design?.scale ?? "unknown"}`);
+  if (profile.target.hosting.length) tags.add("targets:any");
+  if (profile.target.hosting.length && profile.target.hosting.every((h) => LINUX_ONPREM.has(h))) tags.add("target:linux-only");
+  if (profile.target.hosting.length > 1) {
+    tags.add("targets:multiple");
+    tags.add(`target-mode:${profile.target.mode}`);
+  }
   tags.add(`cluster:${profile.existing.cluster}`);
 
   const c = profile.constraints;

@@ -1,0 +1,210 @@
+# Sistem tasarımı yapı taşları (uygulamanın backend tarafı).
+#
+# - `rules`: profil etiketleriyle (src/lib/engine/tags.ts: trait:*, scale:*, availability:* …)
+#   eşleşen her kural bir "neden" üretir; en az biri eşleşirse yapı taşı önerilir.
+# - `seenAt`: yalnızca kaynakta açıkça yazan kullanım. Yazının yılı verilir; şirketin bugünkü
+#   mimarisi farklı olabilir.
+# - Kitap içerikleri kopyalanmaz; yalnız bölüm adı ve kendi cümlelerimizle not.
+blocks:
+  - id: cdn
+    name: "CDN (içerik dağıtım ağı)"
+    tier: edge
+    summary: "Statik içeriği ve medyayı kullanıcıya yakın uç sunuculardan sunar; kaynak sunucuya gelen yükü ve gecikmeyi azaltır."
+    rules:
+      - { when: "trait:global", why: "Kullanıcılar farklı bölgelerde: içerik onlara yakın uç noktalardan sunulursa gecikme düşer." }
+      - { when: "trait:large-files", why: "Büyük dosya ve medya, uygulama sunucusu yerine CDN üzerinden sunulmalı." }
+    benefits: ["Daha düşük gecikme", "Kaynak sunucuya daha az yük", "Ani trafikte statik içerik etkilenmez"]
+    tradeoffs: ["Önbellek geçersiz kılma (invalidation) ve sürümleme gerekir", "Trafik hacmine göre ek maliyet"]
+    options: ["Amazon CloudFront", "Azure Front Door", "Cloud CDN", "Cloudflare"]
+    refs:
+      - { resource: cloudflare-what-is-cdn, why: "CDN'in nasıl çalıştığı ve gecikmeyi nasıl azalttığı." }
+      - { resource: system-design-interview-v1, section: "Scale From Zero To Millions Of Users", why: "CDN'in ölçekleme adımlarında ne zaman eklendiği." }
+      - { resource: system-design-primer, why: "CDN (push / pull) türleri ve ödünleşimleri." }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  - id: load-balancer
+    name: "Yük dengeleyici + durumsuz uygulama katmanı"
+    tier: entry
+    summary: "İstekleri birden fazla uygulama sunucusuna dağıtır; sunucular durumsuz olunca biri düşse de hizmet sürer ve sırayla güncellenebilir."
+    rules:
+      - { when: "availability:high", why: "Yüksek erişilebilirlik: tek sunucu tek arıza noktası olur, en az iki örnek arkasında dengeleyici gerekir." }
+      - { when: "availability:mission-critical", why: "Kritik erişilebilirlik: örnekler ve dengeleyici yedekli olmalı." }
+      - { when: "scale:medium", why: "Orta ölçek: tek sunucu yerine yatay ölçeklenen birden fazla örnek." }
+      - { when: "scale:large", why: "Büyük ölçek: yatay ölçekleme ön koşulu." }
+      - { when: "trait:spiky", why: "Ani trafikte örnek sayısı artırılıp azaltılabilsin diye." }
+    benefits: ["Yatay ölçekleme", "Sunucu arızasında kesintisiz hizmet", "Sunucuları sırayla güncelleyebilme (rolling)"]
+    tradeoffs: ["Oturum durumu sunucuda tutulamaz (dış depo gerekir)", "Dengeleyici de yedekli olmalı"]
+    options: ["HAProxy", "NGINX", "AWS ALB", "Azure Load Balancer / App Gateway", "Google Cloud Load Balancing"]
+    refs:
+      - { resource: system-design-interview-v1, section: "Scale From Zero To Millions Of Users", why: "Yük dengeleyici ve durumsuz web katmanının ölçeklemedeki yeri." }
+      - { resource: system-design-primer, why: "Yük dengeleyici türleri (katman 4 / 7) ve aktif-pasif / aktif-aktif yedeklilik." }
+      - { resource: haproxy-docs, why: "Sağlık kontrolü ve trafik boşaltma." }
+    seenAt:
+      - { company: "Stack Overflow", year: 2016, note: "Dağıtımda her web sunucusu HAProxy'den çıkarılıp güncelleniyor, sonra geri ekleniyor.", resource: stackoverflow-deployment-2016 }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  - id: rate-limiter
+    name: "İstek sınırlayıcı (rate limiter)"
+    tier: entry
+    summary: "İstemci başına istek sayısını sınırlar; kötüye kullanımı ve aşırı yükü servislerden önce durdurur."
+    rules:
+      - { when: "trait:public-api", why: "Dışa açık API: kötüye kullanım ve kazara aşırı yük riskine karşı sınır gerekir." }
+      - { when: "trait:spiky", why: "Ani trafikte arka uç kapasitesini korumak için." }
+    benefits: ["Servisleri aşırı yükten korur", "Adil kullanım", "Maliyet kontrolü"]
+    tradeoffs: ["Dağıtık sınırlayıcıda sayaç için ortak depo (ör. Redis) gerekir", "Yanlış eşik meşru kullanıcıyı engeller"]
+    options: ["API Gateway kısıtlama", "NGINX limit_req", "Redis tabanlı sayaç"]
+    refs:
+      - { resource: azure-pattern-rate-limiting, why: "Kısıtlı kapasiteyi korumak için istek sınırlama deseni." }
+      - { resource: system-design-interview-v1, section: "Design A Rate Limiter", why: "Sınırlama algoritmaları ve sınırlayıcının konumu." }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  - id: realtime-gateway
+    name: "Anlık bağlantı (WebSocket) + yayınla-abone ol"
+    tier: entry
+    summary: "Kalıcı bağlantılarla sunucudan istemciye anlık mesaj iletir; sunucular arası dağıtım için pub/sub kanalı kullanılır."
+    rules:
+      - { when: "trait:realtime", why: "Anlık bildirim / sohbet: istemcinin sürekli sorgulaması yerine sunucu mesajı iter." }
+    benefits: ["Düşük gecikmeli iletim", "Sorgulama (polling) trafiğini kaldırır"]
+    tradeoffs: ["Kalıcı bağlantılar durumludur; yük dengeleme ve yeniden bağlanma tasarlanmalı", "Bağlantı sayısı kapasiteyi belirler"]
+    options: ["WebSocket", "Server-Sent Events", "Redis Pub/Sub", "Azure Web PubSub", "AWS API Gateway WebSocket"]
+    refs:
+      - { resource: mdn-websockets, why: "İki yönlü kalıcı bağlantı API'si." }
+      - { resource: azure-pattern-publisher-subscriber, why: "Mesajın birden çok aboneye dağıtılması." }
+      - { resource: system-design-interview-v1, section: "Design A Chat System", why: "Sohbet sisteminde kalıcı bağlantı ve mesaj iletimi." }
+    seenAt:
+      - { company: "Stack Overflow", year: 2016, note: "Redis'i birkaç amaçla, önbellek ve sunucular arası mesajlaşma için kullanıyor.", resource: stackoverflow-architecture-2016 }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  - id: circuit-breaker
+    name: "Devre kesici ve zaman aşımları"
+    tier: app
+    summary: "Hata veren bir bağımlılığa yapılan çağrıları geçici olarak keser; bir servisin arızası tüm sisteme yayılmaz."
+    rules:
+      - { when: "availability:mission-critical", why: "Kritik erişilebilirlik: bağımlılık arızası zincirleme kesintiye dönüşmemeli." }
+      - { when: ["availability:high", "scale:large"], why: "Yüksek erişilebilirlik ve büyük ölçekte çok sayıda bağımlılık olur; arıza yalıtılmalı." }
+    benefits: ["Zincirleme arızayı önler", "Hızlı hata ve kademeli bozulma"]
+    tradeoffs: ["Eşik ve bekleme süreleri ayarlanmalı", "Geri dönüş (fallback) davranışı tasarlanmalı"]
+    options: ["Resilience4j", "Polly (.NET)", "Servis ağı (Istio / Linkerd) kuralları"]
+    refs:
+      - { resource: azure-pattern-circuit-breaker, why: "Devre kesici deseninin durumları ve kullanımı." }
+      - { resource: release-it-2e, section: "Bölüm 5 – Stability Patterns", why: "Kararlılık desenleri: devre kesici, zaman aşımı, bölmeler." }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  - id: cache
+    name: "Önbellek (cache-aside)"
+    tier: data
+    summary: "Sık okunan veriyi bellek içi bir depoda tutar; veritabanına giden okuma yükünü ve yanıt süresini düşürür."
+    rules:
+      - { when: "trait:read-heavy", why: "Okuma yazmadan çok fazla: tekrar eden okumalar önbellekten karşılanabilir." }
+      - { when: "scale:large", why: "Büyük ölçekte veritabanını okuma yükünden korumanın en ucuz yolu." }
+    benefits: ["Düşük gecikme", "Veritabanına daha az yük"]
+    tradeoffs: ["Bayat veri: geçersiz kılma ve süre aşımı (TTL) politikası gerekir", "Önbellek düşerse veritabanına ani yük (cache stampede)"]
+    options: ["Redis", "Memcached", "Amazon ElastiCache", "Azure Cache for Redis", "Memorystore"]
+    refs:
+      - { resource: azure-pattern-cache-aside, why: "Veriyi gerektiğinde önbelleğe yükleme ve tutarlılık." }
+      - { resource: system-design-interview-v1, section: "Scale From Zero To Millions Of Users", why: "Önbellek katmanının ne zaman eklendiği ve dikkat edilecekler." }
+    seenAt:
+      - { company: "Stack Overflow", year: 2016, note: "Redis'i önbellek katmanı olarak kullanıyor.", resource: stackoverflow-architecture-2016 }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  - id: db-replication
+    name: "Veritabanı replikasyonu (birincil + okuma kopyaları)"
+    tier: data
+    summary: "Yazmalar birincil sunucuya, okumalar kopyalara gider; birincil düşerse bir kopya devralır."
+    rules:
+      - { when: "trait:read-heavy", why: "Okuma yükü kopyalara dağıtılabilir." }
+      - { when: "availability:high", why: "Veritabanı tek arıza noktası olmamalı; yedek kopya devralabilmeli." }
+      - { when: "availability:mission-critical", why: "Kritik erişilebilirlik: otomatik devralma (failover) ve başka bölgede kopya." }
+    benefits: ["Okuma ölçekleme", "Arızada devralma"]
+    tradeoffs: ["Replikasyon gecikmesi: kopyadan okunan veri eski olabilir", "Devralma sırasında yazma kaybı riski senkronizasyon ayarına bağlı"]
+    options: ["PostgreSQL streaming replication", "MySQL replication", "SQL Server Always On", "Amazon RDS / Aurora read replicas"]
+    refs:
+      - { resource: designing-data-intensive-applications, section: "Bölüm 5 – Replication", why: "Lider-takipçi replikasyonu ve tutarlılık sonuçları." }
+      - { resource: system-design-interview-v1, section: "Scale From Zero To Millions Of Users", why: "Veritabanı replikasyonunun ölçeklemedeki yeri." }
+    seenAt:
+      - { company: "Stack Overflow", year: 2016, note: "İki SQL Server kümesi, AlwaysOn Availability Groups ile.", resource: stackoverflow-architecture-2016 }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  - id: sharding
+    name: "Bölümleme (sharding) / dağıtık veritabanı"
+    tier: data
+    summary: "Veriyi bir anahtara göre birden fazla düğüme böler; tek sunucunun kaldıramayacağı yazma ve veri hacmini dağıtır."
+    rules:
+      - { when: "trait:high-write", why: "Yoğun yazma ve büyük veri hacmi tek veritabanı sunucusunun sınırını aşar." }
+    benefits: ["Yazma kapasitesi ve depolama yatay ölçeklenir"]
+    tradeoffs: ["Bölüm anahtarı yanlış seçilirse sıcak noktalar oluşur", "Bölümler arası sorgu ve işlem zorlaşır", "Yeniden dengeleme operasyonel yük getirir"]
+    options: ["Uygulama düzeyinde sharding", "Cassandra / ScyllaDB", "Vitess", "Citus", "Amazon DynamoDB", "Azure Cosmos DB"]
+    refs:
+      - { resource: azure-pattern-sharding, why: "Bölüm anahtarı stratejileri ve yeniden dengeleme." }
+      - { resource: designing-data-intensive-applications, section: "Bölüm 6 – Partitioning", why: "Anahtar aralığına / özetine göre bölümleme ve sıcak noktalar." }
+    seenAt:
+      - { company: "Discord", year: 2023, note: "Mesajları dağıtık bir veritabanında tutuyor; Cassandra'dan ScyllaDB'ye geçti (177 düğümden 72'ye).", resource: discord-trillions-messages-2023 }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  - id: search-index
+    name: "Arama indeksi"
+    tier: data
+    summary: "Tam metin aramayı ana veritabanı yerine ayrı bir arama motorunda yapar; veritabanı değişiklikleri indekse aktarılır."
+    rules:
+      - { when: "trait:search", why: "Tam metin arama, ilişkisel veritabanında ölçeklenmez; ters indeksli bir motor gerekir." }
+    benefits: ["Hızlı tam metin arama ve sıralama", "Veritabanından arama yükünü alır"]
+    tradeoffs: ["İndeks ile veritabanı arasında gecikme / tutarsızlık", "Ayrı bir küme işletilir"]
+    options: ["Elasticsearch", "OpenSearch", "Azure AI Search", "Meilisearch"]
+    refs:
+      - { resource: elasticsearch-intro, why: "Dağıtık arama motoru ve ters indeks." }
+      - { resource: system-design-primer, why: "Arama ve indekslemenin sistemdeki yeri." }
+    seenAt:
+      - { company: "Stack Overflow", year: 2016, note: "Arama için Elasticsearch kullanıyor.", resource: stackoverflow-architecture-2016 }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  - id: object-storage
+    name: "Nesne depolama + doğrudan yükleme"
+    tier: data
+    summary: "Dosyalar veritabanı ya da uygulama sunucusu yerine nesne depolamada tutulur; istemci kısa süreli imzalı bağlantıyla doğrudan yükler."
+    rules:
+      - { when: "trait:large-files", why: "Büyük dosyalar uygulama sunucusundan geçmemeli; nesne depolama ucuz ve ölçeklenir." }
+    benefits: ["Ucuz, dayanıklı depolama", "Uygulama sunucusu dosya trafiği taşımaz"]
+    tradeoffs: ["Erişim yetkisi (imzalı URL) dikkatle sınırlandırılmalı", "Dosya işleme için ayrıca asenkron iş akışı gerekir"]
+    options: ["Amazon S3", "Azure Blob Storage", "Google Cloud Storage", "MinIO (şirket içi)"]
+    refs:
+      - { resource: azure-pattern-valet-key, why: "Kısıtlı süreli anahtarla doğrudan depolamaya erişim." }
+      - { resource: system-design-interview-v1, section: "Design YouTube / Design Google Drive", why: "Büyük dosya yükleme ve sunma akışı." }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  - id: message-queue
+    name: "Mesaj kuyruğu + arka plan işçileri"
+    tier: async
+    summary: "Uzun süren ya da ertelenebilir işler isteğe yanıt verildikten sonra kuyruğa yazılır; işçiler kuyruğu kendi hızında tüketir."
+    rules:
+      - { when: "trait:async-jobs", why: "Uzun süren işler (e-posta, rapor, dosya işleme) isteği bekletmemeli; kuyruğa alınıp işçilerle yapılmalı." }
+      - { when: "trait:spiky", why: "Ani yükü kuyruk sönümler; arka uç kendi kapasitesinde işler (queue-based load leveling)." }
+    benefits: ["Hızlı yanıt süresi", "Ani yükü sönümleme", "İşçiler bağımsız ölçeklenir", "Hata olursa yeniden deneme"]
+    tradeoffs: ["Sonuç hemen hazır olmaz (eventual)", "En az bir kez teslim: işler tekrar çalışmaya dayanıklı (idempotent) olmalı", "Ölü mektup kuyruğu ve izleme gerekir"]
+    options: ["RabbitMQ", "Amazon SQS", "Azure Service Bus", "Google Cloud Pub/Sub", "Redis tabanlı kuyruk"]
+    refs:
+      - { resource: azure-pattern-queue-load-leveling, why: "Kuyrukla yük sönümleme." }
+      - { resource: azure-pattern-competing-consumers, why: "Aynı kuyruğu birden çok işçinin tüketmesi." }
+      - { resource: system-design-interview-v1, section: "Scale From Zero To Millions Of Users", why: "Mesaj kuyruğunun bileşenleri ayırmadaki rolü." }
+      - { resource: rabbitmq-tutorials, why: "İş kuyruğu (work queue) örneği." }
+    seenAt:
+      - { company: "Slack", year: 2017, note: "Arka plan işleri için Redis tabanlı bir iş kuyruğu kullanıyor; ölçek sorunları üzerine önüne Kafka koydu.", resource: slack-job-queue-2017 }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }
+
+  - id: event-stream
+    name: "Olay akışı (log tabanlı, Kafka benzeri)"
+    tier: async
+    summary: "Olaylar kalıcı, bölümlenmiş bir log'a yazılır; birden çok tüketici grubu aynı olayları kendi hızında ve gerekirse geriye dönerek okur."
+    rules:
+      - { when: "trait:event-stream", why: "Servisler arası olaylar ve analitik: aynı olayı birden çok sistem tüketmeli ve yeniden okuyabilmeli." }
+      - { when: ["trait:high-write", "trait:async-jobs"], why: "Yoğun yazma ve asenkron işlerde dayanıklı, sıralı bir tampon gerekir." }
+    benefits: ["Yüksek hacim", "Olayların yeniden oynatılması", "Üretici ile tüketicileri ayırma"]
+    tradeoffs: ["İşletmesi kuyruktan karmaşık (bölümler, saklama, tüketici grupları)", "Sıralama yalnızca bölüm içinde garanti"]
+    options: ["Apache Kafka", "Amazon Kinesis / MSK", "Azure Event Hubs", "Redpanda"]
+    refs:
+      - { resource: kafka-intro, why: "Kalıcı, bölümlenmiş log ve tüketici grupları." }
+      - { resource: designing-data-intensive-applications, section: "Bölüm 11 – Stream Processing", why: "Log tabanlı aracı ile geleneksel kuyruk farkı." }
+      - { resource: system-design-interview-v2, section: "Distributed Message Queue", why: "Dağıtık kuyruk / akış tasarımı." }
+    seenAt:
+      - { company: "Shopify", year: 2018, note: "Kafka'yı Google Cloud'da Kubernetes üzerinde (StatefulSet) çalıştırıyor.", resource: shopify-kafka-kubernetes-2018 }
+      - { company: "Slack", year: 2017, note: "İş kuyruğunun önüne dayanıklı tampon olarak Kafka koydu.", resource: slack-job-queue-2017 }
+    review: { status: draft, owner: archoptima-maintainers, date: "2026-12-20" }

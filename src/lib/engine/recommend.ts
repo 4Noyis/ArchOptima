@@ -1,4 +1,5 @@
-import type { Catalog, Pattern, Profile, Ref, Runtime, Slot, Stage } from "../schema";
+import { m, mAll, tOf, tTr, type T } from "../../i18n/core";
+import type { Catalog, Pattern, Profile, Ref, Runtime, Slot, Stage, Technology } from "../schema";
 import { matches, profileTags } from "./tags";
 import { buildGraph } from "./topology";
 import { complianceLabels, hostingLabels } from "../labels";
@@ -74,20 +75,34 @@ export function resolveRuntime(
   return "kubernetes";
 }
 
-export function runtimeLabel(runtime: ConcreteRuntime, profile: Profile): string {
+const RUNTIME_NAMES: Record<string, string> = mAll({
+  kubernetes: "Kubernetes",
+  openshift: "OpenShift",
+  "managed-containers": "yönetilen konteyner servisi",
+  serverless: "sunucusuz",
+  "vm-linux": "Linux sunucu",
+  "windows-iis": "Windows/IIS",
+});
+
+/** Önerinin etiketlendiği barındırma: çoklu hedefte ilk seçilen (runtimeLabel ile aynı kural). */
+export function providerOf(profile: Profile): string | undefined {
+  return profile.target.hosting[0];
+}
+
+export function runtimeLabel(runtime: ConcreteRuntime, profile: Profile, t: T = tTr): string {
   const h = profile.target.hosting[0];
-  const by = (m: Partial<Record<string, string>>, fallback: string) => (h && m[h]) || fallback;
+  const by = (names: Partial<Record<string, string>>, fallback: string) => t((h && names[h]) || fallback);
   switch (runtime) {
     case "kubernetes":
       return by({ aws: "Amazon EKS", azure: "Azure AKS", gcp: "Google GKE" }, "Kubernetes (on-prem)");
     case "openshift":
-      return by({ aws: "ROSA (OpenShift on AWS)", azure: "Azure Red Hat OpenShift" }, "Red Hat OpenShift");
+      return by({ aws: "ROSA (OpenShift on AWS)", azure: m("Azure Red Hat OpenShift") }, m("Red Hat OpenShift"));
     case "managed-containers":
-      return by({ aws: "Amazon ECS Fargate", azure: "Azure Container Apps", gcp: "Google Cloud Run" }, "Yönetilen konteyner");
+      return by({ aws: "Amazon ECS Fargate", azure: "Azure Container Apps", gcp: "Google Cloud Run" }, m("Yönetilen konteyner"));
     case "serverless":
-      return by({ aws: "AWS Lambda", azure: "Azure Functions", gcp: "Cloud Run functions" }, "Sunucusuz");
+      return by({ aws: "AWS Lambda", azure: "Azure Functions", gcp: "Cloud Run functions" }, m("Sunucusuz"));
     case "vm-linux":
-      return by({ aws: "EC2 (Linux)", azure: "Azure VM (Linux)", gcp: "Compute Engine", "onprem-rhel": "RHEL sunucular" }, "Linux sunucular");
+      return by({ aws: "EC2 (Linux)", azure: "Azure VM (Linux)", gcp: "Compute Engine", "onprem-rhel": m("RHEL sunucular") }, m("Linux sunucular"));
     case "windows-iis":
       return by({ aws: "EC2 Windows / IIS", azure: "Azure VM / IIS" }, "Windows Server / IIS");
   }
@@ -96,6 +111,16 @@ export function runtimeLabel(runtime: ConcreteRuntime, profile: Profile): string
 /* ------------------------------------------------------------------ */
 /* Araç yerleştirme                                                     */
 /* ------------------------------------------------------------------ */
+
+/**
+ * Araç bu karar bağlamında kullanılabilir mi? `runtime:<somut>` ve `provider:<barındırma>`
+ * etiketlerine bakar. Kısıt yoksa her zaman uygundur.
+ */
+export function toolFits(t: Pick<Technology, "runtimes" | "hosting">, ctxTags: Set<string>): boolean {
+  if (t.runtimes?.length && !t.runtimes.some((r) => ctxTags.has(`runtime:${r}`))) return false;
+  if (t.hosting?.length && !t.hosting.some((h) => ctxTags.has(`provider:${h}`))) return false;
+  return true;
+}
 
 export function fillSlot(
   slot: Slot,
@@ -106,7 +131,7 @@ export function fillSlot(
 ): ToolUse[] {
   const owned = profile.technologies
     .map((id) => catalog.technologies[id])
-    .filter((t) => t && t.slots.includes(slot));
+    .filter((t) => t && t.slots.includes(slot) && toolFits(t, ctxTags));
 
   const isLangSlot = slot === "build" || slot === "unit-test";
   const primaries = isLangSlot
@@ -126,7 +151,7 @@ export function fillSlot(
   const d = defaults.find((x) => !x.when || matches(x.when, ctxTags));
   return (d?.tools ?? [])
     .map((id) => catalog.technologies[id])
-    .filter(Boolean)
+    .filter((t) => t && toolFits(t, ctxTags))
     .map((t) => ({ id: t.id, name: t.name, owned: false }));
 }
 
@@ -158,17 +183,17 @@ export type PatternContext = {
 function artifactLabel(runtime: ConcreteRuntime): string {
   switch (runtime) {
     case "windows-iis":
-      return "ZIP/NuGet paketi";
+      return m("ZIP/NuGet paketi");
     case "vm-linux":
-      return "RPM/arşiv paketi";
+      return m("RPM/arşiv paketi");
     case "serverless":
-      return "fonksiyon paketi";
+      return m("fonksiyon paketi");
     default:
-      return "OCI imajı";
+      return m("OCI imajı");
   }
 }
 
-export function patternContext(pattern: Pattern, profile: Profile, tags: Set<string>): PatternContext {
+export function patternContext(pattern: Pattern, profile: Profile, tags: Set<string>, t: T = tTr): PatternContext {
   const runtime = resolveRuntime(pattern, profile, tags);
   const want = pattern.delivery.model;
   const model: "push" | "pull-gitops" = !GITOPS_RUNTIMES.has(runtime)
@@ -179,7 +204,7 @@ export function patternContext(pattern: Pattern, profile: Profile, tags: Set<str
         : "push"
       : want;
   const kind = CONTAINER_RUNTIMES.has(runtime) ? "image" : "package";
-  const artifact = { kind, label: artifactLabel(runtime) } as const;
+  const artifact = { kind, label: t(artifactLabel(runtime)) } as const;
   const ctx = new Set(tags);
   ctx.add(`resolved:${runtime}`);
   ctx.add(`artifact:${kind}`);
@@ -189,7 +214,7 @@ export function patternContext(pattern: Pattern, profile: Profile, tags: Set<str
     model,
     artifact,
     tags: ctx,
-    vars: { artifact: artifact.label, envs: profile.environments.join(" → "), runtime: runtimeLabel(runtime, profile) },
+    vars: { artifact: artifact.label, envs: profile.environments.join(" → "), runtime: runtimeLabel(runtime, profile, t) },
   };
 }
 
@@ -250,11 +275,12 @@ type Evaluated =
 const exprText = (e: string | string[]) => (Array.isArray(e) ? e.join(" & ") : e);
 
 export function evaluate(pattern: Pattern, catalog: Catalog, tags: Set<string>, profile: Profile): Evaluated {
+  const t = tOf(catalog);
   // 1) Uygunluk filtresi: zorunlu koşullar puandan önce değerlendirilir.
   const reasons: string[] = [];
   const rules: string[] = [];
   pattern.fit.requires.forEach((group) => {
-    if (!group.some((t) => matches(t, tags))) {
+    if (!group.some((tag) => matches(tag, tags))) {
       reasons.push(describeAnyOf(group, catalog, profile));
       rules.push(`requires: ${group.join(" | ")}`);
     }
@@ -268,7 +294,7 @@ export function evaluate(pattern: Pattern, catalog: Catalog, tags: Set<string>, 
   if (reasons.length) return { ok: false, excluded: { id: pattern.id, name: pattern.name, reasons, rules } };
 
   // 2) Sıralama: sinyaller önerinin somut bağlamına (çalışma ortamı, artefakt) göre değerlendirilir.
-  const ctx = patternContext(pattern, profile, tags);
+  const ctx = patternContext(pattern, profile, tags, t);
   const plus: Reason[] = [];
   const minus: Reason[] = [];
   const push = (r: Reason) => (r.weight >= 0 ? plus : minus).push(r);
@@ -287,19 +313,19 @@ export function evaluate(pattern: Pattern, catalog: Catalog, tags: Set<string>, 
   if (GITOPS_RUNTIMES.has(ctx.runtime)) {
     if (tags.has("cluster:yes"))
       push({
-        text: "Kullanılabilir bir küme mevcut; yeni platform kurulumu gerekmez.",
+        text: t("Kullanılabilir bir küme mevcut; yeni platform kurulumu gerekmez."),
         weight: 1,
-        inputs: ["Mevcut küme: var"],
+        inputs: [t("Mevcut küme: var")],
         rule: "cluster:yes",
-        refs: [refFromId(catalog, "kubernetes-docs", "Mevcut kümeye dağıtım.")],
+        refs: [refFromId(catalog, "kubernetes-docs", t("Mevcut kümeye dağıtım."))],
       });
     if (tags.has("cluster:no"))
       push({
-        text: "Kullanılabilir küme yok; kurulum ve işletim yükü bu önerinin maliyetine eklenir.",
+        text: t("Kullanılabilir küme yok; kurulum ve işletim yükü bu önerinin maliyetine eklenir."),
         weight: -2,
-        inputs: ["Mevcut küme: yok"],
+        inputs: [t("Mevcut küme: yok")],
         rule: "cluster:no",
-        refs: [refFromId(catalog, "kubernetes-docs", "Küme kurulumu ve işletimi.")],
+        refs: [refFromId(catalog, "kubernetes-docs", t("Küme kurulumu ve işletimi."))],
       });
   }
   plus.sort((a, b) => b.weight - a.weight);
@@ -345,8 +371,9 @@ function buildChecks(
   dastNote: { env?: string; note?: "fallback" | "none" } | undefined,
   dastWanted: boolean,
 ): Check[] {
+  const t = tOf(catalog);
   const out: Check[] = [];
-  const label = runtimeLabel(ctx.runtime, profile);
+  const label = runtimeLabel(ctx.runtime, profile, t);
   const ref = (id: string, why: string) => refFromId(catalog, id, why);
 
   if (GITOPS_RUNTIMES.has(ctx.runtime)) {
@@ -357,21 +384,21 @@ function buildChecks(
       status: c === "yes" ? "met" : c === "no" ? "unmet" : "unknown",
       text:
         c === "yes"
-          ? `Kullanılabilir bir küme var (${label}).`
+          ? t("Kullanılabilir bir küme var ({label}).", { label })
           : c === "no"
-            ? `Küme yok: ${label} kurulumu ve işletimi bu önerinin işine ve maliyetine dahildir.`
-            : `Çalışır durumda bir ${label} kümesi gerekir; var olup olmadığı bilinmiyor.`,
-      question: c === "unknown" ? "Kullanabileceğiniz bir Kubernetes/OpenShift kümesi var mı?" : undefined,
-      refs: [ref("kubernetes-docs", "Küme gereksinimleri.")],
+            ? t("Küme yok: {label} kurulumu ve işletimi bu önerinin işine ve maliyetine dahildir.", { label })
+            : t("Çalışır durumda bir {label} kümesi gerekir; var olup olmadığı bilinmiyor.", { label }),
+      question: c === "unknown" ? t("Kullanabileceğiniz bir Kubernetes/OpenShift kümesi var mı?") : undefined,
+      refs: [ref("kubernetes-docs", t("Küme gereksinimleri."))],
     });
     if (ctx.tags.has("windows-only"))
       out.push({
         id: "windows-nodes",
         kind: "prerequisite",
         status: "unknown",
-        text: "Windows'a bağlı bileşenler yalnız Windows node'larda çalışır; kümede uyumlu sürümde Windows node bulunmalı.",
-        question: "Kümenizde Windows node'u (ve uyumlu Windows Server sürümü) var mı?",
-        refs: [ref("kubernetes-windows", "Windows node gereksinimi ve sınırlamaları.")],
+        text: t("Windows'a bağlı bileşenler yalnız Windows node'larda çalışır; kümede uyumlu sürümde Windows node bulunmalı."),
+        question: t("Kümenizde Windows node'u (ve uyumlu Windows Server sürümü) var mı?"),
+        refs: [ref("kubernetes-windows", t("Windows node gereksinimi ve sınırlamaları."))],
       });
   }
 
@@ -383,8 +410,8 @@ function buildChecks(
       kind: "prerequisite",
       status: reuse ? "met" : "unknown",
       text: reuse
-        ? `Mevcut sunucular kullanılır (${label}).`
-        : `Hedef sunucuların (${label}) hazırlanması ve sürümünün doğrulanması gerekir.`,
+        ? t("Mevcut sunucular kullanılır ({label}).", { label })
+        : t("Hedef sunucuların ({label}) hazırlanması ve sürümünün doğrulanması gerekir.", { label }),
       refs: [],
     });
   }
@@ -394,27 +421,27 @@ function buildChecks(
       id: "dast-env",
       kind: "assumption",
       status: "unknown",
-      text: `Test/staging ortamı tanımlı değil; DAST "${dastNote.env}" ortamında çalıştırılıyor. Ayrı bir test ortamı eklemek önerilir.`,
-      question: "Hattınıza bir test veya staging ortamı ekleyebilir misiniz?",
-      refs: [ref("owasp-devsecops-guideline", "DAST'ın çalışan uygulamaya karşı prod öncesinde yapılması.")],
+      text: t("Test/staging ortamı tanımlı değil; DAST \"{env}\" ortamında çalıştırılıyor. Ayrı bir test ortamı eklemek önerilir.", { env: dastNote.env ?? "" }),
+      question: t("Hattınıza bir test veya staging ortamı ekleyebilir misiniz?"),
+      refs: [ref("owasp-devsecops-guideline", t("DAST'ın çalışan uygulamaya karşı prod öncesinde yapılması."))],
     });
   if (dastWanted && dastNote?.note === "none")
     out.push({
       id: "dast-env",
       kind: "assumption",
       status: "unmet",
-      text: "Prod öncesi bir ortam olmadığı için DAST aşaması hattan çıkarıldı.",
-      question: "Prod öncesine bir test ortamı ekleyebilir misiniz?",
-      refs: [ref("owasp-devsecops-guideline", "DAST'ın prod öncesinde yapılması.")],
+      text: t("Prod öncesi bir ortam olmadığı için DAST aşaması hattan çıkarıldı."),
+      question: t("Prod öncesine bir test ortamı ekleyebilir misiniz?"),
+      refs: [ref("owasp-devsecops-guideline", t("DAST'ın prod öncesinde yapılması."))],
     });
 
   for (const s of steps)
-    for (const t of s.tools.filter((x) => x.assumed))
+    for (const tool of s.tools.filter((x) => x.assumed))
       out.push({
-        id: `capability-${s.stageId}-${t.id}`,
+        id: `capability-${s.stageId}-${tool.id}`,
         kind: "assumption",
         status: "unknown",
-        text: `${t.name}, "${s.name}" aşamasında kullanılacak varsayıldı; bu yeteneğin lisanslı ve yapılandırılmış olduğu doğrulanmalı.`,
+        text: t("{tool}, \"{stage}\" aşamasında kullanılacak varsayıldı; bu yeteneğin lisanslı ve yapılandırılmış olduğu doğrulanmalı.", { tool: tool.name, stage: s.name }),
         refs: [],
       });
 
@@ -425,13 +452,13 @@ function buildChecks(
       status: "info",
       text:
         ctx.artifact.kind === "image"
-          ? "İmzalanan nesne OCI imajıdır; imza kontrolü kümede kabul politikası yapılandırıldığında etkili olur."
-          : `İmzalanan nesne ${ctx.artifact.label}dir; imza, dağıtım aracında kurulum öncesi doğrulanmalıdır. Konteyner kabul politikası bu hatta uygulanmaz.`,
-      refs: [ref("slsa", "Artefakt bütünlüğü ve köken.")],
+          ? t("İmzalanan nesne OCI imajıdır; imza kontrolü kümede kabul politikası yapılandırıldığında etkili olur.")
+          : t("İmzalanan nesne {artifact}dir; imza, dağıtım aracında kurulum öncesi doğrulanmalıdır. Konteyner kabul politikası bu hatta uygulanmaz.", { artifact: ctx.artifact.label }),
+      refs: [ref("slsa", t("Artefakt bütünlüğü ve köken."))],
     });
 
   if (profile.target.hosting.length > 1) {
-    const [first, ...rest] = profile.target.hosting.map((h) => hostingLabels[h]);
+    const [first, ...rest] = profile.target.hosting.map((h) => t(hostingLabels[h]));
     const mode = profile.target.mode;
     out.push({
       id: "targets",
@@ -439,11 +466,11 @@ function buildChecks(
       status: mode === "alternatives" ? "met" : mode === "hybrid" ? "info" : "unknown",
       text:
         mode === "alternatives"
-          ? `Birden fazla hedef alternatif olarak seçildi; öneri ${first} için etiketlendi (alternatifler: ${rest.join(", ")}).`
+          ? t("Birden fazla hedef alternatif olarak seçildi; öneri {first} için etiketlendi (alternatifler: {rest}).", { first, rest: rest.join(", ") })
           : mode === "hybrid"
-            ? `Hibrit hedef: ${[first, ...rest].join(" + ")}. Her hedef için ayrı dağıtım hedefi ve ağ bağlantısı gerekir; öneri ${first} için etiketlendi.`
-            : `Birden fazla hedef seçildi (${[first, ...rest].join(", ")}); öneri ${first} için etiketlendi. Bunlar alternatif mi, birlikte mi?`,
-      question: mode === "unknown" ? "Seçtiğiniz hedefler birbirinin alternatifi mi, yoksa birlikte mi (hibrit) kullanılacak?" : undefined,
+            ? t("Hibrit hedef: {all}. Her hedef için ayrı dağıtım hedefi ve ağ bağlantısı gerekir; öneri {first} için etiketlendi.", { all: [first, ...rest].join(" + "), first })
+            : t("Birden fazla hedef seçildi ({all}); öneri {first} için etiketlendi. Bunlar alternatif mi, birlikte mi?", { all: [first, ...rest].join(", "), first }),
+      question: mode === "unknown" ? t("Seçtiğiniz hedefler birbirinin alternatifi mi, yoksa birlikte mi (hibrit) kullanılacak?") : undefined,
       refs: [],
     });
   }
@@ -453,8 +480,8 @@ function buildChecks(
       id: "compliance-scope",
       kind: "assumption",
       status: "info",
-      text: `Bu hat ${profile.constraints.compliance.map((c) => complianceLabels[c] ?? c).join(", ")} için gereken bazı kanıtları üretir; uyumluluğun kanıtı değildir. Kapsam, kontrollerin uygulanması ve kanıtlar ayrıca değerlendirilmelidir.`,
-      refs: [ref("nist-ssdf", "Güvenli geliştirme pratikleri.")],
+      text: t("Bu hat {list} için gereken bazı kanıtları üretir; uyumluluğun kanıtı değildir. Kapsam, kontrollerin uygulanması ve kanıtlar ayrıca değerlendirilmelidir.", { list: profile.constraints.compliance.map((c) => t(complianceLabels[c] ?? c)).join(", ") }),
+      refs: [ref("nist-ssdf", t("Güvenli geliştirme pratikleri."))],
     });
 
   return out;
@@ -467,11 +494,14 @@ function buildChecks(
 function build(ev: Extract<Evaluated, { ok: true }>, catalog: Catalog, profile: Profile): Recommendation {
   const { pattern, ctx } = ev;
   const { runtime, model } = ctx;
-  const rLabel = runtimeLabel(runtime, profile);
+  const t = tOf(catalog);
+  const rLabel = runtimeLabel(runtime, profile, t);
 
   // Varsayılan araç seçiminde desenin somut çalışma ortamı esas alınır.
-  const toolTags = new Set([...ctx.tags].filter((t) => !t.startsWith("runtime:")));
+  const toolTags = new Set([...ctx.tags].filter((tag) => !tag.startsWith("runtime:")));
   toolTags.add(`runtime:${runtime}`);
+  const provider = providerOf(profile);
+  if (provider) toolTags.add(`provider:${provider}`);
 
   let dastNote: ReturnType<typeof gateEnv> | undefined;
   const planned = planStages(pattern, model, runtime);
@@ -532,18 +562,41 @@ function build(ev: Extract<Evaluated, { ok: true }>, catalog: Catalog, profile: 
           steps: pattern.migration
             ? resolveList(pattern.migration.steps, ctx.tags, ctx.vars)
             : [
-                "Mevcut ortamdaki uygulama, bağımlılık ve veri envanterini çıkar.",
-                `Hedef ortamı (${rLabel}) altyapı kodu ile ${profile.environments[0]} ortamından başlayarak kur.`,
-                "Yeni hattı önce alt ortamlarda çalıştır; eski ve yeni ortamı kısa süre paralel doğrula.",
-                "Prod geçişini planlı pencerede yap; geri dönüş planını hazır tut.",
+                t("Mevcut ortamdaki uygulama, bağımlılık ve veri envanterini çıkar."),
+                t("Hedef ortamı ({label}) altyapı kodu ile {env} ortamından başlayarak kur.", { label: rLabel, env: profile.environments[0] }),
+                t("Yeni hattı önce alt ortamlarda çalıştır; eski ve yeni ortamı kısa süre paralel doğrula."),
+                t("Prod geçişini planlı pencerede yap; geri dönüş planını hazır tut."),
               ],
           tools: migrationTools.filter((t) => t.owned),
         }
       : undefined;
 
   const references = pattern.references.map((r) => resolveRef(catalog, r));
-  const graph = buildGraph({ scm, ci, steps, environments, model, strategy: pattern.delivery.strategy, runtimeLabel: rLabel });
+  const graph = buildGraph({ scm, ci, steps, environments, model, strategy: pattern.delivery.strategy, runtimeLabel: rLabel, t });
   const checks = buildChecks(ctx, profile, catalog, steps, dastNote, planned.includes("dast"));
+  // Beyan edilen ama bu hedefte çalışmayan araçlar sessizce yerleştirilmez; neden kullanılmadığı yazılır.
+  const stageSlots = new Set(steps.map((s) => catalog.stages[s.stageId]?.slot));
+  for (const id of profile.technologies) {
+    const tool = catalog.technologies[id];
+    if (!tool || !tool.slots.some((sl) => stageSlots.has(sl)) || toolFits(tool, toolTags)) continue;
+    const vars = { tool: tool.name, target: rLabel };
+    const text = tool.runtimes.length
+      ? t("{tool} beyan edildi ama yalnızca {where} hedeflerinde çalışır; bu öneride hedef {target} olduğu için hatta kullanılmadı.", {
+          ...vars,
+          where: tool.runtimes.map((r) => t(RUNTIME_NAMES[r] ?? r)).join(" / "),
+        })
+      : t("{tool} beyan edildi ama yalnızca {where} üzerinde çalışır; bu öneride hedef {target} olduğu için hatta kullanılmadı.", {
+          ...vars,
+          where: tool.hosting.map((h) => t(hostingLabels[h as keyof typeof hostingLabels] ?? h)).join(" / "),
+        });
+    checks.push({
+      id: `incompatible-${tool.id}`,
+      kind: "assumption",
+      status: "info",
+      text,
+      refs: tool.docs.slice(0, 1).map((d) => refFromId(catalog, d, t("Aracın desteklediği hedef."))),
+    });
+  }
 
   return {
     pattern: {
@@ -578,7 +631,7 @@ export function recommend(profile: Profile, catalog: Catalog): RecommendationRes
   const excluded = evaluated.flatMap((e) => (e.ok ? [] : [e.excluded]));
   const picked = diversify(ok);
   return {
-    catalogVersion: catalog.version ?? "yerel",
+    catalogVersion: catalog.version ?? tOf(catalog)(m("yerel")),
     recommendations: picked.map((ev) => build(ev, catalog, profile)),
     excluded,
     tags: [...tags].sort(),

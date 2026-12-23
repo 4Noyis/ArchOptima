@@ -1,0 +1,160 @@
+# ArchOptima genel referans tasarımı — kendi çizimimizdir, kaynaklardaki diyagramların kopyası değildir.
+id: url-shortener
+title: URL kısaltıcı
+category: temel
+summary: Uzun bağlantıyı kısa bir koda çevirir ve kısa koda geleni yönlendirir. Okuma yazmadan çok daha fazladır; kısa kodların çakışmadan üretilmesi için ayrı bir anahtar üretim servisi kullanılır.
+requirements:
+  functional:
+    - Uzun URL'den kısa kod üretme
+    - Kısa koda gelen isteği yönlendirme (301/302)
+    - "İsteğe bağlı: tıklama sayımı"
+  nonFunctional:
+    - Çok yüksek okuma/yazma oranı
+    - Düşük yönlendirme gecikmesi
+    - Kodlar tahmin edilememeli ve çakışmamalı
+nodes:
+  - id: client
+    kind: client
+    label: İstemci
+    tools: []
+    at:
+      - 0
+      - 2
+  - id: lb
+    kind: lb
+    label: Yük dengeleyici
+    tools:
+      - haproxy
+      - nginx
+    at:
+      - 1
+      - 2
+  - id: web
+    kind: web
+    label: Web sunucusu
+    tools:
+      - nginx
+    at:
+      - 2
+      - 2
+    replicas: 2
+  - id: write
+    kind: service
+    label: Yazma API'si
+    tools: []
+    at:
+      - 3
+      - 1
+  - id: read
+    kind: service
+    label: Okuma API'si
+    tools: []
+    at:
+      - 3
+      - 3
+    replicas: 3
+  - id: kgs
+    kind: service
+    label: Anahtar üretim servisi
+    tools: []
+    at:
+      - 4
+      - 0
+  - id: cache
+    kind: cache
+    label: Önbellek (kod → URL)
+    tools:
+      - redis
+      - memcached
+    at:
+      - 4
+      - 4
+  - id: db
+    kind: nosql
+    label: Veritabanı (kod → URL)
+    tools:
+      - cassandra
+      - dynamodb
+    at:
+      - 5
+      - 2
+  - id: keys
+    kind: sql
+    label: Hazır anahtar havuzu
+    tools:
+      - postgresql
+    at:
+      - 5
+      - 0
+  - id: analytics
+    kind: stream
+    label: Tıklama olayları
+    tools:
+      - kafka
+    at:
+      - 5
+      - 4
+  - id: stats
+    kind: worker
+    label: İstatistik işçisi
+    tools: []
+    at:
+      - 6
+      - 4
+edges:
+  - from: client
+    to: lb
+    kind: sync
+  - from: lb
+    to: web
+    kind: sync
+  - from: web
+    to: write
+    kind: sync
+    label: kısalt
+  - from: web
+    to: read
+    kind: sync
+    label: yönlendir
+  - from: write
+    to: kgs
+    kind: sync
+    label: kod al
+  - from: kgs
+    to: keys
+    kind: sync
+  - from: write
+    to: db
+    kind: sync
+  - from: read
+    to: cache
+    kind: sync
+  - from: read
+    to: db
+    kind: sync
+    label: önbellekte yoksa
+  - from: read
+    to: analytics
+    kind: async
+    label: tıklama
+  - from: analytics
+    to: stats
+    kind: async
+decisions:
+  - title: Okuma ve yazma API'lerini ayırmak
+    why: Okumalar yazmalardan kat kat fazla olduğundan iki yol bağımsız ölçeklenir; okuma yolu önbellekten beslenir.
+  - title: Önceden üretilmiş anahtarlar
+    why: Kodlar ayrı bir serviste önceden üretilip havuzda tutulursa yazma sırasında çakışma kontrolüne gerek kalmaz; bedeli bu servisin tek arıza noktası olmamasıdır.
+  - title: 301 mi 302 mi
+    why: Kalıcı yönlendirme tarayıcıda önbelleklenir ve sunucu yükünü azaltır; geçici yönlendirme ise her tıklamanın sayılabilmesini sağlar.
+refs:
+  - resource: bytebytego-sdi-course
+    section: Design A URL Shortener
+    why: Kısa kod üretimi ve yönlendirme ödünleşimleri.
+  - resource: primer-pastebin
+    why: Okuma/yazma API'si, nesne deposu ve analitik içeren açık kaynak çözüm.
+seenAt: []
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: 2026-12-20

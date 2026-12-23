@@ -1,0 +1,151 @@
+# ArchOptima genel referans tasarımı — kendi çizimimizdir, kaynaklardaki diyagramların kopyası değildir.
+id: file-storage
+title: Dosya depolama ve eşitleme (Drive / Dropbox benzeri)
+category: medya
+summary: Dosyalar bloklara bölünüp blok deposuna yüklenir, meta veri ayrı bir veritabanında tutulur; diğer cihazlar bildirim servisiyle değişiklikten haberdar olup yalnız değişen blokları indirir.
+requirements:
+  functional:
+    - Dosya yükleme/indirme
+    - Cihazlar arası eşitleme
+    - Sürüm geçmişi ve paylaşım
+  nonFunctional:
+    - Veri kaybı olmamalı
+    - Bant genişliğini idareli kullanma
+    - Çakışan düzenlemelerin çözülmesi
+nodes:
+  - id: client
+    kind: client
+    label: Masaüstü / mobil istemci
+    tools: []
+    at:
+      - 0
+      - 2
+  - id: lb
+    kind: lb
+    label: Yük dengeleyici
+    tools:
+      - haproxy
+      - aws-alb
+    at:
+      - 1
+      - 2
+  - id: api
+    kind: service
+    label: API sunucuları
+    tools: []
+    at:
+      - 2
+      - 1
+    replicas: 2
+  - id: block
+    kind: service
+    label: Blok sunucuları
+    tools: []
+    at:
+      - 2
+      - 3
+    replicas: 2
+  - id: meta
+    kind: sql
+    label: Meta veri (dosya, sürüm, blok)
+    tools:
+      - mysql
+      - postgresql
+    at:
+      - 3
+      - 0
+  - id: metacache
+    kind: cache
+    label: Meta veri önbelleği
+    tools:
+      - redis
+      - memcached
+    at:
+      - 3
+      - 1
+  - id: store
+    kind: object
+    label: Blok deposu
+    tools:
+      - s3
+      - ceph
+      - minio
+    at:
+      - 3
+      - 3
+  - id: notify
+    kind: service
+    label: Bildirim servisi (uzun yoklama)
+    tools: []
+    at:
+      - 2
+      - 5
+  - id: q
+    kind: queue
+    label: Çevrimdışı yedek kuyruğu
+    tools:
+      - kafka
+      - rabbitmq
+    at:
+      - 3
+      - 5
+edges:
+  - from: client
+    to: lb
+    kind: sync
+  - from: lb
+    to: api
+    kind: sync
+  - from: client
+    to: block
+    kind: data
+    label: değişen bloklar
+  - from: api
+    to: metacache
+    kind: sync
+  - from: api
+    to: meta
+    kind: sync
+  - from: block
+    to: store
+    kind: data
+  - from: block
+    to: meta
+    kind: sync
+    label: blok listesi
+  - from: api
+    to: notify
+    kind: async
+    label: değişti
+  - from: notify
+    to: client
+    kind: async
+  - from: notify
+    to: q
+    kind: async
+    label: çevrimdışı cihaz
+  - from: q
+    to: notify
+    kind: async
+    label: yeniden bağlanınca
+decisions:
+  - title: Blok tabanlı eşitleme
+    why: Dosya bloklara bölünürse yalnız değişen bloklar aktarılır; aynı bloğun özetiyle tekrar saklama önlenir.
+  - title: Meta veride güçlü tutarlılık
+    why: Hangi sürümün hangi bloklardan oluştuğu bilgisi bozulursa dosya bozulur; bu yüzden ilişkisel ve işlemsel bir depo seçilir.
+refs:
+  - resource: bytebytego-sdi-course
+    section: Design Google Drive
+    why: Blok sunucuları, meta veri ve eşitleme.
+  - resource: bytebytego-sdi-course
+    section: S3-like Object Storage
+    why: Nesne deposunun iç yapısı.
+seenAt:
+  - company: Dropbox
+    year: 2016
+    note: "Magic Pocket: blok indeksi bölümlenmiş MySQL kümesinde; veriler silme kodlamasıyla birden çok coğrafi bölgede."
+    resource: dropbox-magic-pocket-2016
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: 2026-12-20

@@ -1,0 +1,64 @@
+# Sistem tasarımına yerleştirilebilen araçlar. `kinds`: aracın konabileceği bileşen türleri.
+# Fayda metinleri ArchOptima katkıcılarının kendi cümleleridir; gözden geçirilmeli.
+tools:
+  # Giriş / trafik
+  - { id: haproxy, name: "HAProxy", kinds: [lb, gateway], openSource: true, docs: [haproxy-docs], summary: "Yüksek başarımlı TCP/HTTP yük dengeleyici ve ters vekil.", benefits: ["Sağlık kontrolü ve sunucu boşaltma", "Katman 4 ve 7 dengeleme", "Düşük kaynak tüketimi"] }
+  - { id: nginx, name: "NGINX", kinds: [lb, gateway, web], openSource: true, summary: "Web sunucusu, ters vekil ve yük dengeleyici.", benefits: ["Statik içerik ve TLS sonlandırma", "Ters vekil + önbellek", "Yaygın yapılandırma bilgisi"] }
+  - { id: envoy, name: "Envoy", kinds: [lb, gateway], openSource: true, summary: "Servis ağı ve kenar vekili; L7 yönlendirme ve gözlemlenebilirlik.", benefits: ["Dinamik yapılandırma (xDS)", "Yeniden deneme, devre kesici", "Ayrıntılı metrik ve iz"] }
+  - { id: traefik, name: "Traefik", kinds: [lb, gateway], openSource: true, summary: "Konteyner ortamları için otomatik keşifli ters vekil.", benefits: ["Docker/Kubernetes'ten otomatik rota", "Let's Encrypt ile otomatik TLS"] }
+  - { id: kong, name: "Kong Gateway", kinds: [gateway], openSource: true, summary: "Eklentili API ağ geçidi.", benefits: ["Kimlik doğrulama, istek sınırlama eklentileri", "API sürümleme ve yönlendirme"] }
+  - { id: aws-alb, name: "AWS Application Load Balancer", kinds: [lb], summary: "AWS'nin yönetilen L7 yük dengeleyicisi.", benefits: ["Yönetilen ve otomatik ölçeklenen", "ECS/EKS ile doğrudan entegrasyon"] }
+  - { id: cloudflare, name: "Cloudflare", kinds: [cdn, dns], summary: "CDN, DNS ve kenar güvenliği.", benefits: ["Küresel uç ağı", "DDoS koruması ve WAF"] }
+  - { id: cloudfront, name: "Amazon CloudFront", kinds: [cdn], summary: "AWS'nin içerik dağıtım ağı.", benefits: ["S3 ile doğrudan kaynak", "İmzalı URL ile özel içerik"] }
+  - { id: route53, name: "Amazon Route 53", kinds: [dns], summary: "AWS'nin yönetilen DNS servisi.", benefits: ["Sağlık kontrollü yönlendirme", "Gecikme / coğrafi tabanlı yönlendirme"] }
+  # Uygulama / çalışma ortamı
+  - { id: kubernetes, name: "Kubernetes", kinds: [service, worker, web], openSource: true, summary: "Konteyner orkestrasyonu.", benefits: ["Otomatik ölçekleme ve kendini onarma", "Taşınabilir çalışma ortamı"] }
+  - { id: docker, name: "Docker", kinds: [service, worker, web], openSource: true, summary: "Konteyner imajı ve çalışma zamanı.", benefits: ["Tekrarlanabilir paketleme", "Ortamlar arası tutarlılık"] }
+  - { id: celery, name: "Celery", kinds: [worker], openSource: true, summary: "Python için dağıtık görev kuyruğu işçisi.", benefits: ["RabbitMQ / Redis aracıyla çalışır", "Zamanlanmış ve yeniden denenen görevler"] }
+  # Önbellek
+  - { id: redis, name: "Redis", kinds: [cache, queue, nosql, coord], openSource: true, summary: "Bellek içi veri yapısı deposu: önbellek, sayaç, pub/sub, basit kuyruk.", benefits: ["Mikrosaniye düzeyi gecikme", "Sayaç ve TTL ile istek sınırlama", "Pub/sub ve akış (stream) desteği"] }
+  - { id: memcached, name: "Memcached", kinds: [cache], openSource: true, summary: "Basit, dağıtık bellek içi anahtar-değer önbelleği.", benefits: ["Çok basit ve hızlı", "Yatay ölçeklenir (istemci tarafı bölümleme)"] }
+  - { id: varnish, name: "Varnish", kinds: [cache, web], openSource: true, summary: "HTTP hızlandırıcı / ters vekil önbelleği.", benefits: ["Sayfa düzeyinde HTTP önbelleği", "VCL ile esnek kurallar"] }
+  # Veritabanları
+  - { id: postgresql, name: "PostgreSQL", kinds: [sql], openSource: true, summary: "Gelişmiş açık kaynak ilişkisel veritabanı.", benefits: ["Güçlü tutarlılık ve işlemler", "Akış replikasyonu ile okuma kopyaları", "JSON, tam metin, uzantılar (PostGIS)"] }
+  - { id: mysql, name: "MySQL", kinds: [sql], openSource: true, summary: "Yaygın açık kaynak ilişkisel veritabanı.", benefits: ["Olgun replikasyon", "Vitess ile yatay bölümleme"] }
+  - { id: sqlserver, name: "SQL Server", kinds: [sql], summary: "Microsoft'un ilişkisel veritabanı.", benefits: ["Always On kullanılabilirlik grupları", ".NET ekosistemiyle uyum"] }
+  - { id: vitess, name: "Vitess", kinds: [sql], openSource: true, summary: "MySQL için yatay bölümleme (sharding) katmanı.", benefits: ["Uygulamaya görünmez sharding", "Çevrimiçi yeniden bölümleme"] }
+  - { id: mongodb, name: "MongoDB", kinds: [nosql], openSource: true, summary: "Belge tabanlı NoSQL veritabanı.", benefits: ["Esnek şema", "Yerleşik replika setleri ve sharding"] }
+  - { id: cassandra, name: "Apache Cassandra", kinds: [nosql], openSource: true, summary: "Geniş sütunlu, sızıntısız ölçeklenen dağıtık veritabanı.", benefits: ["Yoğun yazmada doğrusal ölçek", "Çok bölgeli replikasyon", "Tek arıza noktası yok"] }
+  - { id: scylladb, name: "ScyllaDB", kinds: [nosql], openSource: true, summary: "Cassandra uyumlu, C++ ile yazılmış geniş sütunlu veritabanı.", benefits: ["Daha düşük kuyruk gecikmesi", "Cassandra sürücüleriyle uyumlu"] }
+  - { id: dynamodb, name: "Amazon DynamoDB", kinds: [nosql], summary: "AWS'nin yönetilen anahtar-değer / belge veritabanı.", benefits: ["Sunucusuz, otomatik ölçek", "Tek basamaklı milisaniye gecikme"] }
+  - { id: clickhouse, name: "ClickHouse", kinds: [nosql], openSource: true, summary: "Sütun yönelimli analitik veritabanı.", benefits: ["Büyük veride hızlı toplama sorguları", "Olay / metrik analitiği"] }
+  - { id: influxdb, name: "InfluxDB", kinds: [nosql], openSource: true, summary: "Zaman serisi veritabanı.", benefits: ["Metrik ve sensör verisi için optimize", "Saklama politikaları ve aşağı örnekleme"] }
+  - { id: neo4j, name: "Neo4j", kinds: [nosql], summary: "Graf veritabanı.", benefits: ["İlişki sorguları (arkadaşın arkadaşı)", "Cypher sorgu dili"] }
+  # Nesne depolama
+  - { id: s3, name: "Amazon S3", kinds: [object], summary: "AWS nesne depolama.", benefits: ["Sınırsız ölçek, yüksek dayanıklılık", "İmzalı URL ile doğrudan yükleme"] }
+  - { id: minio, name: "MinIO", kinds: [object], openSource: true, summary: "S3 uyumlu, şirket içinde çalışan nesne depolama.", benefits: ["S3 API uyumluluğu", "Şirket içi / çoklu bulut"] }
+  - { id: ceph, name: "Ceph", kinds: [object], openSource: true, summary: "Dağıtık nesne, blok ve dosya depolama.", benefits: ["Tek kümede nesne/blok/dosya", "Silme kodlaması (erasure coding)"] }
+  # Mesajlaşma
+  - { id: rabbitmq, name: "RabbitMQ", kinds: [queue], openSource: true, docs: [rabbitmq-tutorials], summary: "AMQP tabanlı mesaj aracısı; iş kuyruğu ve yönlendirme.", benefits: ["Esnek yönlendirme (exchange türleri)", "Onay (ack) ve ölü mektup kuyruğu", "İş kuyruğu için basit model"] }
+  - { id: kafka, name: "Apache Kafka", kinds: [stream, queue], openSource: true, docs: [kafka-intro], summary: "Kalıcı, bölümlenmiş olay log'u.", benefits: ["Çok yüksek hacim", "Olayların yeniden oynatılması", "Birden çok tüketici grubu"] }
+  - { id: pulsar, name: "Apache Pulsar", kinds: [stream, queue], openSource: true, summary: "Katmanlı depolamalı dağıtık mesajlaşma ve akış.", benefits: ["Kuyruk ve akış tek sistemde", "Çok kiracılı yapı"] }
+  - { id: nats, name: "NATS", kinds: [queue, stream], openSource: true, summary: "Hafif, yüksek başarımlı mesajlaşma.", benefits: ["Çok düşük gecikme", "JetStream ile kalıcılık"] }
+  - { id: sqs, name: "Amazon SQS", kinds: [queue], summary: "AWS'nin yönetilen kuyruk servisi.", benefits: ["Sunucusuz, sınırsız ölçek", "Ölü mektup kuyruğu"] }
+  # Arama
+  - { id: elasticsearch, name: "Elasticsearch", kinds: [search], docs: [elasticsearch-intro], summary: "Dağıtık arama ve analiz motoru.", benefits: ["Tam metin arama ve sıralama", "Toplama (aggregation) sorguları"] }
+  - { id: opensearch, name: "OpenSearch", kinds: [search], openSource: true, summary: "Elasticsearch çatalı, açık kaynak arama motoru.", benefits: ["Apache 2.0 lisans", "Elasticsearch API'sine yakın"] }
+  - { id: solr, name: "Apache Solr", kinds: [search], openSource: true, summary: "Lucene tabanlı arama platformu.", benefits: ["Olgun, yapılandırılabilir", "Yüz (facet) arama"] }
+  # Koordinasyon
+  - { id: zookeeper, name: "Apache ZooKeeper", kinds: [coord], openSource: true, summary: "Dağıtık koordinasyon: lider seçimi, yapılandırma, kilit.", benefits: ["Tutarlı yapılandırma deposu", "Lider seçimi ve grup üyeliği"] }
+  - { id: etcd, name: "etcd", kinds: [coord], openSource: true, summary: "Tutarlı anahtar-değer deposu (Raft).", benefits: ["Kubernetes'in durum deposu", "İzleme (watch) ile değişiklik bildirimi"] }
+  - { id: consul, name: "Consul", kinds: [coord], openSource: true, summary: "Servis keşfi ve yapılandırma.", benefits: ["Servis kaydı ve sağlık kontrolü", "Dağıtık kilit"] }
+  # İzleme
+  - { id: prometheus, name: "Prometheus", kinds: [monitor], openSource: true, summary: "Çekme tabanlı metrik toplama ve uyarı.", benefits: ["Güçlü sorgu dili (PromQL)", "Alertmanager ile uyarı"] }
+  - { id: grafana, name: "Grafana", kinds: [monitor], openSource: true, summary: "Panolar ve görselleştirme.", benefits: ["Çok sayıda veri kaynağı", "Uyarı ve panolar"] }
+  - { id: opentelemetry, name: "OpenTelemetry", kinds: [monitor], openSource: true, summary: "Metrik, iz ve log toplama standardı.", benefits: ["Satıcıdan bağımsız telemetri", "Dağıtık izleme"] }
+  # Yapılandırma / altyapı
+  - { id: ansible, name: "Ansible", kinds: [ops], openSource: true, summary: "Ajansız yapılandırma yönetimi ve kurulum otomasyonu.", benefits: ["SSH üzerinden ajansız çalışır", "Tekrarlanabilir sunucu kurulumu (playbook)", "HAProxy, veritabanı, kuyruk kurulumu için hazır roller"] }
+  - { id: terraform, name: "Terraform", kinds: [ops], summary: "Bildirime dayalı altyapı-kod aracı.", benefits: ["Bulut ve şirket içi kaynakları kodla yönetme", "Plan ile değişikliği önceden görme"] }
+  - { id: chef, name: "Chef", kinds: [ops], summary: "Yapılandırma yönetimi (Ruby DSL).", benefits: ["Sunucu durumunu kod olarak tanımlama"] }
+  # Dış servisler
+  - { id: apns, name: "Apple Push Notification service", kinds: [external], summary: "iOS anlık bildirim servisi.", benefits: ["iOS cihazlara bildirim"] }
+  - { id: fcm, name: "Firebase Cloud Messaging", kinds: [external], summary: "Android / web anlık bildirim servisi.", benefits: ["Android ve web cihazlara bildirim"] }
+  - { id: stripe, name: "Stripe", kinds: [external], summary: "Ödeme hizmet sağlayıcısı (PSP).", benefits: ["Kart işleme ve mutabakat raporları"] }
+  - { id: smtp, name: "E-posta sağlayıcısı (SMTP)", kinds: [external], summary: "E-posta gönderim servisi.", benefits: ["Toplu ve işlemsel e-posta"] }

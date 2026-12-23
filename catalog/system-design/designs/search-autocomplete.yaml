@@ -1,0 +1,107 @@
+# ArchOptima genel referans tasarımı — kendi çizimimizdir, kaynaklardaki diyagramların kopyası değildir.
+id: search-autocomplete
+title: Arama otomatik tamamlama
+category: veri
+summary: Yazılan önek için en popüler k sorguyu milisaniyeler içinde döndürür. Sorgu kayıtları toplu olarak işlenip önek ağacına (trie) dönüştürülür ve önbellekte sunulur.
+requirements:
+  functional:
+    - Önek için en iyi 5–10 öneri
+    - Popülerliğe göre sıralama
+  nonFunctional:
+    - Yazarken hissedilmeyecek gecikme
+    - Önerilerin düzenli güncellenmesi
+nodes:
+  - id: client
+    kind: client
+    label: İstemci
+    tools: []
+    at:
+      - 0
+      - 1
+  - id: api
+    kind: service
+    label: Öneri API'si
+    tools: []
+    at:
+      - 1
+      - 1
+    replicas: 3
+  - id: trie
+    kind: cache
+    label: Önek ağacı önbelleği
+    tools:
+      - redis
+    at:
+      - 2
+      - 0
+  - id: triedb
+    kind: nosql
+    label: Önek ağacı deposu
+    tools:
+      - mongodb
+      - cassandra
+    at:
+      - 3
+      - 0
+  - id: logs
+    kind: stream
+    label: Sorgu kayıtları
+    tools:
+      - kafka
+    at:
+      - 1
+      - 3
+  - id: agg
+    kind: worker
+    label: Toplayıcı (toplu iş)
+    tools: []
+    at:
+      - 2
+      - 3
+  - id: builder
+    kind: worker
+    label: Ağaç oluşturucu
+    tools: []
+    at:
+      - 3
+      - 3
+edges:
+  - from: client
+    to: api
+    kind: sync
+  - from: api
+    to: trie
+    kind: sync
+  - from: trie
+    to: triedb
+    kind: data
+    label: yükle
+  - from: api
+    to: logs
+    kind: async
+    label: sorgu
+  - from: logs
+    to: agg
+    kind: data
+  - from: agg
+    to: builder
+    kind: data
+    label: sıklıklar
+  - from: builder
+    to: triedb
+    kind: data
+    label: haftalık / günlük
+decisions:
+  - title: Önceden hesaplanmış en iyi k
+    why: Her düğümde en popüler sorgular saklanırsa sorgu anında ağaç gezilmez; bedeli güncellemenin toplu yapılmasıdır.
+  - title: Tarayıcı önbelleği
+    why: Aynı önekler sık tekrarlandığından yanıtlar istemcide kısa süre önbelleklenebilir.
+refs:
+  - resource: bytebytego-sdi-course
+    section: Design A Search Autocomplete System
+    why: Trie, toplama hattı ve önbellek.
+seenAt: []
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: 2026-12-20

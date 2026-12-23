@@ -23,6 +23,14 @@ benefits:
     - "Tek, statik ikili dosya: çok küçük konteyner imajları"
     - "Hızlı derleme ve düşük bellek kullanımı"
     - "Bulut-yerel araçların (Kubernetes vb.) dili"
+  ruby:
+    - "Rails ile hızlı ürün geliştirme (convention over configuration)"
+    - "Olgun ekosistem: gem'ler ve test araçları (RSpec, Minitest)"
+    - "Tek kod tabanında (monolit) büyük ürünlerin uzun süre yaşatılabildiği kanıtlanmış"
+  php:
+    - "Yaygın barındırma desteği ve düşük giriş eşiği"
+    - "Composer ile bağımlılık yönetimi"
+    - "Laravel / Symfony gibi olgun çatılar"
   rust:
     - "Bellek güvenliği derleme anında garanti edilir"
     - "Yüksek performans, çöp toplayıcı yok"
@@ -223,6 +231,22 @@ benefits:
     - "Kubernetes uygulamalarını sürümlü paket (chart) olarak dağıtma"
     - "Değer dosyalarıyla ortam bazlı yapılandırma"
     - "Geniş hazır chart ekosistemi"
+  ecs-deploy:
+    - "ECS servisindeki görevleri sırayla yenileri ile değiştirir (rolling update)"
+    - "Devre kesici ve CloudWatch alarmlarıyla önceki sürüme otomatik geri dönüş"
+    - "Küme veya Helm gerektirmez; Fargate ile sunucu yönetimi yok"
+  container-apps-deploy:
+    - "Her değişiklik yeni bir revizyon oluşturur"
+    - "Revizyonlar arasında trafik bölme ile kademeli geçiş"
+    - "Küme yönetimi gerektirmez"
+  cloud-run-deploy:
+    - "Her dağıtım değişmez bir revizyon oluşturur"
+    - "Revizyonlar arasında yüzde bazlı trafik bölme"
+    - "Küme yönetimi gerektirmez"
+  aws-sam:
+    - "Lambda fonksiyonlarını şablonla tanımlama ve dağıtma"
+    - "Yerelde fonksiyon çalıştırma ve test"
+    - "CloudFormation üzerinden tekrarlanabilir dağıtım"
   octopus:
     - "Windows/IIS ve VM dağıtımları için güçlü sürüm ve ortam yönetimi"
     - "Ortam terfisi, onaylar ve dağıtım geçmişi tek ekranda"

@@ -1,0 +1,288 @@
+# Sistem tasarımı: açık kaynak rehberler ve bulut mimari desenleri
+category: system-design
+items:
+  - id: system-design-primer
+    title: "The System Design Primer"
+    type: reference-architecture
+    authors: [Donne Martin]
+    publisher: GitHub (topluluk)
+    url: https://github.com/donnemartin/system-design-primer
+    access: open
+    license: "CC BY 4.0 (depo README'sine göre)"
+    topics: [system-design, scalability, caching, queues, cdn, load-balancing]
+    summary: >
+      Ölçeklenebilir sistem tasarımının yapı taşlarını (DNS, CDN, yük dengeleyici,
+      önbellek, replikasyon, bölümleme, asenkronluk) açık kaynak olarak derleyen rehber.
+
+  - id: azure-pattern-queue-load-leveling
+    title: "Queue-Based Load Leveling pattern"
+    type: reference-architecture
+    publisher: Microsoft (Azure Architecture Center)
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/queue-based-load-leveling
+    access: open
+    license: "CC BY 4.0 (Microsoft Learn içerikleri)"
+    topics: [queues, resilience, scalability]
+    summary: >
+      Görev ile servis arasına kuyruk koyarak ani yükü sönümlemek; servis kendi hızında tüketir.
+
+  - id: azure-pattern-competing-consumers
+    title: "Competing Consumers pattern"
+    type: reference-architecture
+    publisher: Microsoft (Azure Architecture Center)
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/competing-consumers
+    access: open
+    license: "CC BY 4.0 (Microsoft Learn içerikleri)"
+    topics: [queues, workers, scalability]
+    summary: >
+      Aynı kuyruğu birden fazla işçinin tüketmesiyle iş hacmini yatay ölçeklemek.
+
+  - id: azure-pattern-publisher-subscriber
+    title: "Publisher-Subscriber pattern"
+    type: reference-architecture
+    publisher: Microsoft (Azure Architecture Center)
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/publisher-subscriber
+    access: open
+    license: "CC BY 4.0 (Microsoft Learn içerikleri)"
+    topics: [pubsub, events, messaging]
+    summary: >
+      Olayı üretenle tüketenleri ayırmak; bir mesaj birden fazla aboneye iletilir.
+
+  - id: azure-pattern-cache-aside
+    title: "Cache-Aside pattern"
+    type: reference-architecture
+    publisher: Microsoft (Azure Architecture Center)
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside
+    access: open
+    license: "CC BY 4.0 (Microsoft Learn içerikleri)"
+    topics: [caching, performance]
+    summary: >
+      Veriyi gerektiğinde önbelleğe yüklemek; önbellek ile veri deposu tutarlılığı ve süre aşımı.
+
+  - id: azure-pattern-sharding
+    title: "Sharding pattern"
+    type: reference-architecture
+    publisher: Microsoft (Azure Architecture Center)
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/sharding
+    access: open
+    license: "CC BY 4.0 (Microsoft Learn içerikleri)"
+    topics: [data, partitioning, scalability]
+    summary: >
+      Veri deposunu yatay bölümlere ayırmak; bölüm anahtarı seçimi ve yeniden dengeleme.
+
+  - id: azure-pattern-rate-limiting
+    title: "Rate Limiting pattern"
+    type: reference-architecture
+    publisher: Microsoft (Azure Architecture Center)
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/rate-limiting-pattern
+    access: open
+    license: "CC BY 4.0 (Microsoft Learn içerikleri)"
+    topics: [throttling, resilience, api]
+    summary: >
+      Kaynakların kısıtlı kapasitesini korumak için istekleri sınırlamak ve sıraya almak.
+
+  - id: azure-pattern-valet-key
+    title: "Valet Key pattern"
+    type: reference-architecture
+    publisher: Microsoft (Azure Architecture Center)
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/valet-key
+    access: open
+    license: "CC BY 4.0 (Microsoft Learn içerikleri)"
+    topics: [storage, large-files, security]
+    summary: >
+      İstemcinin dosyayı uygulama sunucusundan geçirmeden, kısıtlı süreli bir anahtarla
+      doğrudan depolamaya yüklemesi / indirmesi.
+
+  - id: azure-pattern-circuit-breaker
+    title: "Circuit Breaker pattern"
+    type: reference-architecture
+    publisher: Microsoft (Azure Architecture Center)
+    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker
+    access: open
+    license: "CC BY 4.0 (Microsoft Learn içerikleri)"
+    topics: [resilience, distributed-systems]
+    summary: >
+      Hata veren bir bağımlılığa çağrıları geçici olarak kesip zincirleme arızayı önlemek.
+
+  - id: kafka-intro
+    title: "Apache Kafka — Introduction"
+    type: tool-doc
+    publisher: Apache Software Foundation
+    url: https://kafka.apache.org/intro
+    access: open
+    license: "Apache 2.0"
+    topics: [streaming, events, queues]
+    summary: >
+      Olayları kalıcı, bölümlenmiş bir log olarak saklayan ve birden çok tüketici grubunun
+      kendi hızında okuyabildiği olay akışı platformu.
+
+  - id: rabbitmq-tutorials
+    title: "RabbitMQ Tutorials"
+    type: tool-doc
+    publisher: RabbitMQ (Broadcom)
+    url: https://www.rabbitmq.com/tutorials
+    access: open
+    topics: [queues, messaging]
+    summary: >
+      İş kuyruğu, yayınla-abone ol ve yönlendirme gibi temel mesajlaşma desenlerinin örnekleri.
+
+  - id: elasticsearch-intro
+    title: "What is Elasticsearch?"
+    type: tool-doc
+    publisher: Elastic
+    url: https://www.elastic.co/docs/get-started
+    access: open
+    topics: [search, indexing]
+    summary: >
+      Tam metin arama ve analiz için dağıtık arama motoru; veriler ters indeksle aranır.
+
+  - id: mdn-websockets
+    title: "The WebSocket API (WebSockets)"
+    type: tool-doc
+    publisher: MDN Web Docs (Mozilla)
+    url: https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API
+    access: open
+    license: "CC BY-SA 2.5"
+    topics: [realtime, websocket]
+    summary: >
+      Tarayıcı ile sunucu arasında iki yönlü, kalıcı bağlantı; anlık bildirim ve sohbet için.
+
+  - id: cloudflare-what-is-cdn
+    title: "What is a CDN?"
+    type: tool-doc
+    publisher: Cloudflare Learning Center
+    url: https://www.cloudflare.com/learning/cdn/what-is-a-cdn/
+    access: open
+    topics: [cdn, latency, global]
+    summary: >
+      İçeriği kullanıcıya yakın uç sunuculardan sunarak gecikmeyi ve kaynak sunucu yükünü azaltmak.
+
+  - id: haproxy-docs
+    title: "HAProxy documentation"
+    type: tool-doc
+    publisher: HAProxy Technologies
+    url: https://docs.haproxy.org/
+    access: open
+    topics: [load-balancing]
+    summary: >
+      Açık kaynak yük dengeleyici ve ters vekil sunucu; sağlık kontrolleri ve trafik boşaltma.
+
+  # --- İsimlendirme ve diyagram türleri ---
+  - id: c4-container-diagram
+    title: "C4 model — Container diagram"
+    type: methodology
+    authors: [Simon Brown]
+    publisher: c4model.com
+    url: https://c4model.com/diagrams/container
+    access: open
+    license: "CC BY 4.0"
+    topics: [architecture, diagrams, system-design]
+    summary: >
+      C4'te "container" bir uygulama ya da veri deposudur; container diyagramı yazılım
+      mimarisinin üst düzey şeklini, sorumlulukların nasıl dağıldığını ve bileşenlerin
+      nasıl haberleştiğini gösterir.
+
+  - id: c4-deployment-diagram
+    title: "C4 model — Deployment diagram"
+    type: methodology
+    authors: [Simon Brown]
+    publisher: c4model.com
+    url: https://c4model.com/diagrams/deployment
+    access: open
+    license: "CC BY 4.0"
+    topics: [architecture, diagrams, deployment]
+    summary: >
+      Yazılım ve container örneklerinin bir ortamdaki (prod, staging…) altyapıya nasıl
+      yerleştiğini gösterir; DNS, yük dengeleyici, güvenlik duvarı gibi altyapı düğümleri burada yer alır.
+
+  - id: fowler-deployment-pipeline
+    title: "Deployment Pipeline"
+    type: article
+    authors: [Martin Fowler]
+    publisher: martinfowler.com
+    year: 2013
+    url: https://martinfowler.com/bliki/DeploymentPipeline.html
+    access: open
+    topics: [ci, cd, delivery]
+    summary: >
+      Derlemeyi aşamalara bölmek: erken aşamalar hızlı geri bildirim, sonrakiler daha kapsamlı
+      denetim verir; prod'a dağıtım genellikle son aşamadır. Sürekli teslimatın merkezindedir.
+
+  - id: google-sre-release-engineering
+    title: "Site Reliability Engineering — Chapter 8: Release Engineering"
+    type: book
+    authors: [Dinah McNutt]
+    publisher: Google / O'Reilly
+    year: 2016
+    url: https://sre.google/sre-book/release-engineering/
+    access: free-online
+    topics: [release-engineering, ci, cd]
+    summary: >
+      Sürüm mühendisliği: yazılımı derleyip teslim etme disiplini; kaynak kontrol, derleme
+      yapılandırması, paketleme, test ve dağıtımın tekrarlanabilir ve denetimli yapılması.
+
+  # --- Açık kaynak çözüm örnekleri (System Design Primer, CC BY 4.0) ---
+  - id: primer-pastebin
+    title: "System Design Primer — Design Pastebin.com (or Bit.ly)"
+    type: reference-architecture
+    authors: [Donne Martin]
+    publisher: GitHub (topluluk)
+    url: https://github.com/donnemartin/system-design-primer/blob/master/solutions/system_design/pastebin/README.md
+    access: open
+    license: "CC BY 4.0"
+    topics: [system-design, url-shortener]
+    summary: >
+      Kısa bağlantı / metin paylaşım servisinin okuma ve yazma API'lerine ayrılması, nesne
+      deposu, önbellek, okuma kopyaları ve analitik.
+
+  - id: primer-twitter
+    title: "System Design Primer — Design the Twitter timeline and search"
+    type: reference-architecture
+    authors: [Donne Martin]
+    publisher: GitHub (topluluk)
+    url: https://github.com/donnemartin/system-design-primer/blob/master/solutions/system_design/twitter/README.md
+    access: open
+    license: "CC BY 4.0"
+    topics: [system-design, news-feed, fanout, search]
+    summary: >
+      Zaman akışı: yazmada yayma (fan-out) servisi, kullanıcı grafiği, bellek içi önbellekte
+      akış, arama kümesi ve bildirim kuyruğu.
+
+  - id: primer-web-crawler
+    title: "System Design Primer — Design a web crawler"
+    type: reference-architecture
+    authors: [Donne Martin]
+    publisher: GitHub (topluluk)
+    url: https://github.com/donnemartin/system-design-primer/blob/master/solutions/system_design/web_crawler/README.md
+    access: open
+    license: "CC BY 4.0"
+    topics: [system-design, crawler]
+    summary: >
+      Tarayıcı servisi, taranacak bağlantı kuyruğu, NoSQL depo, ters indeks ve belge
+      servisleri, tekrarların ayıklanması.
+
+  - id: primer-scaling-aws
+    title: "System Design Primer — Design a system that scales to millions of users on AWS"
+    type: reference-architecture
+    authors: [Donne Martin]
+    publisher: GitHub (topluluk)
+    url: https://github.com/donnemartin/system-design-primer/blob/master/solutions/system_design/scaling_aws/README.md
+    access: open
+    license: "CC BY 4.0"
+    topics: [system-design, scalability, aws]
+    summary: >
+      Tek sunucudan başlayıp DNS, CDN, yük dengeleyici, okuma kopyaları, önbellek ve
+      asenkron işçilerle adım adım ölçeklenen web uygulaması.
+
+  - id: bytebytego-sdi-course
+    title: "System Design Interview (ByteByteGo çevrimiçi kurs içeriği)"
+    type: book
+    authors: [Alex Xu, Sahn Lam]
+    publisher: ByteByteGo
+    url: https://bytebytego.com/courses/system-design-interview
+    access: proprietary
+    topics: [system-design, interview]
+    summary: >
+      Alex Xu'nun System Design Interview kitaplarının çevrimiçi sürümü; bölüm başlıkları
+      (URL kısaltıcı, istek sınırlayıcı, sohbet, haber akışı, ödeme…) bu sayfadaki listeden
+      20 Aralık 2026'da doğrulandı. İçerik kopyalanmadı; yalnız bölüm adlarına atıf yapılır.
+

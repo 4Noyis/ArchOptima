@@ -1,39 +1,55 @@
 "use client";
 
-import { ContactShadows, Edges, Line, OrbitControls } from "@react-three/drei";
-import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { ContactShadows, Edges, OrbitControls, OrthographicCamera, PerspectiveCamera } from "@react-three/drei";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import type { Graph, GraphEdge, GraphNode } from "@/lib/engine/types";
-import { edgeKindColor, kindColor, palette } from "@/lib/theme";
+import { useT } from "@/i18n/context";
+import { focusNodes, type PipelineScene, type SceneTool } from "@/lib/engine/scene";
+import type { Graph, GraphNode } from "@/lib/engine/types";
+import { palette } from "@/lib/theme";
+import { kindStyle } from "../diagram/parts";
+import { Conveyor, FLOOR_Y, Station } from "./factory";
 import type { Layout } from "../diagram/layout";
 import type { SimState } from "../diagram/parts";
-import { topTexture } from "./textures";
+import type { ViewApiRef } from "../diagram/viewApi";
+import { toolTexture, topTexture } from "./textures";
 
 /* İzometrik mimari çizim: ızgara aralıkları (sahne birimi) */
 const PX = 2.5;
 const PZ = 2.5;
 const LANE_GAP = 1.1;
-const FLOOR_Y = 0.035;
 /** Kamera açısı: azimut +z'den +x'e, yükseklik yerden. */
 const AZIMUTH = THREE.MathUtils.degToRad(34);
 const ELEVATION = THREE.MathUtils.degToRad(33);
 
+/** Göz hizası: zeminden göz yüksekliği (küpler 0.45–1.25 birim). */
+const EYE = 1.05;
+
+export type CamMode = "orbit" | "walk";
+
 export type Topology3DProps = {
   graph: Graph;
   lay: Layout;
+  scene: PipelineScene;
   step: number | null;
   animated: boolean;
   runtime?: string;
+  /** Ortak seçim kimliği (zone:… / tool:… / flow:…); 2D ile aynı. */
   selected: string | null;
   onSelect: (id: string | null) => void;
+  camMode: CamMode;
+  onExitWalk: () => void;
+  apiRef: ViewApiRef;
+  /** Fabrika ayrıntıları (raylar, paneller, portal şeritleri). Kapalıyken sade geri dönüş. */
+  deco: boolean;
 };
 
 type Shape = { kind: "box" | "cylinder"; f: number; h: number };
-type Pos = { node: GraphNode; x: number; z: number; shape: Shape };
-type Placed = Pos & { tex: THREE.CanvasTexture };
+export type Pos = { node: GraphNode; x: number; z: number; shape: Shape };
+export type Placed = Pos & { tex: THREE.CanvasTexture; tools: (SceneTool & { tex: THREE.CanvasTexture })[] };
 /** Etiket katmanı: dünya konumu → ekran konumu, her karede kameradan yansıtılır. */
-type Anchors = Map<string, { world: THREE.Vector3; el: HTMLElement | null }>;
+type Anchors = Map<string, { world: THREE.Vector3; el: HTMLElement | null; prio: number }>;
 type LaneRect = { lane: Layout["lanes"][number]; x0: number; x1: number; z0: number; z1: number };
 
 const mix = (a: string, b: string, t: number) => `#${new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString()}`;
@@ -57,6 +73,8 @@ function shapeOf(n: GraphNode, isProd: boolean): Shape {
 }
 
 export default function Topology3D(props: Topology3DProps) {
+  // Canvas içine React bağlamı güvenilir geçmez: metinler burada, dışarıda çevrilir.
+  const t = useT();
   // Kanvas dokuları web fontları yüklendikten sonra çizilir.
   const [fontsReady, setFontsReady] = useState(false);
   useEffect(() => {
@@ -67,7 +85,8 @@ export default function Topology3D(props: Topology3DProps) {
     };
   }, []);
 
-  const { graph, lay, step, selected, onSelect } = props;
+  const { graph, lay, scene, step, selected, onSelect, camMode, onExitWalk } = props;
+  const wrap = useRef<HTMLDivElement>(null);
   const extent = useMemo(() => {
     const rows = Math.max(...lay.lanes.map((l) => l.rowStart + l.rowCount));
     const lanes = lay.lanes.length;
@@ -101,96 +120,564 @@ export default function Topology3D(props: Topology3DProps) {
     [lay, extent],
   );
 
-  // Etiket bağlantı noktaları: küpün kameraya bakan alt kenarı; şerit adı şeridin ön-sol köşesi.
+  // Etiket bağlantı noktaları: istasyonun kameraya bakan alt kenarı; şerit adı şeridin ön-sol köşesi.
+  // prio: çakışmada hangisinin görünür kalacağı (seçili > bağlam/odak > normal > şerit adı).
   const anchors = useMemo<Anchors>(() => {
     const m: Anchors = new Map();
     positions.forEach((p, id) => {
-      const r = p.shape.f * 0.62;
-      m.set(id, { world: new THREE.Vector3(p.x + Math.sin(AZIMUTH) * r, 0, p.z + Math.cos(AZIMUTH) * r), el: null });
+      const r = p.shape.f * 0.66;
+      m.set(
+        id,
+        camMode === "walk"
+          ? { world: new THREE.Vector3(p.x, p.shape.h + 0.62, p.z), el: null, prio: 1 }
+          : { world: new THREE.Vector3(p.x + Math.sin(AZIMUTH) * r, 0, p.z + Math.cos(AZIMUTH) * r), el: null, prio: 1 },
+      );
     });
-    laneRects.forEach((b) => m.set(`lane:${b.lane.id}`, { world: new THREE.Vector3(b.x0 + 0.1, 0, b.z1 - 0.05), el: null }));
+    laneRects.forEach((b) => m.set(`lane:${b.lane.id}`, { world: new THREE.Vector3(b.x0 + 0.1, 0, b.z1 - 0.05), el: null, prio: 0 }));
+    m.set("tool-tip", { world: new THREE.Vector3(), el: null, prio: 9 });
     return m;
-  }, [positions, laneRects]);
+  }, [positions, laneRects, camMode]);
+  const [hoverTool, setHoverTool] = useState<{ id: string; world: THREE.Vector3 } | null>(null);
+  const selTool = selected?.startsWith("tool:") ? scene.tools.find((t) => t.id === selected) : undefined;
+  // Seçili aracın adı istasyon etiketinin altındaki makine düğmesinde zaten yazılı; ipucu yalnız üzerine gelince.
+  const tipToolId = hoverTool?.id;
+  const tipTool = tipToolId ? scene.tools.find((t) => t.id === tipToolId) : undefined;
+  const toolWorld = useMemo(() => new Map<string, THREE.Vector3>(), []);
+  // İpucunun konumu her karede makinenin güncel konumundan okunur (makine sahne çizilince kaydolur).
+  const tipRef = useRef<string | null>(null);
+  useEffect(() => {
+    tipRef.current = tipToolId ?? null;
+  }, [tipToolId]);
+  const ctxNodes = useMemo(() => new Set(focusNodes(scene, selected)), [scene, selected]);
+
+  // Klavye: odaktaki istasyon etiketi. Kamera ona döner; seçim değişince seçime döner.
+  const [kbdZone, setKbdZone] = useState<string | null>(null);
+  const [prevSel, setPrevSel] = useState(selected);
+  if (prevSel !== selected) {
+    setPrevSel(selected);
+    setKbdZone(null);
+  }
+  const camFocus = useMemo(() => (kbdZone ? [kbdZone] : focusNodes(scene, selected)), [kbdZone, scene, selected]);
+
+  // Araç düğmelerinin gösterileceği istasyon: seçili bölge, seçili aracın bölgesi veya klavye odağı.
+  const selZone = selected?.startsWith("zone:") ? selected.slice(5) : selTool?.zoneId.slice(5);
+  const toolsZone = kbdZone ?? selZone ?? null;
+
+  const order = useMemo(() => [...positions.values()].sort((x, y) => x.node.order - y.node.order).map((p) => p.node.id), [positions]);
+  const overlay = useRef<HTMLDivElement>(null);
+  const focusZoneButton = (id: string) => overlay.current?.querySelector<HTMLButtonElement>(`[data-zone="${CSS.escape(id)}"]`)?.focus();
+
+  // Anchor'lar her karede yansıtılır; çakışma önceliği seçimden gelir.
+  useEffect(() => {
+    anchors.forEach((a, id) => {
+      if (id === "tool-tip" || id.startsWith("lane:")) return;
+      a.prio = selected === `zone:${id}` || selZone === id ? 4 : kbdZone === id ? 3 : ctxNodes.has(id) ? 2 : 1;
+    });
+  }, [anchors, selected, selZone, kbdZone, ctxNodes]);
+
   const bind = (id: string) => (el: HTMLElement | null) => {
     const a = anchors.get(id);
     if (a) a.el = el;
   };
   const simOf = (order: number): SimState => (step === null ? "idle" : order < step ? "done" : order === step ? "active" : "pending");
+  const statusText = (st: SceneTool["status"]) => (st === "declared" ? t("beyan edilen") : t("önerilen"));
 
   return (
-    <div className="relative h-full w-full">
+    <div
+      ref={wrap}
+      className="relative h-full w-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+      tabIndex={0}
+      role="application"
+      aria-roledescription={t("3D hat sahnesi")}
+      aria-label={
+        camMode === "walk"
+          ? t("Göz hizası: W/S veya yukarı/aşağı ok ileri-geri, A/D yana, Q/E veya sol/sağ ok dön, sürükleyerek bak, orta tuş basılı sürükleyerek yürü, Esc ile yukarıdan görünüme dön. Tab ile istasyon etiketlerine geçebilirsiniz.")
+          : t("Yukarıdan görünüm: sürükleyerek döndür, orta tuş basılı sürükleyerek gezin, tekerlekle yakınlaş, öğeye tıklayarak seç. Tab veya ok tuşları istasyon etiketlerine geçer; Esc seçimi kaldırır.")
+      }
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Escape" && camMode !== "walk") onSelect(null);
+        if (camMode === "orbit" && ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(e.key)) {
+          e.preventDefault();
+          const cur = selZone ?? order[0];
+          if (cur) focusZoneButton(cur);
+        }
+      }}
+    >
     <Canvas
-      orthographic
       flat
       dpr={[1, 2]}
-      camera={{ position: [30, 30, 30], zoom: 40, near: 0.1, far: 1000 }}
       gl={{ antialias: true, alpha: true }}
-      fallback={<div className="grid h-full place-items-center text-sm text-muted">Tarayıcınız WebGL desteklemiyor; 2D görünümü kullanın.</div>}
+      onPointerMissed={(e) => e.type === "click" && camMode === "orbit" && onSelect(null)}
+      fallback={<div className="grid h-full place-items-center text-sm text-muted">{t("Tarayıcınız WebGL desteklemiyor; 2D görünümü kullanın.")}</div>}
     >
       <ambientLight intensity={0.95} color="#fff6ea" />
       <directionalLight position={[4, 10, 7]} intensity={1.15} color="#fff1df" />
       <directionalLight position={[-6, 4, -3]} intensity={0.25} color="#f2d7c2" />
 
-      {fontsReady && <Scene {...props} positions={positions} laneRects={laneRects} />}
-      <Projector anchors={anchors} />
+      {fontsReady && (
+        <Scene
+          {...props}
+          positions={positions}
+          laneRects={laneRects}
+          ctxNodes={ctxNodes}
+          kbdZone={kbdZone}
+          onToolHover={(id, world) => setHoverTool(id && world ? { id, world } : null)}
+          toolWorld={toolWorld}
+        />
+      )}
+      <Projector anchors={anchors} walk={camMode === "walk"} tip={() => (tipRef.current ? toolWorld.get(tipRef.current) : undefined)} />
 
       <ContactShadows position={[0, -0.01, 0]} scale={[extent.w + 4, extent.d + 4]} opacity={0.28} blur={2.2} far={1.6} color="#5d3f2a" />
-      <CameraRig w={extent.w} d={extent.d} />
-      <OrbitControls makeDefault enableDamping dampingFactor={0.1} maxPolarAngle={1.35} target={[0, 0, 0]} />
+      {camMode === "orbit" ? (
+        <>
+          <OrthographicCamera makeDefault position={[30, 30, 30]} zoom={40} near={0.1} far={1000} />
+          <CameraRig w={extent.w} d={extent.d} />
+          {/* Sol: döndür · orta (basılı tut): kaydırarak gezin · sağ: kaydır · tekerlek: yakınlaştır */}
+          <OrbitControls
+            makeDefault
+            enableDamping
+            dampingFactor={0.1}
+            maxPolarAngle={1.35}
+            target={[0, 0, 0]}
+            mouseButtons={{ LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN }}
+            screenSpacePanning={false}
+          />
+          <OrbitFocus positions={positions} focus={camFocus} apiRef={props.apiRef} w={extent.w} d={extent.d} />
+        </>
+      ) : (
+        <>
+          <PerspectiveCamera makeDefault fov={62} near={0.05} far={200} />
+          <WalkControls
+            el={wrap}
+            positions={positions}
+            focus={camFocus}
+            bounds={{ w: extent.w + 6, d: extent.d + 6 }}
+            onExit={onExitWalk}
+            apiRef={props.apiRef}
+          />
+        </>
+      )}
     </Canvas>
 
     {fontsReady && (
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div
+        ref={overlay}
+        role="group"
+        aria-label={t("3D sahnedeki istasyonlar ve makineler")}
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+        onScroll={(e) => {
+          // Odaklanan etiket kadraj dışındaysa tarayıcı bu katmanı kaydırabilir; konumlar kameradan gelir.
+          e.currentTarget.scrollTop = 0;
+          e.currentTarget.scrollLeft = 0;
+        }}
+      >
         {laneRects.map(({ lane }) => (
           <div
             key={lane.id}
             ref={bind(`lane:${lane.id}`)}
-            className="absolute left-0 top-0 whitespace-nowrap font-mono text-[10px] font-semibold uppercase tracking-[0.14em]"
-            style={{ color: lane.color, visibility: "hidden" }}
+            data-hide="1"
+            aria-hidden
+            className="ao-3dlabel absolute left-0 top-0 whitespace-nowrap font-mono text-[10px] font-semibold uppercase tracking-[0.14em]"
+            style={{ color: lane.color }}
           >
-            <span className="-ml-2 inline-block -translate-x-full -translate-y-1/2 rounded bg-panel/90 px-1.5 py-0.5 ring-1 ring-line">{lane.label}</span>
+            <span className="-ml-2 inline-block -translate-x-full -translate-y-1/2 rounded bg-panel/90 px-1.5 py-0.5 ring-1 ring-line">{t(lane.label)}</span>
           </div>
         ))}
-        {[...positions.values()].map(({ node }) => {
+        {order.map((id) => {
+          const { node } = positions.get(id)!;
           const sim = simOf(node.order);
-          const isSel = selected === node.id;
+          const isSel = selected === `zone:${node.id}`;
+          const inCtx = !isSel && ctxNodes.has(node.id);
+          const zone = scene.zones.find((z) => z.nodeId === node.id);
+          const tools = zone?.tools ?? [];
+          const showTools = toolsZone === node.id && tools.length > 0;
+          const idx = order.indexOf(id);
           return (
-            <div key={node.id} ref={bind(node.id)} className="absolute left-0 top-0" style={{ visibility: "hidden" }}>
-              <button
-                onClick={() => onSelect(isSel ? null : node.id)}
-                className={`pointer-events-auto flex -translate-x-1/2 translate-y-1 items-center gap-1 whitespace-nowrap rounded px-1.5 py-px text-[10.5px] font-semibold leading-tight transition-opacity ${
-                  isSel ? "bg-accent text-white shadow-paper" : "bg-panel/90 text-text ring-1 ring-line hover:ring-accent/70"
-                }`}
-                style={{ opacity: sim === "pending" ? 0.35 : 1 }}
-              >
-                {sim === "done" && <span className="text-env">✓</span>}
-                {sim === "active" && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />}
-                {node.label}
-                {(node.kind === "gate" || node.gate) && <span className={isSel ? "text-white/80" : "text-gate"}>◆</span>}
-              </button>
+            <div key={node.id} ref={bind(node.id)} data-hide="1" className="ao-3dlabel absolute left-0 top-0">
+              <div className="flex -translate-x-1/2 translate-y-1 flex-col items-center gap-0.5">
+                <button
+                  data-zone={node.id}
+                  onClick={() => onSelect(isSel ? null : `zone:${node.id}`)}
+                  onFocus={(e) => {
+                    if (e.currentTarget.matches(":focus-visible")) setKbdZone(node.id);
+                  }}
+                  onKeyDown={(e) => {
+                    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+                    if (step) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const next = order[(idx + step + order.length) % order.length];
+                      setKbdZone(next);
+                      focusZoneButton(next);
+                    } else if (e.key === "Home" || e.key === "End") {
+                      e.preventDefault();
+                      const next = e.key === "Home" ? order[0] : order[order.length - 1];
+                      setKbdZone(next);
+                      focusZoneButton(next);
+                    } else if (e.key === "Escape") {
+                      e.stopPropagation();
+                      setKbdZone(null);
+                      if (camMode === "walk") onExitWalk();
+                      else if (selected) onSelect(null);
+                      else wrap.current?.focus();
+                    }
+                  }}
+                  aria-pressed={isSel}
+                  aria-label={[
+                    `${node.label} — ${t(kindStyle[node.kind].title)}`,
+                    tools.length ? t("{n} makine", { n: tools.length }) : "",
+                    node.kind === "gate" || node.gate ? t("kapı") : "",
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                  className={`pointer-events-auto flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-px text-[11px] font-semibold leading-tight transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                    isSel
+                      ? "bg-accent-deep text-white shadow-paper"
+                      : inCtx
+                        ? "bg-panel text-accent-deep ring-2 ring-accent/60"
+                        : "bg-panel/95 text-text ring-1 ring-line hover:ring-accent/70"
+                  }`}
+                  style={{ opacity: sim === "pending" ? 0.45 : 1 }}
+                >
+                  {sim === "done" && <span className="text-env">✓</span>}
+                  {sim === "active" && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />}
+                  {node.label}
+                  {(node.kind === "gate" || node.gate) && <span className={isSel ? "text-white/80" : "text-gate"}>◆</span>}
+                </button>
+                {showTools && (
+                  <ul className="pointer-events-auto flex flex-wrap justify-center gap-0.5" aria-label={t("{name} makineleri", { name: node.label })}>
+                    {tools.map((tool) => {
+                      const on = selected === tool.id;
+                      return (
+                        <li key={tool.id}>
+                          <button
+                            onClick={() => onSelect(on ? null : tool.id)}
+                            onFocus={(e) => {
+                              if (e.currentTarget.matches(":focus-visible")) setKbdZone(node.id);
+                            }}
+                            aria-pressed={on}
+                            aria-label={`${tool.name} (${statusText(tool.status)})`}
+                            className={`whitespace-nowrap rounded px-1 text-[10px] font-medium leading-4 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink ${
+                              on
+                                ? "bg-text text-ink"
+                                : tool.status === "declared"
+                                  ? "bg-panel text-text ring-1 ring-text/40"
+                                  : "bg-panel text-accent-deep ring-1 ring-dashed ring-accent/60"
+                            }`}
+                          >
+                            {tool.name}
+                            <span className="ml-1 text-[8.5px] uppercase opacity-75">{tool.status === "declared" ? t("beyan") : t("öneri")}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
             </div>
           );
         })}
+        <div ref={bind("tool-tip")} data-hide="1" aria-hidden className="ao-3dlabel absolute left-0 top-0">
+          {tipTool && (
+            <div className="-translate-x-1/2 -translate-y-[calc(100%+10px)] whitespace-nowrap rounded-md bg-text px-2 py-1 text-[11px] font-medium text-ink shadow-paper">
+              {tipTool.name}
+              <span className={`ml-1.5 rounded px-1 text-[9px] font-semibold uppercase ${tipTool.status === "declared" ? "bg-ink/20" : "bg-accent"}`}>
+                {tipTool.status === "declared" ? t("beyan") : t("öneri")}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+    )}
+    {camMode === "walk" && (
+      <div className="pointer-events-none absolute bottom-3 left-1/2 max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-lg bg-panel/95 px-3 py-1.5 text-center text-[11px] text-muted shadow-paper ring-1 ring-line">
+        <b className="text-text">{t("Göz hizası")}</b> · {t("W/S ↑/↓ ilerle · A/D yana · Q/E ←/→ dön · sürükle: bak · orta tuş: yürü · Esc: yukarıdan görünüm")}
+        <div className="text-[10px]">{t("Klavye için önce sahneye tıklayın veya Tab ile odaklayın; Tab istasyon etiketlerine geçer. Öneri görselleştirmesidir, çalışan bir hat değildir.")}</div>
       </div>
     )}
     </div>
   );
 }
 
-/** Etiket katmanını her karede kameraya göre konumlandırır: tek DOM katmanı, React yeniden çizimi yok. */
-function Projector({ anchors }: { anchors: Anchors }) {
+/* ------------------------------------------------------------------ */
+/* Kamera: odak, yakınlaştırma, göz hizası                               */
+/* ------------------------------------------------------------------ */
+
+type OrbitLike = { target: THREE.Vector3; update: () => void };
+
+/** Seçim değişince kamerayı açısını koruyarak seçili bölgeye kaydırır; yakınlaştırma düğmelerini bağlar. */
+function OrbitFocus({
+  positions,
+  focus,
+  apiRef,
+  w,
+  d,
+}: {
+  positions: Map<string, Pos>;
+  focus: string[];
+  apiRef: ViewApiRef;
+  w: number;
+  d: number;
+}) {
+  const get = useThree((st) => st.get);
+  const goal = useRef<THREE.Vector3 | null>(null);
+  const key = focus.join("|");
+  useEffect(() => {
+    const pts = focus.map((id) => positions.get(id)).filter(Boolean) as Pos[];
+    if (!pts.length) return;
+    goal.current = new THREE.Vector3(pts.reduce((n, p) => n + p.x, 0) / pts.length, 0, pts.reduce((n, p) => n + p.z, 0) / pts.length);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, positions]);
+  useEffect(() => {
+    const cam = () => get().camera as THREE.OrthographicCamera;
+    const zoom = (k: number) => {
+      const c = cam();
+      c.zoom = THREE.MathUtils.clamp(c.zoom * k, 5, 400);
+      c.updateProjectionMatrix();
+    };
+    apiRef.current = {
+      zoomIn: () => zoom(1.25),
+      zoomOut: () => zoom(1 / 1.25),
+      fit: () => {
+        goal.current = new THREE.Vector3(0, 0, 0);
+        const c = cam();
+        const size = get().size;
+        c.zoom = Math.min(size.width / (w * 1.2), size.height / (d * 1.1)) * 0.9;
+        c.updateProjectionMatrix();
+      },
+    };
+    return () => {
+      apiRef.current = null;
+    };
+  }, [apiRef, get, w, d]);
+  useFrame((_, dt) => {
+    const g = goal.current;
+    const controls = get().controls as unknown as OrbitLike | null;
+    if (!g || !controls) return;
+    const t = controls.target;
+    const next = t.clone().lerp(g, 1 - Math.exp(-6 * dt));
+    const delta = next.clone().sub(t);
+    t.copy(next);
+    get().camera.position.add(delta);
+    controls.update();
+    if (t.distanceTo(g) < 0.005) goal.current = null;
+  });
+  return null;
+}
+
+/**
+ * Göz hizasında gezinme: sahneyi bir yürüyüşçü gibi dolaşma. Yeni bağımlılık yok;
+ * klavye olayları yalnızca sahne odaktayken dinlenir (formdaki yazımı engellemez).
+ */
+function WalkControls({
+  el,
+  positions,
+  focus,
+  bounds,
+  onExit,
+  apiRef,
+}: {
+  el: React.RefObject<HTMLDivElement | null>;
+  positions: Map<string, Pos>;
+  focus: string[];
+  bounds: { w: number; d: number };
+  onExit: () => void;
+  apiRef: ViewApiRef;
+}) {
+  const get = useThree((st) => st.get);
+  const keys = useRef(new Set<string>());
+  const look = useRef({ yaw: 0, pitch: -0.12 });
+  const start = useRef<{ pos: THREE.Vector3; yaw: number } | null>(null);
+
+  const step = (forward: number, strafe: number) => {
+    const cam = get().camera;
+    const { yaw } = look.current;
+    const fx = -Math.sin(yaw);
+    const fz = -Math.cos(yaw);
+    cam.position.x = THREE.MathUtils.clamp(cam.position.x + fx * forward + -fz * strafe, -bounds.w / 2, bounds.w / 2);
+    cam.position.z = THREE.MathUtils.clamp(cam.position.z + fz * forward + fx * strafe, -bounds.d / 2, bounds.d / 2);
+    cam.position.y = EYE;
+  };
+
+  // Başlangıç: seçili bölgenin önünde, ona bakarak (yoksa hattın başında).
+  const place = (ids: string[]) => {
+    const pts = ids.map((id) => positions.get(id)).filter(Boolean) as Pos[];
+    const all = [...positions.values()];
+    const target = pts.length ? pts : all.filter((p) => p.node.kind === "source").slice(0, 1);
+    const p = target[0] ?? all[0];
+    if (!p) return;
+    const cx = target.reduce((n, q) => n + q.x, 0) / target.length;
+    const cz = target.reduce((n, q) => n + q.z, 0) / target.length;
+    const pos = new THREE.Vector3(cx - 2.4, EYE, cz + 5.2);
+    const yaw = Math.atan2(-(cx - pos.x), -(cz - pos.z));
+    start.current = { pos: pos.clone(), yaw };
+    look.current = { yaw, pitch: -0.2 };
+    get().camera.position.copy(pos);
+  };
+  const key = focus.join("|");
+  useEffect(() => {
+    place(focus);
+    // Yalnız ilk girişte ve seçim/klavye odağı değişince yeniden konumlan.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  useEffect(() => {
+    // Göz hizasına geçişte klavye sahneye gelir (etiket düğmelerindeki odak korunur).
+    if (!el.current?.contains(document.activeElement) || document.activeElement === document.body) el.current?.focus({ preventScroll: true });
+  }, [el]);
+
+  useEffect(() => {
+    const node = el.current;
+    if (!node) return;
+    const MOVE = new Set(["w", "a", "s", "d", "q", "e", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"]);
+    const down = (e: KeyboardEvent) => {
+      // Etiket/araç düğmelerinden gelen tuşlar (ok tuşları, Enter) yürümeyi tetiklemez.
+      if (e.target !== node) return;
+      const k = e.key.toLowerCase();
+      if (k === "escape") {
+        e.preventDefault();
+        onExit();
+        return;
+      }
+      if (MOVE.has(k)) {
+        e.preventDefault();
+        keys.current.add(k);
+      }
+    };
+    const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase());
+    const blur = () => keys.current.clear();
+    // Sol sürükle: etrafa bak. Orta tuş basılı sürükle: yürü (yukarı/aşağı ileri-geri, sağa/sola yana).
+    let drag: { x: number; y: number; walk: boolean } | null = null;
+    const pd = (e: PointerEvent) => {
+      if (e.button === 1) e.preventDefault();
+      drag = { x: e.clientX, y: e.clientY, walk: e.button === 1 };
+    };
+    const pm = (e: PointerEvent) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      if (drag.walk) step(-dy * 0.02, dx * 0.02);
+      else {
+        look.current.yaw -= dx * 0.005;
+        look.current.pitch = THREE.MathUtils.clamp(look.current.pitch - dy * 0.004, -1.1, 0.6);
+      }
+      drag = { ...drag, x: e.clientX, y: e.clientY };
+    };
+    const pu = () => (drag = null);
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      step(-Math.sign(e.deltaY) * 0.6, 0);
+    };
+    node.addEventListener("keydown", down);
+    node.addEventListener("keyup", up);
+    node.addEventListener("blur", blur);
+    node.addEventListener("pointerdown", pd);
+    window.addEventListener("pointermove", pm);
+    window.addEventListener("pointerup", pu);
+    node.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      node.removeEventListener("keydown", down);
+      node.removeEventListener("keyup", up);
+      node.removeEventListener("blur", blur);
+      node.removeEventListener("pointerdown", pd);
+      window.removeEventListener("pointermove", pm);
+      window.removeEventListener("pointerup", pu);
+      node.removeEventListener("wheel", wheel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [el, onExit]);
+
+  useEffect(() => {
+    apiRef.current = {
+      zoomIn: () => step(1, 0),
+      zoomOut: () => step(-1, 0),
+      fit: () => {
+        if (!start.current) return;
+        get().camera.position.copy(start.current.pos);
+        look.current = { yaw: start.current.yaw, pitch: -0.2 };
+      },
+    };
+    return () => {
+      apiRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [apiRef]);
+
+  const euler = useMemo(() => new THREE.Euler(0, 0, 0, "YXZ"), []);
+  useFrame((_, dt) => {
+    const k = keys.current;
+    const speed = (k.has("shift") ? 5 : 2.6) * dt;
+    const turn = 1.8 * dt;
+    let f = 0;
+    let s = 0;
+    if (k.has("w") || k.has("arrowup")) f += speed;
+    if (k.has("s") || k.has("arrowdown")) f -= speed;
+    if (k.has("d")) s += speed;
+    if (k.has("a")) s -= speed;
+    if (k.has("q") || k.has("arrowleft")) look.current.yaw += turn;
+    if (k.has("e") || k.has("arrowright")) look.current.yaw -= turn;
+    if (f || s) step(f, s);
+    euler.set(look.current.pitch, look.current.yaw, 0);
+    get().camera.quaternion.setFromEuler(euler);
+  });
+  return null;
+}
+
+/**
+ * Etiket katmanını her karede kameraya göre konumlandırır: tek DOM katmanı, React yeniden çizimi yok.
+ * Çakışan etiketlerden düşük öncelikli olan gizlenir (data-hide); gizli etiket klavye odağını almaya
+ * devam eder ve odaklanınca görünür (globals.css: .ao-3dlabel). Göz hizasında uzaktaki etiketler gizlenir.
+ */
+function Projector({ anchors, walk, tip }: { anchors: Anchors; walk: boolean; tip: () => THREE.Vector3 | undefined }) {
   const v = useMemo(() => new THREE.Vector3(), []);
+  const sizes = useRef(new Map<string, { w: number; h: number }>());
+  const frame = useRef(0);
   useFrame(({ camera, size }) => {
-    anchors.forEach(({ world, el }, id) => {
+    // Boyutlar seyrek okunur (yerleşim hesaplatmamak için).
+    const measure = frame.current++ % 30 === 0;
+    const items: { id: string; el: HTMLElement; prio: number; depth: number; r: [number, number, number, number] }[] = [];
+    const tw = tip();
+    const tipA = anchors.get("tool-tip");
+    if (tw && tipA) tipA.world.copy(tw);
+    anchors.forEach(({ world, el, prio }, id) => {
       if (!el) return;
+      if (id === "tool-tip" && !tw) {
+        el.dataset.hide = "1";
+        return;
+      }
       v.copy(world).project(camera);
-      const visible = v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2;
-      el.style.visibility = visible ? "visible" : "hidden";
+      const onScreen = v.z < 1 && Math.abs(v.x) < 1.15 && Math.abs(v.y) < 1.15;
+      const far = walk && camera.position.distanceTo(world) > 11;
       let x = ((v.x + 1) / 2) * size.width;
+      const y = ((1 - v.y) / 2) * size.height;
+      if (measure || !sizes.current.has(id)) {
+        const c = el.firstElementChild as HTMLElement | null;
+        sizes.current.set(id, { w: c?.offsetWidth ?? el.offsetWidth, h: c?.offsetHeight ?? el.offsetHeight });
+      }
+      const { w, h } = sizes.current.get(id)!;
+      const lane = id.startsWith("lane:");
       // Şerit adları köşenin soluna yazılır; kadrajdan taşmasın.
-      if (id.startsWith("lane:")) x = Math.max(x, el.offsetWidth + 14);
-      el.style.transform = `translate(${x}px, ${((1 - v.y) / 2) * size.height}px)`;
+      if (lane) x = Math.max(x, w + 14);
+      el.style.transform = `translate(${x}px, ${y}px)`;
+      if (!onScreen || far || (id === "tool-tip" && !el.firstElementChild)) {
+        el.dataset.hide = "1";
+        return;
+      }
+      const r: [number, number, number, number] =
+        id === "tool-tip" ? [x - w / 2, y - h - 10, w, h] : lane ? [x - w - 8, y - h / 2, w, h] : [x - w / 2, y + 4, w, h];
+      items.push({ id, el, prio: prio + (el.contains(document.activeElement) ? 10 : 0), depth: v.z, r });
     });
+    // Öncelik, sonra yakınlık: kazanan yer tutar, ona çarpan gizlenir.
+    items.sort((a, b) => b.prio - a.prio || a.depth - b.depth);
+    const taken: [number, number, number, number][] = [];
+    const pad = 2;
+    for (const it of items) {
+      const [x, y, w, h] = it.r;
+      const hit = it.id !== "tool-tip" && taken.some(([X, Y, W, H]) => x < X + W + pad && x + w + pad > X && y < Y + H + pad && y + h + pad > Y);
+      it.el.dataset.hide = hit ? "1" : "0";
+      // İpucu geçicidir: etiketleri itmez.
+      if (!hit && it.id !== "tool-tip") taken.push(it.r);
+    }
   });
   return null;
 }
@@ -240,6 +727,7 @@ function CameraRig({ w, d }: { w: number; d: number }) {
 function Scene({
   graph,
   lay,
+  scene,
   step,
   animated,
   runtime,
@@ -247,14 +735,40 @@ function Scene({
   onSelect,
   positions,
   laneRects,
-}: Topology3DProps & { positions: Map<string, Pos>; laneRects: LaneRect[] }) {
+  ctxNodes,
+  kbdZone,
+  deco,
+  onToolHover,
+  toolWorld,
+}: Topology3DProps & {
+  positions: Map<string, Pos>;
+  laneRects: LaneRect[];
+  ctxNodes: Set<string>;
+  kbdZone: string | null;
+  onToolHover: (id: string | null, world?: THREE.Vector3) => void;
+  toolWorld: Map<string, THREE.Vector3>;
+}) {
   const [hovered, setHovered] = useState<string | null>(null);
   const placed = useMemo(() => {
+    const zoneTools = new Map(scene.zones.map((z) => [z.nodeId, z.tools]));
     const m = new Map<string, Placed>();
-    positions.forEach((p, id) => m.set(id, { ...p, tex: topTexture(p.node, runtime) }));
+    positions.forEach((p, id) =>
+      m.set(id, {
+        ...p,
+        tex: topTexture(p.node, runtime),
+        tools: (zoneTools.get(id) ?? []).map((t) => ({ ...t, tex: toolTexture(t.toolId, t.status) })),
+      }),
+    );
     return m;
-  }, [positions, runtime]);
-  useEffect(() => () => placed.forEach((p) => p.tex.dispose()), [placed]);
+  }, [positions, runtime, scene]);
+  useEffect(
+    () => () =>
+      placed.forEach((p) => {
+        p.tex.dispose();
+        p.tools.forEach((t) => t.tex.dispose());
+      }),
+    [placed],
+  );
 
   const simOf = (order: number): SimState =>
     step === null ? "idle" : order < step ? "done" : order === step ? "active" : "pending";
@@ -266,14 +780,20 @@ function Scene({
         <LaneTile key={r.lane.id} r={r} />
       ))}
       {[...placed.values()].map((p) => (
-        <Cube
+        <Station
           key={p.node.id}
           p={p}
           sim={simOf(p.node.order)}
           hovered={hovered === p.node.id}
-          selected={selected === p.node.id}
+          selected={selected === `zone:${p.node.id}`}
+          inContext={ctxNodes.has(p.node.id) && selected !== `zone:${p.node.id}`}
+          focused={kbdZone === p.node.id}
+          selectedTool={selected}
+          deco={deco}
           onHover={setHovered}
           onSelect={onSelect}
+          onToolHover={onToolHover}
+          toolWorld={toolWorld}
         />
       ))}
       {graph.edges.map((e) => {
@@ -283,15 +803,16 @@ function Scene({
         const so = orderOf(e.source);
         const to = orderOf(e.target);
         return (
-          <FloorEdge
+          <Conveyor
             key={e.id}
             edge={e}
-            from={a}
-            to={b}
-            handles={lay.handles.get(e.id) ?? { sourceHandle: "r", targetHandle: "l" }}
+            points={routeFor(a, b, lay.handles.get(e.id) ?? { sourceHandle: "r", targetHandle: "l" })}
+            deco={deco}
             animated={animated}
             hot={step !== null && so < step && to === step}
             dim={step !== null && to > step}
+            selected={selected === `flow:${e.id}`}
+            onSelect={onSelect}
           />
         );
       })}
@@ -311,98 +832,6 @@ function LaneTile({ r }: { r: LaneRect }) {
       <meshLambertMaterial color={mix(palette.card, color, 0.12)} transparent opacity={0.8} />
       <Edges color={mix(color, palette.card, 0.35)} threshold={15} />
     </mesh>
-  );
-}
-
-type Mat = THREE.MeshLambertMaterial | THREE.MeshBasicMaterial;
-
-function Cube({
-  p,
-  sim,
-  hovered,
-  selected,
-  onHover,
-  onSelect,
-}: {
-  p: Placed;
-  sim: SimState;
-  hovered: boolean;
-  selected: boolean;
-  onHover: (id: string | null) => void;
-  onSelect: (id: string | null) => void;
-}) {
-  const group = useRef<THREE.Group>(null);
-  const mats = useRef<(Mat | null)[]>([]);
-  const { node, shape } = p;
-  const color = kindColor[node.kind];
-  const side = useMemo(() => mix(palette.card, color, 0.5), [color]);
-  const edge = useMemo(() => mix(color, palette.ink, 0.35), [color]);
-  const { f, h } = shape;
-
-  useFrame(({ clock }, dt) => {
-    if (!group.current) return;
-    const lift = sim === "active" ? 0.45 : selected ? 0.2 : hovered ? 0.12 : 0;
-    group.current.position.y = THREE.MathUtils.damp(group.current.position.y, lift, 9, dt);
-    const opacity = sim === "pending" ? 0.32 : 1;
-    const glow = sim === "active" ? 0.25 + 0.2 * Math.sin(clock.elapsedTime * 6) : 0;
-    for (const m of mats.current) {
-      if (!m) continue;
-      m.opacity = THREE.MathUtils.damp(m.opacity, opacity, 6, dt);
-      if (m instanceof THREE.MeshLambertMaterial) m.emissiveIntensity = glow;
-    }
-  });
-
-  const handlers = {
-    onPointerOver: (e: ThreeEvent<PointerEvent>) => {
-      e.stopPropagation();
-      onHover(node.id);
-      document.body.style.cursor = "pointer";
-    },
-    onPointerOut: () => {
-      onHover(null);
-      document.body.style.cursor = "";
-    },
-    onClick: (e: ThreeEvent<MouseEvent>) => {
-      e.stopPropagation();
-      if (e.delta > 6) return; // döndürme sürüklemesi tıklama sayılmaz
-      onSelect(selected ? null : node.id);
-    },
-  };
-
-  const setMat = (i: number) => (m: Mat | null) => {
-    mats.current[i] = m;
-  };
-  const sideMat = (i: number) => (
-    <meshLambertMaterial key={i} ref={setMat(i)} attach={`material-${i}`} color={side} emissive={color} emissiveIntensity={0} transparent />
-  );
-  const topMat = (i: number) => <meshBasicMaterial key={i} ref={setMat(i)} attach={`material-${i}`} map={p.tex} transparent toneMapped={false} />;
-
-  return (
-    <group position={[p.x, 0, p.z]}>
-      {selected && (
-        <mesh rotation-x={-Math.PI / 2} position-y={0.012}>
-          <ringGeometry args={[f * 0.78, f * 0.78 + 0.09, 64]} />
-          <meshBasicMaterial color={palette.clay} toneMapped={false} />
-        </mesh>
-      )}
-      <group ref={group}>
-        {shape.kind === "box" ? (
-          <mesh position-y={h / 2} {...handlers}>
-            <boxGeometry args={[f, h, f]} />
-            {[0, 1, 3, 4, 5].map(sideMat)}
-            {topMat(2)}
-            <Edges color={edge} threshold={15} />
-          </mesh>
-        ) : (
-          <mesh position-y={h / 2} {...handlers}>
-            <cylinderGeometry args={[f / 2, f / 2, h, 48]} />
-            {[0, 2].map(sideMat)}
-            {topMat(1)}
-            <Edges color={edge} threshold={20} />
-          </mesh>
-        )}
-      </group>
-    </group>
   );
 }
 
@@ -426,94 +855,8 @@ function routeFor(from: Placed, to: Placed, h: { sourceHandle: string; targetHan
     const d = toward.clone().sub(p);
     return d.length() > r ? p.clone().addScaledVector(d.normalize(), r) : p.clone();
   };
-  pts[0] = clip(pts[0], pts[1], from.shape.f / 2 + 0.08);
-  pts[pts.length - 1] = clip(pts[pts.length - 1], pts[pts.length - 2], to.shape.f / 2 + 0.14);
+  // Bant kaideden (f × 1.16) çıkar ve hedef kaidenin önünde biter.
+  pts[0] = clip(pts[0], pts[1], from.shape.f * 0.58 + 0.04);
+  pts[pts.length - 1] = clip(pts[pts.length - 1], pts[pts.length - 2], to.shape.f * 0.58 + 0.1);
   return pts.filter((p, i) => i === 0 || p.distanceTo(pts[i - 1]) > 1e-3);
-}
-
-function FloorEdge({
-  edge,
-  from,
-  to,
-  handles,
-  animated,
-  hot,
-  dim,
-}: {
-  edge: GraphEdge;
-  from: Placed;
-  to: Placed;
-  handles: { sourceHandle: string; targetHandle: string };
-  animated: boolean;
-  hot: boolean;
-  dim: boolean;
-}) {
-  const color = edgeKindColor[edge.kind];
-  const points = useMemo(() => routeFor(from, to, handles), [from, to, handles]);
-  const path = useMemo(() => {
-    const cp = new THREE.CurvePath<THREE.Vector3>();
-    for (let i = 1; i < points.length; i++) cp.add(new THREE.LineCurve3(points[i - 1], points[i]));
-    return cp;
-  }, [points]);
-  const arrow = useMemo(() => {
-    const end = points[points.length - 1];
-    const prev = points[points.length - 2];
-    const dir = end.clone().sub(prev).normalize();
-    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-    return { pos: end.clone().addScaledVector(dir, 0.04), q };
-  }, [points]);
-  const line = useRef<React.ComponentRef<typeof Line>>(null);
-  const dashed = edge.kind === "sync" || edge.kind === "monitor";
-
-  useFrame((_, dt) => {
-    if (animated && line.current && !dashed) line.current.material.dashOffset -= dt * 0.8;
-  });
-
-  const opacity = dim ? 0.15 : hot ? 1 : 0.85;
-  const count = !animated || dim ? 0 : edge.kind === "flow" || edge.kind === "promote" ? 2 : 1;
-
-  return (
-    <group>
-      <Line
-        ref={line}
-        points={points}
-        color={color}
-        lineWidth={hot ? 3.4 : 2}
-        transparent
-        opacity={opacity}
-        dashed={dashed || animated}
-        dashSize={dashed ? 0.1 : 0.22}
-        gapSize={dashed ? 0.09 : animated ? 0.08 : 0}
-      />
-      <mesh position={arrow.pos} quaternion={arrow.q}>
-        <coneGeometry args={[0.08, 0.2, 14]} />
-        <meshBasicMaterial color={color} transparent opacity={opacity} toneMapped={false} />
-      </mesh>
-      {count > 0 && <Particles path={path} color={color} count={count} hot={hot} kind={edge.kind} />}
-    </group>
-  );
-}
-
-function Particles({ path, color, count, hot, kind }: { path: THREE.Curve<THREE.Vector3>; color: string; count: number; hot: boolean; kind: GraphEdge["kind"] }) {
-  const refs = useRef<(THREE.Mesh | null)[]>([]);
-  const dur = (kind === "sync" ? 3.2 : kind === "monitor" ? 2.6 : 1.8) * Math.max(0.7, path.getLength() / 2.5);
-  const tmp = useMemo(() => new THREE.Vector3(), []);
-  useFrame(({ clock }) => {
-    refs.current.forEach((m, i) => {
-      if (!m) return;
-      const t = (((clock.elapsedTime / dur + i / count) % 1) + 1) % 1;
-      path.getPointAt(t, tmp);
-      m.position.set(tmp.x, tmp.y + 0.06, tmp.z);
-    });
-  });
-  return (
-    <>
-      {Array.from({ length: count }).map((_, i) => (
-        <mesh key={i} ref={(el) => void (refs.current[i] = el)}>
-          <sphereGeometry args={[hot ? 0.09 : 0.07, 16, 16]} />
-          <meshBasicMaterial color={color} toneMapped={false} />
-        </mesh>
-      ))}
-    </>
-  );
 }

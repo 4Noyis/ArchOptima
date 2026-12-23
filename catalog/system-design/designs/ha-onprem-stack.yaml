@@ -1,0 +1,177 @@
+# ArchOptima genel referans tasarımı — kendi çizimimizdir, kaynaklardaki diyagramların kopyası değildir.
+id: ha-onprem-stack
+title: Şirket içi yüksek erişilebilir yığın (HAProxy + Ansible)
+category: altyapi
+summary: "Kendi sunucularında çalışan klasik HA kurulum: sanal IP'yi paylaşan iki HAProxy, uygulama sunucuları, birincil/yedek PostgreSQL, RabbitMQ kümesi; hepsi Ansible ile kurulup Prometheus ile izlenir."
+requirements:
+  functional:
+    - Uygulama trafiğini birden çok sunucuya dağıtma
+    - Arka plan işleri için kuyruk
+    - Sunucu kurulumunun tekrarlanabilir olması
+  nonFunctional:
+    - Tek yük dengeleyici arızasına dayanma
+    - Veritabanı yedekliliği
+    - Elle yapılandırma kaymasının önlenmesi
+nodes:
+  - id: users
+    kind: client
+    label: Kullanıcılar
+    tools: []
+    at:
+      - 0
+      - 2
+  - id: lb1
+    kind: lb
+    label: HAProxy (etkin) + keepalived
+    tools:
+      - haproxy
+    at:
+      - 1
+      - 1
+  - id: lb2
+    kind: lb
+    label: HAProxy (yedek) + keepalived
+    tools:
+      - haproxy
+    at:
+      - 1
+      - 3
+  - id: app
+    kind: service
+    label: Uygulama sunucuları
+    tools:
+      - docker
+    at:
+      - 2
+      - 2
+    replicas: 3
+  - id: pg1
+    kind: sql
+    label: PostgreSQL birincil
+    tools:
+      - postgresql
+    at:
+      - 3
+      - 1
+  - id: pg2
+    kind: sql
+    label: PostgreSQL yedek
+    tools:
+      - postgresql
+    at:
+      - 4
+      - 1
+  - id: mq
+    kind: queue
+    label: RabbitMQ kümesi
+    tools:
+      - rabbitmq
+    at:
+      - 3
+      - 3
+    replicas: 3
+  - id: workers
+    kind: worker
+    label: İşçiler
+    tools: []
+    at:
+      - 4
+      - 3
+    replicas: 2
+  - id: redis
+    kind: cache
+    label: Önbellek / oturum
+    tools:
+      - redis
+    at:
+      - 3
+      - 5
+  - id: ansible
+    kind: ops
+    label: Ansible denetim düğümü
+    tools:
+      - ansible
+      - terraform
+    at:
+      - 2
+      - 5
+  - id: mon
+    kind: monitor
+    label: İzleme
+    tools:
+      - prometheus
+      - grafana
+    at:
+      - 4
+      - 5
+edges:
+  - from: users
+    to: lb1
+    kind: sync
+    label: sanal IP
+  - from: users
+    to: lb2
+    kind: sync
+    label: yedek
+  - from: lb1
+    to: app
+    kind: sync
+  - from: lb2
+    to: app
+    kind: sync
+  - from: app
+    to: pg1
+    kind: sync
+  - from: pg1
+    to: pg2
+    kind: replication
+    label: akış replikasyonu
+  - from: app
+    to: mq
+    kind: async
+  - from: mq
+    to: workers
+    kind: async
+  - from: app
+    to: redis
+    kind: sync
+  - from: ansible
+    to: lb1
+    kind: manage
+    label: playbook
+  - from: ansible
+    to: app
+    kind: manage
+  - from: ansible
+    to: pg1
+    kind: manage
+  - from: ansible
+    to: mq
+    kind: manage
+  - from: mon
+    to: app
+    kind: sync
+    label: metrik çek
+decisions:
+  - title: Yük dengeleyici çifti
+    why: Tek yük dengeleyici tek arıza noktasıdır; keepalived (VRRP) ile paylaşılan sanal IP etkin olan düşünce yedeğe geçer.
+  - title: Ansible ile bildirime dayalı kurulum
+    why: HAProxy, PostgreSQL ve RabbitMQ yapılandırması playbook'larda tutulursa sunucular tekrar kurulabilir ve elle yapılan değişiklikler fark edilir.
+  - title: Veritabanı devri
+    why: Akış replikasyonu yedeği güncel tutar; otomatik devir (ör. Patroni) eklenmezse geçiş elle yapılır.
+refs:
+  - resource: haproxy-docs
+    why: HAProxy yapılandırması ve sağlık kontrolleri.
+  - resource: rabbitmq-tutorials
+    why: Kuyruk ve işçi deseni.
+  - resource: c4-deployment-diagram
+    why: "Bu çizim bir C4 deployment diyagramına yakındır: düğümler fiziksel/sanal sunuculardır."
+seenAt:
+  - company: Stack Overflow
+    year: 2016
+    note: Kendi veri merkezinde HAProxy, Redis, SQL Server ve Elasticsearch ile az sayıda güçlü sunucu.
+    resource: stackoverflow-architecture-2016
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: 2026-12-20

@@ -1,0 +1,125 @@
+# ArchOptima genel referans tasarımı — kendi çizimimizdir, kaynaklardaki diyagramların kopyası değildir.
+id: web-crawler
+title: Web tarayıcı (crawler)
+category: veri
+summary: Tohum URL'lerden başlayıp sayfaları indirir, bağlantıları çıkarır ve kuyruğa ekler. Kibar tarama, tekrar ayıklama ve ölçeklenebilir URL sınırı (frontier) temel konulardır.
+requirements:
+  functional:
+    - Sayfaları indirip saklama
+    - Yeni bağlantıları keşfetme
+    - robots.txt'ye uyma
+  nonFunctional:
+    - Milyarlarca sayfa
+    - Aynı sunucuya aşırı yük bindirmeme
+    - Tekrar eden içeriği ayıklama
+nodes:
+  - id: seeds
+    kind: client
+    label: Tohum URL'ler
+    tools: []
+    at:
+      - 0
+      - 1
+  - id: frontier
+    kind: queue
+    label: URL sınırı (öncelik + kibarlık kuyrukları)
+    tools:
+      - kafka
+      - rabbitmq
+    at:
+      - 1
+      - 1
+  - id: dns
+    kind: dns
+    label: DNS çözümleyici (önbellekli)
+    tools: []
+    at:
+      - 2
+      - 0
+  - id: fetch
+    kind: worker
+    label: İndiriciler
+    tools:
+      - kubernetes
+    at:
+      - 2
+      - 2
+    replicas: 4
+  - id: parse
+    kind: worker
+    label: Ayrıştırıcı + bağlantı çıkarıcı
+    tools: []
+    at:
+      - 3
+      - 2
+    replicas: 2
+  - id: dedup
+    kind: cache
+    label: Görülen URL / içerik özeti
+    tools:
+      - redis
+    at:
+      - 4
+      - 1
+  - id: store
+    kind: object
+    label: Sayfa deposu
+    tools:
+      - s3
+      - minio
+    at:
+      - 4
+      - 3
+  - id: index
+    kind: search
+    label: İndeks
+    tools:
+      - elasticsearch
+      - opensearch
+      - solr
+    at:
+      - 5
+      - 3
+edges:
+  - from: seeds
+    to: frontier
+    kind: async
+  - from: frontier
+    to: fetch
+    kind: async
+  - from: fetch
+    to: dns
+    kind: sync
+  - from: fetch
+    to: parse
+    kind: data
+  - from: parse
+    to: dedup
+    kind: sync
+    label: görüldü mü?
+  - from: parse
+    to: frontier
+    kind: async
+    label: yeni URL'ler
+  - from: parse
+    to: store
+    kind: data
+  - from: store
+    to: index
+    kind: data
+decisions:
+  - title: Kibarlık kuyrukları
+    why: Her alan adının ayrı kuyruğu olunca aynı sunucuya art arda istek gitmez; öncelik kuyrukları önemli sayfaları öne alır.
+  - title: Tekrar ayıklama
+    why: URL ve içerik özetleri (ör. Bloom filtresi) tutulmazsa tarayıcı aynı sayfaları sonsuza dek indirir.
+refs:
+  - resource: bytebytego-sdi-course
+    section: Design A Web Crawler
+    why: URL sınırı, kibarlık ve tekrar ayıklama.
+  - resource: primer-web-crawler
+    why: Kuyruk, NoSQL depo ve ters indeksli açık kaynak çözüm.
+seenAt: []
+review:
+  status: draft
+  owner: archoptima-maintainers
+  date: 2026-12-20

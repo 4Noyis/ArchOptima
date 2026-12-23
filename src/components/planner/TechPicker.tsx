@@ -4,58 +4,65 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { RefChip } from "@/components/results/RefChip";
 import { ToolLogo } from "@/components/ToolLogo";
+import { fold } from "@/components/ui/fold";
 import { GlassGroup, GlassOption } from "@/components/ui/GlassOption";
-import { catalog } from "@/lib/catalog/client";
+import { useCatalog, useT } from "@/i18n/context";
+import type { T } from "@/i18n/core";
 import { resolveRef } from "@/lib/engine/recommend";
 import type { SuggestionResult, TechSuggestion } from "@/lib/engine/suggest";
+import type { OptionVerdict } from "@/lib/engine/compat";
+import { OptionMark, optionUi, type OptionUi } from "./Compat";
 import { categoryLabels } from "@/lib/labels";
 import { techCategories, type TechCategory, type Technology } from "@/lib/schema";
 
-const byCategory = (() => {
-  const m = new Map<TechCategory, Technology[]>();
-  for (const t of Object.values(catalog.technologies)) m.set(t.category, [...(m.get(t.category) ?? []), t]);
-  return m;
-})();
+const groupByCategory = (technologies: Technology[]) => {
+  const groups = new Map<TechCategory, Technology[]>();
+  for (const tech of technologies) groups.set(tech.category, [...(groups.get(tech.category) ?? []), tech]);
+  return groups;
+};
 
-/** Türkçe karakterlerden bağımsız arama. */
-const norm = (s: string) =>
-  s
-    .toLocaleLowerCase("tr")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/ı/g, "i");
-
-const searchText = (t: Technology) => norm([t.name, t.id, categoryLabels[t.category], t.description ?? "", ...t.benefits].join(" "));
+const searchText = (tech: Technology, t: T) =>
+  fold([tech.name, tech.id, t(categoryLabels[tech.category]), tech.description ?? "", ...tech.benefits].join(" "));
 
 type Props = {
   selected: Set<string>;
   onToggle: (id: string) => void;
   suggestions: SuggestionResult;
+  /** Uyumluluk kararları (`tech:<id>`). */
+  verdicts: Map<string, OptionVerdict>;
 };
 
-export function TechPicker({ selected, onToggle, suggestions }: Props) {
+export function TechPicker({ selected, onToggle, suggestions, verdicts }: Props) {
+  const t = useT();
+  const catalog = useCatalog();
+  const byCategory = useMemo(() => groupByCategory(Object.values(catalog.technologies)), [catalog]);
   const [query, setQuery] = useState("");
   const [onlyStarred, setOnlyStarred] = useState(false);
   const [open, setOpen] = useState<Set<TechCategory>>(() => new Set(["language", "scm"]));
   const [hover, setHover] = useState<{ tech: Technology; rect: DOMRect } | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const q = norm(query.trim());
+  const q = fold(query.trim());
   const words = useMemo(() => q.split(/\s+/).filter(Boolean), [q]);
-  const starred = suggestions.byTech;
+  const uiOf = (id: string) => optionUi(verdicts.get(`tech:${id}`), selected.has(id), t);
+  // Seçilemeyecek bir araç ★ ile önerilmez.
+  const starred = useMemo(
+    () => new Map([...suggestions.byTech].filter(([id]) => !verdicts.get(`tech:${id}`)?.blocks.length)),
+    [suggestions, verdicts],
+  );
 
   const visible = useMemo(() => {
     const m = new Map<TechCategory, Technology[]>();
     for (const cat of techCategories) {
       const list = (byCategory.get(cat) ?? []).filter(
-        (t) => words.every((w) => searchText(t).includes(w)) && (!onlyStarred || starred.has(t.id)),
+        (tech) => words.every((w) => searchText(tech, t).includes(w)) && (!onlyStarred || starred.has(tech.id)),
       );
       // Önerilenler kategorinin başına.
       list.sort((a, b) => Number(starred.has(b.id)) - Number(starred.has(a.id)));
       m.set(cat, list);
     }
     return m;
-  }, [words, onlyStarred, starred]);
+  }, [words, onlyStarred, starred, byCategory, t]);
 
   const filtering = q.length > 0 || onlyStarred;
   const totalMatches = [...visible.values()].reduce((n, l) => n + l.length, 0);
@@ -88,23 +95,23 @@ export function TechPicker({ selected, onToggle, suggestions }: Props) {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Araç ara… (ör. sonar, argo, imaj tarama)"
-          aria-label="Teknoloji ara"
+          placeholder={t("Araç ara… (ör. sonar, argo, imaj tarama)")}
+          aria-label={t("Teknoloji ara")}
           className="w-full rounded-lg bg-ink py-2 pl-7 pr-3 text-sm ring-1 ring-line placeholder:text-muted/60 focus:outline-none focus:ring-accent"
         />
       </div>
 
       <SuggestionBanner suggestions={suggestions} onlyStarred={onlyStarred} setOnlyStarred={setOnlyStarred} />
 
-      {filtering && totalMatches === 0 && <p className="py-2 text-center text-xs text-muted">Eşleşen araç yok.</p>}
+      {filtering && totalMatches === 0 && <p className="py-2 text-center text-xs text-muted">{t("Eşleşen araç yok.")}</p>}
 
       <div className="divide-y divide-line overflow-hidden rounded-lg ring-1 ring-line">
         {techCategories.map((cat) => {
           const list = visible.get(cat) ?? [];
           if (filtering && list.length === 0) return null;
           const all = byCategory.get(cat) ?? [];
-          const chosen = all.filter((t) => selected.has(t.id));
-          const stars = all.filter((t) => starred.has(t.id) && !selected.has(t.id)).length;
+          const chosen = all.filter((tech) => selected.has(tech.id));
+          const stars = all.filter((tech) => starred.has(tech.id) && !selected.has(tech.id)).length;
           const isOpen = filtering || open.has(cat);
           return (
             <div key={cat} className="bg-panel">
@@ -112,19 +119,19 @@ export function TechPicker({ selected, onToggle, suggestions }: Props) {
                 type="button"
                 onClick={() => toggleOpen(cat)}
                 aria-expanded={isOpen}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-panel-2/60"
+                className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-panel-2/60"
               >
                 <span className={`text-[9px] text-muted transition-transform ${isOpen ? "rotate-90" : ""}`}>▶</span>
-                <span className="text-xs font-semibold">{categoryLabels[cat]}</span>
+                <span className="text-sm font-semibold">{t(categoryLabels[cat])}</span>
                 {chosen.length > 0 && (
                   <span className="rounded bg-accent/10 px-1.5 text-[10px] font-semibold text-accent-deep">{chosen.length}</span>
                 )}
                 <span className="ml-auto flex items-center gap-1.5">
                   {!isOpen &&
-                    chosen.slice(0, 4).map((t) => <ToolLogo key={t.id} id={t.id} size={12} />)}
+                    chosen.slice(0, 4).map((tech) => <ToolLogo key={tech.id} id={tech.id} size={12} />)}
                   {!isOpen && chosen.length > 4 && <span className="text-[10px] text-muted">+{chosen.length - 4}</span>}
                   {stars > 0 && (
-                    <span className="rounded bg-gate/12 px-1.5 text-[10px] font-semibold text-gate" title={`${stars} önerilen araç`}>
+                    <span className="rounded bg-gate/12 px-1.5 text-[10px] font-semibold text-gate" title={t("{n} önerilen araç", { n: stars })}>
                       ★ {stars}
                     </span>
                   )}
@@ -132,14 +139,15 @@ export function TechPicker({ selected, onToggle, suggestions }: Props) {
               </button>
               {isOpen && (
                 <div className="px-2 pb-2">
-                  <GlassGroup label={categoryLabels[cat]}>
-                  {list.map((t, i) => (
+                  <GlassGroup label={t(categoryLabels[cat])}>
+                  {list.map((tech, i) => (
                     <TechChip
-                      key={t.id}
+                      key={tech.id}
                       tone={i}
-                      tech={t}
-                      on={selected.has(t.id)}
-                      suggestion={starred.get(t.id)}
+                      tech={tech}
+                      on={selected.has(tech.id)}
+                      suggestion={starred.get(tech.id)}
+                      ui={uiOf(tech.id)}
                       onToggle={onToggle}
                       onHover={showHover}
                       onLeave={hideHover}
@@ -159,6 +167,7 @@ export function TechPicker({ selected, onToggle, suggestions }: Props) {
           rect={hover.rect}
           suggestion={starred.get(hover.tech.id)}
           selected={selected.has(hover.tech.id)}
+          ui={uiOf(hover.tech.id)}
           onEnter={keepHover}
           onLeave={hideHover}
         />
@@ -176,25 +185,31 @@ function SuggestionBanner({
   onlyStarred: boolean;
   setOnlyStarred: (v: boolean) => void;
 }) {
+  const t = useT();
   if (!suggestions.ready) {
-    const need = suggestions.missing.map((m) => (m === "language" ? "bir dil" : "bir kaynak kontrol sistemi")).join(" ve ");
+    const need =
+      suggestions.missing.length > 1
+        ? t("En iyi uygulamalara göre araç önerisi için bir dil ve bir kaynak kontrol sistemi seçin.")
+        : suggestions.missing[0] === "language"
+          ? t("En iyi uygulamalara göre araç önerisi için bir dil seçin.")
+          : t("En iyi uygulamalara göre araç önerisi için bir kaynak kontrol sistemi seçin.");
     return (
-      <p className="rounded-lg bg-gate/8 px-3 py-2 text-[11px] leading-snug text-muted ring-1 ring-gate/20">
-        <span className="font-semibold text-gate">★</span> En iyi uygulamalara göre araç önerisi için {need} seçin.
+      <p className="rounded-lg bg-gate/8 px-3 py-2 text-[12.5px] leading-snug text-muted ring-1 ring-gate/20">
+        <span className="font-semibold text-gate">★</span> {need}
       </p>
     );
   }
   const n = suggestions.byTech.size;
   return (
-    <div className="rounded-lg bg-gate/8 px-3 py-2 text-[11px] ring-1 ring-gate/20">
+    <div className="rounded-lg bg-gate/8 px-3 py-2 text-[12.5px] ring-1 ring-gate/20">
       <div className="flex items-center gap-2">
-        <span className="font-semibold text-gate">★ {n} önerilen araç</span>
+        <span className="font-semibold text-gate">★ {t("{n} önerilen araç", { n })}</span>
         <label className="ml-auto flex cursor-pointer items-center gap-1 whitespace-nowrap text-muted hover:text-text">
           <input type="checkbox" checked={onlyStarred} onChange={(e) => setOnlyStarred(e.target.checked)} className="accent-[var(--color-accent)]" />
-          yalnızca ★
+          {t("yalnızca ★")}
         </label>
       </div>
-      <div className="mt-0.5 text-muted">En iyi uygulamalara göre; nedenini görmek için üzerine gelin.</div>
+      <div className="mt-0.5 text-muted">{t("En iyi uygulamalara göre; nedenini görmek için üzerine gelin.")}</div>
     </div>
   );
 }
@@ -204,6 +219,7 @@ function TechChip({
   on,
   tone,
   suggestion,
+  ui,
   onToggle,
   onHover,
   onLeave,
@@ -212,16 +228,21 @@ function TechChip({
   on: boolean;
   tone: number;
   suggestion?: TechSuggestion;
+  ui: OptionUi;
   onToggle: (id: string) => void;
   onHover: (t: Technology, el: HTMLElement) => void;
   onLeave: () => void;
 }) {
+  const t = useT();
   return (
     <GlassOption
       type="checkbox"
       checked={on}
       tone={tone}
       onChange={() => onToggle(tech.id)}
+      blocked={ui.blocked}
+      flag={ui.flag}
+      describedBy={ui.flag ? `ao-why-tech-${tech.id}` : undefined}
       onMouseEnter={(e) => onHover(tech, e.currentTarget)}
       onMouseLeave={onLeave}
       onFocus={(e) => onHover(tech, e.currentTarget)}
@@ -230,10 +251,11 @@ function TechChip({
       <ToolLogo id={tech.id} size={14} className={on || suggestion ? "" : "opacity-75 grayscale-[35%]"} />
       {tech.name}
       {suggestion && (
-        <span className="text-[12px] leading-none text-gate" title="Önerilen" aria-label="önerilen">
+        <span className="text-[12px] leading-none text-gate" title={t("Önerilen")} aria-label={t("önerilen")}>
           ★
         </span>
       )}
+      <OptionMark id={`ao-why-tech-${tech.id}`} ui={ui} />
     </GlassOption>
   );
 }
@@ -244,6 +266,7 @@ function HoverCard({
   rect,
   suggestion,
   selected,
+  ui,
   onEnter,
   onLeave,
 }: {
@@ -251,9 +274,12 @@ function HoverCard({
   rect: DOMRect;
   suggestion?: TechSuggestion;
   selected: boolean;
+  ui: OptionUi;
   onEnter: () => void;
   onLeave: () => void;
 }) {
+  const t = useT();
+  const catalog = useCatalog();
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
 
@@ -289,14 +315,41 @@ function HoverCard({
         <div className="min-w-0">
           <div className="font-display text-sm font-semibold leading-tight">{tech.name}</div>
           <div className="text-[10px] uppercase tracking-wider text-muted">
-            {categoryLabels[tech.category]}
-            {tech.openSource && " · açık kaynak"}
+            {t(categoryLabels[tech.category])}
+            {tech.openSource && ` · ${t("açık kaynak")}`}
           </div>
         </div>
-        {selected && <span className="ml-auto rounded bg-env/15 px-1.5 py-0.5 text-[10px] text-env">seçili</span>}
+        {selected && <span className="ml-auto rounded bg-env/15 px-1.5 py-0.5 text-[10px] text-env">{t("seçili")}</span>}
       </div>
 
-      <Block title="Faydaları">
+      {ui.flag && (
+        <Block
+          title={
+            <span className={ui.flag === "error" ? "text-[#8f2c20]" : "text-gate"}>
+              {ui.blocked ? t("✕ Neden seçilemez?") : ui.flag === "error" ? t("✕ Uyumsuz") : t("⚠ Doğrulama gerekli")}
+            </span>
+          }
+        >
+          <ul className="space-y-2">
+            {ui.issues.map((i) => (
+              <li key={i.id}>
+                <p className="font-semibold leading-snug">{i.title}</p>
+                <p className="leading-snug text-muted">{i.why}</p>
+                {i.fix && <p className="mt-0.5 leading-snug">{i.fix}</p>}
+                {i.refs.length > 0 && (
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {i.refs.map((x) => (
+                      <RefChip key={x.resource} r={x} />
+                    ))}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Block>
+      )}
+
+      <Block title={t("Faydaları")}>
         <ul className="space-y-1">
           {tech.benefits.map((b) => (
             <li key={b} className="flex gap-1.5 leading-snug">
@@ -308,7 +361,7 @@ function HoverCard({
       </Block>
 
       {suggestion && (
-        <Block title={<span className="text-gate">★ Neden önerildi?</span>}>
+        <Block title={<span className="text-gate">{t("★ Neden önerildi?")}</span>}>
           <ul className="space-y-2.5">
             {suggestion.reasons.map((r) => (
               <li key={r.ruleId}>
@@ -327,10 +380,10 @@ function HoverCard({
       )}
 
       {tech.docs.length > 0 && !suggestion && (
-        <Block title="Doküman">
+        <Block title={t("Doküman")}>
           <div className="flex flex-wrap gap-1">
             {tech.docs.map((d) => (
-              <RefChip key={d} r={resolveRef(catalog, { resource: d, why: `${tech.name} resmi dokümanı / ilgili kaynak.` })} />
+              <RefChip key={d} r={resolveRef(catalog, { resource: d, why: t("{name} resmi dokümanı / ilgili kaynak.", { name: tech.name }) })} />
             ))}
           </div>
         </Block>

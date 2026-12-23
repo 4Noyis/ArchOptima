@@ -1,0 +1,125 @@
+/* Anlatıcı: lacivert konuşma paneli ve beyaz konturlu avatar */
+.sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ------------------------------ Tam ekran ------------------------------ */
+.modal { position: fixed; inset: 0; z-index: 80; overflow: hidden; user-select: none; touch-action: none; cursor: pointer; outline: none; }
+.dim { position: absolute; inset: 0; display: block; animation: fadeIn .25s ease both; }
+.shade { fill: rgb(10 22 42 / 0.58); }
+.markerInk { stroke: #0f1f38; stroke-width: 7; fill: none; }
+.marker { stroke: #7fb4ff; stroke-width: 3.5; fill: none; }
+
+.stage { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; gap: 38px; padding-right: 22px; pointer-events: none; }
+.stage > * { pointer-events: auto; }
+.atTop { top: 0; bottom: auto; align-items: flex-start; padding-top: 6px; }
+.faceCell { flex: none; width: max(220px, min(320px, 25vw, 40vh)); margin-left: 6px; line-height: 0; animation: slideIn .35s cubic-bezier(.2,.9,.3,1.25) both; }
+.bubbleCell { position: relative; flex: 1; min-width: 0; max-width: 760px; margin-bottom: 34px; animation: popIn .28s cubic-bezier(.2,.9,.3,1.3) both; }
+.atTop .bubbleCell { margin-top: 30px; margin-bottom: 0; }
+
+/* ------------------------------ Balon ------------------------------ */
+.bubble { position: relative; color: #f4f8fd; }
+.undrawn { background: #12233f; border-radius: 12px; }
+.art { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
+.shadow { fill: #060f20; }
+.body { fill: #12233f; stroke: #6f9fe0; stroke-width: 2; stroke-linejoin: round; }
+.content { position: relative; display: grid; gap: 14px; padding: 26px 28px 18px; font-family: var(--font-geist-sans), system-ui, sans-serif; }
+.text { margin: 0; font-size: 18px; line-height: 1.5; overflow-wrap: anywhere; max-height: 46vh; overflow-y: auto; }
+.unsaid { visibility: hidden; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 14px; }
+.answers { display: grid; gap: 7px; margin: 2px 0 12px; }
+.modal .answers button { display: flex; align-items: center; gap: 12px; padding: 9px 14px; border: 1px solid #5d7fae; border-radius: 8px; background: #1b3154; color: #f4f8fd; font-size: 16px; line-height: 1.35; text-align: left; }
+.modal .answers button:hover { background: #f4f8fd; border-color: #f4f8fd; color: #0f1f38; }
+.answers b { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 6px; background: #2f7df0; color: #fff; font-family: var(--font-geist-mono), monospace; font-size: 13px; font-weight: 600; }
+.count { color: #a9c8f5; font-family: var(--font-geist-mono), monospace; font-size: 14px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 10px; margin-left: auto; }
+
+.name { position: absolute; z-index: 1; top: -15px; left: 20px; padding: 4px 12px; border-radius: 6px; background: #2468d8; color: #fff; font-family: var(--font-geist-sans), system-ui, sans-serif; font-size: 14px; font-weight: 600; line-height: 1.5; }
+
+.modal button, .coach button { font-family: inherit; cursor: pointer; }
+.modal button:focus-visible, .coach button:focus-visible { outline: 3px solid #7fb4ff; outline-offset: 2px; }
+.modal .btn, .coach .btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 7px 18px; border: 1px solid #7f9cc4; border-radius: 8px; background: transparent; color: #f4f8fd; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.modal .btnMain, .coach .btnMain { border-color: #fff; background: #fff; color: #0f1f38; }
+.modal .btn:hover, .coach .btn:hover { background: #cfe2ff; border-color: #cfe2ff; color: #0f1f38; }
+.modal .skip, .coach .skip { min-height: 32px; padding: 2px 4px; border: 0; background: none; color: #c5d5ea; font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
+.modal .skip:hover, .coach .skip:hover { color: #fff; }
+.nextArrow { width: 20px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; animation: nudge 1.1s ease-in-out infinite; }
+
+/* ------------------------------ Avatar ------------------------------ */
+.avatar { position: relative; line-height: 0; }
+.face { display: block; width: 100%; height: auto; filter: drop-shadow(3px 0 0 #ffffff) drop-shadow(-3px 0 0 #ffffff) drop-shadow(0 -3px 0 #ffffff) drop-shadow(0 3px 0 #ffffff) drop-shadow(5px 4px 0 rgb(10 22 42 / .35)); }
+.breathe { transform-origin: 50% 100%; animation: breathe 3.4s ease-in-out infinite; }
+.mood_neutral { animation: bob .6s ease-out; }
+.mood_happy { animation: hop .7s ease-out; }
+.mood_worried { animation: shake .55s ease-in-out; }
+.mood_idea { transform-origin: 50% 100%; animation: tilt .8s ease-out both; }
+.doodle { position: absolute; top: -4%; right: 2%; width: 24%; height: auto; overflow: visible; animation: popIn .4s .1s cubic-bezier(.2,.9,.3,1.6) both; }
+.doodle path { stroke-linecap: round; stroke-linejoin: round; }
+.doodleInk { fill: none; stroke: #0f1f38; stroke-width: 8; }
+.doodleFill { stroke: #ffffff; stroke-width: 3; }
+.doodle_happy .doodleFill { fill: #8fc0ff; }
+.doodle_idea .doodleFill { fill: #8fc0ff; }
+.doodle_worried { right: 6%; top: 6%; width: 18%; }
+.doodle_worried .doodleFill { fill: #8fc0ff; }
+
+/* ------------------------------ Öğretici balonu ------------------------------ */
+.coachMark { position: fixed; inset: 0; z-index: 39; pointer-events: none; overflow: visible; }
+.coach { position: fixed; z-index: 40; left: 10px; bottom: 0; display: flex; align-items: flex-end; gap: 24px; width: min(470px, calc(100% - 20px)); pointer-events: none; }
+.coachOver { z-index: 55; }
+.coach > * { pointer-events: auto; }
+.coach .coachFace { position: relative; flex: none; width: 96px; padding: 0; border: 0; background: none; border-radius: 40% 40% 0 0; }
+.coach .coachFace:focus-visible { outline-color: #1f6feb; }
+.coach .coachFace .doodle { width: 34%; }
+.coachBubble { flex: 1; min-width: 0; margin-bottom: 14px; animation: popIn .28s cubic-bezier(.2,.9,.3,1.3) both; }
+.fresh { animation: fresh .35s ease-out; }
+.folded { width: auto; }
+.foldedCount { position: absolute; right: -10px; bottom: 8px; padding: 1px 9px; border-radius: 6px; background: #2468d8; color: #fff; font-size: 13px; line-height: 1.4; }
+.small .content { gap: 8px; padding: 14px 20px 10px 18px; }
+.small .text { font-size: 15px; max-height: 30vh; }
+.coach .btn { min-height: 34px; padding: 4px 14px; font-size: 14px; }
+
+/* ------------------------------ Panel notu ------------------------------ */
+.note { display: flex; flex-direction: column-reverse; gap: 22px; min-width: 0; padding: 8px 6px 0 2px; }
+.noteFace { flex: none; width: 72px; }
+.noteFace .doodle { width: 36%; }
+.noteBubble { min-width: 0; }
+.note .content { padding: 12px 16px 11px; }
+.note .text { font-size: 15px; line-height: 1.45; max-height: none; }
+
+/* ------------------------------ Duyarlı ------------------------------ */
+@media (max-width: 640px) {
+  .stage { flex-direction: column-reverse; align-items: stretch; gap: 30px; padding: 0; }
+  .atTop { flex-direction: column-reverse; padding-top: 0; }
+  .faceCell { width: 130px; margin-left: 8px; }
+  .bubbleCell, .atTop .bubbleCell { flex: none; margin: 0 14px; }
+  .atTop .bubbleCell { margin-top: 36px; }
+  .atTop .faceCell { align-self: flex-start; }
+  .content { padding: 24px 18px 14px; gap: 10px; }
+  .text { font-size: 16px; max-height: 40vh; }
+  .coach { left: 0; width: 100%; gap: 8px; padding: 0 12px 0 4px; }
+  .folded { width: auto; }
+  .coach .coachFace { width: 62px; }
+  .coachBubble { margin-bottom: 10px; }
+  .small .content { padding: 11px 16px 8px 14px; gap: 4px; }
+  .small .text { font-size: 14px; line-height: 1.4; max-height: 22vh; }
+  .coach .controls { gap: 4px 12px; }
+}
+@media (max-height: 520px) and (min-width: 641px) {
+  .faceCell { width: 160px; }
+  .bubbleCell { margin-bottom: 14px; }
+  .text { font-size: 17px; }
+}
+
+@keyframes fresh { from { opacity: 0; transform: translateY(8px); } }
+@keyframes fadeIn { from { opacity: 0; } }
+@keyframes slideIn { from { opacity: 0; transform: translateX(-40px); } }
+@keyframes popIn { from { opacity: 0; transform: scale(.9); } }
+@keyframes breathe { 50% { transform: scale(1.008, 1.018); } }
+@keyframes bob { 40% { transform: translateY(-9px); } }
+@keyframes hop { 25% { transform: translateY(-20px); } 50% { transform: translateY(0); } 70% { transform: translateY(-9px); } }
+@keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(7px); } }
+@keyframes tilt { 45% { transform: rotate(5deg); } 100% { transform: rotate(3deg); } }
+@keyframes nudge { 50% { transform: translateX(4px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .dim, .faceCell, .bubbleCell, .coachBubble, .fresh, .breathe, .nextArrow, .doodle,
+  .mood_neutral, .mood_happy, .mood_worried, .mood_idea { animation: none; }
+}

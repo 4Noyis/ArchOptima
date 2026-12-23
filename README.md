@@ -127,3 +127,11 @@ Semgrep…) için logo taklit edilmez, marka renginde monogram gösterilir (`src
 - [ ] Üretilen hatları güvenli bir test ortamında gerçekten çalıştırıp uygulanabilirliğini doğrulamak
 - [ ] Kaynaklarda bölüm düzeyinde bağlantı ve son erişim tarihi; erişilemeyen kaynakları otomatik işaretleme
 - [ ] Ekip/bütçe gibi alanlar için "bilmiyorum" seçeneği ve eksik bilginin puana etkisinin gösterilmesi
+
+## Diller (Türkçe / İngilizce)
+
+Türkçe kökte (`/`), İngilizce `/en` altında yayınlanır. Kaynak dil Türkçedir; Türkçe metin çevirinin anahtarıdır.
+
+- Arayüz ve motor: kodda `t("Türkçe metin {n}", { n })`, karşılıkları `src/i18n/en/*.json`
+- Katalog ve kaynaklar: YAML Türkçe kalır, karşılıkları `catalog/i18n/en/*.json`
+- `npm test` çevirisi eksik ya da `t()` dışında kalmış metni dosya ve satırıyla bildirir.

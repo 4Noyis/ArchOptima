@@ -1,0 +1,206 @@
+/**
+ * Dalga simülasyonu: tahtadaki gerçek topolojiden yük, kapasite, gecikme ve darboğaz türetir.
+ * Bu bir OYUN FORMÜLÜDÜR; ölçülmüş p95, gerçek benchmark ya da üretim tavsiyesi değildir.
+ */
+import { tTr, type T } from "@/i18n/core";
+import { analyze, byId, label, type Board, type GNode, type Topology } from "./board";
+import { EDGE_SHARE, QUEUE_BATCH, REPLICA_SHARE, SPECS, type ComponentKind } from "./components";
+import { eventEffect, type EventId } from "./events";
+import { URL_SHORTENER, type Wave } from "./scenario";
+
+/** Kartların biriktirdiği kalıcı etkiler. */
+export type Mods = { appBonus: number; dbRead: number; dbWrite: number; cacheHit: number; lbMsCut: number; lbBonus: number; /** Önbellek ısıtma kartı alındı: soğuk başlangıç etkilemez. */ warm?: boolean };
+/** Senaryonun temel Redis isabeti (varsayılan %65) ile başlangıç değiştiricileri. */
+export const baseMods = (cacheHit = 0.65): Mods => ({ appBonus: 0, dbRead: 0, dbWrite: 0, cacheHit, lbMsCut: 0, lbBonus: 0 });
+
+export type NodeLoad = { load: number; capacity: number; util: number; unit: string; note: string; /** Olay nedeniyle devre dışı. */ down?: boolean };
+export type WaveResult = {
+  requests: number;
+  peakRate: number;
+  served: number;
+  errors: number;
+  latencyMs: number;
+  readDemand: number;
+  dbReads: number;
+  writeDemand: number;
+  bottleneck: { id: string; label: string; util: number };
+  loads: Record<string, NodeLoad>;
+  survived: boolean;
+  why: string;
+  event?: EventId;
+  /** Sisteme giren (filtrelenmemiş) bot yükü. */
+  botLoad: number;
+  /** Olay nedeniyle devre dışı kalan bileşenler. */
+  down: string[];
+};
+
+const r1 = (x: number) => Math.round(x * 10) / 10;
+/** Kuyruk gecikmesi: kullanım %100'e yaklaştıkça hızla büyür (M/M/1 benzeri oyun eğrisi). */
+const queue = (util: number, serviceMs: number) => (serviceMs * Math.min(util, 0.97)) / (1 - Math.min(util, 0.97));
+
+export const appCapacity = (kind: ComponentKind, mods: Mods) => SPECS[kind].capacity! + mods.appBonus;
+/** Önbelleğin bu koşudaki temel isabeti (senaryo + kart + bileşen farkı). */
+export const cacheHitOf = (kind: ComponentKind, mods: Mods) => Math.min(0.95, Math.max(0, mods.cacheHit + (SPECS[kind].hitDelta ?? 0)));
+
+export function peakRate(wave: Wave, seed: number, exact = false) {
+  const variation = exact ? 0 : (((seed * 17 + wave.requests) % 3) - 1) * 0.02;
+  return (wave.requests / wave.seconds) * (wave.spike + variation);
+}
+
+export function simulate(board: Board, wave: Wave, seed = 1, mods: Mods = baseMods(), opts: { exact?: boolean; topology?: Topology; latencyGoalMs?: number } = {}, t: T = tTr): WaveResult {
+  const topo = opts.topology ?? analyze(board, t);
+  if (!topo.valid) throw new Error(topo.issues.filter((i) => i.level === "error").map((i) => i.text).join(" "));
+  const goal = opts.latencyGoalMs ?? URL_SHORTENER.latencyGoalMs;
+  const ev = eventEffect(wave.event);
+  const userRate = peakRate(wave, seed, opts.exact);
+  const readShare = Math.min(0.95, Math.max(0.05, wave.readShare + ev.readShareDelta));
+  const loads: Record<string, NodeLoad> = {};
+  const lat: number[] = [];
+
+  // Kenar (CDN): önbelleğe uygun okumaların bir kısmını kullanıcıya en yakın noktada yanıtlar, botları süzer.
+  const botRaw = userRate * ev.botExtra;
+  const edgeHit = topo.edge ? Math.min(0.9, EDGE_SHARE * mods.cacheHit) : 0;
+  const edgeServed = userRate * readShare * edgeHit;
+  const userOrigin = userRate - edgeServed;
+  const botsAfterEdge = topo.edge ? botRaw * (1 - (SPECS[topo.edge.kind].botFilter ?? 0)) : botRaw;
+  const botLoad = topo.lb ? botsAfterEdge * (1 - (SPECS[topo.lb.kind].botFilter ?? 0)) : botsAfterEdge;
+  const P = userOrigin + botLoad;
+  const R = P * readShare;
+  const W = P - R;
+  /** İstek başına ortalama gecikmeye katkıda, yalnız kökene (origin) inen payın ağırlığı. */
+  const originShare = (userOrigin + botLoad) / Math.max(userRate + botLoad, 1e-9);
+
+  loads.client = { load: r1(userRate + botRaw), capacity: Infinity, util: 0, unit: t("istek/sn"), note: botRaw ? t("{users} kullanıcı + {bots} bot", { users: r1(userRate), bots: r1(botRaw) }) : t("Dalganın tepe hızı") };
+  if (topo.edge) {
+    const spec = SPECS[topo.edge.kind];
+    const u = (userRate + botRaw) / spec.capacity!;
+    loads[topo.edge.id] = { load: r1(userRate + botRaw), capacity: spec.capacity!, util: u, unit: t("istek/sn"), note: [t("{n} okuma kenarda yanıtlandı (%{pct})", { n: r1(edgeServed), pct: Math.round(edgeHit * 100) }), botRaw ? t("{n} bot kesildi", { n: r1(botRaw - botsAfterEdge) }) : ""].filter(Boolean).join(" · ") };
+    lat.push(spec.baseMs!);
+  }
+  const crashed = ev.crashFirstApp ? firstInstalled(board, topo.apps) : undefined;
+  const apps = topo.apps.filter((a) => a !== crashed);
+  const n = apps.length;
+  const down = crashed ? [crashed.id] : [];
+  if (topo.lb) {
+    const spec = SPECS[topo.lb.kind];
+    const cap = spec.capacity! + mods.lbBonus;
+    const lbIn = userOrigin + botsAfterEdge;
+    const u = lbIn / cap;
+    loads[topo.lb.id] = { load: r1(lbIn), capacity: cap, util: u, unit: t("istek/sn"), note: botsAfterEdge ? t("{bots} bot isteği kesildi · {n} sunucuya dağıtım", { bots: r1(botsAfterEdge - botLoad), n }) : t("{n} sunucuya eşit dağıtım", { n }) };
+    lat.push((Math.max(0, spec.baseMs! - mods.lbMsCut) + queue(u, spec.serviceMs!)) * originShare);
+  }
+  if (crashed) loads[crashed.id] = { load: 0, capacity: 0, util: 0, unit: t("istek/sn"), note: t("Arızalı: bu dalga trafik almıyor"), down: true };
+
+  if (n === 0) {
+    const name = label(board, crashed!.id, t);
+    return {
+      requests: wave.requests, peakRate: r1(P), served: 0, errors: wave.requests, latencyMs: 0, readDemand: r1(R), dbReads: 0, writeDemand: r1(W),
+      bottleneck: { id: crashed!.id, label: name, util: 0 }, loads, survived: false, event: wave.event, botLoad: r1(botLoad), down,
+      why: t("{name} çöktü ve yerine geçecek başka sunucu yok: tüm istekler düştü. Yük dengeleyici arkasında en az iki sunucu tek arıza noktasını kaldırır.", { name }),
+    };
+  }
+
+  // Uygulama: round-robin, her sunucu eşit pay alır; en dolu sunucunun kuyruğu gecikmeyi belirler.
+  const capOf = (kind: ComponentKind) => appCapacity(kind, mods) * ev.appCapMult * (SPECS[kind].gc ? ev.nodeCapMult : 1);
+  let appQueue = 0;
+  for (const a of apps) {
+    const cap = r1(capOf(a.kind));
+    const u = P / n / cap;
+    const via = [topo.cacheOf.has(a.id) ? t("okumalarda önce {name}", { name: label(board, topo.cacheOf.get(a.id)!.id, t) }) : t("tüm okumalar veritabanına"), topo.queueOf.has(a.id) ? t("yazmalar kuyruğa") : ""].filter(Boolean).join(" · ");
+    loads[a.id] = { load: r1(P / n), capacity: cap, util: u, unit: t("istek/sn"), note: via };
+    appQueue = Math.max(appQueue, queue(u, SPECS[a.kind].serviceMs!));
+  }
+  lat.push((apps.reduce((s, a) => s + SPECS[a.kind].baseMs! + (SPECS[a.kind].gc ? ev.nodeExtraMs : 0), 0) / n + appQueue + ev.extraMs) * originShare);
+
+  // Önbellek: her sunucu kendi bağlı önbelleğine sorar; isabet edenler veritabanına gitmez.
+  const cold = ev.cacheHitDelta < 0 && !mods.warm ? ev.cacheHitDelta : 0; // ısıtılmış önbellek soğuk başlangıçtan etkilenmez
+  const hitOf = (kind: ComponentKind) => Math.min(0.95, Math.max(0, cacheHitOf(kind, mods) + cold + (ev.hotKey ? 0.15 : 0)));
+  const perApp = R / n;
+  let dbReads = 0;
+  const caches = new Map<string, { lookups: number; kind: ComponentKind }>();
+  for (const a of apps) {
+    const c = topo.cacheOf.get(a.id);
+    if (!c) {
+      dbReads += perApp;
+      continue;
+    }
+    dbReads += perApp * (1 - hitOf(c.kind));
+    const prev = caches.get(c.id);
+    caches.set(c.id, { lookups: (prev?.lookups ?? 0) + perApp, kind: c.kind });
+  }
+  const cachedShare = apps.filter((a) => topo.cacheOf.has(a.id)).length / n;
+  for (const [id, { lookups, kind }] of caches) {
+    const spec = SPECS[kind];
+    const u = lookups / spec.capacity!;
+    loads[id] = { load: r1(lookups), capacity: spec.capacity!, util: u, unit: t("işlem/sn"), note: t("%{pct} isabet", { pct: Math.round(hitOf(kind) * 100) }) };
+    lat.push(queue(u, spec.serviceMs!) * (lookups / Math.max(R, 1e-9)) * readShare * originShare);
+  }
+
+  // Kuyruk: bağlı sunucuların yazmaları kuyruğa gider, veritabanına toplu yazılır.
+  const queuedShare = apps.filter((a) => topo.queueOf.has(a.id)).length / n;
+  const Wq = W * queuedShare;
+  const Wd = W - Wq;
+  for (const q of new Set(topo.queueOf.values())) {
+    const spec = SPECS[q.kind];
+    const u = Wq / spec.capacity!;
+    loads[q.id] = { load: r1(Wq), capacity: spec.capacity!, util: u, unit: t("mesaj/sn"), note: t("Veritabanına toplu yazma: {n} yazma/sn", { n: r1(Wq * QUEUE_BATCH) }) };
+    lat.push((spec.baseMs! + queue(u, spec.serviceMs!)) * (Wq / P) * originShare);
+  }
+  const dbWrites = Wd + Wq * QUEUE_BATCH;
+
+  // Veritabanı + okuma replikaları: okumalar okuma kapasitesine göre paylaşılır, yazmalar yalnız birincile.
+  const db = topo.db!;
+  const spec = SPECS[db.kind];
+  const contention = ev.hotKey ? 1 - 0.15 * (1 - cachedShare) : 1;
+  const readCap = r1((spec.readCapacity! + mods.dbRead) * contention * ev.dbCapMult);
+  const writeCap = r1((spec.writeCapacity! + mods.dbWrite) * ev.dbCapMult);
+  const repCap = r1(spec.readCapacity! * REPLICA_SHARE * contention);
+  const totalReadCap = readCap + repCap * topo.replicas.length;
+  const primaryReads = dbReads * (readCap / totalReadCap);
+  const dbU = primaryReads / readCap + dbWrites / writeCap;
+  loads[db.id] = {
+    load: r1(primaryReads + dbWrites),
+    capacity: r1((primaryReads + dbWrites) / Math.max(dbU, 1e-9)),
+    util: dbU,
+    unit: t("sorgu/sn"),
+    note: [t("{reads} okuma / {readCap} + {writes} yazma / {writeCap}", { reads: r1(primaryReads), readCap, writes: r1(dbWrites), writeCap }), topo.replicas.length ? t("{n} replika", { n: topo.replicas.length }) : ""].filter(Boolean).join(" · "),
+  };
+  lat.push(queue(dbU, spec.serviceMs!) * ((primaryReads + Wd) / P) * originShare);
+  for (const rep of topo.replicas) {
+    const reads = dbReads * (repCap / totalReadCap);
+    const u = reads / repCap;
+    loads[rep.id] = { load: r1(reads), capacity: repCap, util: u, unit: t("okuma/sn"), note: t("{name} kopyası", { name: label(board, db.id, t) }) };
+    lat.push(queue(u, SPECS[rep.kind].serviceMs!) * (reads / P) * originShare);
+  }
+
+  const ranked = Object.entries(loads).filter(([id, l]) => id !== "client" && !l.down).sort((x, y) => y[1].util - x[1].util);
+  const [bId, bLoad] = ranked[0];
+  const pressure = bLoad.util;
+  const served = Math.min(wave.requests, Math.floor(wave.requests / Math.max(1, pressure)));
+  const errors = wave.requests - served;
+  const latencyMs = Math.round(lat.reduce((s, x) => s + x, 0));
+  const survived = errors === 0 && latencyMs < goal;
+  const bLabel = label(board, bId, t);
+  const why =
+    errors > 0
+      ? t("{name} kapasitesinin %{pct}'i kadar yük aldı; kapasiteyi aşan {errors} istek düştü.", { name: bLabel, pct: Math.round(pressure * 100), errors })
+      : !survived
+        ? t("Tüm istekler işlendi ama {name} %{pct} dolulukta kuyruk biriktirdi; tahmini gecikme {latency} ms ≥ {goal} ms.", { name: bLabel, pct: Math.round(pressure * 100), latency: latencyMs, goal })
+        : t("Kapasite ve gecikme hedefi karşılandı. En yoğun bileşen: {name} (%{pct}).", { name: bLabel, pct: Math.round(pressure * 100) });
+  return { requests: wave.requests, peakRate: r1(P), served, errors, latencyMs, readDemand: r1(R), dbReads: r1(dbReads), writeDemand: r1(W), bottleneck: { id: bId, label: bLabel, util: pressure }, loads, survived, why, event: wave.event, botLoad: r1(botLoad), down };
+}
+
+/** Sunucu arızası olayı: tahtaya ilk kurulan (en eski) uygulama sunucusu dalga boyunca devre dışı. */
+function firstInstalled(board: Board, apps: GNode[]): GNode | undefined {
+  const order = new Map(board.nodes.map((x, i) => [x.id, i]));
+  return [...apps].sort((a, b) => order.get(a.id)! - order.get(b.id)!)[0];
+}
+
+/** Oyuncuya kurarken gösterilen tahmin (tohum sapması yok). Geçersiz topolojide null. */
+export function forecast(board: Board, wave: Wave, mods: Mods, latencyGoalMs?: number, t: T = tTr): WaveResult | null {
+  const topo = analyze(board, t);
+  if (!topo.valid) return null;
+  return simulate(board, wave, 1, mods, { exact: true, topology: topo, latencyGoalMs }, t);
+}
+
+export const nodeName = (board: Board, id: string, t: T = tTr) => (byId(board, id) ? label(board, id, t) : id);

@@ -11,18 +11,29 @@ import {
   type Node,
   type NodeProps,
 } from "@xyflow/react";
+import { createContext, useContext } from "react";
 import { ToolLogo } from "@/components/ToolLogo";
+import { useT } from "@/i18n/context";
+import { m, mAll } from "@/i18n/core";
 import type { EdgeKind, GraphNode, NodeKind } from "@/lib/engine/types";
 import { edgeKindColor, kindColor, palette } from "@/lib/theme";
 import { NODE_WIDTH } from "./layout";
 
 export type DiagramMode = "animated" | "static";
+
+/** 2D haritadaki kartların ortak seçimi okuması için (3D ile aynı kimlikler). */
+export const SelectionContext = createContext<{
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+  /** Seçimle ilgili düğümler (seçili aracın bölgesi, seçili akışın uçları). */
+  ctxNodes: Set<string>;
+}>({ selected: null, onSelect: () => {}, ctxNodes: new Set() });
 export type SimState = "idle" | "pending" | "active" | "done";
 
 export type ArchNodeData = { node: GraphNode; mode: DiagramMode; sim: SimState };
 export type ArchFlowNode = Node<ArchNodeData, "arch">;
 
-export const kindStyle: Record<NodeKind, { color: string; icon: string; title: string }> = {
+export const kindStyle: Record<NodeKind, { color: string; icon: string; title: string }> = mAll({
   source: { color: kindColor.source, icon: "</>", title: "Kaynak" },
   ci: { color: kindColor.ci, icon: "CI", title: "CI" },
   stage: { color: kindColor.stage, icon: "▸", title: "Aşama" },
@@ -32,19 +43,19 @@ export const kindStyle: Record<NodeKind, { color: string; icon: string; title: s
   gate: { color: kindColor.gate, icon: "◆", title: "Kapı" },
   env: { color: kindColor.env, icon: "◉", title: "Ortam" },
   operate: { color: kindColor.operate, icon: "◎", title: "İşletim" },
-};
+});
 
 export const edgeColor: Record<EdgeKind, string> = edgeKindColor;
 
 export const phaseLabel: Record<string, string> = {
-  build: "derleme",
-  verify: "doğrulama",
-  secure: "güvenlik",
-  package: "paket",
-  release: "sürüm",
-  deploy: "dağıtım",
-  operate: "işletim",
-  source: "kaynak",
+  build: m("derleme"),
+  verify: m("doğrulama"),
+  secure: m("güvenlik"),
+  package: m("paket"),
+  release: m("sürüm"),
+  deploy: m("dağıtım"),
+  operate: m("işletim"),
+  source: m("kaynak"),
 };
 
 /** Düğümün kendisini temsil eden logo: araç varsa ilk araç, ortamsa çalışma ortamı. */
@@ -75,11 +86,19 @@ export function LaneNode({ data }: NodeProps<LaneFlowNode>) {
 export function ArchNode({ data }: NodeProps<ArchFlowNode>) {
   const { node, sim } = data;
   const s = kindStyle[node.kind];
+  const t = useT();
+  const sel = useContext(SelectionContext);
+  const zid = `zone:${node.id}`;
+  const isSel = sel.selected === zid;
+  const inCtx = !isSel && sel.ctxNodes.has(node.id);
   const isGate = node.kind === "gate" || node.gate;
   const isProdEnv = node.kind === "env" && node.sublabel?.includes("·");
 
-  const ring =
-    sim === "active"
+  const ring = isSel
+    ? `0 0 0 3px ${palette.clay}, 0 10px 26px -8px ${palette.clay}99`
+    : inCtx
+      ? `0 0 0 2px ${palette.clay}88, 0 4px 12px -8px rgba(62,44,30,.3)`
+      : sim === "active"
       ? `0 0 0 2px ${s.color}, 0 10px 24px -8px ${s.color}88`
       : sim === "done"
         ? `0 0 0 1px ${s.color}88, 0 4px 12px -8px rgba(62,44,30,.3)`
@@ -107,9 +126,20 @@ export function ArchNode({ data }: NodeProps<ArchFlowNode>) {
         >
           {s.icon}
         </span>
-        <span className="truncate text-[13px] font-semibold leading-tight text-text">{node.label}</span>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            sel.onSelect(isSel ? null : zid);
+          }}
+          aria-pressed={isSel}
+          title={node.label}
+          className="nodrag truncate rounded text-left text-[13px] font-semibold leading-tight text-text hover:text-accent-deep focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          {node.label}
+        </button>
         {isGate && (
-          <span className="ml-auto rounded bg-gate/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-gate">kapı</span>
+          <span className="ml-auto rounded bg-gate/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-gate">{t("kapı")}</span>
         )}
         {sim === "done" && <span className="ml-auto text-xs text-env">✓</span>}
       </div>
@@ -117,24 +147,40 @@ export function ArchNode({ data }: NodeProps<ArchFlowNode>) {
         <div className={`mt-0.5 truncate pl-8 text-[11px] ${isProdEnv ? "font-medium text-env" : "text-muted"}`}>{node.sublabel}</div>
       )}
       {!node.sublabel && node.phase && (
-        <div className="mt-0.5 pl-8 text-[10px] uppercase tracking-wider text-muted/80">{phaseLabel[node.phase]}</div>
+        <div className="mt-0.5 pl-8 text-[10px] uppercase tracking-wider text-muted/80">{t(phaseLabel[node.phase])}</div>
       )}
       {node.tools.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1">
-          {node.tools.map((t) => (
-            <span
-              key={t.id}
-              title={t.owned ? "Mevcut aracınız" : "ArchOptima önerisi (henüz kullanmıyorsunuz)"}
-              className={`inline-flex max-w-full items-center gap-1 truncate rounded-md px-1.5 py-0.5 text-[11px] ${
-                t.owned ? "bg-panel-2 text-text ring-1 ring-line" : "border border-dashed text-muted"
-              }`}
-              style={t.owned ? undefined : { borderColor: `${s.color}99` }}
-            >
-              <ToolLogo id={t.id} size={12} />
-              {t.name}
-              {!t.owned && <span className="ml-0.5 text-[9px] text-accent">öneri</span>}
-            </span>
-          ))}
+          {node.tools.map((tool) => {
+            const tid = `tool:${node.id}:${tool.id}`;
+            const on = sel.selected === tid;
+            return (
+              <button
+                type="button"
+                key={tool.id}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  sel.onSelect(on ? null : tid);
+                }}
+                aria-pressed={on}
+                title={`${tool.name} · ${tool.owned ? t("Beyan edilen: formda seçtiniz (doğrulanmadı)") : t("Önerilen: formda bu aşama için araç yok")}`}
+                aria-label={`${tool.name} (${[tool.owned ? t("beyan edilen") : t("önerilen"), tool.assumed ? t("yapılandırıldığı varsayıldı") : ""].filter(Boolean).join(", ")})`}
+                className={`nodrag inline-flex max-w-full items-center gap-1 truncate rounded-md px-1.5 py-0.5 text-[11px] focus-visible:outline-2 focus-visible:outline-accent ${
+                  on
+                    ? "bg-accent text-white"
+                    : tool.owned
+                      ? "bg-panel-2 text-text ring-1 ring-line hover:ring-accent/60"
+                      : "border border-dashed text-muted hover:text-text"
+                }`}
+                style={tool.owned || on ? undefined : { borderColor: `${s.color}99` }}
+              >
+                <ToolLogo id={tool.id} size={12} />
+                {tool.name}
+                {!tool.owned && <span className={`ml-0.5 text-[9px] ${on ? "text-white/85" : "text-accent"}`}>{t("öneri")}</span>}
+                {tool.assumed && <span className={on ? "text-white/85" : "text-accent-deep"}>?</span>}
+              </button>
+            );
+          })}
         </div>
       )}
       <Handle id="r" type="source" position={Position.Right} className="!h-2 !w-2 !border-0 !bg-line" />
@@ -143,7 +189,7 @@ export function ArchNode({ data }: NodeProps<ArchFlowNode>) {
   );
 }
 
-export type FlowEdgeData = { kind: EdgeKind; label?: string; mode: DiagramMode; hot: boolean; dim: boolean };
+export type FlowEdgeData = { kind: EdgeKind; label?: string; mode: DiagramMode; hot: boolean; dim: boolean; selected?: boolean };
 export type ArchFlowEdge = Edge<FlowEdgeData, "flow">;
 
 export function FlowEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, markerEnd, data }: EdgeProps<ArchFlowEdge>) {
@@ -153,17 +199,20 @@ export function FlowEdge({ id, sourceX, sourceY, targetX, targetY, sourcePositio
   const live = data?.mode === "animated";
   const dashed = kind === "sync" || kind === "monitor";
   const hot = !!data?.hot;
-  const opacity = data?.dim ? 0.18 : hot ? 1 : live ? 0.45 : 0.8;
+  const picked = !!data?.selected;
+  const opacity = data?.dim ? 0.18 : hot || picked ? 1 : live ? 0.45 : 0.8;
   const dur = kind === "sync" ? 3.2 : kind === "monitor" ? 2.6 : 1.8;
   const particles = kind === "flow" || kind === "promote" ? 2 : 1;
 
   return (
     <>
+      {picked && <path d={path} fill="none" stroke={palette.clay} strokeWidth={9} strokeOpacity={0.25} strokeLinecap="round" />}
       <BaseEdge
         id={id}
         path={path}
         markerEnd={markerEnd}
-        style={{ stroke: color, strokeWidth: hot ? 2.6 : 1.6, opacity, strokeDasharray: dashed ? "5 6" : undefined, transition: "opacity .4s" }}
+        interactionWidth={18}
+        style={{ stroke: color, strokeWidth: picked ? 3 : hot ? 2.6 : 1.6, opacity, strokeDasharray: dashed ? "5 6" : undefined, transition: "opacity .4s" }}
       />
       {live && !data?.dim && (
         <>
