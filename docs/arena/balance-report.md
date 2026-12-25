@@ -2,7 +2,7 @@
 
 Question of the owner: *how much do the cards influence the game, and are the numbers right?*
 
-Numbers come from `npx tsx scripts/balance.ts` (deterministic, 4 processes, one to two minutes depending on the load of the machine). Statements that must stay true are in `tests/balance.test.ts`. Three words show how sure a statement is:
+Numbers come from `npx tsx scripts/balance.ts` (deterministic, 4 processes, one to two minutes depending on the load of the machine). Statements that must stay true are in `tests/balance.test.ts`. A test marked `it.fails` belongs to a bug below (B1, B3 to B7). When the bug is fixed, that test reports it; then remove `.fails`. Three words show how sure a statement is:
 
 - **Measured**: played or simulated with the code of the game.
 - **Model**: calculated with my own second implementation of the 26 new levels. It agrees with the new engine (`arena/engine`, commit `61d0fe2`) on 3,558 of 3,558 random boards.
@@ -57,7 +57,7 @@ This confirms the finding of the engine package with a second implementation. Me
 | `pastebin` | 2 | loses 3 of 8 (504 ms, limit 500) | buy Redis in wave 1 instead of wave 3 | $215 → $215 |
 | `release-day` | 3 | loses 3 of 8 (422 ms, limit 420), also with seed 1 | buy the first extra Node.js server in wave 1 instead of wave 4 | $130 → $130 |
 
-- **Why `photo-meta` loses, by hand:** 61.6 requests per second on two servers is 30.8 each. Node.js carries 30.
+- **Why `photo-meta` loses, by hand:** the first server crashes in this wave, so two are left. 61.6 requests per second on two servers is 30.8 each. Node.js carries 30.
 - All four repairs win with 8 of 8 seeds. The repaired `pastebin` still reaches 97% of the latency limit; the other three stay at 91% or less.
 - **Where:** the four design files, `tests/arena/proof.json`, then the level packages.
 
@@ -84,7 +84,7 @@ This confirms the finding of the engine package with a second implementation. Me
 
 ### B7. Texts and numbers that do not match
 
-All read in the code; the values in the first two rows are measured.
+All read in the code. The region event is also measured (`tests/balance.test.ts`).
 
 | Text | Shows | The code does | Fix |
 | --- | --- | --- | --- |
@@ -99,8 +99,8 @@ All read in the code; the values in the first two rows are measured.
 
 ### B8. Small mistakes in the new level files
 
-- `photo-meta`: the losing build "Uploads through the servers" contains Nginx, which this level does not sell. Use HAProxy.
-- `news-feed`: the text of the dial says +20% reads, the model uses 1.1 (`levels/data/news-feed.ts:19`). Choose one. I did not test 1.2 with the reference run.
+- `photo-meta`: the losing build "Uploads through the servers" contains Nginx, which this level does not sell. Use HAProxy: the build still loses wave 3 (109 to 113% load, measured).
+- `news-feed`: the text of the dial says +20% reads, the model uses 1.1 (`levels/data/news-feed.ts:19`). Proposal: 1.1 → 1.2. The reference run still wins; wave 5 goes from 88% to 93% load, and from 233 to 319 ms with +2% load (limit 400, model).
 
 ## Balance proposals
 
