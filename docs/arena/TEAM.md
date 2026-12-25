@@ -43,6 +43,22 @@ Change only files you own. If you need something in another file, do not edit it
 - Turkish is the source language. Write it the way a person speaks: short sentences, no word-for-word translation of the English design.
 - Costs and capacities are game values. Do not call them benchmarks.
 
+## Round 2: the level packages
+
+Starts when `engine`, `tools` and `ui` are merged. `weather-api` is the example to follow.
+
+| Package | Levels |
+|---|---|
+| `levels-basics` | pastebin, office-portal, url-shortener, public-api, global-launch |
+| `levels-messages` | notification, news-feed, chat, nearby, order-events |
+| `levels-media` | photo-meta, video, file-sync, web-crawler, autocomplete |
+| `levels-money` | ticketing, flash-sale, ledger, release-day, supply-chain |
+| `levels-data` | telemetry, leaderboard, ad-clicks, message-archive, monolith-split |
+
+- One commit and one push per level, so that finished levels can be reviewed while the next one is written.
+- The test of a level is `checkLevel(level)` from `tests/arena/kit.ts` plus the cases that only this level has.
+- Five designs do not hold in the real engine: photo-meta, autocomplete, pastebin, release-day and video. Correct the design file and the data first, then delete the row of the level in `tests/arena/proof.test.ts`. That row is the only edit allowed outside the level's own files.
+
 ## Review: ten criteria
 
 One point each. The tester writes one line of evidence for every point.

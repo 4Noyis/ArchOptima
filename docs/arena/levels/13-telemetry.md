@@ -101,7 +101,7 @@ flowchart LR
 | 2 | Factory 12 goes quiet | 650 | 68 | 5% | $30 | `silentTarget` Silent target | one factory stops sending | an alert for missing data |
 | 3 | Somebody adds the serial number as a label | 800 | 88 | 5% | $30 | `cardinality` Label explosion | every point costs 60% more to write | batches through Kafka; drop the label |
 | 4 | Compaction in the store | 1150 | 132 | 5% | $30 | `storeSlow` Slow store | the time-series store loses 25% capacity | a log in front of the store |
-| 5 | Heat wave | 1450 | 174 | 5% | – | `alertStorm` Alert storm | three times as many rule queries | downsampled data |
+| 5 | Heat wave | 1450 | 174 | 5% | – | `alertStorm` Alert storm | twice as many rule queries, 40% more database queries | downsampled data |
 
 ## Load model
 
