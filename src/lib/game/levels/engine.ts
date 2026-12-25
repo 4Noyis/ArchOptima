@@ -149,10 +149,10 @@ export function simulateLevel(level: LevelDef, board: Board, topo: Topology, wav
   const errors = wave.requests - served;
   const survived = !errors && latencyMs < goal && !broken.length;
   // Yedeği devralan arıza (`struck`): model yedeği zaten hesaba katar, burada yalnız tahtada kimin çalıştığı düzeltilir.
-  for (const [kind, by] of Object.entries(wave.struck ?? {}) as [ComponentKind, ComponentKind][]) {
+  for (const [kind, by] of Object.entries(wave.struck ?? {}) as [ComponentKind, ComponentKind | null][]) {
     const hit = of(kind).find((n) => !down.has(n.id));
     if (!hit) continue;
-    const spare = broken.length ? undefined : of(by).find((n) => n.id !== hit.id); // kural tutmuyorsa yedek devralamamıştır
+    const spare = broken.length || !by ? undefined : of(by).find((n) => n.id !== hit.id); // kural tutmuyorsa yedek devralamamıştır
     const work = loads[hit.id];
     const own = by === kind && spare ? loads[spare.id] : { load: 0, util: 0 };
     if (spare) loads[spare.id] = { ...work, load: r1(work.load + own.load), util: work.util + own.util, note: [t("{name} arızalı, işini bu parça yapıyor", { name: label(board, hit.id, t) }), work.note].filter(Boolean).join(" · ") };

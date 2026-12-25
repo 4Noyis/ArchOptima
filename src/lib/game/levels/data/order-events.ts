@@ -9,7 +9,7 @@ export const data: LevelData = {
   dbKinds: ["postgres", "cassandra"],
   waves: [
     { requests: 140, readShare: 0.7, spike: 1, reward: 50, event: "campaign" },
-    { requests: 240, readShare: 0.7, spike: 1.1, reward: 50, event: "brokerDown" },
+    { requests: 240, readShare: 0.7, spike: 1.1, reward: 50, event: "brokerDown", struck: { kafka: null } },
     { requests: 340, readShare: 0.7, spike: 1.15, reward: 50, event: "serviceDown" },
     { requests: 440, readShare: 0.7, spike: 1.2, reward: 50, event: "paymentRefused" },
     { requests: 510, readShare: 0.7, spike: 1.2, reward: 0, event: "replay" },

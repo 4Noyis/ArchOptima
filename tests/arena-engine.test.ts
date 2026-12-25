@@ -223,13 +223,21 @@ describe("yedeği devralan arıza yalnız gösterilir", () => {
     expect([f.survived, f.broken, f.down]).toEqual([false, [1], ["haproxy-1"]]);
     expect(Object.values(f.loads).filter((l) => /işini bu parça/.test(l.note))).toEqual([]);
   });
+  it.each([["public-api", 4, "redis-1"], ["order-events", 2, "kafka-1"]] as const)("%s %i. dalga: %s yeniden başlar, yerine geçen yok; sonuç aynı kalır", (id, wave, hit) => {
+    const board = boardAt(id, wave);
+    const [now, before] = [forecastOf(id, board, wave), plain(id, board, wave)];
+    const { loads, down, ...rest } = now;
+    expect([down, loads[hit]]).toEqual([[hit], expect.objectContaining({ load: 0, down: true })]);
+    expect({ ...rest, down: [], loads: { ...loads, [hit]: before.loads[hit] } }).toEqual(before);
+    expect(now.survived).toBe(true);
+  });
   it("metni bir parçanın çalışmadığını söyleyen olayda tahtada arızalı parça vardır", () => {
-    // Ödeme sağlayıcısı ve kargo servisi tahtada durmaz. Yeniden başlayan Kafka (order-events 2) ve Redis (public-api 4) burada aranmaz: henüz işaretlenmediler.
+    // Ödeme sağlayıcısı ve kargo servisi tahtada durmaz.
     const outside = ["pspOutage", "serviceDown"];
     const silent: string[] = [];
     for (const { id, data } of Object.values(LEVELS))
       data.waves.forEach((w, i) => {
-        if (!/dalga boyunca (?:kapalı|çalışmaz|çöker|yanıt vermez)|kapatılır|biri çöker|ulaşamaz/.test(EVENTS[w.event].effect) || outside.includes(w.event)) return;
+        if (!/dalga boyunca (?:kapalı|çalışmaz|çöker|yanıt vermez)|kapatılır|biri çöker|ulaşamaz|yeniden başlıyor/.test(EVENTS[w.event].effect) || outside.includes(w.event)) return;
         if (!forecastOf(id, boardOf(id, finalBuild(id, designOf(id).run)), i + 1).down.length) silent.push(`${id} ${i + 1} ${w.event}`);
       });
     expect(silent).toEqual([]);

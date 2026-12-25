@@ -13,7 +13,7 @@ export const data: LevelData = {
     { requests: 150, readShare: 0.7, spike: 1, reward: 30, event: "regionLag", x: { ab: 0.3 } },
     { requests: 260, readShare: 0.7, spike: 1.05, reward: 40, event: "runawayScript", x: { ab: 1.0 } },
     { requests: 380, readShare: 0.7, spike: 1.05, reward: 50, event: "ruleChange", x: { ab: 1.0 } },
-    { requests: 480, readShare: 0.7, spike: 1.1, reward: 60, event: "counterOutage", x: { ab: 0.3 } },
+    { requests: 480, readShare: 0.7, spike: 1.1, reward: 60, event: "counterOutage", x: { ab: 0.3 }, struck: { redis: null } },
     { requests: 560, readShare: 0.7, spike: 1.1, reward: 0, event: "retryStorm", x: { ab: 2.0 } },
   ],
   model: (s) => {
