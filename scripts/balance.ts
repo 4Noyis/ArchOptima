@@ -1213,7 +1213,7 @@ function printPrices(rows: ReturnType<typeof pricesJob>[]) {
 }
 function printLevels(rows: ReturnType<typeof levelsJob>[]) {
   console.log("## Yeni 26 bölüm\n");
-  table(["bölüm", "örnek / eldeki", "kalan", "en dar an", "doluluk 0 → +%2", "gecikme/hedef 0 → +%2", "kaybettiği", "+%2 ile", "★★ sınırı", "bulunan en ucuz"], rows.map((r) => [r.id, `${r.spent}/${r.available}`, pct(1 - r.spent / r.available), `$${r.tightest}`, `${pct(r.load)} → ${pct(r.loadHigh)}`, `${pct(r.late)} → ${pct(r.lateHigh)}`, r.lost.join(", ") || "-", r.lostHigh.join(", ") || "-", r.limit, r.cheap ?? "bulunamadı"]));
+  table(["bölüm", "örnek / eldeki", "kalan", "en dar an", "doluluk 0 → +%2", "gecikme/hedef 0 → +%2", "kaybettiği", "+%2 ile", "★★ sınırı", "bulunan en ucuz", "kısa görüşlü oyuncu: kartsız, ilk kart /8, akıllı /8"], rows.map((r) => [r.id, `${r.spent}/${r.available}`, pct(1 - r.spent / r.available), `$${r.tightest}`, `${pct(r.load)} → ${pct(r.loadHigh)}`, `${pct(r.late)} → ${pct(r.lateHigh)}`, r.lost.join(", ") || "-", r.lostHigh.join(", ") || "-", r.limit, r.cheap ?? "bulunamadı", `${r.tight.none[0].won ? "kazanır" : "kaybeder"}, ${wins(r.tight.first)}, ${wins(r.tight.smart)}`]));
   for (const r of rows) if (r.repaired) console.log(`Düzeltilmiş örnek koşu ${r.id}: $${r.ref}, −%2/0/+%2 ile ${r.repairOk ? "kazanır" : "KAYBEDER"}`);
   for (const r of rows) for (const l of r.loses) if (l.survives.length) console.log(`Kaybetmesi gereken "${l.name}" (${r.id}, dalga ${l.wave}) şu sapmalarla geçer: ${l.survives.join(", ")}`);
   console.log();
