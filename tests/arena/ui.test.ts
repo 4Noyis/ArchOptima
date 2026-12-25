@@ -1,6 +1,10 @@
 import fs from "node:fs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { billOf, billText } from "@/components/game/bill";
+import Board2D from "@/components/game/Board2D";
+import Board3D from "@/components/game/Board3D";
 import { newTools, trackOf } from "@/components/game/levelInfo";
 import { capacityText, loadState } from "@/components/game/partStats";
 import { isPrebuilt } from "@/components/game/Prebuilt";
@@ -8,8 +12,9 @@ import { markCleared, markStars, parseStars, starCount } from "@/components/game
 import { packetMaterial } from "@/components/game/scene3d";
 import { LINK_KIND, PACKET_PATH } from "@/components/game/shared";
 import { goalsOf } from "@/components/game/Stars";
+import { I18nProvider } from "@/i18n/context";
 import { makeT, tTr, type T } from "@/i18n/core";
-import type { GNode } from "@/lib/game/board";
+import { analyze, type Board, type GNode } from "@/lib/game/board";
 import { SPECS, type ComponentKind } from "@/lib/game/components";
 import { LEVELS } from "@/lib/game/levels";
 import type { LevelDef } from "@/lib/game/levels/types";
@@ -22,6 +27,12 @@ beforeEach(() => {
   store.clear();
   vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) });
 });
+afterEach(() => void vi.unstubAllGlobals());
+/** Boş tuval: 3B dokular çizilir gibi yapılır; node ortamında gerçek tuval yok. */
+const fakeCanvas = () => {
+  const pen = new Proxy({} as Record<string, unknown>, { get: () => () => pen, set: () => true });
+  vi.stubGlobal("document", { createElement: () => ({ getContext: () => pen }) });
+};
 const CLEARED = "archoptima-game-cleared";
 const STARS = "archoptima-game-stars";
 const go = (run: Run, ...actions: Action[]) => actions.reduce((r, a) => reduceRun(r, a, tTr), run);
@@ -152,11 +163,39 @@ describe("parça paneli", () => {
   });
 });
 
+describe("tahta", () => {
+  const free = (Object.keys(SPECS) as ComponentKind[]).filter((k) => !["client", "replica"].includes(k) && SPECS[k].capacity === undefined && SPECS[k].readCapacity === undefined);
+  const nothing = () => {};
+  /** Tek parçalı tahtayı çizer; parçanın düğmesini (erişilebilir adı ve görünen yazısı) döndürür. */
+  const draw = (View: typeof Board2D | typeof Board3D, kind: ComponentKind, load: NodeLoad) => {
+    const board: Board = { nodes: [...newRun(1).board.nodes, { id: "part", kind, at: [3, 2], boughtWave: 0, paid: 0 }], links: [] };
+    const view = createElement(View, {
+      board, topo: { ...analyze(board, tTr), issues: [], idle: [] }, forecast: { loads: { part: load }, down: [] } as unknown as WaveResult,
+      selection: null, tool: { type: "none" }, editable: true, hover: null, dragging: null, playing: false, reducedMotion: true, prebuilt: new Set<string>(),
+      onNodeActivate: nothing, onNodePointerDown: nothing, onPortPointerDown: nothing, onNodeKey: nothing, onBackground: nothing, onDisconnect: nothing, onHover: nothing,
+      resolverRef: { current: null }, apiRef: { current: null },
+    });
+    return renderToStaticMarkup(createElement(I18nProvider, { lang: "tr", catalog: {} } as unknown as Parameters<typeof I18nProvider>[0], view)).match(/<button[^>]*sütun 4 satır 3[^]*?<\/button>/)![0];
+  };
+  it.each([["2B", Board2D], ["3B", Board3D]] as const)("kapasitesi olmayan parça yüzde göstermez, çalışıyor der (%s)", (_, View) => {
+    fakeCanvas();
+    expect(free).toEqual(expect.arrayContaining(["keepalived", "rollouts", "acl", "cdc-sync", "dlq", "standby"]));
+    for (const kind of free) {
+      const html = draw(View, kind, { load: 0, capacity: Infinity, util: 0, unit: "istek/sn", note: "" });
+      expect(html, kind).toMatch(/aria-label="[^"]*, çalışıyor"/);
+      expect(html.replace(/style="[^"]*"/g, ""), kind).not.toMatch(/%\d|doluluk/);
+    }
+    const go = draw(View, "go", { load: 9, capacity: 45, util: 0.2, unit: "istek/sn", note: "" });
+    expect(go).toMatch(/aria-label="[^"]*tahmini doluluk %20 \(rahat\)"/);
+    expect(go).toContain(">%20<");
+  });
+});
+
 describe("3B paketler", () => {
   it("her trafik türünün biçimi 2B'deki yoldan çizilir", () => {
     const drawn: string[] = [];
     vi.stubGlobal("Path2D", class { constructor(d: string) { drawn.push(d); } });
-    vi.stubGlobal("document", { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) });
+    fakeCanvas();
     const maps = Object.values(LINK_KIND).map((k) => packetMaterial(k.shape, k.color, false).map);
     expect(drawn).toEqual(Object.values(LINK_KIND).map((k) => PACKET_PATH[k.shape]));
     expect(new Set(maps).size).toBe(maps.length);
