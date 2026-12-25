@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { m, upper, type T } from "@/i18n/core";
 import { useI18n, useT } from "@/i18n/context";
-import { useHandoff } from "@/i18n/handoff";
+import { saveHandoffs, useHandoff } from "@/i18n/handoff";
 import { analyze, byId, canConnect, canOccupy, label, nodeAt, SOURCE_ROLES, type Cell } from "@/lib/game/board";
 import { cardOf } from "@/lib/game/cards";
 import { EVENTS, type EventId } from "@/lib/game/events";
@@ -19,6 +19,7 @@ import { Coach, Narrator, NarratorNote, type NarratorChoice } from "./Narrator";
 import { IsoIcon } from "./IsoIcon";
 import { COLOR, StatusIcon } from "./StatusIcon";
 import { markCleared, markStars, markTourSeen, tourSeen } from "./progress";
+import { newSeed } from "./seed";
 import { starsOf } from "@/lib/game/levels/stars";
 import type { WaveResult } from "@/lib/game/simulation";
 import { billOf } from "./bill";
@@ -81,10 +82,15 @@ export default function Game() {
     setAcked(saved.acked);
     resumed.current = saved.run.phase !== "select";
   });
+  // Sayfa yenilenince de koşu, tohumuyla birlikte kaldığı yerden sürer.
+  useEffect(() => {
+    window.addEventListener("pagehide", saveHandoffs);
+    return () => window.removeEventListener("pagehide", saveHandoffs);
+  }, []);
   // İlk giriş: öğretici tahtası arkada açılır, anlatıcı neyin nerede olduğunu gösterir.
   useEffect(() => {
     if (resumed.current || tourSeen()) return;
-    dispatch({ type: "start", scenario: TUTORIAL.id });
+    dispatch({ type: "start", scenario: TUTORIAL.id, seed: newSeed(0) });
     setScene("welcome");
   }, []);
   const runRef = useRef(run);
@@ -272,7 +278,7 @@ export default function Game() {
 
   const startScenario = (id: string) => {
     dispatch({ type: "menu" });
-    dispatch({ type: "start", scenario: id });
+    dispatch({ type: "start", scenario: id, seed: newSeed(run.seed) });
     setAcked([]);
     setScene("story");
   };
@@ -516,7 +522,7 @@ export default function Game() {
                       type="button"
                       onClick={() => {
                         setAcked([]);
-                        dispatch({ type: "restart" });
+                        dispatch({ type: "restart", seed: newSeed(run.seed) });
                       }}
                     >
                       {t("Yeniden oyna")}

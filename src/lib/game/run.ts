@@ -56,7 +56,8 @@ export const newRun = (seed = 1, view: View = "2d", scenarioId: string = URL_SHO
 export const scenarioOf = (run: Run): Scenario => scenarioById(run.scenario);
 
 export type Action =
-  | { type: "start"; scenario?: string }
+  /** Tohumu arayüz seçer (newSeed); verilmezse koşununki kalır. */
+  | { type: "start"; scenario?: string; seed?: number }
   | { type: "place"; kind: ComponentKind; at?: Cell }
   | { type: "move"; id: string; at: Cell }
   | { type: "remove"; id: string }
@@ -123,7 +124,7 @@ export function reduceRun(run: Run, action: Action, lang: T | number = tTr): Run
     case "menu":
       return newRun(run.seed, run.view, run.scenario);
     case "start":
-      return run.phase === "select" ? { ...newRun(run.seed, run.view, action.scenario ?? run.scenario), phase: "build" } : run;
+      return run.phase === "select" ? { ...newRun(action.seed ?? run.seed, run.view, action.scenario ?? run.scenario), phase: "build" } : run;
     case "select":
       if (action.id !== null && !byId(run.board, action.id)) return run;
       return { ...run, selection: action.id };
