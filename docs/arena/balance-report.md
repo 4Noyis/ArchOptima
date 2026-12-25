@@ -10,7 +10,7 @@ Numbers come from `npx tsx scripts/balance.ts` (deterministic, 4 processes, one 
 
 ## The answer
 
-1. **The arithmetic is right.** I calculated 20,000 random boards by hand. All 20,000 have the same winner as the game. Three differ by up to 9 ms, because the game rounds capacities to one decimal.
+1. **The arithmetic is right.** I calculated 200,000 random boards a second way and compared them with the game. The winner differs in 8 of them, always in favour of the player and always within 3 ms of the limit or at exactly 100% load. The reason is that the game rounds capacities to one decimal.
 2. **Cards decide the current levels for an ordinary player.** Over 420 games (14 levels, 30 seeds) this player wins 93% with sensible picks, 60% when always taking the first card, and 21% without cards.
 3. **Cards do not decide for a player who plans ahead.** This player wins 12 of the 14 levels without any card. Only `flash-sale` and `global-launch` need one.
 4. **The six cards are not equal.** "Melek yatırım" (+$50) is the best or equal best pick in every offer for a planner. "Açık tutulan bağlantılar" is worth $0 in 99% of the cases.
@@ -313,7 +313,7 @@ How much dearer the cheapest win becomes when a tool is not sold, over the 14 cu
 ## Checked and fine
 
 - More load never lowers latency or load (measured: 20,000 boards here, 30,000 in an earlier run, and 2,814 steps with the new levels).
-- Exactly 100% load does not lose a request. Rounding never changed a winner.
+- Exactly 100% load does not lose a request. Rounding decides a win in 8 of 200,000 random boards, always in favour of the player. The game shows the rounded capacity, so I propose no change.
 - Selling and buying again never earns money: full price in the same wave, half price later, nothing for free parts.
 - A card never turns a win into a loss on a fixed board, if the free server stays unconnected (measured: 60,000 boards).
 - The card offers are evenly distributed.

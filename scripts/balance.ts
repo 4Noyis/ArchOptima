@@ -11,7 +11,7 @@
 import { fork } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { SPECS, type ComponentKind } from "../src/lib/game/components";
+import { SHOP, SPECS, type ComponentKind } from "../src/lib/game/components";
 import { CLIENT_ID, type Board, type GNode } from "../src/lib/game/board";
 import { applyMods, CARD_ORDER, eligibleCards, FUNDING, type CardId } from "../src/lib/game/cards";
 import { eventEffect } from "../src/lib/game/events";
@@ -182,8 +182,8 @@ export function dice(seed: number) {
 const MODS: (keyof Mods)[] = ["appBonus", "dbRead", "cacheHit", "lbMsCut"];
 export function randomCase(rand: () => number): { build: Build; wave: Wave; mods: Mods; sc: Scenario; waveIndex: number } {
   const pick = <X,>(xs: readonly X[]) => xs[Math.floor(rand() * xs.length)];
-  const sc = pick(SCENARIOS.filter((s) => !s.level));
-  const sold = catalogOf(sc);
+  const sc = pick(SCENARIOS);
+  const sold = sc.level ? SHOP : catalogOf(sc); // dönüştürülen bölümün yalnız dalgaları ve hedefi kullanılır
   const role = (r: string) => sold.filter((k) => SPECS[k].role === r);
   const lb = rand() < 0.85 ? pick(role("lb")) : undefined;
   const n = lb ? 1 + Math.floor(rand() * 7) : 1;
@@ -576,7 +576,8 @@ export function play(sc: Scenario, o: Options): Played {
     else {
       if (o.noCards) { r = { ...r, phase: "build", waveIndex: r.waveIndex + 1, offer: [] }; continue; }
       const values = Object.fromEntries(eligibleCards(r.board, r.picked).map((c) => [c, worth(r, c, o.style)])) as Seat["values"];
-      const best = [...r.offer].sort((x, y) => values[y]! - values[x]! || CARD_ORDER.indexOf(x) - CARD_ORDER.indexOf(y))[0];
+      const order: readonly string[] = CARD_ORDER;
+      const best = [...r.offer].sort((x, y) => values[y]! - values[x]! || order.indexOf(x) - order.indexOf(y))[0];
       seats.push({ run: r, offer: r.offer, values, picked: best });
       r = go(r, { type: "pick", card: best });
     }
@@ -814,7 +815,7 @@ export function levelRun(id: string, plan: readonly Parts[], o: { variation?: nu
     tightest = Math.min(tightest, available - spent);
     rows.push({ ...x, spent, available });
     available += w.reward;
-    if (d.bill && have[d.bill.kind] && i < d.waves.length - 1) spent += Math.max(0, d.bill.perWave - (on?.billCut ?? 0));
+    if (d.bill && have[d.bill.kind] && i < d.waves.length - 1) spent += Math.max(0, (d.bill.perWave as number) - (on?.billCut ?? 0));
   });
   return { ok, rows, spent, available, tightest };
 }
@@ -1149,7 +1150,7 @@ function levelsJob(id: string) {
     loadHigh: Math.max(...high.rows.map((x) => x.util)), lateHigh: Math.max(...high.rows.map((x) => x.latency / d.latencyGoalMs)), lost: lost(exact), lostHigh: lost(high), limit: starLimit(id), ref: Math.max(...fixed.map((x) => x.spent)), repaired: id in REPAIR, repairOk: fixed.every((x) => x.ok), cheap: cheap.ok ? cheap.spent : null,
     cheapPlan: cheap.plan.map((x) => Object.entries(x).filter(([, n]) => n).map(([k, n]) => (n > 1 ? `${n}×${k}` : k)).join("+") || "-").join(" | "),
     loses: PROOF[id].loses.map((l) => ({ name: l.name, wave: l.wave, survives: [-0.02, 0, 0.02].filter((v) => levelPasses(id, levelWave(id, l.build, l.wave - 1, { variation: v }))) })),
-    cards: LEVEL_CARDS[id].map(([title, tw]) => ({ title, value: tw && value(tw) })), general: Object.entries(GENERAL_TWIST).map(([c, tw]) => ({ title: c, value: value(tw, 1) })),
+    cards: LEVEL_CARDS[id].map(([title, tw]) => ({ title, value: tw && value(tw) })), general: Object.entries(GENERAL_TWIST).map(([c, tw]) => ({ title: c, value: value(tw!, 1) })),
     dials: (LEVEL_DIALS[id] ?? []).flatMap(([option, tw]) => (tw ? [{ option, lost: lost(levelRun(id, run, { twist: tw })), over: levelRun(id, run, { twist: tw }).ok, cheap: cheapestNear(id, good, { twist: tw }) }] : [])).map((x) => ({ option: x.option, lost: x.lost, money: x.over || x.lost.length > 0, cheap: x.cheap.ok ? x.cheap.spent : null })),
     tight: players(1), roomy: players(0.75), paid: players(1, pay),
   };
