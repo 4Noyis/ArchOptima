@@ -19,6 +19,7 @@ Change only files you own. If you need something in another file, do not edit it
 | `tools` | `src/lib/game/components.ts`, `src/lib/game/events.ts`, `src/lib/game/tools/{texts,events}.ts`, `src/i18n/en/arena-tools.json`, `src/components/game/{shared.ts,isoModels.ts,IsoIcon.tsx,HoverCard.tsx,Catalog.tsx}`, `tests/arena/tools.test.ts` |
 | `ui` | the other files in `src/components/game/`, `src/i18n/en/{arena-ui,narrator}.json`, and the pilot level `weather-api` |
 | `math` | `docs/arena/balance-report.md`, `scripts/balance.ts`, `tests/balance.test.ts` |
+| `fixes` | after the review of `engine` and `ui`: their files, for the bugs B1, B2, B6 and B7 of the balance report |
 | level packages | for each level `<id>`: `src/lib/game/levels/<id>.ts`, `src/lib/game/levels/data/<id>.ts`, `src/i18n/en/levels/<id>.json`, `tests/arena/<id>.test.ts`, the level's file in `docs/arena/levels/` |
 
 `src/i18n/en/game.json` and `story.json` belong to the levels that already exist. The same Turkish text must have the same English text in every file. If a short text needs another translation, add a context: `Akış##panel`.
@@ -57,7 +58,11 @@ Starts when `engine`, `tools` and `ui` are merged. `weather-api` is the example 
 
 - One commit and one push per level, so that finished levels can be reviewed while the next one is written.
 - The test of a level is `checkLevel(level)` from `tests/arena/kit.ts` plus the cases that only this level has.
-- Five designs do not hold in the real engine: photo-meta, autocomplete, pastebin, release-day and video. Correct the design file and the data first, then delete the row of the level in `tests/arena/proof.test.ts`. That row is the only edit allowed outside the level's own files.
+- Correct the design file and the data before you write the level. These are known (`balance-report.md`, B3, B4, B6 and B8):
+  - The reference run loses: photo-meta (wave 4), autocomplete (wave 4), pastebin (wave 2), release-day (wave 3). The report names a tested repair for each.
+  - video: the losing build "No CDN at all" survives with three of eight seeds.
+  - photo-meta: a losing build uses Nginx, which the level does not sell. news-feed: the text of the dial says +20%, the model uses 1.1.
+- After the correction, delete the row of the level in `tests/arena/proof.test.ts`. That row is the only edit allowed outside the level's own files.
 
 ## Review: ten criteria
 
