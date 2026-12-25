@@ -224,8 +224,8 @@ describe("yedeği devralan arıza yalnız gösterilir", () => {
     expect(Object.values(f.loads).filter((l) => /işini bu parça/.test(l.note))).toEqual([]);
   });
   it("metni bir parçanın çalışmadığını söyleyen olayda tahtada arızalı parça vardır", () => {
-    // Dışarıdaki servisler ve kısa kesintiler tahtadaki bir parça değildir.
-    const outside = ["pspOutage", "serviceDown", "brokerDown", "counterOutage"];
+    // Ödeme sağlayıcısı ve kargo servisi tahtada durmaz. Yeniden başlayan Kafka (order-events 2) ve Redis (public-api 4) burada aranmaz: henüz işaretlenmediler.
+    const outside = ["pspOutage", "serviceDown"];
     const silent: string[] = [];
     for (const { id, data } of Object.values(LEVELS))
       data.waves.forEach((w, i) => {
