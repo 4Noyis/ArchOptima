@@ -6,6 +6,7 @@ import { EVENTS } from "@/lib/game/events";
 import { starsOf } from "@/lib/game/levels/stars";
 import { scenarioOf, type Run } from "@/lib/game/run";
 import type { WaveResult } from "@/lib/game/simulation";
+import { billOf, billText } from "./bill";
 import { BrokenRules, DAMAGE_WORD, DamageIcon } from "./Damage";
 import { DialHint } from "./Dial";
 import { Goals } from "./Stars";
@@ -30,6 +31,7 @@ export default function WaveBar({ run, topo, forecast, playing, onStart, onShow,
   /** Bu dalgada tutmayan kurallar ve verdikleri zarar. */
   const broken = shown?.broken ?? [];
   const damage = level ? [...new Set(broken.map((i) => level.rules[i].damage))] : [];
+  const bill = billText(run, shown, playing, t);
   const good = forecast && !slow && !forecast.errors && !broken.length;
   return (
     <section className={styles.wave} data-tour="wavePanel" aria-label={t("Dalga kontrolü")}>
@@ -85,6 +87,14 @@ export default function WaveBar({ run, topo, forecast, playing, onStart, onShow,
       {level && (
         <div className={styles.levelRow}>
           {level.dial && <DialHint dial={level.dial} value={run.dial} placed={run.board.nodes.some((n) => n.kind === level.dial!.on)} editable={building} onOpen={onDial} />}
+          {bill && (
+            <p className={styles.dialHint}>
+              <svg viewBox="0 0 16 16" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden focusable="false">
+                <path d="M3 1.5h10v13l-2.5-1.7L8 14.5l-2.5-1.7L3 14.5zM5.8 5.2h4.4M5.8 8.4h4.4" />
+              </svg>
+              <span>{bill}</span>
+            </p>
+          )}
           <Goals level={level} spent={run.spent} earned={run.phase === "won" && !playing ? (starsOf(run) ?? undefined) : undefined} />
         </div>
       )}
@@ -133,7 +143,8 @@ export default function WaveBar({ run, topo, forecast, playing, onStart, onShow,
           ))}
           {last && !playing && (
             <p>
-              {t("Son dalga: {served}/{requests} karşılandı, {ms} ms.", { served: last.served, requests: last.requests, ms: last.latencyMs })} {last.why}
+              {t("Son dalga: {served}/{requests} karşılandı, {ms} ms.", { served: last.served, requests: last.requests, ms: last.latencyMs })} {last.survived && billOf(last) > 0 && `${t("Fatura: −${bill}.", { bill: billOf(last) })} `}
+              {last.why}
             </p>
           )}
           <p>{t("Kazanmak için 0 düşen istek ve < {ms} ms. Gerçek sonuç tahminden ±%2 sapabilir (tohum).", { ms: sc.latencyGoalMs })}</p>

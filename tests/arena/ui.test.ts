@@ -1,14 +1,21 @@
+import fs from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { billOf, billText } from "@/components/game/bill";
 import { newTools, trackOf } from "@/components/game/levelInfo";
+import { capacityText, loadState } from "@/components/game/partStats";
 import { isPrebuilt } from "@/components/game/Prebuilt";
 import { markCleared, markStars, parseStars, starCount } from "@/components/game/progress";
+import { packetMaterial } from "@/components/game/scene3d";
+import { LINK_KIND, PACKET_PATH } from "@/components/game/shared";
 import { goalsOf } from "@/components/game/Stars";
-import { tTr } from "@/i18n/core";
+import { makeT, tTr, type T } from "@/i18n/core";
 import type { GNode } from "@/lib/game/board";
+import { SPECS, type ComponentKind } from "@/lib/game/components";
 import { LEVELS } from "@/lib/game/levels";
 import type { LevelDef } from "@/lib/game/levels/types";
 import { newRun, reduceRun, type Action, type Run } from "@/lib/game/run";
 import { catalogOf, SCENARIOS } from "@/lib/game/scenario";
+import { baseMods, type NodeLoad, type WaveResult } from "@/lib/game/simulation";
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -98,4 +105,98 @@ describe("ayar ve başlangıç tahtası", () => {
       level.data.prebuilt = before;
     }
   });
+});
+
+const EN_DIR = "src/i18n/en";
+const tEn = makeT(Object.assign({}, ...(fs.readdirSync(EN_DIR, { recursive: true }) as string[]).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(`${EN_DIR}/${f}`, "utf8")))));
+const LANGS: [string, T][] = [["tr", tTr], ["en", tEn]];
+
+describe("parça paneli", () => {
+  /** Metni henüz yazılmamış araç (tools paketi) dışında hepsi. */
+  const kinds = (Object.keys(SPECS) as ComponentKind[]).filter((k) => k !== "client" && SPECS[k].stats);
+  const mods = { ...baseMods(0.65), appBonus: 8, lbBonus: 60, dbRead: 25, dbWrite: 10 };
+  const load = (over: Partial<NodeLoad>): NodeLoad => ({ load: 12.5, capacity: 25, util: 0.5, unit: "istek/sn", note: "", ...over });
+  /** Panelde görünmemesi gerekenler: eksik sayı, boş birim, çizgi, bağlam eki. */
+  const bad = /undefined|NaN|Infinity|null|—|##|\{|\}|^\s*$|:\s*$|: ·|· ·|\d\s*$/;
+
+  it.each(LANGS)("SPECS'teki her araç okunur bir kapasite satırı yazar (%s)", (_, t) => {
+    for (const kind of kinds)
+      for (const hit of [0.65, 0]) {
+        const text = capacityText(kind, { ...mods, cacheHit: hit }, t);
+        expect(text, kind).not.toMatch(bad);
+        const { capacity, readCapacity, role } = SPECS[kind];
+        if (readCapacity !== undefined) expect(text, kind).toContain(`${readCapacity + 25} `);
+        else if (capacity !== undefined) expect(text, kind).toContain(`: ${capacity + (role === "app" ? 8 : role === "lb" ? 60 : 0)} `);
+        else expect(text, kind).not.toMatch(/^(Kapasite|Capacity):/);
+      }
+  });
+  it.each(LANGS)("SPECS'teki her aracın yükü okunur yazar; sınırı olmayan parça yüzde göstermez (%s)", (_, t) => {
+    for (const kind of kinds) {
+      const full = loadState(kind, load({ unit: t("istek/sn") }), t);
+      expect(`${full.load} ${full.state}`, kind).not.toMatch(bad);
+      expect(full, kind).toMatchObject({ tone: "ok", full: 0.5 });
+      for (const free of [load({ load: 0, capacity: Infinity, util: 0 }), load({ capacity: Infinity, util: 0 }), load({ load: NaN, capacity: 0, util: NaN }), load({ util: Infinity })])
+        expect(loadState(kind, free, t), kind).toEqual({ state: t("çalışıyor"), tone: "ok" });
+      expect(loadState(kind, load({ load: 0, capacity: 0, util: 0, down: true }), t), kind).toEqual({ state: t("ARIZA · trafik yok"), tone: "bad" });
+    }
+    expect(loadState("client", load({ load: 87, capacity: Infinity, util: 0, unit: t("istek/sn") }), t)).toEqual({ load: `87 ${t("istek/sn")}` });
+  });
+  it("bilinen parçaların satırları", () => {
+    expect(capacityText("go", mods, tTr)).toBe("Kapasite: 53 istek/sn");
+    expect(capacityText("nginx", mods, tEn)).toBe("Capacity: 230 req/s");
+    expect(capacityText("redis", mods, tTr)).toBe("Kapasite: 600 işlem/sn · %65 isabet");
+    expect(capacityText("cdn", mods, tTr)).toBe("Kapasite: 5000 istek/sn · %33 okuma isabeti");
+    expect(capacityText("postgres", mods, tTr)).toBe("Kapasite: 90 okuma + 50 yazma /sn");
+    expect(capacityText("replica", mods, tTr)).toBe("Kısaca: +%90 okuma kapasitesi · yazma yok");
+    expect(loadState("kafka", load({ load: 380, capacity: 400, util: 0.95, unit: "" }), tTr)).toEqual({ load: "380 mesaj/sn", state: "%95 (sınırda)", tone: "warn", full: 0.95 });
+  });
+});
+
+describe("3B paketler", () => {
+  it("her trafik türünün biçimi 2B'deki yoldan çizilir", () => {
+    const drawn: string[] = [];
+    vi.stubGlobal("Path2D", class { constructor(d: string) { drawn.push(d); } });
+    vi.stubGlobal("document", { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) });
+    const maps = Object.values(LINK_KIND).map((k) => packetMaterial(k.shape, k.color, false).map);
+    expect(drawn).toEqual(Object.values(LINK_KIND).map((k) => PACKET_PATH[k.shape]));
+    expect(new Set(maps).size).toBe(maps.length);
+  });
+});
+
+describe("bölümün faturası", () => {
+  const level = LEVELS["weather-api"] as { data: LevelDef["data"] };
+  const start = () => go(newRun(1), { type: "start", scenario: "weather-api" });
+  const result = (over: Partial<WaveResult & { bill: number }>) => ({ survived: true, ...over }) as WaveResult;
+  const withBill = (check: () => void) => {
+    const before = level.data.bill;
+    level.data.bill = { kind: "cdn", perWave: 6 };
+    try {
+      check();
+    } finally {
+      level.data.bill = before;
+    }
+  };
+  it("faturası olmayan bölümde satır yok", () => {
+    expect(billText(start(), result({}), false, tTr)).toBeNull();
+    expect([billOf(null), billOf(result({})), billOf(result({ bill: 6 }))]).toEqual([0, 0, 6]);
+  });
+  it("kurarken kuralı, parça konunca sıradaki tutarı söyler; son dalgada susar", () =>
+    withBill(() => {
+      const run = start();
+      const placed = go(run, { type: "place", kind: "cdn" });
+      expect(billText(run, null, false, tTr)).toBe("Fatura: Cloudflare CDN tahtadayken her dalgadan sonra kesilir");
+      expect(billText(placed, null, false, tTr)).toBe("Fatura: Cloudflare CDN tahtadayken her dalgadan sonra kesilir");
+      expect(billText(placed, result({ bill: 6 }), false, tTr)).toBe("Fatura: bu dalga geçilince −$6 (Cloudflare CDN)");
+      expect(billText(placed, result({ bill: 6 }), false, tEn)).toBe("Bill: −$6 after this wave (Cloudflare CDN)");
+      expect(billText(placed, result({}), false, tTr)).toBe("Fatura: bu dalgadan sonra yok");
+      expect(billText({ ...placed, waveIndex: 4 }, result({}), false, tTr)).toBeNull();
+    }));
+  it("koşu bitince yalnız ödenen faturaların toplamını yazar; oynatma bitmeden sonucu söylemez", () =>
+    withBill(() => {
+      const history = [result({ bill: 6 }), result({ bill: 20 }), result({ bill: 6, survived: false })];
+      const lost: Run = { ...start(), waveIndex: 2, phase: "lost", history };
+      expect(billText(lost, history[2], false, tTr)).toBe("Faturalar: −$26, harcamaya dahil");
+      expect(billText(lost, history[2], true, tTr)).toBe("Fatura: bu dalga geçilince −$6 (Cloudflare CDN)");
+      expect(billText({ ...lost, phase: "won", history: [result({})] }, null, false, tTr)).toBeNull();
+    }));
 });

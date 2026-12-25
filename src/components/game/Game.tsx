@@ -20,17 +20,19 @@ import { IsoIcon } from "./IsoIcon";
 import { StatusIcon } from "./StatusIcon";
 import { markCleared, markStars, markTourSeen, tourSeen } from "./progress";
 import { starsOf } from "@/lib/game/levels/stars";
-import { cacheHitOf, edgeHitOf, type WaveResult } from "@/lib/game/simulation";
+import type { WaveResult } from "@/lib/game/simulation";
+import { billOf } from "./bill";
 import Board2D from "./Board2D";
 import Catalog from "./Catalog";
 import { BrokenRules, DAMAGE_WORD, DamageIcon } from "./Damage";
 import { DialSetting } from "./Dial";
 import { forecastFor } from "./forecast";
+import { capacityText, loadState } from "./partStats";
 import { isPrebuilt, PrebuiltMark } from "./Prebuilt";
 import { Goals, StarRating } from "./Stars";
 import { HoverCard, type Rect } from "./HoverCard";
 import WaveBar from "./WaveBar";
-import { CATEGORY_COLOR, heat, heatLabel, LINK_KIND, linkKind, PACKET_PATH, toneOf, type LinkKind, type Tool, type ViewProps } from "./shared";
+import { CATEGORY_COLOR, heat, LINK_KIND, linkKind, PACKET_PATH, type LinkKind, type Tool, type ViewProps } from "./shared";
 import styles from "./game.module.css";
 
 const Board3D = dynamic(() => import("./Board3D"), {
@@ -597,13 +599,15 @@ export default function Game() {
           <section className={styles.cards} role="dialog" aria-modal="true" aria-labelledby="card-title" aria-describedby="card-desc">
             <div className={styles.cardsHeading}>
               <span>
-                {t("DALGA {n} GEÇİLDİ · +{reward} BÜTÇE · BİR KART SEÇ", { n: run.waveIndex + 1, reward: money(wave.reward) })}
+                {billOf(last)
+                  ? t("DALGA {n} GEÇİLDİ · +{reward} BÜTÇE · −{bill} FATURA · BİR KART SEÇ", { n: run.waveIndex + 1, reward: money(wave.reward), bill: money(billOf(last)) })
+                  : t("DALGA {n} GEÇİLDİ · +{reward} BÜTÇE · BİR KART SEÇ", { n: run.waveIndex + 1, reward: money(wave.reward) })}
               </span>
               <h2 id="card-title">{t("Sonraki dalgaya hazırlan")}</h2>
               <p id="card-desc">{t("Yalnız bir kart alabilirsin. Kartlar bedavadır; etkileri tahtana ve bütçene uygulanır. Önizleme, sıradaki dalganın tahminini şimdiki tahtanla karşılaştırır.")}</p>
             </div>
             {sc.waves[run.waveIndex + 1].event && <EventBanner id={sc.waves[run.waveIndex + 1].event!} label={t("SIRADAKİ: DALGA {n} · {requests} İSTEK", { n: run.waveIndex + 2, requests: sc.waves[run.waveIndex + 1].requests })} />}
-            <div className={styles.cardGrid}>
+            <div className={styles.cardGrid} style={{ "--n": run.offer.length } as React.CSSProperties}>
               {run.offer.map((card, i) => {
                 const face = cardOf(card, sc.level);
                 const own = sc.level?.cards.some((c) => c.id === card);
@@ -799,7 +803,7 @@ function Inspector({
   const valid = checks.filter((x) => x.c.ok);
   const invalid = checks.filter((x) => !x.c.ok);
   const canStart = SOURCE_ROLES.includes(s.role);
-  const capText = s.role === "db" ? t("{read} okuma + {write} yazma /sn", { read: s.readCapacity! + run.mods.dbRead, write: s.writeCapacity! + run.mods.dbWrite }) : s.role === "app" ? t("{n} istek/sn", { n: s.capacity! + run.mods.appBonus }) : s.role === "lb" ? t("{n} istek/sn", { n: s.capacity! + run.mods.lbBonus }) : s.role === "cache" ? `${t("{n} işlem/sn", { n: s.capacity! })} · ${t("%{pct} isabet", { pct: Math.round(cacheHitOf(n.kind, run.mods) * 100) })}` : s.role === "edge" ? `${t("{n} istek/sn", { n: s.capacity! })} · ${t("%{pct} okuma isabeti", { pct: Math.round(edgeHitOf(n.kind, run.mods) * 100) })}` : s.role === "queue" ? t("{n} mesaj/sn", { n: s.capacity! }) : s.role === "replica" ? t("birincilin okuma kapasitesinin %90'ı") : "—";
+  const shown = load && loadState(n.kind, load, t);
   const linkName = (from: string, to: string) => t("{from} → {to} bağlantısını kaldır", { from: label(run.board, from, t), to: label(run.board, to, t) });
   return (
     <section className={`${styles.inspector} ${n.at[0] > 3 ? styles.inspectorLeft : ""}`} data-tour="inspector" aria-labelledby="inspect-title">
@@ -810,21 +814,15 @@ function Inspector({
           ×
         </button>
       </header>
-      {load && (
+      {shown && (
         <p className={styles.statusLine}>
-          {n.kind !== "client" && <StatusIcon tone={load.down ? "bad" : toneOf(load.util)} />}
-          {load.load} {load.unit}
-          {n.kind !== "client" && (
-            <b className={styles[`is_${load.down ? "bad" : toneOf(load.util)}`]}>
-              {" "}
-              {pct(load.util, t)} ({heatLabel(load.util, t)})
-            </b>
-          )}
+          {shown.tone && <StatusIcon tone={shown.tone} />}
+          {shown.load} {shown.state && <b className={styles[`is_${shown.tone}`]}>{shown.state}</b>}
         </p>
       )}
-      {load && n.kind !== "client" && (
+      {shown?.full !== undefined && (
         <span className={styles.meterBig} aria-hidden>
-          <i style={{ width: `${Math.min(100, load.util * 100)}%`, background: heat(load.util) }} />
+          <i style={{ width: `${Math.min(100, shown.full * 100)}%`, background: heat(shown.full) }} />
         </span>
       )}
       {isPrebuilt(run, n) && (
@@ -870,9 +868,7 @@ function Inspector({
       <details className={styles.why}>
         <summary>{t("Ayrıntı")}</summary>
         <p>{t(s.summary)}</p>
-        <p>
-          {t("Kapasite")}: {capText}
-        </p>
+        {n.kind !== "client" && <p>{capacityText(n.kind, run.mods, t)}</p>}
         {load?.note && <p>{load.note}</p>}
         {editable && canStart && invalid.length > 0 && (
           <ul>

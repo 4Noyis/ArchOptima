@@ -315,7 +315,8 @@
 .cardsHeading span { color: var(--blue-deep); font-size: 13px; font-weight: 500; }
 .cardsHeading h2 { margin: 4px 0; font-size: 26px; line-height: 1.25; }
 .cardsHeading p { max-width: 720px; margin: 0 auto; color: var(--muted); font-size: 14px; line-height: 1.5; }
-.cardGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
+/* --n: sunulan kart sayısı; üçten azsa kartlar aynı genişlikte kalır ve ortada durur */
+.cardGrid { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 319px)); justify-content: center; gap: 16px; margin-top: 18px; }
 .card { position: relative; display: flex; flex-direction: column; gap: 10px; min-height: 290px; padding: 16px; border: 1px solid var(--edge); border-radius: 11px; background: white; color: var(--ink); text-align: left; box-shadow: 0 4px 0 var(--edge); cursor: pointer; transition: translate .15s, box-shadow .15s, border-color .15s; animation: cardIn .3s ease-out both; }
 .card:hover, .card:focus-visible { border-color: var(--blue); translate: 0 -3px; box-shadow: 0 7px 0 #8db4ee; }
 .cardBand { display: flex; align-items: center; gap: 10px; color: var(--cat, var(--blue)); font-size: 13px; font-weight: 600; }
