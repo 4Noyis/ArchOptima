@@ -36,7 +36,7 @@ export type Sym = {
   hit: number;
   /** Tahtada CDN varsa edgeShare × cacheHit, yoksa 0. */
   edge: number;
-  /** Trafiğe bağlı ve çalışan parça sayısı. */
+  /** Trafiğe bağlı parça sayısı. Bu dalgada arızalanan da sayılır: "iki kodlayıcı" kuralı biri çökünce de sağlanır. */
   n: (kind: ComponentKind) => number;
   /** Dalganın ek değeri (Wave.x); yoksa 0. */
   x: (key: string) => number;
@@ -49,10 +49,11 @@ export type Sym = {
 };
 
 export type Model = {
-  /** Uygulama sunucularının toplam yükü. */
+  /** Uygulama sunucularının toplam yükü. Alan hiç yoksa bölümde uygulama sunucusu aranmaz. */
   app?: number;
+  /** Veritabanının yükü; alan hiç yoksa bölümde veritabanı aranmaz. Eşitleyiciyle birlikte duran iki veritabanının her birine bu yük biner. */
   db?: { reads: number; writes: number };
-  /** Diğer parçaların toplam yükü; aynı türden parçalar eşit paylaşır. */
+  /** Diğer parçaların toplam yükü; aynı türden parçalar eşit paylaşır. Burada olmayan yük dengeleyici ve kenar RAW taşır, ötekiler yüksüzdür. */
   parts: Partial<Record<ComponentKind, number>>;
   /** Kullanıcının beklediği yol: parça ve isteklerin oradan geçen payı. Burada olmayan parça gecikmeye eklenmez (arka plan işi). */
   path: readonly (readonly [ComponentKind | "app" | "db", number])[];
@@ -80,7 +81,7 @@ export type LevelData = {
   /** Veritabanı parçaları tek bir halka oluşturur: kapasiteleri toplanır. */
   dbRing?: boolean;
   /** Tahtada bu parça varken her dalga sonunda kesilen ücret. */
-  bill?: { kind: ComponentKind; perWave: number };
+  bill?: { kind: ComponentKind; perWave: number | ((s: Sym) => number) };
   /** Oyun başında tahtada duran, parası istenmeyen parçalar. */
   prebuilt?: Build;
   catalog: readonly ComponentKind[];
@@ -136,7 +137,7 @@ export type RunFacts = {
 /** Birinci yıldız: bölümü kazanmak. İkincisi: en çok `spent` harcamak. Üçüncüsü bölüme özel. */
 export type Stars = { spent: number; third: { text: string; ok: (f: RunFacts) => boolean } };
 
-/** Bağlantı izni: rol kurallarına ek olarak bu bölümde çizilebilen bağlantı. */
+/** Bağlantı izni: rol kurallarına (levels/links.ts) ek olarak bu bölümde çizilebilen bağlantı. Tek hedef sınırına da takılmaz. */
 export type Wire = readonly [from: ComponentKind, to: ComponentKind];
 
 export type LevelDef = {

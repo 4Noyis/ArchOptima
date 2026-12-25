@@ -88,7 +88,7 @@ export const TOOL_NUMBERS: Record<ToolKind, ToolNumbers> = {
   standby: { kind: "standby", role: "replica", cost: 45, color: "#6a94a0", shape: "replica", logo: "", baseMs: 0, serviceMs: 0, home: [6, 3] },
   ansible: { kind: "ansible", role: "control", cost: 10, color: "#7a86a0", shape: "router", logo: "ansible", baseMs: 0, serviceMs: 0, home: [2, 0] },
   kgs: { kind: "kgs", role: "service", cost: 15, color: "#5b8fb8", shape: "rack", logo: "", capacity: 200, baseMs: 2, serviceMs: 2, home: [4, 1] },
-  kong: { kind: "kong", role: "lb", cost: 35, color: "#5a6f96", shape: "router", logo: "kong", capacity: 220, baseMs: 8, serviceMs: 4, botFilter: 0.7, home: [2, 2] },
+  kong: { kind: "kong", role: "lb", cost: 35, color: "#5a6f96", shape: "router", logo: "kong", capacity: 220, baseMs: 8, serviceMs: 4, home: [2, 2] },
   etcd: { kind: "etcd", role: "control", cost: 15, color: "#7a86a0", shape: "disks", logo: "etcd", baseMs: 0, serviceMs: 0, home: [2, 0] },
   rabbitmq: { kind: "rabbitmq", role: "queue", cost: 25, color: "#7468c4", shape: "pipe", logo: "rabbitmq", capacity: 200, baseMs: 3, serviceMs: 3, home: [4, 3] },
   "worker-push": { kind: "worker-push", role: "worker", cost: 20, color: "#5d7fb3", shape: "rack", logo: "", capacity: 20, baseMs: 0, serviceMs: 0, home: [5, 2] },
