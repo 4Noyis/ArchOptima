@@ -15,6 +15,7 @@ import { SPECS, roleOf } from "@/lib/game/components";
 import { canConnect, label, linkKey, shortLabel, SOURCE_ROLES, type Cell, type GNode, type Link } from "@/lib/game/board";
 import { MODEL_HEIGHT, ROLE_COLOR } from "./isoModels";
 import { badge, cellMark, contactShadow, disposeScene, floorSheet, Model, packetMaterial } from "./scene3d";
+import { PrebuiltMark, type BoardProps } from "./Prebuilt";
 import { StatusIcon } from "./StatusIcon";
 import { GAME_LOGOS, heatLabel, LINK_KIND, linkKind, linkTraffic, packetCount, TONE_COLOR, toneOf, type LinkKind, type StatusTone, type ViewProps } from "./shared";
 import styles from "./board3d.module.css";
@@ -313,8 +314,8 @@ function Rig({ apiRef, resolverRef, anchors, controls }: { apiRef: ViewProps["ap
   return null;
 }
 
-export default function Board3D(props: ViewProps) {
-  const { board, topo, forecast, selection, tool, editable, hover, dragging, playing, reducedMotion, onNodeActivate, onNodePointerDown, onPortPointerDown, onNodeKey, onBackground, onHover, resolverRef, apiRef } = props;
+export default function Board3D(props: BoardProps) {
+  const { board, topo, forecast, selection, tool, editable, hover, dragging, playing, reducedMotion, onNodeActivate, onNodePointerDown, onPortPointerDown, onNodeKey, onBackground, onHover, resolverRef, apiRef, prebuilt } = props;
   const t = useT();
   useEffect(() => disposeScene, []);
   const controls = useRef<{ target: THREE.Vector3; update: () => void; enabled: boolean } | null>(null);
@@ -443,7 +444,7 @@ export default function Board3D(props: ViewProps) {
                 type="button"
                 className={`${styles.label} ${sel ? styles.selected : ""} ${idle.has(n.id) ? styles.idle : ""}`}
                 aria-pressed={sel}
-                aria-label={`${where}${util !== undefined ? `, ${t("tahmini doluluk %{pct} ({level})", { pct: Math.round(util * 100), level: heatLabel(util, t) })}` : ""}${idle.has(n.id) ? `, ${t("boşta")}` : ""}${down ? `, ${t("olay nedeniyle arızalı")}` : ""}${target && !target.ok ? `. ${t("Bağlanamaz: {reason}", { reason: target.reason })}` : ""}`}
+                aria-label={`${where}${prebuilt.has(n.id) ? `, ${t("baştan beri burada")}` : ""}${util !== undefined ? `, ${t("tahmini doluluk %{pct} ({level})", { pct: Math.round(util * 100), level: heatLabel(util, t) })}` : ""}${idle.has(n.id) ? `, ${t("boşta")}` : ""}${down ? `, ${t("olay nedeniyle arızalı")}` : ""}${target && !target.ok ? `. ${t("Bağlanamaz: {reason}", { reason: target.reason })}` : ""}`}
                 title={target && !target.ok ? target.reason : undefined}
                 onPointerDown={(e) => e.button === 0 && onNodePointerDown(n.id, e.nativeEvent)}
                 onClick={(e) => e.detail === 0 && onNodeActivate(n.id)}
@@ -454,6 +455,7 @@ export default function Board3D(props: ViewProps) {
                 onKeyDown={(e) => onNodeKey(n.id, e)}
               >
                 {(n.kind !== "client" || errorNodes.has(n.id)) && <StatusIcon tone={toneFor(n)} size={13} />}
+                {prebuilt.has(n.id) && <PrebuiltMark size={12} />}
                 {shortLabel(board, n.id, t)}
                 {util !== undefined && <span className={styles.pct}>{t("%{n}", { n: Math.round(util * 100) })}</span>}
                 {down && <span className={styles.down}>{t("ARIZA")}</span>}

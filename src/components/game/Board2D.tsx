@@ -8,8 +8,9 @@ import { SOURCE_ROLES } from "@/lib/game/board";
 import { canConnect, label, linkKey, shortLabel, type Board, type Cell, type Link } from "@/lib/game/board";
 import { useEffect, useRef } from "react";
 import { IsoIcon } from "./IsoIcon";
+import { PrebuiltMark, type BoardProps } from "./Prebuilt";
 import { StatusIcon } from "./StatusIcon";
-import { GAME_LOGOS, gameLogo, heat, heatLabel, LINK_KIND, linkKind, linkTraffic, packetCount, PACKET_PATH, TONE_COLOR, toneOf, type LinkKind, type StatusTone, type ViewProps } from "./shared";
+import { GAME_LOGOS, gameLogo, heat, heatLabel, LINK_KIND, linkKind, linkTraffic, packetCount, PACKET_PATH, TONE_COLOR, toneOf, type LinkKind, type StatusTone } from "./shared";
 import styles from "./game.module.css";
 
 /** Altıgenin kenarı (çizim birimi). */
@@ -83,8 +84,8 @@ function Packets({ d, pts, len, count, kind, overload, playing, animated }: { d:
   );
 }
 
-export default function Board2D(props: ViewProps) {
-  const { board, topo, forecast, selection, tool, editable, hover, dragging, playing, reducedMotion, onNodeActivate, onNodePointerDown, onPortPointerDown, onNodeKey, onBackground, onDisconnect, onHover, resolverRef, apiRef } = props;
+export default function Board2D(props: BoardProps) {
+  const { board, topo, forecast, selection, tool, editable, hover, dragging, playing, reducedMotion, onNodeActivate, onNodePointerDown, onPortPointerDown, onNodeKey, onBackground, onDisconnect, onHover, resolverRef, apiRef, prebuilt } = props;
   const t = useT();
   const grid = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -218,7 +219,7 @@ export default function Board2D(props: ViewProps) {
                 type="button"
                 className={styles.nodeBtn}
                 aria-pressed={isSel}
-                aria-label={`${where}${status ? `, ${status}` : ""}${target && !target.ok ? `. ${t("Bağlanamaz: {reason}", { reason: target.reason })}` : ""}`}
+                aria-label={`${where}${prebuilt.has(n.id) ? `, ${t("baştan beri burada")}` : ""}${status ? `, ${status}` : ""}${target && !target.ok ? `. ${t("Bağlanamaz: {reason}", { reason: target.reason })}` : ""}`}
                 onPointerEnter={(e) => onHover({ id: n.id, rect: e.currentTarget.getBoundingClientRect() })}
                 onPointerLeave={() => onHover(null)}
                 onFocus={(e) => e.currentTarget.matches(":focus-visible") && onHover({ id: n.id, rect: e.currentTarget.getBoundingClientRect() })}
@@ -248,6 +249,11 @@ export default function Board2D(props: ViewProps) {
                   </span>
                 )}
               </button>
+              {prebuilt.has(n.id) && (
+                <span className={styles.nodeMark}>
+                  <PrebuiltMark />
+                </span>
+              )}
               {canStart && (
                 <span
                   className={styles.port}

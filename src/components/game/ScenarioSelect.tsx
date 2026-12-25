@@ -2,28 +2,46 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { m, upper } from "@/i18n/core";
+import { m, mAll, upper } from "@/i18n/core";
 import { useI18n, useT } from "@/i18n/context";
+import { SPECS } from "@/lib/game/components";
 import { EVENTS } from "@/lib/game/events";
+import type { Track } from "@/lib/game/levels/types";
 import { peakRate } from "@/lib/game/simulation";
 import { SCENARIOS, TIERS, TUTORIAL, type Scenario, type Tier } from "@/lib/game/scenario";
 import avatar from "./assets/narrator.webp";
 import styles from "./game.module.css";
-import { useCleared } from "./progress";
+import { newTools, trackOf } from "./levelInfo";
+import { starCount, useBestStars, useCleared, type StarRow } from "./progress";
+import { goalsOf, Star } from "./Stars";
 
 /** Zorluk mavinin koyulaşmasıyla anlatılır; yeşil/sarı/kırmızı durumlara ayrılmıştır. */
 const TIER_COLOR: Record<Tier, string> = { kolay: "#2f7fb8", orta: "#1f5fd0", zor: "#3a3fa6", uzman: "#16244a" };
 const tierLabel = (t: Tier) => TIERS.find((x) => x.id === t)!.label;
 const pad = (n: number) => String(n).padStart(2, "0");
 
+const TRACKS: { id: Track; label: string }[] = mAll<{ id: Track; label: string }[]>([
+  { id: "foundations", label: "Temeller" },
+  { id: "messaging", label: "Mesajlaşma" },
+  { id: "media", label: "Medya ve dosya" },
+  { id: "data", label: "Veri ve arama" },
+  { id: "money", label: "Para ve sipariş" },
+  { id: "infra", label: "Altyapı ve yayın" },
+  { id: "location", label: "Konum" },
+]);
+
 /** Senaryo seçimi: kademelere göre gruplanmış, kolaydan zora sıralı kartlar. */
 export default function ScenarioSelect({ current, onStart }: { current: string; onStart: (id: string) => void }) {
   const [filter, setFilter] = useState<Tier | "all">("all");
+  const [track, setTrack] = useState<Track | "all">("all");
+  const best = useBestStars();
   const allCleared = useCleared();
   const cleared = new Set([...allCleared].filter((id) => id !== TUTORIAL.id));
   const t = useT();
   const recommended = SCENARIOS.find((s) => !cleared.has(s.id))?.id;
-  const tiers = TIERS.filter((x) => filter === "all" || x.id === filter);
+  const inTrack = SCENARIOS.filter((s) => track === "all" || trackOf(s) === track);
+  const inTier = SCENARIOS.filter((s) => filter === "all" || s.tier === filter);
+  const tiers = TIERS.filter((x) => (filter === "all" || x.id === filter) && inTrack.some((s) => s.tier === x.id));
 
   return (
     <section className={styles.chapterSelect}>
@@ -35,7 +53,7 @@ export default function ScenarioSelect({ current, onStart }: { current: string; 
             <br />
             <em>{t("Dalgaları karşıla.")}</em>
           </h1>
-          <p className={styles.intro}>{t("Katalogdan HAProxy, sunucu, Redis ve veritabanı satın al; tahtaya yerleştir, bağla. Her dalgadan sonra bütçe kazanır ve üç karttan birini seçersin. Bir dalgada istek düşerse ya da gecikme hedefi aşılırsa koşu biter. Senaryolar kolaydan zora sıralı; önerilen sırayla ilerlemek en akıcı yoldur.")}</p>
+          <p className={styles.intro}>{t("Katalogdan parça al, tahtaya yerleştir, bağla. Her senaryo başka bir sistem ister; kataloğu da ona göre değişir. Her dalgadan sonra bütçe kazanır ve üç karttan birini seçersin. İstek düşerse, cevap gecikirse ya da senaryonun bir kuralı tutmazsa koşu biter. Senaryolar kolaydan zora sıralı; önerilen sırayla ilerlemek en akıcı yoldur.")}</p>
         </div>
 
         <button type="button" className={styles.tutorialCard} onClick={() => onStart(TUTORIAL.id)}>
@@ -60,13 +78,37 @@ export default function ScenarioSelect({ current, onStart }: { current: string; 
             onClick={() => setFilter(x.id)}
           >
             {t(x.label)}
-            <small>{x.id === "all" ? SCENARIOS.length : SCENARIOS.filter((s) => s.tier === x.id).length}</small>
+            <small>{x.id === "all" ? inTrack.length : inTrack.filter((s) => s.tier === x.id).length}</small>
           </button>
         ))}
       </div>
+      <div className={`${styles.tierTabs} ${styles.trackTabs}`} role="group" aria-label={t("Konuya göre süz")}>
+        {[{ id: "all" as const, label: m("Her konu") }, ...TRACKS].map((x) => (
+          <button key={x.id} type="button" aria-pressed={track === x.id} className={track === x.id ? styles.tierOn : ""} onClick={() => setTrack(x.id)}>
+            {t(x.label)}
+            <small>{x.id === "all" ? inTier.length : inTier.filter((s) => trackOf(s) === x.id).length}</small>
+          </button>
+        ))}
+      </div>
+      {!tiers.length && (
+        <p className={styles.noLevels} role="status">
+          {t("Bu kademede bu konudan senaryo yok.")}{" "}
+          <button
+            type="button"
+            className={styles.backLink}
+            onClick={() => {
+              setFilter("all");
+              setTrack("all");
+            }}
+          >
+            {t("Hepsini göster")}
+          </button>
+        </p>
+      )}
 
       {tiers.map((tier) => {
-        const list = SCENARIOS.filter((s) => s.tier === tier.id);
+        const list = inTrack.filter((s) => s.tier === tier.id);
+        const tierSize = SCENARIOS.filter((s) => s.tier === tier.id).length;
         return (
           <section key={tier.id} className={styles.tierGroup} style={{ "--tier": TIER_COLOR[tier.id] } as React.CSSProperties} aria-labelledby={`tier-${tier.id}`}>
             <header>
@@ -79,7 +121,7 @@ export default function ScenarioSelect({ current, onStart }: { current: string; 
             <ul className={styles.scenarioGrid}>
               {list.map((s) => (
                 <li key={s.id}>
-                  <ScenarioCard s={s} done={cleared.has(s.id)} recommended={s.id === recommended} last={s.id === current} tierSize={list.length} onStart={onStart} />
+                  <ScenarioCard s={s} done={cleared.has(s.id)} recommended={s.id === recommended} last={s.id === current} tierSize={tierSize} best={best[s.id]} onStart={onStart} />
                 </li>
               ))}
             </ul>
@@ -91,8 +133,11 @@ export default function ScenarioSelect({ current, onStart }: { current: string; 
   );
 }
 
-function ScenarioCard({ s, done, recommended, last, tierSize, onStart }: { s: Scenario; done: boolean; recommended: boolean; last: boolean; tierSize: number; onStart: (id: string) => void }) {
+function ScenarioCard({ s, done, recommended, last, tierSize, best, onStart }: { s: Scenario; done: boolean; recommended: boolean; last: boolean; tierSize: number; best: StarRow | undefined; onStart: (id: string) => void }) {
   const { lang, t } = useI18n();
+  /** Yıldızlardan önce kazanılmış bölümün ilk yıldızı sayılır: o yıldız kazanmanın kendisidir. */
+  const stars: StarRow = best ?? [done, false, false];
+  const fresh = newTools(s).map((k) => t(SPECS[k].short));
   const num = SCENARIOS.indexOf(s) + 1;
   const peak = Math.round(Math.max(...s.waves.map((w) => peakRate(w, 1, true))));
   const write = Math.round((1 - Math.min(...s.waves.map((w) => w.readShare))) * 100);
@@ -103,7 +148,13 @@ function ScenarioCard({ s, done, recommended, last, tierSize, onStart }: { s: Sc
       type="button"
       className={`${styles.scenarioCard} ${recommended ? styles.scenarioNext : ""}`}
       onClick={() => onStart(s.id)}
-      aria-label={[summary, done ? t("Tamamlandı.") : "", recommended ? t("Önerilen sıradaki senaryo.") : ""].filter(Boolean).join(" ")}
+      aria-label={[
+        summary,
+        done ? t("Tamamlandı.") : "",
+        recommended ? t("Önerilen sıradaki senaryo.") : "",
+        s.level ? t("Hedefler: {goals}. En iyi sonuç {n}/3 yıldız.", { goals: goalsOf(s.level, t).join(", "), n: starCount(stars) }) : "",
+        fresh.length ? t("Katalogda yeni: {tools}.", { tools: fresh.join(", ") }) : "",
+      ].filter(Boolean).join(" ")}
     >
       <span className={styles.scenarioTop}>
         <span className={styles.scenarioNum}>{pad(num)}</span>
@@ -147,6 +198,24 @@ function ScenarioCard({ s, done, recommended, last, tierSize, onStart }: { s: Sc
         ))}
       </span>
       <span className={styles.scenarioFocus}>{t("Odak: {focus}", { focus: t(s.focus) })}</span>
+      {fresh.length > 0 && (
+        <span className={styles.scenarioNew}>
+          <b>{t("Katalogda yeni")}</b>
+          {fresh.map((x) => (
+            <i key={x}>{x}</i>
+          ))}
+        </span>
+      )}
+      {s.level && (
+        <span className={`${styles.goals} ${styles.goalsList}`}>
+          {goalsOf(s.level, t).map((goal, i) => (
+            <span key={i} className={stars[i] ? styles.goalDone : ""}>
+              <Star on={stars[i]} />
+              {goal}
+            </span>
+          ))}
+        </span>
+      )}
       <b className={styles.scenarioGo}>{done ? t("TEKRAR OYNA →") : t("BÖLÜME GİR →")}</b>
     </button>
   );
