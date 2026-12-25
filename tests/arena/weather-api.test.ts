@@ -41,9 +41,14 @@ describe("Hava Durumu API'si: yük", () => {
     expect(model(3, { go: 1, mysql: 1, replica: 1 }).app).toBeCloseTo(57.5, 2);
   });
   it("Redis yalnız veritabanı okumalarını azaltır", () => {
-    expect(model(3, EDGE).db!.reads).toBeCloseTo(17.76 * 0.96, 1);
-    expect(model(3, FULL).db!.reads).toBeCloseTo(17.76 * 0.96 * 0.2, 1);
-    expect(model(3, FULL).db!.writes).toBeCloseTo(model(3, EDGE).db!.writes, 5);
+    // 3. dalga: saniyede 57,5 × 0,96 = 55,2 okuma; CDN'den %28'i, Redis'ten onun %20'si geçer
+    expect(model(3, EDGE).db!.reads).toBeCloseTo(15.456, 3);
+    expect(model(3, FULL).db!.reads).toBeCloseTo(3.0912, 3);
+    expect(model(3, FULL).db!.writes).toBeCloseTo(2.3, 5);
+  });
+  it("CDN ve Varnish yazmaları azaltmaz: hepsi veritabanına iner", () => {
+    // 3. dalga: saniyede 57,5 × 0,04 = 2,3 yazma
+    for (const build of [START, EDGE, FULL, { ...START, varnish: 1 }]) expect(model(3, build).db!.writes).toBeCloseTo(2.3, 5);
   });
 });
 
@@ -96,7 +101,7 @@ describe("Hava Durumu API'si: kart ve yıldız", () => {
   it("kart soğuk önbelleğin 25 puanlık kaybının yarısını geri verir, başka dalgada vermez", () => {
     const miss = (wave: number, c: string[]) => {
       const m = model(wave, FULL, { cards: c });
-      return m.db!.reads / (m.app! * data.waves[wave - 1].readShare);
+      return m.db!.reads / m.parts!.redis!;
     };
     expect(miss(2, [])).toBeCloseTo(0.45, 5);
     expect(miss(2, cards)).toBeCloseTo(0.325, 5);

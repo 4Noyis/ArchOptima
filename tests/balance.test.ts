@@ -251,13 +251,12 @@ describe("yeni 26 bölüm", () => {
     const count = (k: ComponentKind) => (k === "varnish" || (k === "cdn" && !edge) ? 0 : 1);
     return d.model({ wave: 3, U: 100, B: 0, P: 100, RAW: 100, r: 0.8, w: 0.2, hit: 0.5, edge, n: count, x: () => 0, job: (a) => a, dial: "", card: () => false }).db?.writes ?? 0;
   };
-  const edgeCutsWrites = ["weather-api", "global-launch"];
   it("CDN yazmaları azaltmaz", () => {
     // autocomplete: buradaki yazma kullanıcı yazması değil, sunucuya ulaşan aramaların kaydıdır; CDN'in yanıtladığı arama kaydedilmez.
-    for (const id of ids) if (LEVEL_DATA[id].catalog.includes("cdn") && ![...edgeCutsWrites, "autocomplete"].includes(id)) expect(writes(id, 0.4), id).toBeCloseTo(writes(id, 0), 6);
+    for (const id of ids) if (LEVEL_DATA[id].catalog.includes("cdn") && id !== "autocomplete") expect(writes(id, 0.4), id).toBeCloseTo(writes(id, 0), 6);
   });
-  // B6: bu iki modelde yazmalar `O * s.w`; O, CDN'den sonra kalan yüktür.
-  it.fails.each(edgeCutsWrites)("B6: %s: CDN yazmaları azaltmaz", (id) => expect(writes(id, 0.4)).toBeCloseTo(writes(id, 0), 6));
+  // B6: bu iki modelde yazmalar eskiden CDN'den sonra kalan yükten hesaplanıyordu.
+  it.each(["weather-api", "global-launch"])("B6: %s: CDN yazmaları azaltmaz", (id) => expect(writes(id, 0.4)).toBeCloseTo(writes(id, 0), 6));
 
   it("ikinci yıldızın para sınırına örnek koşu ulaşır", () => {
     for (const id of ids) expect(starLimit(id), id).toBeGreaterThanOrEqual(levelRun(id, REPAIR[id] ?? PROOF[id].run).spent);

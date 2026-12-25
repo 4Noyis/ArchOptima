@@ -23,7 +23,7 @@
     "available": 110
    },
    {
-    "util": 0.3,
+    "util": 0.31,
     "top": "sqlite",
     "latency": 20,
     "spent": 105,
@@ -39,14 +39,14 @@
    {
     "util": 0.74,
     "top": "servers",
-    "latency": 39,
+    "latency": 40,
     "spent": 130,
     "available": 230
    },
    {
     "util": 0.69,
     "top": "servers",
-    "latency": 32,
+    "latency": 33,
     "spent": 130,
     "available": 290
    }
@@ -2173,42 +2173,42 @@
    {
     "util": 0.71,
     "top": "servers",
-    "latency": 132,
+    "latency": 133,
     "spent": 155,
     "available": 290
    },
    {
-    "util": 0.82,
+    "util": 0.84,
     "top": "postgres",
-    "latency": 129,
+    "latency": 145,
     "spent": 245,
     "available": 330
    },
    {
     "util": 0.76,
     "top": "servers",
-    "latency": 101,
+    "latency": 108,
     "spent": 270,
     "available": 370
    },
    {
     "util": 0.76,
     "top": "servers",
-    "latency": 142,
+    "latency": 152,
     "spent": 345,
     "available": 410
    },
    {
-    "util": 0.77,
-    "top": "servers",
-    "latency": 154,
+    "util": 0.87,
+    "top": "postgres",
+    "latency": 181,
     "spent": 435,
     "available": 450
    },
    {
-    "util": 0.53,
+    "util": 0.69,
     "top": "postgres",
-    "latency": 73,
+    "latency": 78,
     "spent": 435,
     "available": 490
    }
