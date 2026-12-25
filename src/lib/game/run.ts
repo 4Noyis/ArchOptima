@@ -3,9 +3,10 @@
  * Görünüm değiştirmek yalnız `view` alanını değiştirir; ilerleme ve seçim korunur.
  */
 import { tTr, type T } from "@/i18n/core";
-import { analyze, byId, canConnect, canOccupy, CLIENT_ID, freeCell, initialBoard, label, nextId, type Board, type Cell } from "./board";
-import { applyMods, cardOffer, CARDS, eligibleCards, FUNDING, type CardId } from "./cards";
+import { analyze, byId, canConnect, canOccupy, CLIENT_ID, freeCell, label, nextId, type Board, type Cell } from "./board";
+import { applyMods, cardOf, cardOffer, eligibleCards, grantOf, type CardId } from "./cards";
 import { SPECS, type ComponentKind } from "./components";
+import { startBoard } from "./levels/wiring";
 import { catalogOf, isScenario, scenarioById, URL_SHORTENER, type Scenario } from "./scenario";
 import { baseMods, simulate, type Mods, type WaveResult } from "./simulation";
 import { CHECKPOINT_REWARD, checkpointAfter } from "./story";
@@ -43,9 +44,11 @@ export type Run = {
 
 export const newRun = (seed = 1, view: View = "2d", scenarioId: string = URL_SHORTENER.id): Run => {
   const sc = scenarioById(scenarioId);
+  const dial = sc.level?.dial?.initial ?? "";
   return {
-    phase: "select", scenario: sc.id, seed, waveIndex: 0, budget: sc.budget, spent: 0, earned: 0, board: initialBoard(), mods: baseMods(sc.cacheHit),
-    history: [], tested: [], answered: {}, dial: sc.level?.dial?.initial ?? "", offer: [], picked: [], selection: null, view, notice: null,
+    phase: "select", scenario: sc.id, seed, waveIndex: 0, budget: sc.budget, spent: 0, earned: 0, board: startBoard(sc.level),
+    mods: { ...baseMods(sc.cacheHit), ...(sc.level ? { edgeShare: sc.level.data.edgeShare, dial, cards: [] } : {}) },
+    history: [], tested: [], answered: {}, dial, offer: [], picked: [], selection: null, view, notice: null,
   };
 };
 
@@ -101,6 +104,7 @@ function restored(current: Run, saved: Run, t: T): Run {
   try {
     if (!isScenario(saved.scenario) || !PHASES.includes(saved.phase) || saved.tested.length !== saved.history.length) return current;
     const sc = scenarioById(saved.scenario);
+    if (saved.board.level !== sc.level?.id) return current; // koşu, bölümün eski haliyle başlamış
     const history = saved.tested.map((x, i) => simulate(x.board, sc.waves[i], saved.seed, x.mods, { latencyGoalMs: sc.latencyGoalMs }, t));
     return { ...saved, history, notice: null };
   } catch {
@@ -160,7 +164,7 @@ export function reduceRun(run: Run, action: Action, lang: T | number = tTr): Run
       if (n.id === CLIENT_ID) return blocked(run, t("İstemciler kaldırılamaz."));
       const refund = refundFor(run, n.id);
       const name = label(run.board, n.id, t);
-      const board: Board = { nodes: run.board.nodes.filter((m) => m.id !== n.id), links: run.board.links.filter((l) => l.from !== n.id && l.to !== n.id) };
+      const board: Board = { ...run.board, nodes: run.board.nodes.filter((m) => m.id !== n.id), links: run.board.links.filter((l) => l.from !== n.id && l.to !== n.id) };
       return { ...run, board, budget: run.budget + refund, spent: run.spent - refund, selection: run.selection === n.id ? null : run.selection, notice: { tone: "info", text: [t("{name} satıldı (+${refund}).", { name, refund }), refund < n.paid ? t("Önceki turlarda alınan bileşenler yarı fiyatına satılır.") : ""].filter(Boolean).join(" ") } };
     }
     case "connect": {
@@ -187,8 +191,10 @@ export function reduceRun(run: Run, action: Action, lang: T | number = tTr): Run
       const tested = [...run.tested, { board: run.board, mods: run.mods }];
       if (!result.survived) return { ...run, phase: "lost", history, tested, notice: { tone: "error", text: result.why } };
       if (run.waveIndex === sc.waves.length - 1) return { ...run, phase: "won", history, tested, notice: { tone: "good", text: result.why } };
-      const budget = run.budget + wave.reward;
-      return { ...run, phase: checkpointAfter(sc.id, run.waveIndex) ? "question" : "cards", history, tested, budget, earned: run.earned + wave.reward, offer: cardOffer(run.board, run.picked, run.waveIndex, run.seed), notice: { tone: "good", text: t("{why} Ödül: +${reward}.", { why: result.why, reward: wave.reward }) } };
+      const bill = Math.min(result.bill ?? 0, run.budget + wave.reward);
+      const budget = run.budget + wave.reward - bill;
+      const text = [t("{why} Ödül: +${reward}.", { why: result.why, reward: wave.reward }), bill ? t("Fatura: −${bill}.", { bill }) : ""].filter(Boolean).join(" ");
+      return { ...run, phase: checkpointAfter(sc.id, run.waveIndex) ? "question" : "cards", history, tested, budget, spent: run.spent + bill, earned: run.earned + wave.reward, offer: cardOffer(run.board, run.picked, run.waveIndex, run.seed), notice: { tone: "good", text } };
     }
     case "answer": {
       const chosen = run.phase === "question" ? checkpointAfter(run.scenario, run.waveIndex)?.answers[action.choice] : undefined;
@@ -199,24 +205,23 @@ export function reduceRun(run: Run, action: Action, lang: T | number = tTr): Run
     case "dial": {
       const dial = scenarioOf(run).level?.dial;
       if (!dial || !editable(run) || !run.board.nodes.some((x) => x.kind === dial.on) || !dial.options.some((o) => o.id === action.option)) return run;
-      return { ...run, dial: action.option };
+      return { ...run, dial: action.option, mods: { ...run.mods, dial: action.option } };
     }
     case "continue":
       return run.phase === "question" ? { ...run, phase: "cards" } : run;
     case "pick": {
       if (run.phase !== "cards" || !run.offer.includes(action.card) || !eligibleCards(run.board, run.picked).includes(action.card)) return run;
-      let { board, budget, earned } = run;
+      const { level } = scenarioOf(run);
+      const grant = grantOf(action.card, level);
+      let { board } = run;
       const waveIndex = run.waveIndex + 1;
-      if (action.card === "funding") {
-        budget += FUNDING;
-        earned += FUNDING;
+      const gift = grant.budget ?? 0;
+      if (grant.part) {
+        const at = freeCell(board, SPECS[grant.part].home)!;
+        board = { ...board, nodes: [...board.nodes, { id: nextId(board, grant.part), kind: grant.part, at, boughtWave: waveIndex, paid: 0 }] };
       }
-      if (action.card === "freeServer") {
-        const at = freeCell(board, SPECS.node.home)!;
-        const id = nextId(board, "node");
-        board = { ...board, nodes: [...board.nodes, { id, kind: "node", at, boughtWave: waveIndex, paid: 0 }] };
-      }
-      return { ...run, board, budget, earned, mods: applyMods(run.mods, action.card), waveIndex, phase: "build", offer: [], picked: [...run.picked, action.card], notice: { tone: "info", text: t("Kart: {title}. {benefit}", { title: t(CARDS[action.card].title), benefit: t(CARDS[action.card].benefit) }) } };
+      const card = cardOf(action.card, level);
+      return { ...run, board, budget: run.budget + gift, earned: run.earned + gift, mods: applyMods(run.mods, action.card, level), waveIndex, phase: "build", offer: [], picked: [...run.picked, action.card], notice: { tone: "info", text: t("Kart: {title}. {benefit}", { title: t(card.title), benefit: t(card.benefit) }) } };
     }
   }
 }
