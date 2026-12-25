@@ -122,6 +122,10 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 
 The CDN answers `edgeShare × cacheHit` of the reads (72%) and stops 80% of the bots. Varnish is cheaper and answers half of the reads, but it stands in your own data center: no bot filter, and no shorter way for the user.
 
+**Pass rules.** Besides capacity and latency the wave needs:
+
+- Wave 3: the storm warning must not be an hour old. (`not n(cdn) or dial != "1h"`)
+
 ## Dial
 
 **Time to live on the CDN.** One setting, three choices. It costs nothing.
