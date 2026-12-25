@@ -2,7 +2,7 @@
  * Oyunda yerleştirilebilen bileşenler.
  * Tüm sayılar oyun dengesi için seçilmiş SİMÜLASYON varsayımlarıdır; ölçülmüş benchmark değildir.
  */
-import { mAll } from "@/i18n/core";
+import { mAll, tTr, type T } from "@/i18n/core";
 import { palette } from "@/lib/theme";
 import { TOOL_NUMBERS, type ToolKind } from "./tools/numbers";
 import { TOOL_TEXTS } from "./tools/texts";
@@ -179,12 +179,28 @@ export const SPECS: Record<ComponentKind, ComponentSpec> = { ...CORE, ...TOOLS }
 /** Kendi kataloğu olmayan senaryoların ortak kataloğu (istemci hariç); bkz. scenario.ts → catalogOf. */
 export const SHOP: ComponentKind[] = ["cdn", "haproxy", "nginx", "python", "node", "go", "java", "redis", "memcached", "kafka", "sqlite", "mysql", "postgres", "cassandra", "replica"];
 
-/** Katalog grupları (sırayla). */
+/** Katalog grupları; sıra isteğin yolunu izler. Her araç tek bir gruptadır (tests/arena/tools.test.ts). */
 export const SHOP_GROUPS: { title: string; kinds: ComponentKind[] }[] = mAll<{ title: string; kinds: ComponentKind[] }[]>([
-  { title: "Giriş ve dağıtım", kinds: ["cdn", "varnish", "haproxy", "nginx"] },
-  { title: "Uygulama sunucuları", kinds: ["python", "node", "go", "java"] },
-  { title: "Önbellek ve kuyruk", kinds: ["redis", "memcached", "kafka"] },
-  { title: "Veri katmanı", kinds: ["sqlite", "mysql", "postgres", "cassandra", "replica"] },
+  { title: "Giriş ve dağıtım", kinds: ["geo-dns", "waiting-room", "cdn", "varnish", "haproxy", "nginx", "envoy", "kong", "pod-router", "facade", "keepalived"] },
+  { title: "Güvenlik kapıları", kinds: ["secret-scan", "sast", "isolated-runner", "sca", "image-scan", "signer", "admission"] },
+  { title: "Uygulama sunucuları", kinds: ["python", "node", "go", "java", "module-svc"] },
+  {
+    title: "Yardımcı servisler",
+    kinds: ["ws-gateway", "sync-notifier", "presigner", "kgs", "snowflake", "block-server", "stream-origin", "psp-adapter", "saga", "acl", "data-service", "collector", "alerting"],
+  },
+  {
+    title: "Önbellek ve kuyruk",
+    kinds: ["redis", "memcached", "trie-cache", "geo-index", "zset", "zset-replica", "seat-hold", "stock-counter", "idem-store", "seen-set", "dns-cache", "kafka", "rabbitmq", "nats", "frontier", "dlq"],
+  },
+  {
+    title: "Arka plan işçileri",
+    kinds: ["worker-push", "worker-mail", "thumbnailer", "encoder", "fanout", "fetcher", "parser", "order-worker", "outbox-relay", "aggregator", "trie-builder", "downsampler", "recompute", "recon", "cdc-sync", "cleaner"],
+  },
+  {
+    title: "Veri katmanı",
+    kinds: ["sqlite", "mysql", "postgres", "cassandra", "mongodb", "scylla", "neo4j", "influxdb", "clickhouse", "elasticsearch", "minio", "replica", "standby", "x-repl"],
+  },
+  { title: "İşletme ve sürüm", kinds: ["ansible", "etcd", "autoscaler", "breaker", "readiness", "rollouts", "canary-analysis", "feature-flags", "green-env", "region-b"] },
 ]);
 
 /** Kenar önbelleğinin karşılayabildiği okuma payı = senaryonun önbellek isabeti × bu oran. */
@@ -195,3 +211,7 @@ export const QUEUE_BATCH = 0.5;
 export const REPLICA_SHARE = 0.9;
 
 export const roleOf = (k: ComponentKind): Role => SPECS[k].role;
+/** Kendi başına dolabilen parça mı? Ayar, zamanlanmış iş ve yedek gibi parçaların kapasitesi yoktur. */
+export const hasCapacity = (k: ComponentKind): boolean => SPECS[k].capacity !== undefined || SPECS[k].readCapacity !== undefined;
+/** Kapasitenin birimi, katalogdaki değerden: "20 iş/sn" → "iş/sn". Sayıyla başlamayan değerde boş. */
+export const unitOf = (k: ComponentKind, t: T = tTr): string => t(SPECS[k].stats).match(/^\d+ ([^·]+?)(?: ·|$)/)?.[1] ?? "";

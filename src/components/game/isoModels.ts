@@ -58,7 +58,7 @@ export const MODELS: Record<Shape, Prim[]> = {
   replica: [...drum(-0.36, -0.26, 0.4, 2, 0.44), ...drum(0.36, 0.3, 0.4, 2, 0.44)],
 };
 
-/** Servis rengi role göre: soğuk tonlar. Yeşil, sarı ve kırmızı yalnız durum içindir. */
+/** Servis rengi role göre: mavi ve mor tonlar. Aynı biçimi paylaşan roller (raf: sunucu, servis, işçi) renkle ayrılır. Yeşil, sarı ve kırmızı yalnız durum içindir. */
 export const ROLE_COLOR: Record<Role, string> = {
   client: "#64748b",
   edge: "#2f9bd8",
@@ -68,9 +68,9 @@ export const ROLE_COLOR: Record<Role, string> = {
   queue: "#6c66d6",
   db: "#2c539f",
   replica: "#7d9bd0",
-  store: "#3f86b5",
-  worker: "#7487c4",
-  service: "#4a8fc7",
+  store: "#9c4f82",
+  worker: "#a86cc4",
+  service: "#4fb4d8",
   control: "#7a86a0",
   gate: "#8579cf",
 };

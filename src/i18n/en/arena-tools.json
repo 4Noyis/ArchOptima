@@ -553,5 +553,21 @@
   "Kütüphaneler için bağımlılık taraması (SCA), imajdaki paketler için imaj taraması.": "A dependency scan (SCA) for the libraries, and an image scan for the packages in the image.",
   "İşçi çöktü": "Worker crash",
   "Bir işçi işi bitirip onaylamadan çöküyor; kuyruk aynı işi bir başkasına verir.": "A worker finishes a job and dies before it can confirm it; the queue gives the same job to another one.",
-  "Biten işleri tanıyan bir idempotency deposu; bildirim ikinci kez gönderilmez.": "An idempotency store that recognises finished jobs, so nothing is sent twice."
+  "Biten işleri tanıyan bir idempotency deposu; bildirim ikinci kez gönderilmez.": "An idempotency store that recognises finished jobs, so nothing is sent twice.",
+  "Kampanya günü": "Campaign day",
+  "Kampanya çok sayıda yeni kayıt getiriyor: yazmaların payı 10 puan artar.": "A campaign brings a lot of new records: the share of writes goes up by 10 points.",
+  "Yük dengeleyicinin arkasında bir yedek sunucu. Tek sunucuyla bütün istekler düşer.": "A spare server behind the load balancer. With a single server, every request is dropped.",
+  "Herkes aynı kaydı istiyor": "Hot key",
+  "Tek bir kayıt milyonlarca kez okunuyor. Önbelleğe bağlı sunucularda isabet 15 puan artar; önbellek yoksa veritabanının okuma kapasitesi %15 düşer.": "A single record is read millions of times. Servers connected to a cache get 15 points more hits; without a cache the database loses 15% of its read capacity.",
+  "Bu duraklamadan etkilenmeyen bir sunucu türü seçin ya da yedek kapasite ekleyin; hangisinin etkilendiği katalogda yazar.": "Pick a server type without this pause, or add spare capacity; the catalog says which ones are affected.",
+  "Okumaları önbellek ya da okuma replikasıyla, yazmaları bir kuyrukla azaltın; sorgu optimizasyonu kartı da yardımcı olur.": "Cut reads with a cache or a read replica and writes with a queue; the query optimization card helps too.",
+  "Güvenlik kapıları": "Security gates",
+  "Yardımcı servisler": "Supporting services",
+  "Arka plan işçileri": "Background workers",
+  "İşletme ve sürüm": "Operations and releases",
+  "Depo erişimi": "Storage access",
+  "Arka plan işi": "Background job",
+  "kapasite sınırı yok": "no capacity limit",
+  "çalışıyor": "running",
+  "Sunucuların ortak belleği: sayaçları, oturumları ve hazır sonuçları tutar. Kalıcı kayıtlar için uygun değildir.": "Memory that all servers share: it holds counters, sessions and ready results. Not made for permanent records."
 }

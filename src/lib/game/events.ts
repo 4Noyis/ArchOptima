@@ -22,8 +22,8 @@ export type GameEvent = {
 
 const CORE_EVENTS: Record<CoreEventId, GameEvent> = mAll<Record<CoreEventId, GameEvent>>({
   campaign: {
-    id: "campaign", icon: "✎", title: "Kampanya linkleri", topic: "Yazma yükü",
-    effect: "Pazarlama ekibi toplu kısa link üretiyor: yazma payı +%10.",
+    id: "campaign", icon: "✎", title: "Kampanya günü", topic: "Yazma yükü",
+    effect: "Kampanya çok sayıda yeni kayıt getiriyor: yazmaların payı 10 puan artar.",
     counter: "Yazma kapasitesi yüksek bir veritabanı ya da yazma kuyruğu; önbellek yazmalara yardım etmez.",
   },
   bots: {
@@ -39,22 +39,22 @@ const CORE_EVENTS: Record<CoreEventId, GameEvent> = mAll<Record<CoreEventId, Gam
   serverCrash: {
     id: "serverCrash", icon: "⚠", title: "Sunucu arızası", topic: "Dayanıklılık",
     effect: "Tahtaya ilk kurduğunuz uygulama sunucusu dalga boyunca çöker; yükünü diğerleri taşır.",
-    counter: "HAProxy arkasında yedek sunucu. Tek sunucuyla tüm istekler düşer.",
+    counter: "Yük dengeleyicinin arkasında bir yedek sunucu. Tek sunucuyla bütün istekler düşer.",
   },
   hotKey: {
-    id: "hotKey", icon: "♨", title: "Viral sıcak link", topic: "Veri erişimi",
-    effect: "Tek bir link milyonlarca kez açılıyor. Önbelleğe bağlı sunucularda isabet +15 puan; önbelleksiz veritabanında satır çekişmesi okuma kapasitesini %15 düşürür.",
+    id: "hotKey", icon: "♨", title: "Herkes aynı kaydı istiyor", topic: "Veri erişimi",
+    effect: "Tek bir kayıt milyonlarca kez okunuyor. Önbelleğe bağlı sunucularda isabet 15 puan artar; önbellek yoksa veritabanının okuma kapasitesi %15 düşer.",
     counter: "Tüm sunucuları önbelleğe bağlayın.",
   },
   gcPause: {
-    id: "gcPause", icon: "⌛", title: "Çöp toplama duraklaması", topic: "Çalışma zamanı",
+    id: "gcPause", icon: "⧗", title: "Çöp toplama duraklaması", topic: "Çalışma zamanı",
     effect: "Bellek baskısı: Node.js ve Java sunucularının kapasitesi %25 düşer, taban gecikmesi +40 ms artar.",
-    counter: "Go ve Python sunucuları etkilenmez; Node.js/Java ağırlıklı kurulumlara yedek kapasite ekleyin.",
+    counter: "Bu duraklamadan etkilenmeyen bir sunucu türü seçin ya da yedek kapasite ekleyin; hangisinin etkilendiği katalogda yazar.",
   },
   dbBackup: {
     id: "dbBackup", icon: "⛁", title: "Veritabanı yedeği", topic: "Operasyon",
     effect: "Yedekleme işi diski meşgul eder: veritabanı okuma ve yazma kapasitesi %25 düşer.",
-    counter: "Önbellek ya da okuma replikası ile okumaları, Kafka ile yazmaları azaltın; sorgu optimizasyonu kartı da yardımcı olur.",
+    counter: "Okumaları önbellek ya da okuma replikasıyla, yazmaları bir kuyrukla azaltın; sorgu optimizasyonu kartı da yardımcı olur.",
   },
   noisyNeighbor: {
     id: "noisyNeighbor", icon: "≋", title: "Gürültülü komşu", topic: "Altyapı",
