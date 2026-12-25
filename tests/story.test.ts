@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { en } from "../src/i18n/en";
-import { LEVELS } from "../src/lib/game/levels";
 import { SCENARIOS, TUTORIAL } from "../src/lib/game/scenario";
 import { checkpointAfter, NARRATOR_NAME, STORIES, storyOf, WELCOME, type Line, type Quiz, type TourTarget } from "../src/lib/game/story";
+
+/** story.ts içindeki hikâyeler: öğretici, blog ve eski bölümler. Yeni sözleşmeyle yazılan bölümün hikâyesini tests/arena/kit.ts sınar. */
+vi.mock("../src/lib/game/levels", async (original) => ({ ...(await original<object>()), LEVELS: {} }));
 
 const dict: Record<string, string> = en;
 const all = [TUTORIAL, ...SCENARIOS];
@@ -19,9 +21,7 @@ const numbers = (text: string) => ({
 
 describe("anlatıcı metinleri", () => {
   it("her senaryonun ve öğreticinin 3-4 satırlık girişi var", () => {
-    // Yazılmış bölümün hikâyesi kendi dosyasındadır; STORIES içindeki eski hali kalsa da kullanılmaz.
-    for (const s of all) expect(storyOf(s.id), s.id).toBe(LEVELS[s.id]?.story ?? STORIES[s.id]);
-    expect(Object.keys(STORIES).filter((id) => !all.some((s) => s.id === id))).toEqual([]);
+    expect(Object.keys(STORIES).sort()).toEqual(all.map((s) => s.id).sort());
     for (const s of all) {
       expect(storyOf(s.id).intro.length, s.id).toBeGreaterThanOrEqual(3);
       expect(storyOf(s.id).intro.length, s.id).toBeLessThanOrEqual(4);

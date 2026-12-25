@@ -1,10 +1,12 @@
 /** Yük modeli olan bölümlerin ortak motoru: kurallar, bağlantılar, arızalar, fatura, ayar, kartlar ve hazır parçalar. Bölümlerin sayıları tests/arena altında sınanır. */
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { makeT } from "../src/i18n/core";
 import { en } from "../src/i18n/en";
-import { analyze, canConnect, CLIENT_ID, initialBoard, type Board } from "../src/lib/game/board";
+import { analyze, canConnect, initialBoard, type Board } from "../src/lib/game/board";
 import { CARDS, cardOffer, eligibleCards, type CardId } from "../src/lib/game/cards";
-import type { ComponentKind } from "../src/lib/game/components";
+import { SPECS, type ComponentKind } from "../src/lib/game/components";
 import { LEVELS } from "../src/lib/game/levels";
 import type { Build, LevelCard, LevelDef } from "../src/lib/game/levels/types";
 import { newRun, reduceRun, refundFor, scenarioOf, type Action, type Run } from "../src/lib/game/run";
@@ -36,7 +38,6 @@ vi.mock("../src/lib/game/levels", async (original) => {
 
 const go = (r: Run, ...a: Action[]) => a.reduce(reduceRun, r);
 const start = (id: string, seed = 1) => go(newRun(seed), { type: "start", scenario: id });
-const id = (kind: ComponentKind, n = 1) => (kind === "client" ? CLIENT_ID : `${kind}-${n}`);
 /** Bağlantısız parçalar; `links` "a>b" biçiminde. */
 const bare = (level: string, build: Build, links: string[] = []): Board => ({
   ...boardOf(level, build),
@@ -237,6 +238,15 @@ describe("kurulum denetimi", () => {
     expect(errors(board).join(" ")).toMatch(reason);
     expect(forecast(board, scenarioById(level).waves[0], baseMods())).toBeNull();
   });
+  it("işçiye iş veren kuyruktan veritabanı istenmez", () => {
+    const links = ["client>node-1", "node-1>mysql-1", "node-1>rabbitmq-1", "rabbitmq-1>worker-mail-1"];
+    const board = bare("notification", { node: 1, mysql: 1, rabbitmq: 1, "worker-mail": 1 }, links);
+    expect(analyze(board).issues).toEqual([]); // ne kuyruk ne işçi veritabanına bağlı
+    expect(errors({ ...board, links: board.links.slice(0, 3) }).join(" ")).toMatch(/kuyruğunu boşaltan parça yok/);
+    // Veritabanı isteyen sunucudur, kuyruk değil: bağlantı kesilince hata sunucuyu gösterir.
+    const without = analyze({ ...board, links: board.links.filter((l) => l.to !== "mysql-1") }).issues.filter((i) => i.level === "error");
+    expect(without.map((i) => i.nodes)).toEqual([["node-1"]]);
+  });
   it("eşitleyici iki veritabanını birlikte tutar", () => {
     const links = ["client>facade-1", "facade-1>java-1", "facade-1>module-svc-1", "java-1>mysql-1", "module-svc-1>postgres-1"];
     const build: Build = { facade: 1, java: 1, "module-svc": 1, mysql: 1, postgres: 1, "cdc-sync": 1 };
@@ -352,4 +362,20 @@ it("tohum yalnız tepe hızını oynatır: sonuç tahminin ±%2 çevresindedir",
   const board = boardOf("video", VIDEO);
   const exact = forecastOf("video", board, 2).peakRate;
   for (const seed of [1, 2, 3]) expect(Math.abs(simulateOf("video", board, 2, seed).peakRate / exact - 1)).toBeLessThan(0.021);
+});
+
+it("parçaların sayıları katalog belgesiyle aynı; belgede olmayan özellik oyunda da yok", () => {
+  const doc = fs.readFileSync(path.join(__dirname, "../docs/arena/catalog.md"), "utf8");
+  const rows = [...doc.matchAll(/^\| [^|]+ \| `([a-z0-9-]+)` \| \$(\d+) \| ([^|]+) \|/gm)];
+  expect(rows).toHaveLength(Object.keys(SPECS).length - 1); // istemci dışında hepsi
+  for (const [, kind, cost, text] of rows) {
+    const s = SPECS[kind as ComponentKind];
+    const pair = /^(\d+) (?:reads|queries)\/s · (\d+) /.exec(text);
+    const one = pair ? null : /^(\d+) /.exec(text);
+    const ms = /(\d+) ms\b/.exec(text);
+    const num = (m: RegExpExecArray | null, i = 1) => (m ? Number(m[i]) : undefined);
+    expect({ kind, cost: s.cost, capacity: s.capacity, read: kind === "replica" ? undefined : s.readCapacity, write: s.writeCapacity || undefined, ms: ms ? s.baseMs : undefined, bots: s.botFilter && Math.round(s.botFilter * 100), gc: !!s.gc }).toEqual({
+      kind, cost: Number(cost), capacity: num(one), read: num(pair), write: num(pair, 2), ms: num(ms), bots: num(/bots −(\d+)%/.exec(text)), gc: / GC\b/.test(text),
+    });
+  }
 });

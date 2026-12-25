@@ -28,12 +28,12 @@ import { makeT } from "../../src/i18n/core";
 import { analyze, byId, type Board } from "../../src/lib/game/board";
 import { CARDS } from "../../src/lib/game/cards";
 import { roleOf, SPECS, type ComponentKind } from "../../src/lib/game/components";
-import type { Build, LevelDef } from "../../src/lib/game/levels/types";
+import type { Build, LevelData, LevelDef } from "../../src/lib/game/levels/types";
 import { autoWire, buildBoard } from "../../src/lib/game/levels/wiring";
 import { newRun, reduceRun, scenarioOf, type Action, type Run } from "../../src/lib/game/run";
 import { scenarioById, type Tier } from "../../src/lib/game/scenario";
 import { baseMods, forecast, simulate, type Mods, type WaveResult } from "../../src/lib/game/simulation";
-import type { Quiz } from "../../src/lib/game/story";
+import { checkpointAfter, storyOf, type Quiz } from "../../src/lib/game/story";
 
 export const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 /** Belgedeki doluluk iki haneye, gecikme tam sayıya yuvarlanmıştır; pay yalnız bu yuvarlama içindir. */
@@ -43,7 +43,7 @@ const DOCS = path.join(__dirname, "../../docs/arena");
 const read = (file: string) => fs.readFileSync(path.join(DOCS, file), "utf8");
 const TIERS: Record<string, Tier> = { easy: "kolay", medium: "orta", hard: "zor", expert: "uzman" };
 /** Belgelerdeki araç adı → bileşen kimliği (docs/arena/catalog.md). */
-const KIND_OF = new Map([...read("catalog.md").matchAll(/^\| ([^|]+?)(?: ◦)? \| `([a-z-]+)` \| \$/gm)].map((m) => [m[1], m[2] as ComponentKind]));
+const KIND_OF = new Map([...read("catalog.md").matchAll(/^\| ([^|]+?)(?: ◦)? \| `([a-z0-9-]+)` \| \$/gm)].map((m) => [m[1], m[2] as ComponentKind]));
 const section = (text: string, title: string) => text.split(`\n## ${title}\n`)[1]?.split(/\n## /)[0] ?? "";
 const buildOf = (text: string): Build => {
   const build: Build = {};
@@ -226,6 +226,17 @@ export const numbersIn = (text: string) => ({
   money: [...text.matchAll(/\$\s?(\d+)|(\d+)\s?\$/g)].map((x) => Number(x[1] ?? x[2])),
   waves: [...text.matchAll(/(\d+)[\s-](?:dalga|waves?\b)/gi)].map((x) => Number(x[1])),
 });
+/** Girişte gecikme hedefi, bütçe ve dalga sayısı birer kez geçer; söylenen hız son dalganın tepe hızıdır (en çok %5 yuvarlanır). */
+export function expectIntro(lines: readonly string[], data: LevelData) {
+  const text = lines.join(" ");
+  const last = data.waves.at(-1)!;
+  const peak = (last.requests / 10) * last.spike;
+  expect(lines.length, "girişteki satır sayısı").toBeGreaterThanOrEqual(3);
+  expect(lines.length, "girişteki satır sayısı").toBeLessThanOrEqual(4);
+  expect(numbersIn(text)).toEqual({ ms: [data.latencyGoalMs], money: [data.budget], waves: [data.waves.length] });
+  const rate = Number(/(\d+) (?:istek|requests)/.exec(text)?.[1]);
+  expect(Math.abs(rate / peak - 1), `${rate} / ${peak}`).toBeLessThanOrEqual(0.05);
+}
 const sameQuiz = (q: Quiz, doc: Asked, name: string) => {
   expect(q.answers.map((a) => [dict[a.text], a.good ? "✔" : "", dict[a.reply]]), name).toEqual(doc.answers);
   expect(q.intro.map((l) => dict[l.text]), `${name} soru metni`).toEqual(doc.lines);
@@ -277,6 +288,8 @@ export function checkLevel(level: LevelDef | null) {
       sameQuiz(level.story, doc.entry, "giriş sorusu");
       expect(checkpoints.map((c) => c.after)).toEqual(doc.checkpoints.map((c) => c.after));
       checkpoints.forEach((c, i) => sameQuiz(c, doc.checkpoints[i], `${c.after}. dalgadan sonraki soru`));
+      expect(storyOf(id), "oyun bölümün kendi hikâyesini kullanır").toBe(level.story);
+      for (const c of checkpoints) expect(checkpointAfter(id, c.after - 1)).toBe(c);
       expect(!!level.debrief).toBe(!!doc.debrief);
       if (level.debrief && doc.debrief) sameQuiz(level.debrief, doc.debrief, "kapanış sorusu");
       for (const q of [level.story, ...checkpoints, ...(level.debrief ? [level.debrief] : [])]) expect([q.answers.length, q.answers.filter((a) => a.good).length]).toEqual([3, 1]);
@@ -291,12 +304,8 @@ export function checkLevel(level: LevelDef | null) {
       }
     });
     it("hikâyedeki sayılar bölümün sayılarıyla aynı", () => {
-      const last = data.waves.at(-1)!;
       for (const lang of [(x: string) => x, (x: string) => dict[x]]) {
-        const intro = level.story.intro.map((l) => lang(l.text));
-        expect(numbersIn(intro.join(" "))).toEqual({ ms: [data.latencyGoalMs], money: [data.budget], waves: [data.waves.length] });
-        const rate = Number(/(\d+) (?:istek|requests)/.exec(intro.join(" "))?.[1]);
-        expect(Math.abs(rate / ((last.requests / 10) * last.spike) - 1), `${rate} / ${(last.requests / 10) * last.spike}`).toBeLessThanOrEqual(0.05);
+        expectIntro(level.story.intro.map((l) => lang(l.text)), data);
         for (const l of [level.story.won, level.story.lost]) expect(numbersIn(lang(l.text))).toEqual({ ms: [], money: [], waves: [] });
       }
     });

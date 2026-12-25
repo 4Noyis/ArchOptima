@@ -9,7 +9,7 @@ import { analyze } from "../../src/lib/game/board";
 import { LEVEL_ORDER, LEVELS } from "../../src/lib/game/levels";
 import type { Build } from "../../src/lib/game/levels/types";
 import { SCENARIOS } from "../../src/lib/game/scenario";
-import { boardOf, designOf, expectLoses, expectNumbers, expectRows, expectWins, finalBuild, forecastOf, playRun, type Losing, type Row } from "./kit";
+import { boardOf, designOf, expectIntro, expectLoses, expectNumbers, expectRows, expectWins, finalBuild, forecastOf, playRun, SEEDS, simulateOf, type Losing, type Row } from "./kit";
 import { STAND_IN } from "./proof-levels";
 import json from "./proof.json";
 
@@ -22,7 +22,7 @@ const proof = json as unknown as Record<string, { run: Build[]; rows: (Omit<Row,
 
 /**
  * Motorun tasarımla uyuşmadığı örnek kurulumlar. Motor bölüme göre eğilmez; aynı parçalar başka sırayla alınınca her tohumda kazanılır.
- * Bölüm yazılırken tasarım dosyası düzeltilir ve buradaki satır etkisiz kalır.
+ * Yazılmış bölümde istisna geçmez: tasarım düzeltilmeden bölüm yazılamaz. Düzeltilince "istisnalar" sınaması buradaki satırın silinmesini ister.
  *  - photo-meta, autocomplete: arıza, tahtaya İLK KURULAN sunucuyu düşürür (oyunun kuralı ve olay metni); tasarım betiği Node.js'i düşürmüştü.
  *  - pastebin, release-day: tohum sapması (ani yükselme ±0,02) gecikmeyi hedefin üstüne çıkarır.
  */
@@ -33,7 +33,7 @@ const REORDERED: Record<string, { wave: number; run: Build[] }> = {
   "release-day": { wave: 3, run: [{ rollouts: 1 }, { readiness: 1 }, { "feature-flags": 1, node: 1 }, { "canary-analysis": 1 }, { node: 1 }] },
 };
 /** Yalnız bu tohumlarda kıl payı kazanan "kaybeden" kurulumlar: video, 5. dalgada yayın kaynağı %101 dolu; −0,02 sapmayla %99,9. */
-const NARROW: Record<string, number[]> = { "video/No CDN at all": [1, 4, 7] };
+const NARROW: Record<string, { id: string; name: string; seeds: number[] }> = { "video/No CDN at all": { id: "video", name: "No CDN at all", seeds: [1, 4, 7] } };
 
 const ids = LEVEL_ORDER.filter((id) => id in proof);
 const isStandIn = (id: string) => LEVELS[id].blurb === STAND_IN;
@@ -71,9 +71,38 @@ describe.each(ids)("%s", (id) => {
   });
 
   it.each(doc.loses.map((l) => [l.name, l] as const))("kaybeden kurulum: %s", (name, lose) => {
-    const narrow = isStandIn(id) ? (NARROW[`${id}/${name}`] ?? []) : [];
-    expectLoses(id, lose, [1, 2, 3, 4, 5, 6, 7, 8].filter((s) => !narrow.includes(s)));
+    const narrow = isStandIn(id) ? (NARROW[`${id}/${name}`]?.seeds ?? []) : [];
+    expectLoses(id, lose, SEEDS.filter((s) => !narrow.includes(s)));
   });
+});
+
+describe("istisnalar yalnız gerektiği sürece durur", () => {
+  it.each(Object.entries(REORDERED))("%s: tasarımdaki sıra hâlâ kaybediyor", (id, { wave }) => {
+    const lost = SEEDS.filter((seed) => {
+      const { run } = playRun(id, designOf(id).run, seed).at(-1)!;
+      return run.phase === "lost" && run.waveIndex === wave - 1;
+    });
+    expect(lost.length, `${id} tasarımı artık ${wave}. dalgada kaybetmiyor: REORDERED içindeki satırını silin`).toBeGreaterThan(0);
+  });
+  it.each(Object.values(NARROW))("$id: “$name” hâlâ bazı tohumlarda kazanıyor", ({ id, name, seeds }) => {
+    const lose = designOf(id).loses.find((l) => l.name === name);
+    const wins = lose ? SEEDS.filter((seed) => simulateOf(id, boardOf(id, lose.build), lose.wave, seed).survived) : [];
+    expect(wins, `${id} “${name}” artık başka tohumlarda kazanıyor ya da hiç kazanmıyor: NARROW içindeki satırı düzeltin ya da silin`).toEqual(seeds);
+  });
+});
+
+it.each(ids)("%s: tasarımdaki sorular bölümden istenen metin kurallarına uyar", (id) => {
+  const { entry, checkpoints, debrief } = designOf(id);
+  expectIntro(entry.lines, LEVELS[id].data);
+  for (const q of [entry, ...checkpoints, ...(debrief ? [debrief] : [])]) {
+    expect([q.answers.length, q.answers.filter((a) => a[1] === "✔").length]).toEqual([3, 1]);
+    for (const text of [...q.lines, ...q.answers.flatMap((a) => [a[0], a[2]])]) {
+      expect(text.length).toBeGreaterThan(0);
+      expect(text.length, text).toBeLessThanOrEqual(190);
+    }
+  }
+  const after = checkpoints.map((c) => c.after);
+  expect(after.filter((n, i) => n >= LEVELS[id].data.waves.length || after.indexOf(n) !== i)).toEqual([]);
 });
 
 it("7×4 tahta, en kalabalık örnek kuruluma ve birkaç fazla parçaya yeter", () => {
@@ -85,7 +114,7 @@ it("7×4 tahta, en kalabalık örnek kuruluma ve birkaç fazla parçaya yeter", 
 it("tahmin, modelin her parçasını tahtada gösterir", () => {
   for (const id of ids) {
     const doc = designOf(id);
-    const { run } = playRun(id, REORDERED[id]?.run ?? doc.run).at(-1)!;
+    const { run } = playRun(id, (isStandIn(id) && REORDERED[id]?.run) || doc.run).at(-1)!;
     const f = forecastOf(id, run.board, doc.waves.length);
     expect(Object.keys(f.loads).sort(), id).toEqual([...analyze(run.board).active].sort());
   }
