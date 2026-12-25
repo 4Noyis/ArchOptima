@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { SPECS } from "@/lib/game/components";
+import fs from "node:fs";
+import { wholeRate } from "@/components/game/levelInfo";
+import { cardOffer, type CardId } from "@/lib/game/cards";
+import { SPECS, type ComponentKind } from "@/lib/game/components";
 import { eventEffect } from "@/lib/game/events";
 import type { Build, Sym } from "@/lib/game/levels/types";
 import { level as built } from "@/lib/game/levels/weather-api";
+import { newRun, reduceRun } from "@/lib/game/run";
 
 /** Beklenen sayılar elle hesaplandı: docs/arena/README.md → "How the numbers work". */
 const level = built!;
@@ -102,6 +106,18 @@ describe("Hava Durumu API'si: kart ve yıldız", () => {
     expect(miss(2, cards)).toBeCloseTo(0.325, 5);
     expect(miss(3, cards)).toBeCloseTo(miss(3, []), 5);
   });
+  it("kart CDN ister", () => expect(level.cards.map((c) => [c.id, c.needs])).toEqual([["stale", ["cdn"]]]));
+  // Bölüm kartlarını sunan motor bu dala birleşince çalışır.
+  it.runIf(fs.existsSync("src/lib/game/levels/engine.ts"))("kart yalnız CDN tahtadayken sunulur ve ikinci kez gelmez", () => {
+    const offers = (kinds: ComponentKind[], picked: string[] = []) => {
+      const start = { ...reduceRun(newRun(1), { type: "start", scenario: "weather-api" }), budget: 1000 };
+      const { board } = kinds.reduce((run, kind) => reduceRun(run, { type: "place", kind }), start);
+      return [1, 2, 3, 4, 5, 6, 7, 8].flatMap((seed) => [0, 1, 2, 3].map((wave) => (cardOffer(board, picked as CardId[], wave, seed) as string[]).includes("stale")));
+    };
+    expect(offers(["go", "sqlite", "redis"])).not.toContain(true);
+    expect(offers(["go", "sqlite", "redis", "cdn"])).not.toContain(false);
+    expect(offers(["go", "sqlite", "cdn"], ["stale"])).not.toContain(true);
+  });
   it("üçüncü yıldız tek uygulama sunucusu ister; ikinci yıldızın bütçesi örnek koşuya yeter", () => {
     const ok = (build: Build) => level.stars.third.ok({ spent: 0, history: [], rightAnswers: 0, cards: [], dial: "60s", n: (k) => build[k] ?? 0 });
     expect([FULL, { node: 1 }, { go: 2 }, { go: 1, node: 1 }].map(ok)).toEqual([true, true, false, false]);
@@ -112,7 +128,7 @@ describe("Hava Durumu API'si: kart ve yıldız", () => {
 });
 
 describe("Hava Durumu API'si: metindeki sayılar", () => {
-  const peak = (wave: number) => Math.floor((data.waves[wave - 1].requests / 10) * data.waves[wave - 1].spike);
+  const peak = (wave: number) => wholeRate((data.waves[wave - 1].requests / 10) * data.waves[wave - 1].spike);
   it("giriş ve ara soru, dalga verisindeki sayıları söyler", () => {
     const intro = level.story.intro.map((l) => l.text).join(" ");
     for (const part of [`saniyede ${peak(5)} istek`, `$${data.budget}`, `${data.waves.length} dalga`, `${data.latencyGoalMs} ms`]) expect(intro).toContain(part);

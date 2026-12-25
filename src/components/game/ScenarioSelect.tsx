@@ -11,7 +11,7 @@ import { peakRate } from "@/lib/game/simulation";
 import { SCENARIOS, TIERS, TUTORIAL, type Scenario, type Tier } from "@/lib/game/scenario";
 import avatar from "./assets/narrator.webp";
 import styles from "./game.module.css";
-import { newTools, trackOf } from "./levelInfo";
+import { newTools, shownHit, trackOf, wholeRate } from "./levelInfo";
 import { starCount, useBestStars, useCleared, type StarRow } from "./progress";
 import { goalsOf, Star } from "./Stars";
 
@@ -55,7 +55,7 @@ export default function ScenarioSelect({ current, onStart }: { current: string; 
             <br />
             <em>{t("Dalgaları karşıla.")}</em>
           </h1>
-          <p className={styles.intro}>{t("Katalogdan parça al, tahtaya yerleştir, bağla. Her senaryo başka bir sistem ister; kataloğu da ona göre değişir. Her dalgadan sonra bütçe kazanır ve üç karttan birini seçersin. İstek düşerse, cevap gecikirse ya da senaryonun bir kuralı tutmazsa koşu biter. Senaryolar kolaydan zora sıralı; önerilen sırayla ilerlemek en akıcı yoldur.")}</p>
+          <p className={styles.intro}>{t("Katalogdan parça al, tahtaya yerleştir, bağla. Her senaryo başka bir sistem ister; kataloğu da ona göre değişir. Her dalgadan sonra bütçe kazanır ve bir kart seçersin. İstek düşerse, cevap gecikirse ya da senaryonun bir kuralı tutmazsa koşu biter. Senaryolar kolaydan zora sıralı; önerilen sırayla ilerlemek en akıcı yoldur.")}</p>
         </div>
 
         <button type="button" className={styles.tutorialCard} onClick={() => onStart(TUTORIAL.id)}>
@@ -141,8 +141,9 @@ function ScenarioCard({ s, done, recommended, last, tierSize, best, onStart }: {
   const stars: StarRow = best ?? [done, false, false];
   const fresh = newTools(s).map((k) => t(SPECS[k].short));
   const num = SCENARIOS.indexOf(s) + 1;
-  const peak = Math.round(Math.max(...s.waves.map((w) => peakRate(w, 1, true))));
+  const peak = wholeRate(Math.max(...s.waves.map((w) => peakRate(w, 1, true))));
   const write = Math.round((1 - Math.min(...s.waves.map((w) => w.readShare))) * 100);
+  const hit = shownHit(s);
   const difficulty = t("{tier}, kademe içinde {stars}/{size}", { tier: t(tierLabel(s.tier)), stars: s.stars, size: tierSize });
   const summary = t("{num}. {title}. Zorluk: {difficulty}. {waves} dalga, başlangıç bütçesi {budget} dolar, gecikme hedefi {ms} ms.", { num: pad(num), title: t(s.title), difficulty, waves: s.waves.length, budget: s.budget, ms: s.latencyGoalMs });
   return (
@@ -188,9 +189,11 @@ function ScenarioCard({ s, done, recommended, last, tierSize, best, onStart }: {
         <span>
           <b>{t("%{n}", { n: write })}</b> {t("yazma")}
         </span>
-        <span>
-          <b>{t("%{n}", { n: Math.round(s.cacheHit * 100) })}</b> {t("önbellek")}
-        </span>
+        {hit > 0 && (
+          <span>
+            <b>{t("%{n}", { n: Math.round(hit * 100) })}</b> {t("önbellek")}
+          </span>
+        )}
       </span>
       <span className={styles.scenarioEvents} aria-label={t("Dalga konuları: {topics}", { topics: s.waves.map((w) => t(EVENTS[w.event!].title)).join(", ") })}>
         {s.waves.map((w, i) => (

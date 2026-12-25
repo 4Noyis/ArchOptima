@@ -40,7 +40,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
 
   story: {
     intro: [
-      { text: "Soru: fırtına günü hava durumu servisine saniyede 102 istek geliyor. Neredeyse hepsi okuma." },
+      { text: "Soru: fırtına günü hava durumu servisine saniyede 103 istek geliyor. Neredeyse hepsi okuma." },
       { text: "Bütçen $110. 5 dalga gelecek, sınır 400 ms." },
       { text: "Binlerce kişi aynı şehri soruyor. Cevap nereden gelsin?", mood: "idea" },
     ],
@@ -56,7 +56,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
         answers: [
           { text: "Bir dakika kadar", reply: "Güzel. Bilgi en çok bir güncelleme eski kalır, sunucuna da çok az istek iner.", good: true },
           { text: "Bir saat", reply: "O zaman fırtına uyarısı, fırtına geçtikten sonra gelir." },
-          { text: "Hiç saklamam, garanti olsun", reply: "Veri sağlam, sunucu baygın. 3. dalgada saniyede 57 istek var." },
+          { text: "Hiç saklamam, garanti olsun", reply: "Veri sağlam, sunucu baygın. 3. dalgada saniyede 58 istek var." },
         ],
       },
     ],

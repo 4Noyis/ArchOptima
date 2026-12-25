@@ -8,6 +8,7 @@ import { scenarioOf, type Run } from "@/lib/game/run";
 import type { WaveResult } from "@/lib/game/simulation";
 import { billOf, billText } from "./bill";
 import { BrokenRules, DAMAGE_WORD, DamageIcon } from "./Damage";
+import { wholeRate } from "./levelInfo";
 import { DialHint } from "./Dial";
 import { Goals } from "./Stars";
 import { StatusIcon } from "./StatusIcon";
@@ -48,7 +49,7 @@ export default function WaveBar({ run, topo, forecast, playing, onStart, onShow,
         <div>
           <dt>{t("Gelen")}</dt>
           <dd>
-            {Math.round(shown?.loads.client.load ?? Number(((wave.requests / wave.seconds) * wave.spike).toFixed(1)))}
+            {wholeRate(shown?.loads.client.load ?? (wave.requests / wave.seconds) * wave.spike)}
             <small>{t("istek/sn")}</small>
           </dd>
         </div>
@@ -80,7 +81,7 @@ export default function WaveBar({ run, topo, forecast, playing, onStart, onShow,
         )}
       </dl>
       <div className={styles.waveGo}>
-        <button type="button" className={styles.primary} data-tour="start" onClick={onStart} aria-disabled={!building || !topo.valid} aria-describedby="run-why">
+        <button type="button" className={styles.primary} data-tour="start" data-next onClick={onStart} aria-disabled={!building || !topo.valid} aria-describedby="run-why">
           {t("Dalgayı başlat")} <span aria-hidden>→</span>
         </button>
       </div>

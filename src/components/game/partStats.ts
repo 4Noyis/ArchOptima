@@ -1,30 +1,39 @@
 import type { T } from "@/i18n/core";
-import { SPECS, type ComponentKind } from "@/lib/game/components";
-import { cacheHitOf, edgeHitOf, type Mods, type NodeLoad } from "@/lib/game/simulation";
-import { shopStats } from "./HoverCard";
+import type { Board } from "@/lib/game/board";
+import { roleOf, SPECS, unitOf, type ComponentKind } from "@/lib/game/components";
+import { cacheHitOf, edgeHitOf, type Mods, type NodeLoad, type WaveResult } from "@/lib/game/simulation";
+import { hasLimit, shopStats } from "./HoverCard";
 import { heatLabel, toneOf, type StatusTone } from "./shared";
+
+export { hasLimit };
 
 /* Parça panelinin metinleri. Değerler SPECS'ten okunur: yeni bir araç eklenince burası değişmez. */
 
-/** Tek kapasiteli parçanın birimi, katalogdaki değerden: "220 istek/sn · +8 ms" → "istek/sn". Değerlerinde kapasitesi yazmayan parçada boş. */
-const unitOf = (kind: ComponentKind, t: T) => (SPECS[kind].capacity === undefined ? undefined : t(SPECS[kind].stats).match(/(?:^| · )\d+ ([^·]+?)(?= ·|$)/)?.[1]);
-
-/** Kapasite satırı, kartların eklediği kapasite ve isabetle. Kapasitesi olmayan parçada (zamanlanmış iş, ayar, yedek) ne yaptığını söyler. */
-export function capacityText(kind: ComponentKind, mods: Mods, t: T): string {
+/**
+ * Kapasite satırı, kartların eklediği kapasiteyle. Kapasitesi olmayan parçada (zamanlanmış iş, ayar, yedek) ne yaptığını söyler.
+ * `share`: önbelleğin ve CDN'in yanıtladığı pay da yazılsın mı? Yalnız klasik bölümde ve dalganın sonucu yokken: sonuç varsa payı motorun notu söyler,
+ * kendi yük modeli olan bölümde ise ayar, kart ve dalga belirler (bak: passedText).
+ */
+export function capacityText(kind: ComponentKind, mods: Mods, t: T, share = true): string {
   const s = SPECS[kind];
   if (s.readCapacity !== undefined && s.writeCapacity !== undefined) return `${t("Kapasite")}: ${t("{read} okuma + {write} yazma /sn", { read: s.readCapacity + mods.dbRead, write: s.writeCapacity + mods.dbWrite })}`;
   if (s.capacity === undefined) return `${t("Kısaca")}: ${shopStats(kind, mods.cacheHit, t).join(" · ")}`;
   const n = s.capacity + (s.role === "app" ? mods.appBonus : s.role === "lb" ? mods.lbBonus : 0);
-  const pct = Math.round((s.role === "cache" ? cacheHitOf(kind, mods) : s.role === "edge" ? edgeHitOf(kind, mods) : 0) * 100);
-  return `${t("Kapasite")}: ${n} ${unitOf(kind, t) ?? t("istek/sn")}${pct ? ` · ${t(s.role === "edge" ? "%{pct} okuma isabeti" : "%{pct} isabet", { pct })}` : ""}`;
+  const pct = share ? Math.round((s.role === "cache" ? cacheHitOf(kind, mods) : s.role === "edge" ? edgeHitOf(kind, mods) : 0) * 100) : 0;
+  return `${t("Kapasite")}: ${n} ${unitOf(kind, t) || t(s.role === "cache" ? "işlem/sn" : "istek/sn")}${pct ? ` · ${t(s.role === "edge" ? "%{pct} okuma isabeti" : "%{pct} isabet", { pct })}` : ""}`;
 }
 
-/** Parçanın dolacak bir sınırı var mı? Zamanlanmış iş, ayar ve yedek gibi parçalarda yok; onlarda yüzde değil "çalışıyor" yazar. */
-export const hasLimit = (load: NodeLoad) => [load.load, load.util, load.capacity].every(Number.isFinite);
+/** CDN'in ya da Varnish'in arkasına geçen: sonuçtaki sunucu yüklerinin toplamı. Ayarın ve kartların etkisi bu sayıda görünür. */
+export function passedText(kind: ComponentKind, board: Board, result: WaveResult | null, t: T): string | null {
+  if (roleOf(kind) !== "edge" || !result) return null;
+  const servers = board.nodes.filter((n) => roleOf(n.kind) === "app").flatMap((n) => result.loads[n.id] ?? []).filter((l) => !l.down);
+  if (!servers.length) return null;
+  return t("Sunuculara inen: {n} istek/sn", { n: Math.round(servers.reduce((sum, l) => sum + l.load, 0) * 10) / 10 });
+}
 
 /** Tahtadaki parçanın durumu: yük, doluluk ve rengi. `full` yoksa parçanın dolacak bir sınırı da yok (istemci, zamanlanmış iş). */
 export function loadState(kind: ComponentKind, load: NodeLoad, t: T): { load?: string; state?: string; tone?: StatusTone; full?: number } {
-  const text = `${load.load} ${unitOf(kind, t) ?? load.unit}`;
+  const text = `${load.load} ${unitOf(kind, t) || load.unit}`;
   if (kind === "client") return { load: text };
   if (load.down) return { state: t("ARIZA · trafik yok"), tone: "bad" };
   if (!hasLimit(load)) return { state: t("çalışıyor"), tone: "ok" };

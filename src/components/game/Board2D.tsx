@@ -219,6 +219,7 @@ export default function Board2D(props: BoardProps) {
               </svg>
               <button
                 type="button"
+                data-node={n.id}
                 className={styles.nodeBtn}
                 aria-pressed={isSel}
                 aria-label={`${where}${prebuilt.has(n.id) ? `, ${t("baştan beri burada")}` : ""}${status ? `, ${status}` : ""}${target && !target.ok ? `. ${t("Bağlanamaz: {reason}", { reason: target.reason })}` : ""}`}
