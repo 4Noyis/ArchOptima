@@ -24,6 +24,7 @@
 .content { position: relative; display: grid; gap: 14px; padding: 26px 28px 18px; font-family: var(--font-geist-sans), system-ui, sans-serif; }
 .text { margin: 0; font-size: 18px; line-height: 1.5; overflow-wrap: anywhere; max-height: 46vh; overflow-y: auto; }
 .unsaid { visibility: hidden; }
+.hint { margin: 0 0 -6px; color: #a9c8f5; font-size: 14px; line-height: 1.4; }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 14px; }
 .answers { display: grid; gap: 7px; margin: 2px 0 12px; }
 .modal .answers button { display: flex; align-items: center; gap: 12px; padding: 9px 14px; border: 1px solid #5d7fae; border-radius: 8px; background: #1b3154; color: #f4f8fd; font-size: 16px; line-height: 1.35; text-align: left; }

@@ -97,7 +97,7 @@ export function canConnect(b: Board, from: string, to: string, t: T = tTr): Chec
   if (ra === "client" || ra === "edge") {
     const who = ra === "client" ? t("İstemci") : A;
     if (rz === "edge") {
-      if (ra === "edge") return fail(t("Tek kenar katmanı yeter; CDN'i doğrudan yük dengeleyiciye ya da sunucuya bağlayın."));
+      if (ra === "edge") return fail(t("Önde tek bir önbellek yeter; {a} parçasını doğrudan yük dengeleyiciye ya da sunucuya bağlayın.", { a: A }));
     } else if (rz !== "lb" && rz !== "app") return fail(t("{who} {z} katmanına doğrudan bağlanamaz: yetki denetimi atlanır, kimlik bilgileri istemcide kalır. Arada bir uygulama sunucusu olmalı.", { who, z: Z }));
     if (hasOut()) return fail(ra === "client" ? t("İstemcinin tek giriş noktası olur (tek DNS kaydı). Birden fazla sunucuya dağıtmak için önce bir yük dengeleyiciye bağlayın.") : t("{a} trafiği tek bir hedefe iletir; birden fazla sunucu için arkasına yük dengeleyici koyun.", { a: A }));
     return { ok: true };
@@ -105,7 +105,7 @@ export function canConnect(b: Board, from: string, to: string, t: T = tTr): Chec
   if (ra === "lb") {
     if (rz === "app") return { ok: true };
     if (rz === "lb") return fail(t("Bu prototipte tek kademeli yük dengeleme var; yük dengeleyiciyi doğrudan sunuculara bağlayın."));
-    if (rz === "edge") return fail(t("Ters yön: CDN trafiğin girişindedir; CDN'den yük dengeleyiciye bağlayın."));
+    if (rz === "edge") return fail(t("Ters yön: {z} trafiğin girişinde durur. Önce istemciyi ona, sonra onu yük dengeleyiciye bağlayın.", { z: Z }));
     return fail(t("{a} yalnız HTTP isteklerini sunuculara dağıtır; {z} ile konuşmaz.", { a: A, z: Z }));
   }
   if (ra === "queue") {
@@ -133,7 +133,7 @@ export type Topology = {
   /** Çalışmayı engelleyen hata var mı? */
   valid: boolean;
   entry: GNode | null;
-  /** İstemcinin önündeki kenar önbelleği (CDN), varsa. */
+  /** İstemcinin önündeki kenar önbelleği (CDN ya da Varnish), varsa. */
   edge: GNode | null;
   lb: GNode | null;
   /** İstemciden ulaşılabilen ve trafiği gerçekten taşıyan sunucular. */
@@ -167,7 +167,7 @@ export function analyze(b: Board, t: T = tTr): Topology {
   }
   let lb: GNode | null = null;
   let apps: GNode[] = [];
-  if (!entry) err(t("İstemci hiçbir bileşene bağlı değil: istekler sisteme giremiyor. İstemciyi bir sunucuya, yük dengeleyiciye ya da CDN'e bağlayın."), [client.id]);
+  if (!entry) err(t("İstemci hiçbir bileşene bağlı değil: istekler sisteme giremiyor. İstemciyi bir sunucuya ya da onun önündeki bir parçaya bağlayın."), [client.id]);
   else if (front && roleOf(front.kind) === "lb") {
     lb = front;
     apps = out(b, lb.id, "app");

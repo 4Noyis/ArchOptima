@@ -21,16 +21,16 @@ export const EVENTS: Record<EventId, GameEvent> = mAll<Record<EventId, GameEvent
   campaign: {
     id: "campaign", icon: "✎", title: "Kampanya linkleri", topic: "Yazma yükü",
     effect: "Pazarlama ekibi toplu kısa link üretiyor: yazma payı +%10.",
-    counter: "Yazmada güçlü bir veritabanı (Cassandra) ya da Kafka ile toplu yazma; önbellek yazmalara yardım etmez.",
+    counter: "Yazma kapasitesi yüksek bir veritabanı ya da yazma kuyruğu; önbellek yazmalara yardım etmez.",
   },
   bots: {
     id: "bots", icon: "⚑", title: "Bot taraması", topic: "Güvenlik",
     effect: "Tarayıcı botları tepe trafiğe +%35 ek yük bindirir.",
-    counter: "Girişteki süzgeçler botları keser: CDN %80, HAProxy %70, Nginx %40.",
+    counter: "Girişe bot süzen bir parça koyun; botların ne kadarını kestiği katalogda yazar.",
   },
   coldCache: {
     id: "coldCache", icon: "❄", title: "Deploy sonrası soğuk önbellek", topic: "Önbellek",
-    effect: "Yeni sürüm önbelleği boşalttı: Redis isabeti bu dalga 25 puan düşer.",
+    effect: "Yeni sürüm önbelleği boşalttı: önbellek isabeti bu dalga 25 puan düşer.",
     counter: "Önbellek ısıtma kartı etkiyi siler; güçlü veritabanı ıskaları karşılar.",
   },
   serverCrash: {
@@ -40,8 +40,8 @@ export const EVENTS: Record<EventId, GameEvent> = mAll<Record<EventId, GameEvent
   },
   hotKey: {
     id: "hotKey", icon: "♨", title: "Viral sıcak link", topic: "Veri erişimi",
-    effect: "Tek bir link milyonlarca kez açılıyor. Redis'e bağlı sunucularda isabet +15 puan; Redis'siz veritabanında satır çekişmesi okuma kapasitesini %15 düşürür.",
-    counter: "Tüm sunucuları Redis'e bağlayın.",
+    effect: "Tek bir link milyonlarca kez açılıyor. Önbelleğe bağlı sunucularda isabet +15 puan; önbelleksiz veritabanında satır çekişmesi okuma kapasitesini %15 düşürür.",
+    counter: "Tüm sunucuları önbelleğe bağlayın.",
   },
   gcPause: {
     id: "gcPause", icon: "⌛", title: "Çöp toplama duraklaması", topic: "Çalışma zamanı",
@@ -61,7 +61,7 @@ export const EVENTS: Record<EventId, GameEvent> = mAll<Record<EventId, GameEvent
   regionLag: {
     id: "regionLag", icon: "◎", title: "Bölgeler arası ağ gecikmesi", topic: "Ağ",
     effect: "Kullanıcıların bir kısmı uzak bölgeden geliyor: her isteğe sabit +60 ms eklenir.",
-    counter: "Kuyrukları kısa tutun (düşük doluluk), Go ve HAProxy keep-alive ile tabanı düşürün.",
+    counter: "Kuyrukları kısa tutun (düşük doluluk), Go sunucular ve açık tutulan bağlantılar kartıyla tabanı düşürün.",
   },
 });
 

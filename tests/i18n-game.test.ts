@@ -6,7 +6,7 @@ import { CARDS } from "../src/lib/game/cards";
 import { SHOP, SHOP_GROUPS, SPECS } from "../src/lib/game/components";
 import { EVENTS } from "../src/lib/game/events";
 import { affordable, newRun, reduceRun, type Action, type Run } from "../src/lib/game/run";
-import { SCENARIOS, TIERS } from "../src/lib/game/scenario";
+import { catalogOf, SCENARIOS, TIERS } from "../src/lib/game/scenario";
 import { forecast } from "../src/lib/game/simulation";
 
 const t = makeT(en);
@@ -61,13 +61,18 @@ describe("oyun metinleri İngilizce", () => {
     for (const sc of SCENARIOS) {
       let r = play(newRun(1), { type: "start", scenario: sc.id });
       r = { ...r, budget: 10_000 };
-      r = play(r, { type: "place", kind: "cdn" }, { type: "place", kind: "haproxy" }, { type: "place", kind: "node" }, { type: "place", kind: "go" }, { type: "place", kind: "redis" }, { type: "place", kind: "kafka" }, { type: "place", kind: "postgres" }, { type: "place", kind: "replica" });
-      const links: [string, string][] = [["client", "cdn-1"], ["cdn-1", "haproxy-1"], ["haproxy-1", "node-1"], ["haproxy-1", "go-1"], ["node-1", "postgres-1"], ["go-1", "postgres-1"], ["node-1", "redis-1"], ["go-1", "redis-1"], ["node-1", "kafka-1"], ["kafka-1", "postgres-1"], ["postgres-1", "replica-1"]];
-      r = play(r, ...links.map(([from, to]) => ({ type: "connect", from, to }) as const));
+      // Bölümde satılan her rolden bir parça (iki sunucu), uçtan uca bağlı
+      const sold = catalogOf(sc);
+      const [edge, lb, app, app2, db] = [["cdn", "varnish"], ["haproxy", "nginx"], ["node"], ["go", "python"], ["postgres", "mysql"]].map((ks) => sold.find((k) => ks.includes(k))!);
+      r = play(r, ...[edge, lb, app, app2, "redis" as const, "kafka" as const, db].map((kind) => ({ type: "place", kind }) as const));
+      const links: [string, string][] = [["client", edge], [edge, lb], [lb, app], [lb, app2], [app, db], [app2, db], [app, "redis"], [app2, "redis"], [app, "kafka"], ["kafka", db]];
+      r = play(r, ...links.map(([from, to]) => ({ type: "connect", from: from === "client" ? from : `${from}-1`, to: `${to}-1` }) as const));
+      if (sold.includes("replica")) r = play(r, { type: "place", kind: "replica" }, { type: "connect", from: `${db}-1`, to: "replica-1" });
       while (r.phase === "build") {
         const f = forecast(r.board, sc.waves[r.waveIndex], r.mods, sc.latencyGoalMs, t)!;
         texts.push(f.why, ...Object.values(f.loads).map((l) => l.note));
         r = play(r, { type: "test" });
+        if (r.phase === "question") r = play(r, { type: "continue" });
         if (r.phase === "cards") r = play(r, { type: "pick", card: r.offer[0] });
       }
       collectResult(r);

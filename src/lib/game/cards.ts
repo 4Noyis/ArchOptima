@@ -13,11 +13,11 @@ export type Card = { id: CardId; title: string; benefit: string; tradeoff: strin
 
 export const CARDS: Record<CardId, Card> = mAll<Record<CardId, Card>>({
   funding: { id: "funding", category: "Ekonomi", icon: "$", title: "Melek yatırım", benefit: "+$50 bütçe; hemen harcanabilir.", tradeoff: "Kapasite getirmez; doğru bileşene harcanmazsa boşa gider.", prerequisite: "Yok", max: 9 },
-  freeServer: { id: "freeServer", category: "Kapasite", icon: "▣", title: "Hibe sunucu", benefit: "Ücretsiz bir Node.js sunucu tahtaya eklenir (30 istek/sn).", tradeoff: "Bağlanmazsa boşta kalır; birden fazla sunucu için HAProxy gerekir. Satılırsa para getirmez.", prerequisite: "Tahtada boş hücre", max: 9 },
+  freeServer: { id: "freeServer", category: "Kapasite", icon: "▣", title: "Hibe sunucu", benefit: "Ücretsiz bir Node.js sunucu tahtaya eklenir (30 istek/sn).", tradeoff: "Bağlanmazsa boşta kalır; birden fazla sunucu için yük dengeleyici gerekir. Satılırsa para getirmez.", prerequisite: "Tahtada boş hücre", max: 9 },
   appTune: { id: "appTune", category: "Kapasite", icon: "⚙", title: "Uygulama profili", benefit: "Her sunucu +8 istek/sn kapasite kazanır.", tradeoff: "Veritabanı yükünü azaltmaz; darboğaz veri katmanındaysa işe yaramaz.", prerequisite: "En az bir sunucu", max: 2 },
   dbTune: { id: "dbTune", category: "Veri", icon: "◫", title: "İndeks + sorgu optimizasyonu", benefit: "Veritabanı +15 okuma, +8 yazma /sn.", tradeoff: "Uygulama kapasitesi değişmez.", prerequisite: "Tahtada veritabanı", max: 2 },
-  cacheWarm: { id: "cacheWarm", category: "Önbellek", icon: "ϟ", title: "Önbellek ısıtma", benefit: "Redis isabeti +15 puan (en az %80); soğuk önbellek olayından etkilenmez.", tradeoff: "Yazmalara faydası yok; Redis bağlı değilse etkisiz.", prerequisite: "Tahtada Redis", max: 1 },
-  lbTune: { id: "lbTune", category: "Ağ", icon: "⇄", title: "HAProxy keep-alive", benefit: "HAProxy gecikmesi 6 → 2 ms, kapasitesi +150 istek/sn.", tradeoff: "Yalnız HAProxy trafiğin girişindeyse fark yaratır.", prerequisite: "Tahtada HAProxy", max: 1 },
+  cacheWarm: { id: "cacheWarm", category: "Önbellek", icon: "ϟ", title: "Önbellek ısıtma", benefit: "Önbellek isabeti +15 puan (Redis'te en az %80); soğuk önbellek olayından etkilenmez.", tradeoff: "Yazmalara faydası yok; sunucular önbelleğe bağlı değilse etkisiz.", prerequisite: "Tahtada önbellek", max: 1 },
+  lbTune: { id: "lbTune", category: "Ağ", icon: "⇄", title: "Açık tutulan bağlantılar", benefit: "Yük dengeleyicinin gecikmesi 4 ms azalır, kapasitesi +150 istek/sn olur.", tradeoff: "Yalnız yük dengeleyici trafik yolundaysa fark yaratır.", prerequisite: "Tahtada yük dengeleyici", max: 1 },
 });
 export const FUNDING = 50;
 export const CARD_ORDER: CardId[] = ["funding", "freeServer", "appTune", "dbTune", "cacheWarm", "lbTune"];

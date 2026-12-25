@@ -197,7 +197,7 @@ function Avatar({ mood = "neutral", beat, sizes, className = "" }: { mood?: Mood
 /* ------------------------------------------------------------------ */
 
 /** Tam ekran anlatım: arka plan kararır, anlatıcı satırları sırayla söyler. Metinler Türkçe anahtardır, burada çevrilir. */
-export function Narrator({ lines, choices, quiz = false, onClose }: { lines: readonly Line[]; /** Son satırda gösterilen seçenekler. */ choices: readonly NarratorChoice[]; /** Son satır bir soru: seçenekler alt alta cevap olarak dizilir. */ quiz?: boolean; /** "Atla" ya da Esc. */ onClose: () => void }) {
+export function Narrator({ lines, choices, quiz = false, note, onClose }: { lines: readonly Line[]; /** Son satırda gösterilen seçenekler. */ choices: readonly NarratorChoice[]; /** Son satır bir soru: seçenekler alt alta cevap olarak dizilir. */ quiz?: boolean; /** Balonun üstündeki küçük bilgi satırı (çevrilmiş metin). */ note?: string; /** "Atla" ya da Esc. */ onClose: () => void }) {
   const t = useT();
   const reduced = useMedia("(prefers-reduced-motion: reduce)");
   const phone = useMedia("(max-width: 640px)");
@@ -359,6 +359,11 @@ export function Narrator({ lines, choices, quiz = false, onClose }: { lines: rea
         <div ref={bubble} className={css.bubbleCell}>
           <NameTag name={t(NARRATOR_NAME)} />
           <Bubble tail={phone ? "down" : "left"}>
+            {note && (
+              <p className={css.hint} role="status">
+                {note}
+              </p>
+            )}
             <p className={css.text} aria-hidden>
               {text.slice(0, n)}
               <span className={css.unsaid}>{text.slice(n)}</span>

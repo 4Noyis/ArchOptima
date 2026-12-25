@@ -80,7 +80,7 @@ flowchart LR
 | Tool | Cost | Numbers | Role | |
 |---|---|---|---|---|
 | Cloudflare CDN | $50 | 5000 req/s · +2 ms · bots −80% | Answers public, cacheable reads close to the user. Does nothing for writes or personal pages. | first time |
-| Varnish | $20 | 400 req/s · +3 ms · 60% of cacheable reads | HTTP cache in your own network: whole responses are answered before they reach a server. |  |
+| Varnish | $20 | 400 req/s · +3 ms · 50% of reads | HTTP cache in your own network: whole responses are answered before they reach a server. |  |
 | Nginx | $10 | 170 req/s · +4 ms · bots −40% | Cheap reverse proxy and balancer with a weaker bot filter. |  |
 | Node.js | $30 | 30 req/s · 55 ms · GC | Common and cheap; garbage collection can slow it. |  |
 | Go | $45 | 45 req/s · 35 ms | Low base time, no GC penalty in this game. | first time |

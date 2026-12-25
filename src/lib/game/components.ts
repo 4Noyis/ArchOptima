@@ -11,6 +11,7 @@ export type ComponentKind =
   | "cdn"
   | "haproxy"
   | "nginx"
+  | "varnish"
   | "python"
   | "node"
   | "go"
@@ -48,6 +49,8 @@ export type ComponentSpec = {
   serviceMs?: number;
   /** Giriş katmanı: kesilen bot payı (0–1). */
   botFilter?: number;
+  /** Öndeki önbellek: hazır sayfayla yanıtlanan sabit okuma payı (0–1). Yoksa pay senaryonun isabetinden gelir (EDGE_SHARE). */
+  pageHit?: number;
   /** Önbellek: senaryonun isabet oranına eklenen fark. */
   hitDelta?: number;
   /** Çöp toplayıcılı çalışma zamanı: GC duraklaması olayından etkilenir. */
@@ -158,14 +161,20 @@ export const SPECS: Record<ComponentKind, ComponentSpec> = mAll<Record<Component
     summary: "İstemcinin önünde durur: önbelleğe uygun okumaların bir kısmını kullanıcıya en yakın noktadan yanıtlar ve bot yükünün %80'ini keser. Yazmalara etkisi yok.",
     stats: "okumalar kenarda · bot −%80", home: [1, 2],
   },
+  varnish: {
+    kind: "varnish", role: "edge", name: "Varnish", short: "Varnish", roleLabel: "Sayfa önbelleği", cost: 20, color: "#3f86a8", shape: "router", logo: "",
+    capacity: 400, baseMs: 3, serviceMs: 1, pageHit: 0.5,
+    summary: "Sunucuların önünde durur ve hazır sayfaları saklar: okumaların yarısında sunucu hiç çalışmaz. Yazmalar içeri geçer; botları süzmez ve yeni sürümde boşalır.",
+    stats: "400 istek/sn · +3 ms · okumaların %50'si", home: [1, 2],
+  },
 });
 
-/** Katalogda satılan bileşenler (istemci hariç). */
+/** Kendi kataloğu olmayan senaryoların ortak kataloğu (istemci hariç); bkz. scenario.ts → catalogOf. */
 export const SHOP: ComponentKind[] = ["cdn", "haproxy", "nginx", "python", "node", "go", "java", "redis", "memcached", "kafka", "sqlite", "mysql", "postgres", "cassandra", "replica"];
 
 /** Katalog grupları (sırayla). */
 export const SHOP_GROUPS: { title: string; kinds: ComponentKind[] }[] = mAll<{ title: string; kinds: ComponentKind[] }[]>([
-  { title: "Giriş ve dağıtım", kinds: ["cdn", "haproxy", "nginx"] },
+  { title: "Giriş ve dağıtım", kinds: ["cdn", "varnish", "haproxy", "nginx"] },
   { title: "Uygulama sunucuları", kinds: ["python", "node", "go", "java"] },
   { title: "Önbellek ve kuyruk", kinds: ["redis", "memcached", "kafka"] },
   { title: "Veri katmanı", kinds: ["sqlite", "mysql", "postgres", "cassandra", "replica"] },

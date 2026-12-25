@@ -159,7 +159,7 @@ The second category is the **track**, the topic of a level. It can be a filter o
 - **Build notes:** which mechanics the level needs
 - **Sources:** which part of which source was used, and whether it was really read
 
-The questions follow the rules in `tests/story.test.ts`: at most 190 characters per line, the entry question names the peak, the budget, the waves and the goal once, and the endings contain no numbers of that kind. A Turkish version is still to be written, because Turkish is the source language of the app.
+The questions follow the rules in `tests/story.test.ts`: at most 190 characters per line, the entry question names the peak, the budget, the waves and the goal once, and the endings contain no numbers of that kind. Turkish is the source language of the app, so each level needs a Turkish version when it is converted. The levels that are already in the game have one.
 
 ## How the numbers work
 
@@ -184,7 +184,7 @@ The formulas are the ones in `src/lib/game/simulation.ts`, with more parts.
 - **Latency** = the sum of base time and waiting time along the path of a request.
 - **A wave is won** if no part is over 100%, the latency is under the goal and all pass rules are met.
 
-**What was checked.** A small script with these formulas ran every level. The reference run stays at or below 92% load and 92% of the latency goal in each wave and never spends more than it has. Every losing build is affordable at that point, and it does fail. The script is not the game engine. When a level is converted, `tests/autoplay.ts` has to confirm the numbers with the random variation of the real engine.
+**What was checked.** A small script with these formulas ran every level. The reference run stays at or below 92% load and 92% of the latency goal in each wave and never spends more than it has. Every losing build is affordable at that point, and it does fail. The script is not the game engine. When a level is converted, `tests/arena-levels.test.ts` reads the data block and the questions of the file, plays the reference run in the real engine and checks that both agree. Add the level to `BUILT` there.
 
 Costs, capacities and event effects are game values, chosen for balance. They are not benchmarks.
 
@@ -194,7 +194,7 @@ The levels need new mechanics ([list](catalog.md#mechanics)). In this order each
 
 | Step | Build | Levels that become possible |
 |---|---|---|
-| 1 | M1 Per-level catalog, M11 Checkpoint questions | [Tutorial](levels/00-tutorial.md), [1. Personal Blog](levels/01-blog.md) |
+| 1 (done) | M1 Per-level catalog, M11 Checkpoint questions | [Tutorial](levels/00-tutorial.md), [1. Personal Blog](levels/01-blog.md) |
 | 2 | M9 Dial | [2. Weather API](levels/02-weather-api.md) |
 | 3 | M2 Traffic classes | [3. Pastebin](levels/03-pastebin.md), [5. URL Shortener](levels/05-url-shortener.md), [6. Public API](levels/06-public-api.md), [12. Nearby Rides](levels/12-nearby.md) |
 | 4 | M5 Failure of any role | [4. Office Portal](levels/04-office-portal.md), [20. Release Day](levels/20-release-day.md) |

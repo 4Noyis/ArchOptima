@@ -23,6 +23,7 @@ export const GAME_LOGOS: Partial<Record<ComponentKind, Logo>> = {
   cassandra: icon(siApachecassandra),
   cdn: icon(siCloudflare),
   memcached: { kind: "mono", title: "Memcached", hex: "#0e7f96", text: "MC" },
+  varnish: { kind: "mono", title: "Varnish", hex: "#2f7f9f", text: "V" },
   replica: { kind: "mono", title: m("Okuma replikası"), hex: "#4a6db0", text: "R" },
 };
 

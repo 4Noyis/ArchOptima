@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import en from "../src/i18n/en/story.json";
 import { SCENARIOS, TUTORIAL } from "../src/lib/game/scenario";
-import { NARRATOR_NAME, STORIES, storyOf, WELCOME, type Line, type TourTarget } from "../src/lib/game/story";
+import { checkpointAfter, NARRATOR_NAME, STORIES, storyOf, WELCOME, type Line, type Quiz, type TourTarget } from "../src/lib/game/story";
 
 const dict: Record<string, string> = en;
 const all = [TUTORIAL, ...SCENARIOS];
-const linesOf = (id: string): Line[] => [...storyOf(id).intro, ...storyOf(id).answers.flatMap((a) => [{ text: a.text }, { text: a.reply }]), storyOf(id).won, storyOf(id).lost];
+const quizLines = (q: Quiz): Line[] => [...q.intro, ...q.answers.flatMap((a) => [{ text: a.text }, { text: a.reply }])];
+const linesOf = (id: string): Line[] => [...quizLines(storyOf(id)), ...(storyOf(id).checkpoints ?? []).flatMap(quizLines), storyOf(id).won, storyOf(id).lost];
 const every = [...WELCOME, ...all.flatMap((s) => linesOf(s.id))];
 
 /** Metinde geçen sayılar: gecikme (ms), bütçe ($) ve dalga sayısı. */
@@ -33,6 +34,19 @@ describe("anlatıcı metinleri", () => {
       for (const text of [intro[0].text, dict[intro[0].text]]) {
         const rate = Number(/(\d+) (?:istek|requests)/.exec(text)?.[1]);
         expect(Math.abs(rate / peak - 1), `${s.id}: ${rate} / ${peak}`).toBeLessThanOrEqual(0.05);
+      }
+    }
+  });
+
+  it("dalga arası sorular: üç cevap, biri doğru; son dalgadan sonra sorulmaz, bir dalgada en çok bir soru", () => {
+    for (const s of all) {
+      const list = storyOf(s.id).checkpoints ?? [];
+      expect(new Set(list.map((c) => c.after)).size, s.id).toBe(list.length);
+      for (const c of list) {
+        expect([c.answers.length, c.answers.filter((a) => a.good).length], s.id).toEqual([3, 1]);
+        expect(c.after, s.id).toBeGreaterThanOrEqual(1);
+        expect(c.after, s.id).toBeLessThan(s.waves.length);
+        expect(checkpointAfter(s.id, c.after - 1)).toBe(c);
       }
     }
   });

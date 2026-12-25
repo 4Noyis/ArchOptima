@@ -8,7 +8,13 @@ export type Mood = "neutral" | "happy" | "worried" | "idea";
 export type Line = { text: string; mood?: Mood; target?: TourTarget };
 /** Mülakat sorusunun cevap seçeneği ve Mimar'ın karşılığı. */
 export type Answer = { text: string; reply: string; good?: boolean };
-export type Story = { /** Göreve girerken sorulan mülakat sorusu. */ intro: readonly Line[]; answers: readonly Answer[]; /** Senaryo kazanılınca. */ won: Line; /** Koşu bitince. */ lost: Line };
+/** Üç cevaplı soru; son satır sorunun kendisidir. */
+export type Quiz = { intro: readonly Line[]; answers: readonly Answer[] };
+/** Dalga arası soru: `after` numaralı dalga geçilince, kart seçiminden önce sorulur. */
+export type Checkpoint = Quiz & { after: number };
+export type Story = /** Göreve girerken sorulan mülakat sorusu. */ Quiz & { checkpoints?: readonly Checkpoint[]; /** Senaryo kazanılınca. */ won: Line; /** Koşu bitince. */ lost: Line };
+/** Dalga arası soruya ilk seferde doğru cevap verince kazanılan bütçe. */
+export const CHECKPOINT_REWARD = 10;
 
 export const NARRATOR_NAME: string = mAll("Mimar");
 
@@ -29,28 +35,50 @@ const FALLBACK: Story = mAll<Story>({ intro: [{ text: "Yeni bir görev var." }],
 export const STORIES: Record<string, Story> = mAll<Record<string, Story>>({
   tutorial: {
     intro: [
-      { text: "Mülakat sorusu, ısınma turu: küçük bir siteye saniyede 35 istek gelecek." },
+      { text: "Mülakat sorusu, ısınma turu: küçük bir siteye saniyede 34 istek gelecek." },
       { text: "Elinde $100 var, 2 dalga gelecek ve cevap 600 ms'nin altında dönmeli." },
       { text: "Bir Python sunucu saniyede 20 istek taşıyor. Ne yaparsın?", mood: "idea" },
     ],
     answers: [
-      { text: "Tek Python sunucu yeter", reply: "Yetmez: 35 gelir, 20 işlenir, kalanı düşer." },
+      { text: "Tek Python sunucu yeter", reply: "Yetmez: 34 gelir, 20 işlenir, kalanı düşer." },
       { text: "İki sunucu, önüne yük dengeleyici", reply: "Doğru. Yük ikiye bölünür, ikisi birlikte 40 taşır. Hadi kuralım.", good: true },
       { text: "Daha büyük veritabanı", reply: "Veritabanı büyür ama istekler hâlâ kapıdaki tek sunucuda bekler." },
+    ],
+    checkpoints: [
+      {
+        after: 1,
+        intro: [{ text: "Diyelim sıradaki dalganın tahmini kırmızı. Önce nereye bakarsın?", mood: "idea" }],
+        answers: [
+          { text: "En dolu parçaya", reply: "Evet. Kaç isteğin geçeceğine en dolu parça karar verir.", good: true },
+          { text: "En son aldığım parçaya", reply: "Onun bir derdi olmayabilir. Hafızana değil, sayılara güven." },
+          { text: "En ucuz parçaya", reply: "Fiyat, yükü göstermez. Doluluk çubuklarına bak." },
+        ],
+      },
     ],
     won: { text: "İlk sistemin ayakta. Notu müşteriye geri gönderiyorum, üstüne bir tik attım.", mood: "happy" },
     lost: { text: "İlk denemede devrilmek serbest. Kırmızı yazıları oku, bağlantıları uçtan uca izle.", mood: "worried" },
   },
   blog: {
     intro: [
-      { text: "Soru: bir blog keşfedildi, saniyede 40 istek gelecek. Onda dokuzu okuma." },
+      { text: "Soru: bir blog keşfedildi, saniyede 41 istek gelecek. Onda dokuzu okuma." },
       { text: "Bütçe $100, 4 dalga, hedef 600 ms'nin altı." },
       { text: "Herkes aynı birkaç yazıyı açıyor. Veritabanını nasıl rahatlatırsın?", mood: "idea" },
     ],
     answers: [
       { text: "Yalnızca sunucu eklerim", reply: "Sunucular çoğalır ama hepsi aynı veritabanına sorar. Kuyruk yer değiştirir." },
-      { text: "Sık okunanı önbelleğe alırım", reply: "Evet. Okumaların çoğu veritabanına hiç inmez. Az para, çok rahatlık.", good: true },
       { text: "Araya Kafka koyarım", reply: "Kafka yazmaları sıraya alır. Buradaki yük okuma, ona dokunmaz." },
+      { text: "Sık okunanı önbelleğe alırım", reply: "Evet. Okumaların çoğu veritabanına hiç inmez. Az para, çok rahatlık.", good: true },
+    ],
+    checkpoints: [
+      {
+        after: 2,
+        intro: [{ text: "Yazar bir yazım hatasını düzeltti ama okurlar hâlâ eski yazıyı görüyor. Kaydederken ne ters gitti?", mood: "idea" }],
+        answers: [
+          { text: "Sunucu sayısı azdı", reply: "On sunucu da aynı eski kopyayı gösterirdi." },
+          { text: "Veritabanı yavaştı", reply: "Hızlıydı. Eski yazı önbellekten geldi." },
+          { text: "Önbellekteki kopya silinmedi", reply: "Doğru. Önce veritabanına kaydet, sonra önbellekteki kopyayı sil.", good: true },
+        ],
+      },
     ],
     won: { text: "Yazar mutlu, yorumlar açık. Yorumları okumamasını ben ayrıca tavsiye ettim.", mood: "happy" },
     lost: { text: "Blog sustu, ama yazılar duruyor. Darboğaz hangi parçada, ona bak ve tekrar dene.", mood: "worried" },
@@ -239,3 +267,5 @@ export const STORIES: Record<string, Story> = mAll<Record<string, Story>>({
   },
 });
 export const storyOf = (scenarioId: string): Story => STORIES[scenarioId] ?? FALLBACK;
+/** Bu dalga (0 tabanlı) geçilince sorulacak soru. */
+export const checkpointAfter = (scenarioId: string, waveIndex: number): Checkpoint | undefined => storyOf(scenarioId).checkpoints?.find((c) => c.after === waveIndex + 1);

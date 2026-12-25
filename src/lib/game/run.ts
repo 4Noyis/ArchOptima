@@ -6,10 +6,12 @@ import { tTr, type T } from "@/i18n/core";
 import { analyze, byId, canConnect, canOccupy, CLIENT_ID, freeCell, initialBoard, label, nextId, type Board, type Cell } from "./board";
 import { applyMods, cardOffer, CARDS, eligibleCards, FUNDING, type CardId } from "./cards";
 import { SPECS, type ComponentKind } from "./components";
-import { isScenario, scenarioById, URL_SHORTENER, type Scenario } from "./scenario";
+import { catalogOf, isScenario, scenarioById, URL_SHORTENER, type Scenario } from "./scenario";
 import { baseMods, simulate, type Mods, type WaveResult } from "./simulation";
+import { CHECKPOINT_REWARD, checkpointAfter } from "./story";
 
-export type Phase = "select" | "build" | "cards" | "lost" | "won";
+/** `question`: dalga geçildi, kartlardan önce dalga arası soru bekliyor. */
+export type Phase = "select" | "build" | "question" | "cards" | "lost" | "won";
 export type View = "2d" | "3d";
 export type Notice = { tone: "error" | "info" | "good"; text: string } | null;
 export type Run = {
@@ -28,6 +30,8 @@ export type Run = {
   history: WaveResult[];
   /** Her dalganın sınandığı tahta ve değiştiriciler: dil değişince sonuç metinleri bunlardan yeniden üretilir. */
   tested: { board: Board; mods: Mods }[];
+  /** Dalga arası sorulara verilen ilk cevap: dalga sırası → seçenek sırası. Ödül yalnız ona göre verilir. */
+  answered: Record<number, number>;
   offer: CardId[];
   picked: CardId[];
   selection: string | null;
@@ -39,7 +43,7 @@ export const newRun = (seed = 1, view: View = "2d", scenarioId: string = URL_SHO
   const sc = scenarioById(scenarioId);
   return {
     phase: "select", scenario: sc.id, seed, waveIndex: 0, budget: sc.budget, spent: 0, earned: 0, board: initialBoard(), mods: baseMods(sc.cacheHit),
-    history: [], tested: [], offer: [], picked: [], selection: null, view, notice: null,
+    history: [], tested: [], answered: {}, offer: [], picked: [], selection: null, view, notice: null,
   };
 };
 
@@ -58,6 +62,10 @@ export type Action =
   | { type: "dismiss" }
   | { type: "notify"; tone: "error" | "info" | "good"; text: string }
   | { type: "test" }
+  /** Dalga arası soruya cevap. Yalnız ilk cevap sayılır; oyuncu öğrenmek için yeniden deneyebilir. */
+  | { type: "answer"; choice: number }
+  /** Sorudan kartlara geç; cevap vermeden de geçilebilir. */
+  | { type: "continue" }
   | { type: "pick"; card: CardId }
   | { type: "restart"; seed?: number }
   /** Senaryo seçim ekranına dön (görünüm ve son senaryo korunur). */
@@ -82,7 +90,7 @@ export function affordable(run: Run, kind: ComponentKind, t: T = tTr): { ok: tru
 const blocked = (run: Run, text: string): Run => ({ ...run, notice: { tone: "error", text } });
 const editable = (run: Run) => run.phase === "build";
 
-const PHASES: Phase[] = ["select", "build", "cards", "lost", "won"];
+const PHASES: Phase[] = ["select", "build", "question", "cards", "lost", "won"];
 
 /** Taşınan koşuyu doğrular ve sonuç metinlerini etkin dilde yeniden üretir; tanınmayan kayıt yok sayılır. */
 function restored(current: Run, saved: Run, t: T): Run {
@@ -120,7 +128,7 @@ export function reduceRun(run: Run, action: Action, lang: T | number = tTr): Run
     case "place": {
       if (!editable(run)) return blocked(run, t("Bileşenler yalnız kurulum aşamasında yerleştirilir."));
       const spec = SPECS[action.kind];
-      if (!spec || action.kind === "client") return blocked(run, t("Bu bileşen katalogda yok."));
+      if (!spec || !catalogOf(scenarioOf(run)).includes(action.kind)) return blocked(run, t("Bu bileşen katalogda yok."));
       const money = affordable(run, action.kind, t);
       if (!money.ok) return blocked(run, money.reason);
       const at = action.at ?? freeCell(run.board, spec.home);
@@ -176,8 +184,16 @@ export function reduceRun(run: Run, action: Action, lang: T | number = tTr): Run
       if (!result.survived) return { ...run, phase: "lost", history, tested, notice: { tone: "error", text: result.why } };
       if (run.waveIndex === sc.waves.length - 1) return { ...run, phase: "won", history, tested, notice: { tone: "good", text: result.why } };
       const budget = run.budget + wave.reward;
-      return { ...run, phase: "cards", history, tested, budget, earned: run.earned + wave.reward, offer: cardOffer(run.board, run.picked, run.waveIndex, run.seed), notice: { tone: "good", text: t("{why} Ödül: +${reward}.", { why: result.why, reward: wave.reward }) } };
+      return { ...run, phase: checkpointAfter(sc.id, run.waveIndex) ? "question" : "cards", history, tested, budget, earned: run.earned + wave.reward, offer: cardOffer(run.board, run.picked, run.waveIndex, run.seed), notice: { tone: "good", text: t("{why} Ödül: +${reward}.", { why: result.why, reward: wave.reward }) } };
     }
+    case "answer": {
+      const chosen = run.phase === "question" ? checkpointAfter(run.scenario, run.waveIndex)?.answers[action.choice] : undefined;
+      if (!chosen || run.waveIndex in run.answered) return run;
+      const reward = chosen.good ? CHECKPOINT_REWARD : 0;
+      return { ...run, answered: { ...run.answered, [run.waveIndex]: action.choice }, budget: run.budget + reward, earned: run.earned + reward };
+    }
+    case "continue":
+      return run.phase === "question" ? { ...run, phase: "cards" } : run;
     case "pick": {
       if (run.phase !== "cards" || !run.offer.includes(action.card) || !eligibleCards(run.board, run.picked).includes(action.card)) return run;
       let { board, budget, earned } = run;

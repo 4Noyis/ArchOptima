@@ -105,7 +105,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 | Wave | Buy | Spent / available | Fullest part | Latency | Why |
 |---|---|---|---|---|---|
 | 1 | Python (FastAPI) + SQLite | $30 / $100 | Servers 75% | 220 ms | One server and one small database carry 15 req/s. |
-| 2 | Nginx + Python (FastAPI) + Memcached | $75 / $150 | Servers 85% | 356 ms | 35 req/s needs two servers. The cache is cold, so it helps less than usual, but still enough. |
+| 2 | Nginx + Python (FastAPI) + Memcached | $75 / $150 | Servers 85% | 356 ms | 34 req/s needs two servers. The cache is cold, so it helps less than usual, but still enough. |
 
 **Builds that lose**
 
@@ -121,18 +121,18 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 | Answer | Good | Reply |
 |---|---|---|
-| One Python server is enough |  | It is not: 35 arrive, 20 are handled, the rest are dropped. |
+| One Python server is enough |  | It is not: 34 arrive, 20 are handled, the rest are dropped. |
 | Two servers behind a load balancer | ✔ | Right. Each takes half, and together they carry 40. Let us build it. |
 | A bigger database |  | The database grows, but requests still wait at the single server in front of it. |
 
 ### Checkpoint after wave 1
 
-> The forecast for wave 2 is red. Where do you look first?
+> Say the forecast for the next wave is red. Where do you look first?
 
 | Answer | Good | Reply |
 |---|---|---|
 | At the part with the highest load | ✔ | Yes. The fullest part decides how many requests get through. |
-| At the part you bought last |  | It may be fine. The numbers know better than your memory. |
+| At the part I bought last |  | It may be fine. Trust the numbers, not your memory. |
 | At the cheapest part |  | Price says nothing about pressure. Look at the load bars. |
 
 ## Ending
@@ -142,7 +142,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 ## Build notes
 
-Keep `tutorial.ts` as it is. Only limit the shop to the seven tools above, so a new player does not see 15 choices on the first screen.
+Playable: the shop is limited to the seven tools above, so a new player does not see 15 choices on the first screen. The steps in `tutorial.ts` stay the same. Still open: the star objectives.
 
 Mechanics: M1 Per-level catalog, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 

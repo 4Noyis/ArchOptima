@@ -63,8 +63,7 @@ A writer got discovered. Nine of ten visits open the same few posts, and each vi
 
 ```mermaid
 flowchart LR
-  C[Readers] --> LB[Nginx] --> A[Python servers]
-  LB <-.->|finished pages| V[(Varnish)]
+  C[Readers] --> V[Varnish: finished pages] --> LB[Nginx] --> A[Python servers]
   A -->|1. look here first| M[(Memcached)]
   A -->|2. only on a miss| D[(SQLite)]
 ```
@@ -77,7 +76,7 @@ flowchart LR
 
 | Tool | Cost | Numbers | Role | |
 |---|---|---|---|---|
-| Varnish | $20 | 400 req/s · +3 ms · 60% of cacheable reads | HTTP cache in your own network: whole responses are answered before they reach a server. | **new** |
+| Varnish | $20 | 400 req/s · +3 ms · 50% of reads | HTTP cache in your own network: whole responses are answered before they reach a server. | **new** |
 | Nginx | $10 | 170 req/s · +4 ms · bots −40% | Cheap reverse proxy and balancer with a weaker bot filter. |  |
 | Python (FastAPI) | $20 | 20 req/s · 60 ms | Cheapest server, slowest base time. |  |
 | Node.js | $30 | 30 req/s · 55 ms · GC | Common and cheap; garbage collection can slow it. |  |
@@ -109,14 +108,14 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 
 | Part | Load |
 |---|---|
-| Application servers | `P·(1-r·pv)` |
-| Database | reads `P·r·(1-pv)·(1-hit)`, writes `P·w` |
-| Memcached | `P·r·(1-pv)` |
-| Redis | `P·r·(1-pv)` |
+| Application servers | `U·(1-r·pv)+B` |
+| Database | reads `r·(U·(1-pv)+B)·(1-hit)`, writes `P·w` |
+| Memcached | `r·(U·(1-pv)+B)` |
+| Redis | `r·(U·(1-pv)+B)` |
 | Nginx | `RAW` |
 | Varnish | `RAW` |
 
-Varnish keeps finished pages for visitors who are not logged in: half of the reads (`pv`), a quarter while the cache is cold.
+Varnish keeps finished pages for visitors who are not logged in: half of the reads (`pv`), a quarter while the cache is cold. Bots get nothing from it and go on to the next part.
 
 ## Reference run
 
@@ -127,12 +126,12 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 | 1 | Python (FastAPI) + SQLite | $30 / $100 | Servers 40% | 100 ms | Smallest system that works. |
 | 2 | Memcached | $45 / $130 | Servers 84% | 305 ms | Buy the cache before the crowd. Even cold, it removes part of the reads. |
 | 3 | Varnish | $65 / $170 | Servers 79% | 129 ms | Half of the readers get a finished page. One server is still enough. |
-| 4 | Nginx + Python (FastAPI) | $95 / $220 | Servers 69% | 103 ms | Now the single server is full. Nginx splits the work and stops some of the crawlers. |
+| 4 | Nginx + Python (FastAPI) | $95 / $220 | Servers 79% | 156 ms | Now the single server is full. Nginx splits the work and stops some of the crawlers. |
 
 **Builds that lose**
 
 - **Servers only, no cache** (Nginx + 3× Python (FastAPI) + SQLite): fails in wave 3. All reads for the popular post hit one SQLite file.
-- **Kafka instead of a cache** (Nginx + 2× Python (FastAPI) + SQLite + Apache Kafka): fails in wave 3. Kafka helps with writes. This load is reads.
+- **Kafka instead of a cache** (Nginx + 2× Python (FastAPI) + SQLite + Apache Kafka): fails in wave 4. Kafka helps with writes. This load is reads.
 
 ## Questions
 
@@ -150,13 +149,13 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 ### Checkpoint after wave 2
 
-> The writer fixed a typo, but readers still see the old post. What was wrong in the save step?
+> The writer fixed a typo, but readers still see the old post. What went wrong in the save step?
 
 | Answer | Good | Reply |
 |---|---|---|
 | There were too few servers |  | Ten servers would show the same old copy. |
 | The database was too slow |  | It was fast. The old text came from the cache. |
-| The cache entry was not deleted after the save | ✔ | Right. Save to the database first, then delete the cached copy. |
+| The cached copy was not deleted | ✔ | Right. Save to the database first, then delete the cached copy. |
 
 ### Debrief
 
@@ -182,7 +181,7 @@ Level cards, offered next to the general ones:
 
 ## Build notes
 
-Works with the current engine. Remove the other tools from the shop and add the `kafka` decoy.
+Playable: shop, Varnish and the checkpoint question are in the game (`src/lib/game/scenario.ts`, `story.ts`). Still open: the debrief, the card "Longer cache life" and the star objectives. Varnish is the first part behind the clients, like the CDN.
 
 Mechanics: M1 Per-level catalog, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 

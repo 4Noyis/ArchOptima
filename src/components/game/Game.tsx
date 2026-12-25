@@ -8,17 +8,17 @@ import { useHandoff } from "@/i18n/handoff";
 import { analyze, byId, canConnect, canOccupy, label, nodeAt, SOURCE_ROLES, type Cell } from "@/lib/game/board";
 import { CARDS, type CardId } from "@/lib/game/cards";
 import { EVENTS, type EventId } from "@/lib/game/events";
-import { BOARD, EDGE_SHARE, SPECS, roleOf, type ComponentKind } from "@/lib/game/components";
+import { BOARD, SPECS, roleOf, type ComponentKind } from "@/lib/game/components";
 import { affordable, newRun, reduceRun, refundFor, scenarioOf, type Action, type Run } from "@/lib/game/run";
 import { SCENARIOS, TUTORIAL } from "@/lib/game/scenario";
-import { storyOf, WELCOME } from "@/lib/game/story";
+import { CHECKPOINT_REWARD, checkpointAfter, storyOf, WELCOME, type Quiz } from "@/lib/game/story";
 import { currentStep, TUTORIAL_STEPS } from "@/lib/game/tutorial";
 import ScenarioSelect from "./ScenarioSelect";
 import { Coach, Narrator, NarratorNote, type NarratorChoice } from "./Narrator";
 import { IsoIcon } from "./IsoIcon";
 import { StatusIcon } from "./StatusIcon";
 import { markCleared, markTourSeen, tourSeen } from "./progress";
-import { cacheHitOf, forecast as forecastOf, type WaveResult } from "@/lib/game/simulation";
+import { cacheHitOf, edgeHitOf, forecast as forecastOf, type WaveResult } from "@/lib/game/simulation";
 import Board2D from "./Board2D";
 import Catalog from "./Catalog";
 import { HoverCard, type Rect } from "./HoverCard";
@@ -89,7 +89,7 @@ export default function Game() {
   const [drag, setDrag] = useState<DragState | null>(null);
   const [playing, setPlaying] = useState(false);
   const [drawer, setDrawer] = useState(true);
-  /** Mülakat sorusuna verilen cevap (seçenek sırası). */
+  /** Ekrandaki soruya (mülakat ya da dalga arası) verilen cevap: seçenek sırası. */
   const [answer, setAnswer] = useState<number | null>(null);
   /** Üzerine gelinen parça: katalogda türü, tahtada kimliğiyle. */
   const [tip, setTip] = useState<{ kind: ComponentKind; id?: string; rect: Rect } | null>(null);
@@ -262,15 +262,30 @@ export default function Game() {
     setAcked([]);
     setScene("story");
   };
+  /** Dalga arası soru; açık bir sahne varsa o kapanınca gelir. */
+  const checkpoint = run.phase === "question" && !playing && !scene ? checkpointAfter(run.scenario, run.waveIndex) : undefined;
+  const talking = scene !== null || !!checkpoint;
   const closeScene = () => {
     setAnswer(null);
+    if (checkpoint) return dispatch({ type: "continue" });
     if (scene === "welcome") markTourSeen();
     setScene(null);
   };
   const tutorial = run.scenario === TUTORIAL.id;
   const story = storyOf(sc.id);
-  const picked = scene === "story" && answer !== null ? story.answers[answer] : null;
-  const sceneLines = scene === "welcome" ? WELCOME : picked ? [{ text: picked.reply, mood: picked.good ? "happy" : "worried" } as const] : story.intro;
+  const quiz: Quiz = checkpoint ?? story;
+  const picked = scene !== "welcome" && answer !== null ? quiz.answers[answer] : null;
+  const sceneLines = scene === "welcome" ? WELCOME : picked ? [{ text: picked.reply, mood: picked.good ? "happy" : "worried" } as const] : quiz.intro;
+  const firstAnswer = run.answered[run.waveIndex];
+  const checkpointNote = !checkpoint
+    ? undefined
+    : !picked
+      ? firstAnswer === undefined
+        ? t("Dalga arası soru · doğru cevap +${n}", { n: CHECKPOINT_REWARD })
+        : t("Dalga arası soru · ödül yalnız ilk cevaba")
+      : picked.good && firstAnswer === answer
+        ? t("Bütçene +${n} eklendi", { n: CHECKPOINT_REWARD })
+        : t("Bu sorudan ödül yok, oyun devam ediyor");
   const sceneChoices: NarratorChoice[] =
     scene === "welcome"
       ? tutorial
@@ -286,8 +301,15 @@ export default function Game() {
           ]
         : [{ label: m("İşe koyulalım"), primary: true, onSelect: closeScene }]
       : picked
-        ? [...(picked.good ? [] : [{ label: m("Başka cevap ver"), onSelect: () => setAnswer(null) }]), { label: m("Kurmaya başla"), primary: true, onSelect: closeScene }]
-        : story.answers.map((a, i) => ({ label: a.text, primary: i === 0, onSelect: () => setAnswer(i) }));
+        ? [...(picked.good ? [] : [{ label: m("Başka cevap ver"), onSelect: () => setAnswer(null) }]), { label: checkpoint ? m("Kart seçmeye geç") : m("Kurmaya başla"), primary: true, onSelect: closeScene }]
+        : quiz.answers.map((a, i) => ({
+            label: a.text,
+            primary: i === 0,
+            onSelect: () => {
+              setAnswer(i);
+              if (checkpoint) dispatch({ type: "answer", choice: i });
+            },
+          }));
   const coach = tutorial && !scene && !playing && (run.phase === "build" || run.phase === "cards") ? currentStep(run, acked) : null;
 
   /* -------------------------- ekranlar -------------------------- */
@@ -337,7 +359,7 @@ export default function Game() {
 
   return (
     <main className={styles.game}>
-      <div inert={dialogOpen || scene !== null}>
+      <div inert={dialogOpen || talking}>
         {/* ------------------------------ HUD ------------------------------ */}
         <header className={styles.hud}>
           <div className={styles.hudTitle}>
@@ -504,7 +526,7 @@ export default function Game() {
         )}
       </div>
 
-      {tip && !drag?.moved && !dialogOpen && !scene && !(tip.id && tip.id === run.selection) && (!tip.id || byId(run.board, tip.id)) && (
+      {tip && !drag?.moved && !dialogOpen && !talking && !(tip.id && tip.id === run.selection) && (!tip.id || byId(run.board, tip.id)) && (
         <HoverCard kind={tip.kind} rect={tip.rect} hit={sc.cacheHit} load={tip.id ? shownLoads?.loads[tip.id] : undefined} missing={!tip.id && run.phase === "build" ? SPECS[tip.kind].cost - run.budget : undefined} />
       )}
 
@@ -526,7 +548,7 @@ export default function Game() {
           onQuit={() => dispatch({ type: "menu" })}
         />
       )}
-      {scene && <Narrator key={`${scene}-${answer}`} lines={sceneLines} choices={sceneChoices} quiz={scene === "story" && !picked} onClose={closeScene} />}
+      {talking && <Narrator key={`${scene ?? run.waveIndex}-${answer}`} lines={sceneLines} choices={sceneChoices} quiz={scene !== "welcome" && !picked} note={checkpointNote} onClose={closeScene} />}
 
       {/* Kart seçimi */}
       {dialogOpen && (
@@ -713,7 +735,7 @@ function Inspector({
   const valid = checks.filter((x) => x.c.ok);
   const invalid = checks.filter((x) => !x.c.ok);
   const canStart = SOURCE_ROLES.includes(s.role);
-  const capText = s.role === "db" ? t("{read} okuma + {write} yazma /sn", { read: s.readCapacity! + run.mods.dbRead, write: s.writeCapacity! + run.mods.dbWrite }) : s.role === "app" ? t("{n} istek/sn", { n: s.capacity! + run.mods.appBonus }) : s.role === "lb" ? t("{n} istek/sn", { n: s.capacity! + run.mods.lbBonus }) : s.role === "cache" ? `${t("{n} işlem/sn", { n: s.capacity! })} · ${t("%{pct} isabet", { pct: Math.round(cacheHitOf(n.kind, run.mods) * 100) })}` : s.role === "edge" ? t("okumaların %{pct}'i kenarda", { pct: Math.round(EDGE_SHARE * run.mods.cacheHit * 100) }) : s.role === "queue" ? t("{n} mesaj/sn", { n: s.capacity! }) : s.role === "replica" ? t("birincilin okuma kapasitesinin %90'ı") : "—";
+  const capText = s.role === "db" ? t("{read} okuma + {write} yazma /sn", { read: s.readCapacity! + run.mods.dbRead, write: s.writeCapacity! + run.mods.dbWrite }) : s.role === "app" ? t("{n} istek/sn", { n: s.capacity! + run.mods.appBonus }) : s.role === "lb" ? t("{n} istek/sn", { n: s.capacity! + run.mods.lbBonus }) : s.role === "cache" ? `${t("{n} işlem/sn", { n: s.capacity! })} · ${t("%{pct} isabet", { pct: Math.round(cacheHitOf(n.kind, run.mods) * 100) })}` : s.role === "edge" ? `${t("{n} istek/sn", { n: s.capacity! })} · ${t("%{pct} okuma isabeti", { pct: Math.round(edgeHitOf(n.kind, run.mods) * 100) })}` : s.role === "queue" ? t("{n} mesaj/sn", { n: s.capacity! }) : s.role === "replica" ? t("birincilin okuma kapasitesinin %90'ı") : "—";
   const linkName = (from: string, to: string) => t("{from} → {to} bağlantısını kaldır", { from: label(run.board, from, t), to: label(run.board, to, t) });
   return (
     <section className={`${styles.inspector} ${n.at[0] > 3 ? styles.inspectorLeft : ""}`} data-tour="inspector" aria-labelledby="inspect-title">

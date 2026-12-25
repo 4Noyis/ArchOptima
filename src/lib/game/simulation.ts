@@ -42,6 +42,12 @@ export const appCapacity = (kind: ComponentKind, mods: Mods) => SPECS[kind].capa
 /** Önbelleğin bu koşudaki temel isabeti (senaryo + kart + bileşen farkı). */
 export const cacheHitOf = (kind: ComponentKind, mods: Mods) => Math.min(0.95, Math.max(0, mods.cacheHit + (SPECS[kind].hitDelta ?? 0)));
 
+/** Öndeki önbelleğin yanıtladığı okuma payı. CDN'inki senaryonun isabetinden gelir; `pageHit` sabittir ama yeni sürümle (`cold`) düşer. */
+export const edgeHitOf = (kind: ComponentKind, mods: Mods, cold = 0) => {
+  const { pageHit } = SPECS[kind];
+  return pageHit === undefined ? Math.min(0.9, EDGE_SHARE * mods.cacheHit) : Math.max(0, pageHit + cold);
+};
+
 export function peakRate(wave: Wave, seed: number, exact = false) {
   const variation = exact ? 0 : (((seed * 17 + wave.requests) % 3) - 1) * 0.02;
   return (wave.requests / wave.seconds) * (wave.spike + variation);
@@ -57,16 +63,19 @@ export function simulate(board: Board, wave: Wave, seed = 1, mods: Mods = baseMo
   const loads: Record<string, NodeLoad> = {};
   const lat: number[] = [];
 
-  // Kenar (CDN): önbelleğe uygun okumaların bir kısmını kullanıcıya en yakın noktada yanıtlar, botları süzer.
+  const cold = ev.cacheHitDelta < 0 && !mods.warm ? ev.cacheHitDelta : 0; // ısıtılmış önbellek soğuk başlangıçtan etkilenmez
+
+  // Kenar (CDN, Varnish): okumaların bir kısmını içeri girmeden yanıtlar; CDN botları da süzer.
   const botRaw = userRate * ev.botExtra;
-  const edgeHit = topo.edge ? Math.min(0.9, EDGE_SHARE * mods.cacheHit) : 0;
+  const edgeHit = topo.edge ? edgeHitOf(topo.edge.kind, mods, cold) : 0;
   const edgeServed = userRate * readShare * edgeHit;
   const userOrigin = userRate - edgeServed;
   const botsAfterEdge = topo.edge ? botRaw * (1 - (SPECS[topo.edge.kind].botFilter ?? 0)) : botRaw;
   const botLoad = topo.lb ? botsAfterEdge * (1 - (SPECS[topo.lb.kind].botFilter ?? 0)) : botsAfterEdge;
   const P = userOrigin + botLoad;
-  const R = P * readShare;
-  const W = P - R;
+  // Kenarda yanıtlanan yalnız okumadır: yazmaların tamamı kökene iner.
+  const W = (userRate + botLoad) * (1 - readShare);
+  const R = P - W;
   /** İstek başına ortalama gecikmeye katkıda, yalnız kökene (origin) inen payın ağırlığı. */
   const originShare = (userOrigin + botLoad) / Math.max(userRate + botLoad, 1e-9);
 
@@ -74,7 +83,7 @@ export function simulate(board: Board, wave: Wave, seed = 1, mods: Mods = baseMo
   if (topo.edge) {
     const spec = SPECS[topo.edge.kind];
     const u = (userRate + botRaw) / spec.capacity!;
-    loads[topo.edge.id] = { load: r1(userRate + botRaw), capacity: spec.capacity!, util: u, unit: t("istek/sn"), note: [t("{n} okuma kenarda yanıtlandı (%{pct})", { n: r1(edgeServed), pct: Math.round(edgeHit * 100) }), botRaw ? t("{n} bot kesildi", { n: r1(botRaw - botsAfterEdge) }) : ""].filter(Boolean).join(" · ") };
+    loads[topo.edge.id] = { load: r1(userRate + botRaw), capacity: spec.capacity!, util: u, unit: t("istek/sn"), note: [t("{n} okuma burada yanıtlandı (%{pct})", { n: r1(edgeServed), pct: Math.round(edgeHit * 100) }), botRaw ? t("{n} bot kesildi", { n: r1(botRaw - botsAfterEdge) }) : ""].filter(Boolean).join(" · ") };
     lat.push(spec.baseMs!);
   }
   const crashed = ev.crashFirstApp ? firstInstalled(board, topo.apps) : undefined;
@@ -113,7 +122,6 @@ export function simulate(board: Board, wave: Wave, seed = 1, mods: Mods = baseMo
   lat.push((apps.reduce((s, a) => s + SPECS[a.kind].baseMs! + (SPECS[a.kind].gc ? ev.nodeExtraMs : 0), 0) / n + appQueue + ev.extraMs) * originShare);
 
   // Önbellek: her sunucu kendi bağlı önbelleğine sorar; isabet edenler veritabanına gitmez.
-  const cold = ev.cacheHitDelta < 0 && !mods.warm ? ev.cacheHitDelta : 0; // ısıtılmış önbellek soğuk başlangıçtan etkilenmez
   const hitOf = (kind: ComponentKind) => Math.min(0.95, Math.max(0, cacheHitOf(kind, mods) + cold + (ev.hotKey ? 0.15 : 0)));
   const perApp = R / n;
   let dbReads = 0;
@@ -133,7 +141,7 @@ export function simulate(board: Board, wave: Wave, seed = 1, mods: Mods = baseMo
     const spec = SPECS[kind];
     const u = lookups / spec.capacity!;
     loads[id] = { load: r1(lookups), capacity: spec.capacity!, util: u, unit: t("işlem/sn"), note: t("%{pct} isabet", { pct: Math.round(hitOf(kind) * 100) }) };
-    lat.push(queue(u, spec.serviceMs!) * (lookups / Math.max(R, 1e-9)) * readShare * originShare);
+    lat.push(queue(u, spec.serviceMs!) * (lookups / P) * originShare);
   }
 
   // Kuyruk: bağlı sunucuların yazmaları kuyruğa gider, veritabanına toplu yazılır.
