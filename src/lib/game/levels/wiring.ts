@@ -71,8 +71,10 @@ export function autoWire(level: LevelDef, board: Board): Board {
   for (const h of [...of("worker"), ...of("service")].filter((n) => isHelper(n.kind))) {
     if (h.kind === "cdc-sync") all([h], mains);
     else if (h.kind === "acl") all([h], apps);
-    else if (h.kind === "trie-builder") (all(queues, [h]), all([h], of("trie-cache")));
-    else (all(stores.filter((n) => n.kind === "minio"), [h]), all([h], mains.slice(0, 1)));
+    else {
+      all(h.kind === "trie-builder" ? queues : of("minio"), [h]);
+      all([h], h.kind === "trie-builder" ? of("trie-cache") : mains.slice(0, 1));
+    }
   }
   for (const c of of("control")) {
     const wish = of(MANAGES[c.kind] ?? "lb");

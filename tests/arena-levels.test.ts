@@ -1,17 +1,21 @@
 /**
  * docs/arena/levels altındaki tasarımlardan oyuna geçmiş bölümler: belge ile kod aynı mı,
  * belgedeki kazanan kurulum gerçek motorda kazanıyor, kaybedenler kaybediyor mu?
- * Yeni bir bölüm dönüştürülünce BUILT listesine eklenir.
+ * levels/ altında yazılan her bölüm kendiliğinden sınanır (tests/arena/kit.ts); buraya bir şey eklenmez.
+ * Öğretici ile blog ortak motorla oynanır, bu yüzden elle listelenir.
  */
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { en } from "../src/i18n/en";
 import { SHOP, SPECS, type ComponentKind } from "../src/lib/game/components";
+import { EVENTS } from "../src/lib/game/events";
+import { LEVEL_ORDER, LEVELS } from "../src/lib/game/levels";
 import { newRun, reduceRun, type Action, type Run } from "../src/lib/game/run";
-import { catalogOf, scenarioById, SCENARIOS } from "../src/lib/game/scenario";
+import { catalogOf, scenarioById, SCENARIOS, TIER_ORDER, URL_SHORTENER } from "../src/lib/game/scenario";
 import { baseMods, edgeHitOf, forecast, simulate } from "../src/lib/game/simulation";
 import { CHECKPOINT_REWARD, checkpointAfter, storyOf, type Quiz } from "../src/lib/game/story";
+import { checkLevel } from "./arena/kit";
 import { rewire } from "./autoplay";
 
 type Build = Partial<Record<ComponentKind, number>>;
@@ -21,8 +25,8 @@ type Doc = {
   waves: { requests: number; seconds: number; readShare: number; spike: number; reward: number; event: string }[];
   referenceRun: Build[];
 };
-const BUILT = { tutorial: "00-tutorial", blog: "01-blog" } as const;
-const docs = Object.entries(BUILT).map(([id, file]) => {
+const CLASSIC = { tutorial: "00-tutorial", blog: "01-blog" } as const;
+const docs = Object.entries(CLASSIC).map(([id, file]) => {
   const text = fs.readFileSync(`docs/arena/levels/${file}.md`, "utf8");
   return { id, text, doc: parse(text.split("---")[1]) as Doc };
 });
@@ -37,6 +41,34 @@ const buy = (r: Run, b: Build) => rewire(kindsOf(b).reduce((x, kind) => {
 }, r));
 /** Bütçeden bağımsız, bağlantıları tam bir tahta. */
 const boardOf = (id: string, b: Build) => buy({ ...start(id), budget: 1000 }, b).board;
+
+Object.values(LEVELS).forEach(checkLevel);
+
+describe("senaryo listesi", () => {
+  it("eski 14 senaryonun hepsi duruyor; kimlikler benzersiz ve tasarımdaki listede", () => {
+    expect(SCENARIOS.length).toBeGreaterThanOrEqual(14);
+    expect(new Set(SCENARIOS.map((s) => s.id)).size).toBe(SCENARIOS.length);
+    expect(SCENARIOS.filter((s) => !(LEVEL_ORDER as readonly string[]).includes(s.id))).toEqual([]);
+    expect(SCENARIOS.map((s) => s.id)).toContain(URL_SHORTENER.id);
+  });
+  it("kolaydan uzmana sıralı; kademe içi sıra 1'den başlar ve artar", () => {
+    const tiers = SCENARIOS.map((s) => TIER_ORDER.indexOf(s.tier));
+    expect([...tiers].sort((a, b) => a - b)).toEqual(tiers);
+    for (const t of TIER_ORDER) {
+      const inTier = SCENARIOS.filter((s) => s.tier === t);
+      expect(inTier.length, t).toBeGreaterThanOrEqual(3);
+      expect(inTier.map((s) => s.stars)).toEqual(inTier.map((_, i) => i + 1));
+    }
+  });
+  it("her dalganın farklı bir konusu var; istekler artar; son dalga ödülsüz", () => {
+    for (const s of SCENARIOS) {
+      expect(s.waves.every((w) => w.event && EVENTS[w.event]), s.id).toBe(true);
+      expect(new Set(s.waves.map((w) => w.event)).size, s.id).toBe(s.waves.length);
+      s.waves.slice(1).forEach((w, i) => expect(w.requests, s.id).toBeGreaterThan(s.waves[i].requests));
+      expect(s.waves.at(-1)!.reward, s.id).toBe(0);
+    }
+  });
+});
 
 describe("tasarım dosyası ile oyun aynı", () => {
   it.each(docs)("$id: bütçe, hedef, dalgalar ve mağaza", ({ id, doc }) => {
@@ -100,11 +132,11 @@ describe("bölüme özel katalog", () => {
       expect([after.budget, after.board]).toEqual([r.budget, r.board]);
     }
   });
-  it("her katalog giriş, sunucu ve veritabanı içerir; yalnız dönüştürülmüş bölümlerin kendi kataloğu var", () => {
+  it("ortak motorla oynanan her katalog giriş, sunucu ve veritabanı içerir; yalnız dönüştürülmüş bölümlerin kendi kataloğu var", () => {
     for (const s of [scenarioById("tutorial"), ...SCENARIOS]) {
       const roles = new Set(catalogOf(s).map((k) => SPECS[k].role));
-      for (const role of ["lb", "app", "db"] as const) expect(roles.has(role), `${s.id} ${role}`).toBe(true);
-      expect(catalogOf(s) !== SHOP, s.id).toBe(s.id in BUILT);
+      for (const role of ["lb", "app", "db"] as const) expect(!!s.level || roles.has(role), `${s.id} ${role}`).toBe(true);
+      expect(catalogOf(s) !== SHOP, s.id).toBe(s.id in CLASSIC || !!s.level);
       expect(new Set(catalogOf(s)).size, s.id).toBe(catalogOf(s).length);
     }
   });

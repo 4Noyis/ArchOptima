@@ -232,7 +232,7 @@ const sameQuiz = (q: Quiz, doc: Asked, name: string) => {
 };
 
 /** Bütçe, hedef, dalgalar, mağaza ve tuzaklar tasarım dosyasındakilerle aynı. */
-export function expectNumbers({ id, data }: LevelDef) {
+export function expectNumbers({ id, data, dial }: LevelDef) {
   const doc = designOf(id);
   expect({ number: data.number, tier: data.tier, budget: data.budget, goal: data.latencyGoalMs, hit: data.cacheHit, edge: data.edgeShare, prebuilt: data.prebuilt }, id).toEqual({ number: doc.number, tier: doc.tier, budget: doc.budget, goal: doc.latencyGoalMs, hit: doc.cacheHit, edge: doc.edgeShare, prebuilt: doc.prebuilt });
   // Süre yalnız model s.job kullanıyorsa bir şey değiştirir; kullanmayan bölümlerde belge 0 yazar.
@@ -244,7 +244,9 @@ export function expectNumbers({ id, data }: LevelDef) {
   expect(data.waves.map((w) => ({ ...w.x, ...Object.fromEntries(down(w)), ...(w.dbDown ? { nodedown: w.dbDown } : {}) })), `${id} dalga ekleri`).toEqual(doc.waves.map(extras));
   expect([...data.catalog].sort(), `${id} mağaza`).toEqual([...new Set([...doc.catalog.new, ...doc.catalog.known, ...doc.catalog.decoys])].sort());
   expect([...data.traps].sort(), `${id} tuzaklar`).toEqual([...doc.catalog.decoys].sort());
-  expect(data.rules.length, `${id} kurallar`).toBe(doc.rules);
+  // Belgedeki kurallar aynı sırada durur; ayarın yanlış seçeneği dalgayı kaybettiriyorsa onun kuralı sona eklenir.
+  if (dial) expect(data.rules.length, `${id} kurallar`).toBeGreaterThanOrEqual(doc.rules);
+  else expect(data.rules.length, `${id} kurallar`).toBe(doc.rules);
   expect(new Set(data.waves.map((w) => w.event)).size, `${id}: her dalganın olayı farklı`).toBe(data.waves.length);
 }
 

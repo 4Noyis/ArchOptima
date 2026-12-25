@@ -38,14 +38,14 @@ export const isHelper = (kind: ComponentKind) => {
 type Uses = { app: boolean; db: boolean; hit: boolean };
 const uses = new WeakMap<LevelDef["data"], Uses>();
 /** Bölümün modeli neleri okuyor? Uygulaması, veritabanı ya da önbelleği olmayan bölümler vardır. */
-export function usesOf({ data }: LevelDef): Uses {
+export function usesOf({ data, dial }: LevelDef): Uses {
   const known = uses.get(data);
   if (known) return known;
   const found: Uses = { app: false, db: false, hit: false };
   data.waves.forEach(({ event }, i) => {
     for (const count of [0, 1]) {
       const probe: Sym = {
-        wave: i + 1, event, U: 1, B: 0, P: 1, RAW: 1, r: 0.5, w: 0.5, edge: 0, dial: "",
+        wave: i + 1, event, U: 1, B: 0, P: 1, RAW: 1, r: 0.5, w: 0.5, edge: 0, dial: dial?.initial ?? "",
         get hit() {
           found.hit = !data.noCacheModel;
           return 0;
