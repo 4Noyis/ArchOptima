@@ -13,7 +13,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   cleaner: {
     name: "Temizlik işi", short: "Temizlik", roleLabel: "Zamanlanmış iş",
-    summary: "Süresi dolan kayıtları düzenli aralıklarla siler. O olmadan eski kayıtlar birikir ve veritabanının işi her dalga biraz daha artar.",
+    summary: "Süresi dolan kayıtları düzenli aralıklarla siler. Bu iş olmazsa eski kayıtlar birikir ve veritabanının yükü her dalga biraz daha artar.",
     stats: "süresi dolanı siler",
   },
   keepalived: {
@@ -28,7 +28,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   ansible: {
     name: "Ansible", short: "Ansible", roleLabel: "Sunucu kurulumu",
-    summary: "Bütün sunucuları aynı tarife göre kurar, elle yapılmış değişiklikleri düzeltir. Yük taşımaz, sunucuları hızlandırmaz.",
+    summary: "Bütün sunucuları aynı tarife göre kurar, elle yapılmış değişiklikleri geri alır. Yük taşımaz, sunucuları hızlandırmaz.",
     stats: "her sunucuda aynı kurulum",
   },
   kgs: {
@@ -43,12 +43,12 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   etcd: {
     name: "etcd", short: "etcd", roleLabel: "Ayar deposu",
-    summary: "Kuralları ve ayarları tutan küçük, tutarlı bir depo. Bir kural değişince diğer parçalar bunu hemen görür. Kullanıcı verisi için uygun değildir.",
+    summary: "Kuralları ve ayarları tutan küçük, tutarlı bir depo; bir kural değişince diğer parçalar bunu hemen görür. Kullanıcı verisi için uygun değildir.",
     stats: "kurallar çalışırken değişir",
   },
   rabbitmq: {
     name: "RabbitMQ", short: "RabbitMQ", roleLabel: "İş kuyruğu",
-    summary: "İşleri sıraya koyar. Her mesajı tek bir işçi alır; işçi onaylayınca mesaj silinir. Silinen mesaj bir daha okunamaz.",
+    summary: "İşleri sıraya koyar ve her mesajı tek bir işçiye verir. İşçi onaylayınca mesaj silinir, bir daha okunamaz.",
     stats: "200 mesaj/sn · mesaj başına tek işçi",
   },
   "worker-push": {
@@ -58,7 +58,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   "worker-mail": {
     name: "E-posta işçisi", short: "E-posta", roleLabel: "Arka plan işçisi",
-    summary: "Kuyruktan iş alır ve e-postayı bir SMTP sağlayıcısına verir. Sağlayıcı yavaşlarsa o da yavaşlar. Push bildirimi göndermez.",
+    summary: "Kuyruktan iş alır ve e-postayı bir SMTP sağlayıcısına verir; sağlayıcı yavaşlarsa o da yavaşlar. Push bildirimi göndermez.",
     stats: "20 iş/sn",
   },
   dlq: {
@@ -88,7 +88,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   neo4j: {
     name: "Neo4j", short: "Neo4j", roleLabel: "Graf veritabanı",
-    summary: "Kimin kimi takip ettiğini tutar ve bu bağları hızla bulur. Gönderileri ve akışları burada saklamazsınız.",
+    summary: "Kimin kimi takip ettiğini tutar ve bu bağları hızla bulur. Gönderiler ve akışlar başka yerde durur.",
     stats: "80 sorgu/sn",
   },
   "waiting-room": {
@@ -108,7 +108,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   "ws-gateway": {
     name: "WebSocket ağ geçidi", short: "WebSocket", roleLabel: "Bağlantı sunucusu",
-    summary: "Her kullanıcıyla bir bağlantıyı açık tutar ve yeni mesajı oradan gönderir; kimsenin sürekli sorması gerekmez. Başka bir geçide bağlı kullanıcıya ulaşamaz.",
+    summary: "Her kullanıcıyla bir bağlantıyı açık tutar ve yeni mesajı oradan gönderir; telefon durmadan “yeni mesaj var mı?” diye sormaz. Başka bir geçide bağlı kullanıcıya ulaşamaz.",
     stats: "800 açık bağlantı",
   },
   nats: {
@@ -128,7 +128,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   collector: {
     name: "Metrik toplayıcı", short: "Toplayıcı", roleLabel: "Veri girişi",
-    summary: "Gelen ölçüm ve olayları toplar, paketler hâlinde ileri gönderir; susan bir kaynağı fark eder. Topladığı veriyi saklamaz.",
+    summary: "Gelen ölçüm ve olayları toplar, paketler hâlinde ileri gönderir; veri göndermeyi kesen kaynağı fark eder. Topladığı veriyi saklamaz.",
     stats: "100 kayıt/sn",
   },
   influxdb: {
@@ -158,7 +158,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   "trie-cache": {
     name: "Öneri önbelleği (trie)", short: "Hazır öneri", roleLabel: "Önek ağacı",
-    summary: "Yazılan her harf dizisi için en iyi önerileri hazır tutar; bir tuşa basmak tek sorgu eder. Yeni kelimeleri kendiliğinden öğrenmez.",
+    summary: "Yazılan her harf dizisi için en iyi önerileri hazır tutar; her tuş için tek bir sorgu yeter. Yeni kelimeleri kendiliğinden öğrenmez.",
     stats: "300 sorgu/sn",
   },
   "trie-builder": {
@@ -173,7 +173,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   encoder: {
     name: "Video kodlayıcı", short: "Kodlayıcı", roleLabel: "Arka plan işçisi",
-    summary: "Ham videoyu parçalara ayırır ve birkaç farklı çözünürlükte hazırlar. Yavaş bir iştir, bu yüzden kuyruktan beslenir.",
+    summary: "Ham videoyu parçalara ayırır ve birkaç farklı çözünürlükte hazırlar. Yavaş bir iştir, bu yüzden işini kuyruktan alır.",
     stats: "3 video/sn",
   },
   "stream-origin": {
@@ -193,7 +193,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   frontier: {
     name: "URL kuyruğu", short: "URL kuyruğu", roleLabel: "Tarama sırası",
-    summary: "Taranacak adresleri önem sırasına koyar, her siteye ayrı ve sakin bir sıra ayırır. Bir sayfanın daha önce okunup okunmadığını bilmez.",
+    summary: "Taranacak adresleri önem sırasına koyar ve siteleri yormamak için her birine ayrı bir sıra tutar. Bir sayfanın daha önce okunup okunmadığını bilmez.",
     stats: "250 URL/sn",
   },
   fetcher: {
@@ -218,7 +218,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   elasticsearch: {
     name: "Elasticsearch", short: "Elastic", roleLabel: "Arama motoru",
-    summary: "Metin içinde çok hızlı arar. Verisi başka bir depodan gelir; esas kayıt yeri değildir ve sık güncellemeden hoşlanmaz.",
+    summary: "Metin içinde çok hızlı arar. Verisi başka bir depodan gelir; asıl kayıt yeri değildir, sık güncellemede zorlanır.",
     stats: "60 okuma · 90 yazma /sn",
   },
   "pod-router": {
@@ -228,7 +228,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   autoscaler: {
     name: "Otomatik ölçekleyici", short: "Ölçekleyici", roleLabel: "Kapasite ayarı",
-    summary: "Yük artınca sunucu ekler, azalınca çıkarır. Yeni sunucunun hazır olması biraz sürer. Veritabanını büyütmez.",
+    summary: "Yük artınca sunucu ekler, azalınca çıkarır; yeni sunucunun hazır olması biraz sürer. Veritabanını büyütmez.",
     stats: "sunucuları yüke göre ayarlar",
   },
   "stock-counter": {
@@ -258,12 +258,12 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   readiness: {
     name: "Hazırlık denetimi", short: "Hazırlık", roleLabel: "Sağlık kontrolü",
-    summary: "Yeni açılan sunucuya, “hazırım” diyene kadar trafik göndermez. Sunucunun daha hızlı açılmasını sağlamaz.",
+    summary: "Yeni açılan sunucuya, “hazırım” diyene kadar trafik göndermez. Sunucunun açılışını hızlandırmaz.",
     stats: "hazır olmayana trafik yok",
   },
   "green-env": {
     name: "Yeşil ortam (blue-green)", short: "Yeşil ortam", roleLabel: "İkinci tam ortam",
-    summary: "Canlı ortamın tam bir kopyasıdır; trafik tek hamlede ona geçer, gerekirse aynı hızla döner. Yeni sürümü az kişiyle deneme imkânı vermez.",
+    summary: "Canlı ortamın tam bir kopyasıdır; trafik tek hamlede ona geçer, gerekirse aynı hızla döner. Yeni sürümü önce az kişiyle denemenizi sağlamaz.",
     stats: "canlı ortamın tam kopyası",
   },
   "secret-scan": {
@@ -303,7 +303,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   "psp-adapter": {
     name: "Ödeme bağlayıcısı", short: "Ödeme", roleLabel: "Sağlayıcı bağlantısı",
-    summary: "Ödeme sağlayıcısıyla konuşan tek parçadır. Sağlayıcı yanıt vermezse o da bekler. Defteri tutmak veritabanının işidir.",
+    summary: "Ödeme sağlayıcısıyla konuşan tek parçadır; sağlayıcı yanıt vermezse o da bekler. Defteri tutmak veritabanının işidir.",
     stats: "60 ödeme/sn",
   },
   breaker: {
@@ -333,7 +333,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   clickhouse: {
     name: "ClickHouse", short: "ClickHouse", roleLabel: "Sütun tabanlı veritabanı",
-    summary: "Çok sayıda satırın toplamını hızla hesaplar ve büyük paketler hâlinde yazmayı sever. Tek tek kayıt güncellemek için uygun değildir.",
+    summary: "Çok sayıda satırın toplamını hızla hesaplar ve yazmaları büyük paketler hâlinde almayı sever. Tek tek kayıt güncellemek için uygun değildir.",
     stats: "50 okuma · 200 yazma /sn",
   },
   recompute: {
@@ -343,7 +343,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   scylla: {
     name: "ScyllaDB düğümü", short: "ScyllaDB", roleLabel: "Dağıtık veritabanı",
-    summary: "Bir halkanın tek düğümüdür. Veri düğümlere dağıtılır ve kopyalanır; her yeni düğüm kapasite ekler. Üç kopya tutmak için en az üç düğüm gerekir.",
+    summary: "Bir halkanın tek düğümüdür: veri düğümlere dağıtılır ve kopyalanır, her yeni düğüm kapasite ekler. Üç kopya tutmak için en az üç düğüm gerekir.",
     stats: "35 okuma · 70 yazma /sn",
   },
   "data-service": {

@@ -47,10 +47,10 @@ describe("araç metinleri", () => {
     );
     expect(bad).toEqual([]);
   });
-  it("özet bir ya da iki cümledir ve noktayla biter", () => {
+  it("özet bir ya da iki cümledir ve noktayla biter; kısa tutulur", () => {
     const bad = TOOLS.flatMap((k) => LANGS.filter(([, t]) => {
       const s = t(SPECS[k].summary);
-      return !/[.]$/.test(s) || s.split(/[.?!]”?\s+(?=\p{Lu}|“)/u).length > 3 || s.length > 200;
+      return !s.endsWith(".") || s.split(/[.?!]”?\s+(?=\p{Lu}|“)/u).length > 2 || s.length > 200;
     }).map(([l]) => `${k} (${l})`));
     expect(bad).toEqual([]);
   });
