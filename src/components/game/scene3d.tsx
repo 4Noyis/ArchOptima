@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import * as THREE from "three";
 import { MODELS, type Prim, type Tone } from "./isoModels";
 import type { Shape } from "@/lib/game/components";
-import { TONE_COLOR, type PacketShape } from "./shared";
+import { PACKET_PATH, TONE_COLOR, type PacketShape } from "./shared";
 
 export const INK = "#0f1f38";
 export const FLOOR = "#eef3f9";
@@ -126,24 +126,32 @@ export const badge = (key: string, path: string | undefined, text: string | unde
     }
   });
 
+/** Paket biçimleri ±7,5 birimlik karede çizili (shared.ts → PACKET_PATH); 64 px'lik dokuyu bu ölçekle doldurur. */
+const PACKET_SCALE = 3.75;
+
 /** Bağlantıda ilerleyen istek: biçimi trafik türünü gösterir; düşen istek kırmızı ×. Malzemeler paylaşılır. */
 export function packetMaterial(shape: PacketShape, color: string, drop: boolean): THREE.SpriteMaterial {
-  const key = drop ? "drop" : `packet-${shape}`;
+  const key = drop ? "drop" : `packet-${shape}-${color}`;
   let m = materials.get(key);
   if (!m) {
     const map = canvasTexture(key, 64, 64, (ctx) => {
-      ctx.fillStyle = drop ? TONE_COLOR.bad : color;
+      ctx.translate(32, 32);
       ctx.strokeStyle = "#fff";
-      ctx.lineWidth = 7;
-      ctx.beginPath();
-      if (drop || shape === "circle") ctx.arc(32, 32, drop ? 26 : 21, 0, Math.PI * 2);
-      else if (shape === "square") ctx.rect(13, 13, 38, 38);
-      else if (shape === "bar") ctx.rect(5, 19, 54, 26);
-      else [[32, 5], [59, 32], [32, 59], [5, 32]].forEach(([x, y]) => ctx.lineTo(x, y));
-      ctx.closePath();
-      ctx.stroke();
-      ctx.fill();
-      if (drop) ctx.stroke(new Path2D("M23 23L41 41M41 23L23 41"));
+      if (drop) {
+        const disc = new Path2D("M-26 0a26 26 0 1 0 52 0a26 26 0 1 0-52 0z");
+        ctx.lineWidth = 7;
+        ctx.fillStyle = TONE_COLOR.bad;
+        ctx.stroke(disc);
+        ctx.fill(disc);
+        ctx.stroke(new Path2D("M-9-9L9 9M9-9L-9 9"));
+        return;
+      }
+      const path = new Path2D(PACKET_PATH[shape]);
+      ctx.scale(PACKET_SCALE, PACKET_SCALE);
+      ctx.lineWidth = 7 / PACKET_SCALE;
+      ctx.fillStyle = color;
+      ctx.stroke(path);
+      ctx.fill(path);
     });
     m = new THREE.SpriteMaterial({ map, depthWrite: false });
     materials.set(key, m);
