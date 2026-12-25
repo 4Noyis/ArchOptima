@@ -1,9 +1,9 @@
 {
   "{z} istek almaz, öteki parçaları yönetir. Bağlantıyı ondan başlatın.": "{z} takes no requests; it manages other parts. Start the connection from it.",
   "Aynı türden parçalar yükü paylaşır, birbirine iş vermez. {z} parçasını da öncekilere bağlayın.": "Parts of the same kind share the load and do not pass work to each other. Connect {z} to the parts before them as well.",
-  "{a} trafiği zaten {next} parçasına gidiyor; yanına yalnız aynı türden bir parça eklenebilir. {z} parçasını onun arkasına bağlayın.": "The traffic of {a} already goes to {next}; only a part of the same kind can stand next to it. Connect {z} behind it.",
+  "{a} trafiği zaten {next} parçasına gidiyor; yanına yalnız aynı türden bir parça eklenebilir. {z} parçasını onun arkasına bağlayın.": "Traffic from {a} already goes to {next}; only a part of the same kind can stand next to it. Connect {z} behind it.",
   "Önce {a} → {next} bağlantısını kaldırın, sonra araya {z} koyun: {a} → {z} → {next}.": "First remove the connection {a} → {next}, then put {z} in between: {a} → {z} → {next}.",
-  "{a} trafiği zaten {next} parçasına gidiyor; {z} onun arkasında, ayrı bir bağlantı gerekmez.": "The traffic of {a} already goes to {next}; {z} is behind it and needs no connection of its own.",
+  "{a} trafiği zaten {next} parçasına gidiyor; {z} onun arkasında, ayrı bir bağlantı gerekmez.": "Traffic from {a} already goes to {next}; {z} is behind it and needs no connection of its own.",
   "{z}, {a} parçasını kopyalayamaz. Kopyalayabildikleri: {names}.": "{z} cannot copy {a}. It can copy: {names}.",
   "{z}, {a} parçasını kopyalayamaz.": "{z} cannot copy {a}.",
   "{z} zaten başka bir parçayı kopyalıyor.": "{z} is already copying another part.",

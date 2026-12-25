@@ -112,7 +112,7 @@ export function canConnectLevel(level: LevelDef, b: Board, a: GNode, z: GNode, t
   if (ra === "client" || ra === "edge") {
     if (ra === "edge" && rz === "edge" && SPECS[a.kind].capacity && SPECS[z.kind].capacity) return fail(t("Önde tek bir önbellek yeter; {a} parçasını doğrudan yük dengeleyiciye ya da sunucuya bağlayın.", { a: A }));
     if (!next.length || (rz !== "app" && next.every((n) => n.kind === z.kind))) return { ok: true };
-    if (rz !== "app" || next.some((n) => roleOf(n.kind) !== "app")) return fail(taken(b, a, z, next, t));
+    if (rz !== "app" || next.some((n) => roleOf(n.kind) !== "app")) return fail(taken(level, b, a, z, next, t));
     return fail(ra === "client" ? t("İstemcinin tek giriş noktası olur (tek DNS kaydı). Birden fazla sunucuya dağıtmak için önce bir yük dengeleyiciye bağlayın.") : t("{a} trafiği tek bir hedefe iletir; birden fazla sunucu için arkasına yük dengeleyici koyun.", { a: A }));
   }
   if (rz === "replica") {
@@ -133,16 +133,18 @@ export function canConnectLevel(level: LevelDef, b: Board, a: GNode, z: GNode, t
   return { ok: true };
 }
 
-/** İstekler parçalardan bu sırayla geçer: adres seçen, önde yanıtlayan, dağıtan, işi yapan. */
-const depth = (kind: ComponentKind) => (roleOf(kind) === "edge" ? (SPECS[kind].capacity ? 1 : 0) : roleOf(kind) === "lb" ? 2 : 3);
+/** İstekler parçalardan bu sırayla geçer: adres seçen, önde yanıtlayan, dağıtan, işi yapan (sunucudan kuyruğa), en sonda yardımcılar. */
+const depth = (kind: ComponentKind) => (roleOf(kind) === "edge" ? (SPECS[kind].capacity ? 1 : 0) : roleOf(kind) === "lb" ? 2 : isHelper(kind) ? 9 : 3 + DOORS.indexOf(roleOf(kind)));
+/** z, next parçasının önünde mi durur? Bölüm sırayı `worksWith` ile söylediyse o geçerli. */
+const before = ({ worksWith }: LevelDef, z: ComponentKind, next: ComponentKind) => worksWith?.[next]?.includes(z) || depth(z) < depth(next);
 
 /** a parçasının tek çıkışı doluyken z için gerçekten kurulabilen yol: araya girer ya da arkaya bağlanır. */
-function taken(b: Board, a: GNode, z: GNode, next: GNode[], t: T): string {
+function taken(level: LevelDef, b: Board, a: GNode, z: GNode, next: GNode[], t: T): string {
   const words = { a: label(b, a.id, t), z: label(b, z.id, t), next: next.map((n) => label(b, n.id, t)).join(t(" ve ")) };
   let after: Board | null = { ...b, links: b.links.filter((l) => l.from !== a.id || !next.some((n) => n.id === l.to)) };
   for (const [from, to] of [[a, z], ...next.map((n) => [z, n])]) after = after && canConnect(after, from.id, to.id, t).ok ? { ...after, links: [...after.links, { from: from.id, to: to.id }] } : null;
   const between = after && t("Önce {a} → {next} bağlantısını kaldırın, sonra araya {z} koyun: {a} → {z} → {next}.", words);
-  if (between && depth(z.kind) < depth(next[0].kind)) return between;
+  if (between && before(level, z.kind, next[0].kind)) return between;
   if (b.links.some((l) => l.from === next[0].id && l.to === z.id)) return t("{a} trafiği zaten {next} parçasına gidiyor; {z} onun arkasında, ayrı bir bağlantı gerekmez.", words);
   const behind = canConnect(b, next[0].id, z.id, t);
   if (behind.ok) return t("{a} trafiği zaten {next} parçasına gidiyor; yanına yalnız aynı türden bir parça eklenebilir. {z} parçasını onun arkasına bağlayın.", words);

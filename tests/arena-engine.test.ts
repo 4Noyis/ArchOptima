@@ -217,6 +217,12 @@ describe("yedeği devralan arıza yalnız gösterilir", () => {
     expect([f.down, f.survived, f.loads["postgres-1"].down]).toEqual([["postgres-1"], false, true]);
     expect(Object.values(f.loads).filter((l) => /işini bu parça/.test(l.note))).toEqual([]);
   });
+  it("kural tutmuyorsa yedek işi devralmış görünmez: keepalived yoksa ikinci HAProxy boş durur", () => {
+    const board = boardAt("office-portal", 4);
+    const f = forecastOf("office-portal", { ...board, nodes: board.nodes.filter((n) => n.kind !== "keepalived"), links: board.links.filter((l) => !/keepalived/.test(l.from + l.to)) }, 4);
+    expect([f.survived, f.broken, f.down]).toEqual([false, [1], ["haproxy-1"]]);
+    expect(Object.values(f.loads).filter((l) => /işini bu parça/.test(l.note))).toEqual([]);
+  });
   it("metni bir parçanın çalışmadığını söyleyen olayda tahtada arızalı parça vardır", () => {
     // Dışarıdaki servisler ve kısa kesintiler tahtadaki bir parça değildir.
     const outside = ["pspOutage", "serviceDown", "brokerDown", "counterOutage"];
@@ -369,6 +375,13 @@ describe("bağlantı kuralları", () => {
     // CDN'in arkası da doluysa oradaki yolu söyler.
     expect(step({ go: 1, cdn: 1, haproxy: 1 }, "client", "haproxy-1", ["client>cdn-1", "cdn-1>go-1"])).toEqual({ ok: false, reason: "Önce Cloudflare CDN → Go sunucu bağlantısını kaldırın, sonra araya HAProxy koyun: Cloudflare CDN → HAProxy → Go sunucu." });
     expect(step({ go: 1, cdn: 1 }, "client", "go-1", ["client>cdn-1", "cdn-1>go-1"])).toMatchObject({ reason: expect.stringMatching(/onun arkasında, ayrı bir bağlantı gerekmez/) });
+  });
+  it("iki yol da kurulabiliyorsa mimarideki sırayı söyler", () => {
+    const told = (id: string, first: string, then: string) => (canConnect(bare(id, { [first.slice(0, -2)]: 1, [then.slice(0, -2)]: 1 }, [`client>${first}`]), "client", then) as { reason: string }).reason;
+    for (const [id, first, then] of [["global-launch", "cdn-1", "geo-dns-1"], ["telemetry", "kafka-1", "collector-1"], ["telemetry", "alerting-1", "kafka-1"], ["supply-chain", "sca-1", "sast-1"], ["supply-chain", "sca-1", "isolated-runner-1"]]) {
+      expect(told(id, first, then), `${id}: ${first}, ${then}`).toMatch(/^Önce .* sonra araya/);
+      expect(told(id, then, first), `${id}: ${then}, ${first}`).toMatch(/onun arkasına bağlayın\.$/);
+    }
   });
   it("iletiler yalnız bölümde bulunan parça türlerinden söz eder", () => {
     const words: [RegExp, string[]][] = [[/işçi/i, ["worker"]], [/servis/i, ["service"]], [/kuyru/i, ["queue"]], [/yük dengeleyici/i, ["lb"]], [/önbelle/i, ["cache", "edge"]], [/replika/i, ["replica"]]];
