@@ -3,8 +3,8 @@
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useT } from "@/i18n/context";
-import { NARRATOR_NAME, type Line, type Mood, type TourTarget } from "@/lib/game/story";
-import avatar from "./assets/narrator.webp";
+import { NARRATOR_NAME, poseOf, type Line, type Mood, type TourTarget } from "@/lib/game/story";
+import { POSES, type Side } from "./poses";
 import css from "./narrator.module.css";
 
 export type NarratorChoice = { label: string; primary?: boolean; onSelect: () => void };
@@ -66,6 +66,12 @@ function useView(target?: TourTarget) {
   return view;
 }
 
+/** Mimar gösterdiği alanın karşısında durur ve ona bakar; hedefsiz sorularda sağdan düşünür. */
+function sideOf(line: Line, { target, vw }: View): Side {
+  if (!line.target) return poseOf(line) === "think" ? "right" : "left";
+  return target && target.x + target.w / 2 < vw * 0.45 ? "right" : "left";
+}
+
 const rounded = (x: number, y: number, w: number, h: number, r: number) => `M${x + r} ${y}H${x + w - r}a${r} ${r} 0 0 1 ${r} ${r}V${y + h - r}a${r} ${r} 0 0 1-${r} ${r}H${x + r}a${r} ${r} 0 0 1-${r}-${r}V${y + r}a${r} ${r} 0 0 1 ${r}-${r}Z`;
 
 /** Hedefi çevreleyen yuvarlak köşeli çerçeve (görünüm içine kırpılır). */
@@ -114,16 +120,18 @@ function arrowPath(hole: Box, { vw, vh, head }: View, blocked: Box | null) {
 /* Balon                                                               */
 /* ------------------------------------------------------------------ */
 
-type Tail = "left" | "down" | "none";
+/** `down` kuyruğu sol alttan, `downRight` sağ alttan çıkar. */
+type Tail = Side | "down" | "downRight" | "none";
 
 /** Balonun çizimi ölçülen piksel boyutuna göre yapılır; böylece köşeler ve kuyruk uzayınca bozulmaz. */
 function bubblePath(w: number, h: number, tail: Tail, s: number) {
   const r = 12;
   const y = Math.max(r + 14, Math.min(h - r - 14, h * 0.5));
   const left = tail === "left" ? `V${y + 13 * s}L${-24 * s} ${y}L0 ${y - 13 * s}V${r}` : `V${r}`;
+  const right = tail === "right" ? `V${y - 13 * s}L${w + 24 * s} ${y}L${w} ${y + 13 * s}V${h - r}` : `V${h - r}`;
   const x = Math.min(70, w * 0.28);
-  const bottom = tail === "down" ? `H${x + 14}L${x - 8} ${h + 20}L${x - 12} ${h}H${r}` : `H${r}`;
-  return `M${r} 0H${w - r}a${r} ${r} 0 0 1 ${r} ${r}V${h - r}a${r} ${r} 0 0 1-${r} ${r}${bottom}a${r} ${r} 0 0 1-${r}-${r}${left}a${r} ${r} 0 0 1 ${r}-${r}Z`;
+  const bottom = tail === "down" ? `H${x + 14}L${x - 8} ${h + 20}L${x - 12} ${h}H${r}` : tail === "downRight" ? `H${w - x + 12}L${w - x + 8} ${h + 20}L${w - x - 14} ${h}H${r}` : `H${r}`;
+  return `M${r} 0H${w - r}a${r} ${r} 0 0 1 ${r} ${r}${right}a${r} ${r} 0 0 1-${r} ${r}${bottom}a${r} ${r} 0 0 1-${r}-${r}${left}a${r} ${r} 0 0 1 ${r}-${r}Z`;
 }
 
 function Bubble({ tail, small, className = "", children }: { tail: Tail; small?: boolean; className?: string; children: React.ReactNode }) {
@@ -163,7 +171,16 @@ function NameTag({ name }: { name: string }) {
 /* Avatar                                                              */
 /* ------------------------------------------------------------------ */
 
-function Doodle({ mood }: { mood: Mood }) {
+function Doodle({ mood, asking }: { mood: Mood; asking: boolean }) {
+  if (asking) {
+    const d = "M17 20C17 4 44 4 43 21C42 32 30 30 30 41M30 53V53.5";
+    return (
+      <svg className={`${css.doodle} ${css.doodleAsk}`} viewBox="0 0 60 60" aria-hidden focusable="false">
+        <path d={d} className={css.askInk} />
+        <path d={d} className={css.askFill} />
+      </svg>
+    );
+  }
   if (mood === "neutral") return null;
   const d =
     mood === "happy"
@@ -179,15 +196,30 @@ function Doodle({ mood }: { mood: Mood }) {
   );
 }
 
-function Avatar({ mood = "neutral", beat, sizes, className = "" }: { mood?: Mood; /** Değişince hareket yeniden oynar. */ beat?: number | string; sizes: string; className?: string }) {
+function Avatar({ line, side = "left", beat, sizes, className = "" }: { line: Line; /** Balonun hangi yanında durduğu; içe, balona bakar. */ side?: Side; /** Değişince hareket yeniden oynar. */ beat?: number | string; sizes: string; className?: string }) {
+  const { mood = "neutral" } = line;
+  const pose = poseOf(line);
   return (
-    <div className={`${css.avatar} ${className}`} aria-hidden>
+    <div className={`${css.avatar} ${side === "right" ? css.facingLeft : ""} ${className}`} aria-hidden>
       <div key={beat} className={css[`mood_${mood}`]}>
         <div className={css.breathe}>
-          <Image src={avatar} alt="" sizes={sizes} loading="eager" className={css.face} draggable={false} />
+          <Image src={POSES[pose][side]} alt="" sizes={sizes} loading="eager" className={css.face} draggable={false} />
         </div>
       </div>
-      <Doodle key={`${beat}-${mood}`} mood={mood} />
+      <Doodle key={`${beat}-${pose}`} mood={mood} asking={pose === "think"} />
+    </div>
+  );
+}
+
+/** Sıradaki duruşu önceden indirir; satır değişince karakter kaybolup gelmez. */
+function Preload({ line, sizes }: { line?: Line; sizes: string }) {
+  if (!line) return null;
+  const { left, right } = POSES[poseOf(line)];
+  return (
+    <div hidden>
+      {[left, right].map((src) => (
+        <Image key={src.src} src={src} alt="" sizes={sizes} loading="eager" />
+      ))}
     </div>
   );
 }
@@ -195,6 +227,8 @@ function Avatar({ mood = "neutral", beat, sizes, className = "" }: { mood?: Mood
 /* ------------------------------------------------------------------ */
 /* Tam ekran anlatım                                                    */
 /* ------------------------------------------------------------------ */
+
+const FACE_SIZES = "(max-width: 640px) 130px, 320px";
 
 /** Tam ekran anlatım: arka plan kararır, anlatıcı satırları sırayla söyler. Metinler Türkçe anahtardır, burada çevrilir. */
 export function Narrator({ lines, choices, quiz = false, onClose }: { lines: readonly Line[]; /** Son satırda gösterilen seçenekler. */ choices: readonly NarratorChoice[]; /** Son satır bir soru: seçenekler alt alta cevap olarak dizilir. */ quiz?: boolean; /** "Atla" ya da Esc. */ onClose: () => void }) {
@@ -209,6 +243,7 @@ export function Narrator({ lines, choices, quiz = false, onClose }: { lines: rea
   const done = n >= text.length;
   const last = i >= lines.length - 1;
   const view = useView(line.target);
+  const side = sideOf(line, view);
 
   const root = useRef<HTMLDivElement>(null);
   const face = useRef<HTMLDivElement>(null);
@@ -263,7 +298,7 @@ export function Narrator({ lines, choices, quiz = false, onClose }: { lines: rea
       const r = el.getBoundingClientRect();
       const vh = window.innerHeight;
       const f = face.current.getBoundingClientRect();
-      const underFace = r.left < f.right - 30;
+      const underFace = side === "right" ? r.right > f.left + 30 : r.left < f.right - 30;
       const foot = Math.min(vh - 80, (underFace ? Math.max(f.height, bubble.current.offsetHeight + 30) : bubble.current.offsetHeight + 40) + 8);
       const head = headerBottom();
       const doc = r.top + window.scrollY - head;
@@ -291,7 +326,7 @@ export function Narrator({ lines, choices, quiz = false, onClose }: { lines: rea
       cancelAnimationFrame(frame);
       clearTimeout(later);
     };
-  }, [line.target, i, view.vw, view.vh, reduced]);
+  }, [line.target, i, side, view.vw, view.vh, reduced]);
 
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
@@ -352,13 +387,14 @@ export function Narrator({ lines, choices, quiz = false, onClose }: { lines: rea
       <p id="narrator-line" className={css.sr} aria-live="polite" aria-atomic="true">
         {text}
       </p>
-      <div className={`${css.stage} ${top ? css.atTop : ""}`} style={top ? { top: view.head } : undefined}>
+      <div className={`${css.stage} ${top ? css.atTop : ""} ${side === "right" ? css.fromRight : ""}`} style={top ? { top: view.head } : undefined}>
         <div ref={face} className={css.faceCell}>
-          <Avatar mood={line.mood} beat={i} sizes="(max-width: 640px) 130px, 320px" />
+          <Avatar line={line} side={side} beat={i} sizes={FACE_SIZES} />
+          <Preload line={lines[i + 1]} sizes={FACE_SIZES} />
         </div>
         <div ref={bubble} className={css.bubbleCell}>
           <NameTag name={t(NARRATOR_NAME)} />
-          <Bubble tail={phone ? "down" : "left"}>
+          <Bubble tail={!phone ? side : side === "right" ? "downRight" : "down"}>
             <p className={css.text} aria-hidden>
               {text.slice(0, n)}
               <span className={css.unsaid}>{text.slice(n)}</span>
@@ -428,6 +464,8 @@ export function Coach({ line, step, total, onNext, onQuit }: { line: Line; step:
   }
   const [said, setSaid] = useState("");
   const view = useView(line.target);
+  // Küçültülünce sol köşede bekler
+  const side = folded ? "left" : sideOf(line, view);
   const box = useRef<HTMLElement>(null);
   const main = useRef<HTMLButtonElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -482,12 +520,12 @@ export function Coach({ line, step, total, onNext, onQuit }: { line: Line; step:
           <Marker d={hole.d} />
         </svg>
       )}
-      <aside ref={box} className={`${css.coach} ${view.cards ? css.coachOver : ""} ${folded ? css.folded : ""}`} aria-label={t("Öğretici")}>
+      <aside ref={box} className={`${css.coach} ${view.cards ? css.coachOver : ""} ${folded ? css.folded : ""} ${side === "right" ? css.coachRight : ""}`} aria-label={t("Öğretici")}>
         <p className={css.sr} aria-live="polite" aria-atomic="true">
           {said}
         </p>
         <button ref={toggle} type="button" className={css.coachFace} aria-expanded={!folded} aria-label={folded ? t("Öğretici balonunu aç") : t("Öğretici balonunu küçült")} onClick={() => setFolded(!folded)}>
-          <Avatar mood={line.mood} beat={sig} sizes="96px" />
+          <Avatar line={line} side={side} beat={sig} sizes="96px" />
           {folded && (
             <span className={css.foldedCount} aria-hidden>
               {step}/{total}
@@ -496,7 +534,7 @@ export function Coach({ line, step, total, onNext, onQuit }: { line: Line; step:
         </button>
         {!folded && (
           <div className={css.coachBubble}>
-            <Bubble tail={phone ? "none" : "left"} small>
+            <Bubble tail={phone ? "none" : side} small>
               <p key={sig} className={`${css.text} ${css.fresh}`}>
                 {text}
               </p>
@@ -537,11 +575,12 @@ export function Coach({ line, step, total, onNext, onQuit }: { line: Line; step:
 /** Panel içinde küçük avatarlı tek cümle: kazanma ve kaybetme yorumu. */
 export function NarratorNote({ line }: { line: Line }) {
   const t = useT();
+  const side: Side = line.mood === "worried" ? "right" : "left";
   // .finish p/button kuralları sızmasın diye yalnız div kullanılır
   return (
-    <div className={css.note}>
-      <Avatar mood={line.mood} sizes="72px" className={css.noteFace} />
-      <Bubble tail="down" small className={css.noteBubble}>
+    <div className={`${css.note} ${side === "right" ? css.noteRight : ""}`}>
+      <Avatar line={line} side={side} sizes="72px" className={css.noteFace} />
+      <Bubble tail={side === "right" ? "downRight" : "down"} small className={css.noteBubble}>
         <div className={css.text}>{t(line.text)}</div>
       </Bubble>
     </div>

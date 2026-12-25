@@ -270,7 +270,7 @@ export default function Game() {
   const tutorial = run.scenario === TUTORIAL.id;
   const story = storyOf(sc.id);
   const picked = scene === "story" && answer !== null ? story.answers[answer] : null;
-  const sceneLines = scene === "welcome" ? WELCOME : picked ? [{ text: picked.reply, mood: picked.good ? "happy" : "worried" } as const] : story.intro;
+  const sceneLines = scene === "welcome" ? WELCOME : picked ? [{ text: picked.reply, mood: picked.good ? "happy" : "worried", pose: picked.good ? "cheer" : "shrug" } as const] : story.intro;
   const sceneChoices: NarratorChoice[] =
     scene === "welcome"
       ? tutorial

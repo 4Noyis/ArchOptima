@@ -5,7 +5,12 @@ import { mAll } from "@/i18n/core";
 export type TourTarget = "budget" | "waves" | "event" | "catalog" | "board" | "inspector" | "wavePanel" | "start";
 /** Anlatıcının tavrı: çizimin hareketini ve yanındaki karalama işaretini belirler. */
 export type Mood = "neutral" | "happy" | "worried" | "idea";
-export type Line = { text: string; mood?: Mood; target?: TourTarget };
+/** Mimar'ın duruşu: elleri ve yüzü. Çizimler components/game/poses.ts içinde. */
+export type Pose = "present" | "wave" | "point" | "think" | "idea" | "stop" | "worried" | "shrug" | "cheer" | "coffee";
+export type Line = { text: string; mood?: Mood; /** Yazılmazsa `poseOf` tavırdan ve hedeften seçer. */ pose?: Pose; target?: TourTarget };
+/** Satırın duruşu: açıkça yazılan, yoksa tavra ve gösterilen alana uyan. */
+export const poseOf = ({ pose, mood = "neutral", target }: Line): Pose =>
+  pose ?? (mood === "worried" ? "worried" : mood === "idea" ? "idea" : target ? "point" : mood === "happy" ? "cheer" : "present");
 /** Mülakat sorusunun cevap seçeneği ve Mimar'ın karşılığı. */
 export type Answer = { text: string; reply: string; good?: boolean };
 export type Story = { /** Göreve girerken sorulan mülakat sorusu. */ intro: readonly Line[]; answers: readonly Answer[]; /** Senaryo kazanılınca. */ won: Line; /** Koşu bitince. */ lost: Line };
@@ -14,13 +19,13 @@ export const NARRATOR_NAME: string = mAll("Mimar");
 
 /** İlk girişte, öğretici tahtası arkada açıkken. */
 export const WELCOME: readonly Line[] = mAll<readonly Line[]>([
-  { text: "Selam, ben Mimar. Yıllardır sistem çizerim, elimdeki .md dosyasını da hâlâ bitiremedim.", mood: "happy" },
+  { text: "Selam, ben Mimar. Yıllardır sistem çizerim, elimdeki şu çizimi de hâlâ bitiremedim.", mood: "happy", pose: "wave" },
   { text: "Oyun basit: bütçene sığan bir sistem kur, üstüne gelen trafik dalgalarından sağ çık." },
   { text: "Burası katalog. Üstünde durunca ne işe yaradığı görünür; almak için sürükle ya da tıkla.", target: "catalog" },
   { text: "Parçalar tahtaya gelir. Bağlamak için sağ kenardaki ● noktasını tutup hedefe sürükle.", mood: "idea", target: "board" },
   { text: "Tahtadaki bir parçaya tıklarsan yükü, bağlantıları ve satma düğmesi yanda açılır." },
-  { text: "Bu da cüzdanın. Her dalgayı geçtikçe biraz dolar, ama cömert olduğunu kimse söylemedi.", target: "budget" },
-  { text: "Her dalganın bir konusu var: bot, arıza, soğuk önbellek… Önceden haber veriyoruz, sonra şaşırma.", mood: "worried", target: "event" },
+  { text: "Bu da cüzdanın. Her dalgayı geçtikçe biraz dolar, ama cömert olduğunu kimse söylemedi.", pose: "shrug", target: "budget" },
+  { text: "Her dalganın bir konusu var: bot, arıza, soğuk önbellek… Önceden haber veriyoruz, sonra şaşırma.", mood: "worried", pose: "stop", target: "event" },
   { text: "Bu çubuk gelen isteği, gecikmeyi ve düşenleri tahmin eder. Yeşilse hazırsın.", mood: "idea", target: "wavePanel" },
   { text: "Hazır olunca dalgayı buradan başlatırsın. Tur bu kadar, gerisi yaparak öğrenilir.", mood: "happy", target: "start" },
 ]);
@@ -38,7 +43,7 @@ export const STORIES: Record<string, Story> = mAll<Record<string, Story>>({
       { text: "İki sunucu, önüne yük dengeleyici", reply: "Doğru. Yük ikiye bölünür, ikisi birlikte 40 taşır. Hadi kuralım.", good: true },
       { text: "Daha büyük veritabanı", reply: "Veritabanı büyür ama istekler hâlâ kapıdaki tek sunucuda bekler." },
     ],
-    won: { text: "İlk sistemin ayakta. Notu müşteriye geri gönderiyorum, üstüne bir tik attım.", mood: "happy" },
+    won: { text: "İlk sistemin ayakta. Çizimi müşteriye geri gönderiyorum, üstüne bir tik attım.", mood: "happy" },
     lost: { text: "İlk denemede devrilmek serbest. Kırmızı yazıları oku, bağlantıları uçtan uca izle.", mood: "worried" },
   },
   blog: {
@@ -238,4 +243,13 @@ export const STORIES: Record<string, Story> = mAll<Record<string, Story>>({
     lost: { text: "Dünya biraz bekleyecek. Seni düşüren dalganın konusuna bak ve o önlemi daha erken kur.", mood: "worried" },
   },
 });
-export const storyOf = (scenarioId: string): Story => STORIES[scenarioId] ?? FALLBACK;
+
+/** Hikâyelerin ortak sahnelemesi: sıkı sınırda uyarır, soruyu sorarken düşünür, kaybedince omuz silker. */
+const staged = (s: Story): Story => ({
+  ...s,
+  intro: s.intro.map((l, i) => ({ ...l, pose: l.pose ?? (s.answers.length && i === s.intro.length - 1 ? "think" : l.mood === "worried" ? "stop" : undefined) })),
+  lost: { ...s.lost, pose: s.lost.pose ?? "shrug" },
+});
+const STAGED: Record<string, Story> = Object.fromEntries(Object.entries(STORIES).map(([id, s]) => [id, staged(s)]));
+const STAGED_FALLBACK = staged(FALLBACK);
+export const storyOf = (scenarioId: string): Story => STAGED[scenarioId] ?? STAGED_FALLBACK;

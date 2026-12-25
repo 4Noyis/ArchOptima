@@ -50,9 +50,9 @@ export const GOALS = { seconds: 1.8, spent: 130 };
 /** Son düşen isteğin nedeni: Mimar tek cümleyle anlatır. */
 export const WHY = mAll<Record<"full" | "bot" | "slow" | "cut", Line>>({
   full: { text: "İstekler burada birikti ve taştı. Önüne yükü azaltan bir parça koy ya da burayı hızlandır.", mood: "worried" },
-  bot: { text: "Botlar veritabanına kadar yürüdü. Süzgeç yolun üstünde değilse işe yaramaz.", mood: "worried" },
-  slow: { text: "İstekler yolda çok bekledi. Sıranın en uzun olduğu yere bak.", mood: "worried" },
-  cut: { text: "Yol yarıda kesildi, istekler boşluğa düştü. Her kol veritabanına varmalı.", mood: "worried" },
+  bot: { text: "Botlar veritabanına kadar yürüdü. Süzgeç yolun üstünde değilse işe yaramaz.", mood: "worried", pose: "stop" },
+  slow: { text: "İstekler yolda çok bekledi. Sıranın en uzun olduğu yere bak.", mood: "worried", pose: "coffee" },
+  cut: { text: "Yol yarıda kesildi, istekler boşluğa düştü. Her kol veritabanına varmalı.", mood: "worried", pose: "shrug" },
 });
 export const WON: Line = mAll({ text: "Yazar mutlu, blog ayakta. Parçalar aynıydı; farkı dizdiğin sıra yarattı.", mood: "happy" as const });
 
@@ -60,13 +60,13 @@ export const WAVES: readonly LiveWave[] = mAll<readonly LiveWave[]>([
   {
     requests: "rrrrwrrrrrrwrrrrrrrwrrrr", gap: 0.62, unlocks: ["server", "db"], reward: 10,
     intro: [
-      { text: "Bir yazar aradı: bloguna okur gelecek, ayakta kalsın istiyor. Tahta boş, yolu sen kuracaksın.", mood: "happy" },
+      { text: "Bir yazar aradı: bloguna okur gelecek, ayakta kalsın istiyor. Tahta boş, yolu sen kuracaksın.", mood: "happy", pose: "wave" },
       { text: "Sunucu cevaplar, veritabanı saklar. İstekler, bağladığın sırayla yürür.", mood: "idea" },
     ],
   },
   {
     requests: "rrrrrwrrrw".repeat(5), gap: 0.36, unlocks: ["cache"], cold: 4, reward: 10,
-    intro: [{ text: "Önbellek geldi. Aynı yazıyı tekrar tekrar sormayı keser. Nereye koyduğun fark eder.", mood: "idea" }],
+    intro: [{ text: "Önbellek geldi. Aynı yazıyı tekrar tekrar sormayı keser. Nereye koyduğun fark eder.", mood: "idea", pose: "think" }],
   },
   {
     requests: "rrrrwrrrrrrrwrr".repeat(6), gap: 0.2, unlocks: ["balancer"], reward: 15,
@@ -74,6 +74,6 @@ export const WAVES: readonly LiveWave[] = mAll<readonly LiveWave[]>([
   },
   {
     requests: "rrbrwbrrbrrbrbw".repeat(8), gap: 0.155, unlocks: ["filter"], reward: 0,
-    intro: [{ text: "Üçgenler bot. Cevap beklemezler ama sıra kaplarlar. Süzgeç onları durdurur; nerede durdurduğu sana kalmış.", mood: "worried" }],
+    intro: [{ text: "Üçgenler bot. Cevap beklemezler ama sıra kaplarlar. Süzgeç onları durdurur; nerede durdurduğu sana kalmış.", mood: "worried", pose: "stop" }],
   },
 ]);

@@ -7,7 +7,7 @@ import { useI18n, useT } from "@/i18n/context";
 import { EVENTS } from "@/lib/game/events";
 import { peakRate } from "@/lib/game/simulation";
 import { SCENARIOS, TIERS, TUTORIAL, type Scenario, type Tier } from "@/lib/game/scenario";
-import avatar from "./assets/narrator.webp";
+import { POSES } from "./poses";
 import styles from "./game.module.css";
 import { useCleared } from "./progress";
 
@@ -45,7 +45,7 @@ export default function ScenarioSelect({ current, onStart }: { current: string; 
             <span>{t(TUTORIAL.blurb)}</span>
             <b>{allCleared.has(TUTORIAL.id) ? t("TEKRAR OYNA →") : t("BÖLÜME GİR →")}</b>
           </span>
-          <Image src={avatar} alt="" width={150} />
+          <Image src={POSES.wave.right} alt="" width={150} />
         </button>
       </div>
 
