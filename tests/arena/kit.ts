@@ -28,7 +28,7 @@ import { makeT } from "../../src/i18n/core";
 import { analyze, byId, type Board } from "../../src/lib/game/board";
 import { CARDS } from "../../src/lib/game/cards";
 import { roleOf, SPECS, type ComponentKind } from "../../src/lib/game/components";
-import type { Build, LevelData, LevelDef } from "../../src/lib/game/levels/types";
+import type { Build, LevelData, LevelDef, Sym } from "../../src/lib/game/levels/types";
 import { autoWire, buildBoard } from "../../src/lib/game/levels/wiring";
 import { newRun, reduceRun, scenarioOf, type Action, type Run } from "../../src/lib/game/run";
 import { scenarioById, type Tier } from "../../src/lib/game/scenario";
@@ -65,6 +65,17 @@ const asked = (body: string): Asked => ({
 export type Row = { util: number; top: ComponentKind | "app"; latency: number; spent: number; available: number };
 export type Losing = { name: string; build: Build; wave: number };
 type DocWave = { requests: number; readShare: number; spike: number; reward: number; event: string; label: string } & Record<string, number | string>;
+/** Belgedeki geçme kuralı. `kinds`: formülde adı geçen parçalar. */
+export type DocRule = { wave: number; formula: string; kinds: ComponentKind[]; ok: (n: (kind: ComponentKind) => number, dial: string) => boolean };
+/** `n(redis) and not n(cassandra)` ya da `dial != "1h"` biçimindeki formül. */
+function ruleOf(wave: number, formula: string): DocRule {
+  if (!/^(?:n\([a-z0-9-]+\)|dial|"[^"]*"|and|or|not|[<>=!]=|[<>+()\s]|\d+)+$/.test(formula)) throw new Error(`Okunamayan kural: ${formula}`);
+  const word: Record<string, string> = { and: "&&", or: "||", not: "!" };
+  const js = formula.replace(/n\(([a-z0-9-]+)\)|"[^"]*"|\b(?:and|or|not)\b/g, (part, kind?: string) => (kind ? `n("${kind}")` : (word[part] ?? part)));
+  const run = new Function("n", "dial", `return !!(${js})`) as DocRule["ok"];
+  return { wave, formula, kinds: [...new Set([...formula.matchAll(/n\(([a-z0-9-]+)\)/g)].map((m) => m[1] as ComponentKind))], ok: run };
+}
+
 export type Design = {
   id: string; number: number; tier: Tier; budget: number; latencyGoalMs: number; cacheHit: number; edgeShare: number; drainSeconds: number; prebuilt?: Build;
   catalog: { new: ComponentKind[]; known: ComponentKind[]; decoys: ComponentKind[] };
@@ -72,7 +83,7 @@ export type Design = {
   run: Build[];
   rows: Row[];
   loses: Losing[];
-  rules: number;
+  rules: DocRule[];
   dial?: { title: string; options: string[]; best: number };
   spentGoal: number;
   entry: Asked;
@@ -96,7 +107,7 @@ export function designOf(id: string): Design {
     run: referenceRun,
     rows: [...reference.matchAll(/^\| \d+ \| .*? \| \$(\d+) \/ \$(\d+) \| (.+?) (\d+)% \| (\d+) ms \|/gm)].map((m) => ({ spent: Number(m[1]), available: Number(m[2]), top: m[3] === "Servers" ? "app" : KIND_OF.get(m[3])!, util: Number(m[4]) / 100, latency: Number(m[5]) })),
     loses: [...reference.matchAll(/^- \*\*(.+?)\*\* \((.+)\): fails in wave (\d+)/gm)].map((m) => ({ name: m[1], build: plus(buildOf(m[2]), head.prebuilt), wave: Number(m[3]) })),
-    rules: [...(section(text, "Load model").split("**Pass rules.**")[1] ?? "").matchAll(/^- .*\(`.+`\)$/gm)].length,
+    rules: [...(section(text, "Load model").split("**Pass rules.**")[1] ?? "").matchAll(/^- (?:Always|Wave (\d+)): .*\(`(.+)`\)$/gm)].map((m) => ruleOf(Number(m[1] ?? 0), m[2])),
     dial: options.length ? { title: /\*\*(.+?)\.\*\*/.exec(dial)![1], options: options.map((m) => m[2]), best: options.findIndex((m) => m[1]) } : undefined,
     spentGoal: Number(/^- ★★ .*?\$(\d+)/m.exec(text)![1]),
     entry: asked(question("Entry question")!),
@@ -243,7 +254,7 @@ const sameQuiz = (q: Quiz, doc: Asked, name: string) => {
 };
 
 /** Bütçe, hedef, dalgalar, mağaza ve tuzaklar tasarım dosyasındakilerle aynı. */
-export function expectNumbers({ id, data, dial }: LevelDef) {
+export function expectNumbers({ id, data }: LevelDef) {
   const doc = designOf(id);
   expect({ number: data.number, tier: data.tier, budget: data.budget, goal: data.latencyGoalMs, hit: data.cacheHit, edge: data.edgeShare, prebuilt: data.prebuilt }, id).toEqual({ number: doc.number, tier: doc.tier, budget: doc.budget, goal: doc.latencyGoalMs, hit: doc.cacheHit, edge: doc.edgeShare, prebuilt: doc.prebuilt });
   // Süre yalnız model s.job kullanıyorsa bir şey değiştirir; kullanmayan bölümlerde belge 0 yazar.
@@ -255,10 +266,71 @@ export function expectNumbers({ id, data, dial }: LevelDef) {
   expect(data.waves.map((w) => ({ ...w.x, ...Object.fromEntries(down(w)), ...(w.dbDown ? { nodedown: w.dbDown } : {}) })), `${id} dalga ekleri`).toEqual(doc.waves.map(extras));
   expect([...data.catalog].sort(), `${id} mağaza`).toEqual([...new Set([...doc.catalog.new, ...doc.catalog.known, ...doc.catalog.decoys])].sort());
   expect([...data.traps].sort(), `${id} tuzaklar`).toEqual([...doc.catalog.decoys].sort());
-  // Belgedeki kurallar aynı sırada durur; ayarın yanlış seçeneği dalgayı kaybettiriyorsa onun kuralı sona eklenir.
-  if (dial) expect(data.rules.length, `${id} kurallar`).toBeGreaterThanOrEqual(doc.rules);
-  else expect(data.rules.length, `${id} kurallar`).toBe(doc.rules);
   expect(new Set(data.waves.map((w) => w.event)).size, `${id}: her dalganın olayı farklı`).toBe(data.waves.length);
+}
+
+/**
+ * Geçme kuralları belgedekiyle aynı sırada, aynı dalgada ve aynı formülle durur; oyunda da gerçekten kaybettirir:
+ * kuralın adını andığı parça alınınca (ya da yasakladığı eklenince) `broken` içinde tam beklenen kurallar bulunur.
+ * Ayarın yanlış seçeneği dalgayı kaybettiriyorsa onun kuralı da belgede yazar: (`not n(cdn) or dial != "1h"`).
+ * Geri verilenler, bağlantı kuralları izin vermediği için oyunda hiç bozulamayan kurallardır.
+ */
+export function expectRules(level: LevelDef) {
+  const { id, data } = level;
+  const doc = designOf(id);
+  const dials = level.dial?.options.map((o) => o.id) ?? [""];
+  expect(data.rules.map((r) => r.wave), `${id}: kuralların dalgaları`).toEqual(doc.rules.map((r) => r.wave));
+
+  // Formül: adı geçen parçaların 0–3 arası her sayısıyla, geri kalan parçalar yokken ve varken aynı cevap.
+  const counts = (kinds: readonly ComponentKind[]): Build[] => kinds.reduce<Build[]>((all, k) => all.flatMap((b) => [0, 1, 2, 3].map((n) => ({ ...b, [k]: n }))), [{}]);
+  doc.rules.forEach((rule, i) => {
+    const wrong: string[] = [];
+    for (const build of counts(rule.kinds))
+      for (const rest of [0, 3])
+        for (const dial of dials)
+          for (const U of [1, 1000]) {
+            const n = (k: ComponentKind) => build[k] ?? rest;
+            const s: Sym = { wave: rule.wave || 1, event: data.waves[(rule.wave || 1) - 1].event, U, B: 0, P: U, RAW: U, r: 0.5, w: 0.5, hit: 0, edge: 0, n, x: () => 0, job: (v) => v, dial, card: () => false };
+            if (data.rules[i].ok(s) !== rule.ok(n, dial)) wrong.push(`${JSON.stringify(build)} ${dial}`);
+          }
+    expect(wrong, `${id} ${i + 1}. kural, belgede: ${rule.formula}`).toEqual([]);
+  });
+
+  // Etki: örnek kurulumun o dalgadaki ve en sondaki hali, kuralı bozacak kadar değiştirilir.
+  const guarded: string[] = [];
+  doc.rules.forEach((rule, i) => {
+    const boards: [Build, string][] = [];
+    for (const base of [finalBuild(id, rule.wave ? doc.run.slice(0, rule.wave) : doc.run), finalBuild(id, doc.run)]) {
+      for (const kind of rule.kinds) {
+        const have = base[kind] ?? 0;
+        const main = data.dbKinds.includes(kind); // veritabanı bir tanedir: biri gelince öteki gider
+        const none = main ? Object.fromEntries(data.dbKinds.map((k) => [k, 0])) : {};
+        for (const n of [0, have - 1, have + 1, 2]) if (n >= 0 && n !== have) boards.push([{ ...base, ...(n > have ? none : {}), [kind]: n }, bestDial(id)]);
+        for (const k of main ? data.dbKinds : []) if (!rule.kinds.includes(k)) boards.push([{ ...base, ...none, [k]: 1 }, bestDial(id)]);
+      }
+      if (/dial/.test(rule.formula)) for (const dial of dials) boards.push([base, dial]);
+    }
+    let shown = 0;
+    let stopped = 0;
+    for (const [build, dial] of boards) {
+      if (rule.ok((k) => build[k] ?? 0, dial)) continue;
+      const board = boardOf(id, build);
+      const { valid, active } = analyze(board);
+      const live = (k: ComponentKind) => board.nodes.filter((n) => n.kind === k && active.has(n.id)).length;
+      if (!valid || rule.ok(live, dial)) {
+        stopped++; // bağlantı kuralları izin vermiyor: dalga zaten başlamıyor ya da fazla parça boşta kalıyor
+        continue;
+      }
+      data.waves.forEach((_, w) => {
+        const expected = doc.rules.flatMap((r, j) => ((r.wave === 0 || r.wave === w + 1) && !r.ok(live, dial) ? [j] : []));
+        expect(forecastOf(id, board, w + 1, { dial }).broken, `${id} dalga ${w + 1}, ${i + 1}. kural (${rule.formula}): ${JSON.stringify(build)}`).toEqual(expected);
+        if (expected.includes(i)) shown++;
+      });
+    }
+    expect(shown + stopped, `${id} ${i + 1}. kuralı (${rule.formula}) bozan tahta bulunamadı`).toBeGreaterThan(0);
+    if (!shown) guarded.push(`${id} ${i + 1}`);
+  });
+  return guarded;
 }
 
 /** Bir bölümün bütün ortak sınamaları. `level` null ise anlaşılır bir hata verir. */
@@ -272,7 +344,8 @@ export function checkLevel(level: LevelDef | null) {
       expect(scenarioById(id).level).toBe(level);
       expectNumbers(level);
     });
-    it("dalga adları, kural sayısı, yıldız sınırı ve ayar", () => {
+    it("geçme kuralları: aynı dalga, aynı formül; parça eksilince dalga kaybedilir", () => expectRules(level));
+    it("dalga adları, kural metinleri, yıldız sınırı ve ayar", () => {
       expect(level.waves.map((x) => dict[x])).toEqual(doc.waves.map((w) => w.label));
       expect(level.rules.length).toBe(data.rules.length);
       expect(level.stars.spent).toBe(doc.spentGoal);
