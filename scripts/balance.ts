@@ -873,6 +873,13 @@ const both = (...fs: ((m: Model, s: Sym) => Model)[]) => (m: Model, s: Sym) => f
  * Belgelerdeki 51 bölüm kartının etkisi (docs/arena/levels/*.md → "Cards"). `null`: yazıldığı haliyle dalgayı geçmeye etkisi yok.
  * Sayısı belgede olmayanlar yorumdur; `guess` ile işaretlidir.
  */
+/** Örnek koşusu bugünkü sayılarla (ya da +%2 ile) kaybeden bölümler için en küçük düzeltme. */
+export const REPAIR: Record<string, readonly Parts[]> = {
+  pastebin: PROOF.pastebin.run.map((x, i) => (i === 0 ? { ...x, redis: 1 } : i === 2 ? { ...x, redis: 0 } : x)),
+  "photo-meta": PROOF["photo-meta"].run.map((x, i) => (i === 3 ? { ...x, node: 1 } : i === 4 ? { ...x, node: 0 } : x)),
+  autocomplete: PROOF.autocomplete.run.map((x, i) => (i === 3 ? { ...x, go: 0, node: 2 } : i === 4 ? { ...x, node: 0 } : x)),
+  "release-day": PROOF["release-day"].run.map((x, i) => (i === 0 ? { ...x, node: 1 } : i === 3 ? { ...x, node: 0 } : x)),
+};
 export const LEVEL_CARDS: Record<string, [title: string, twist: Twist | null, guess?: string][]> = {
   "weather-api": [["Stale while refresh", { edge: 0.95 }, "misses of the CDN halved (as in arena/ui)"]],
   pastebin: [["Compression", { model: (m, s) => (s.n("minio") ? m : db(0.75, 0.75)(m)) }], ["Index + query tuning", { dbRead: 15, dbWrite: 8 }]],
@@ -948,30 +955,37 @@ const merge = (a: Twist, b: Twist): Twist => ({
   warm: a.warm || b.warm, lbCut: Math.max(a.lbCut ?? 0, b.lbCut ?? 0), billCut: (a.billCut ?? 0) + (b.billCut ?? 0),
 });
 const steps6 = new Map<string, Parts | null>();
+type Purchase = [cost: number, parts: [ComponentKind, number][]];
+let shelf: { id: string; list: Purchase[] } = { id: "", list: [] };
+/** Bölümde en çok 7 parçalık bütün alımlar, ucuzdan pahalıya. */
+function purchases(id: string): Purchase[] {
+  if (shelf.id === id) return shelf.list;
+  const d = LEVEL_DATA[id];
+  const most = d.budget + d.waves.reduce((a, w) => a + w.reward, 0);
+  const list: Purchase[] = [];
+  const grow = (at: number, cost: number, size: number, parts: [ComponentKind, number][]) => {
+    if (at === d.catalog.length) return void list.push([cost, parts]);
+    const price = SPECS[d.catalog[at]].cost;
+    for (let n = 0; size + n <= 7 && cost + n * price <= most; n++) grow(at + 1, cost + n * price, size + n, n ? [...parts, [d.catalog[at], n]] : parts);
+  };
+  grow(0, 0, 0, []);
+  shelf = { id, list: list.sort((a, b) => a[0] - b[0]) };
+  return shelf.list;
+}
 /** Yalnız sıradaki dalgayı (+%2 ile) geçiren en ucuz ek alım; en çok 7 parça, satış yok. Bulunamazsa null. */
 function nextBuy(id: string, have: Parts, i: number, twist: Twist, names: string, money: number, margin: number): Parts | null {
   const key = `${margin}|${id}|${i}|${names}|${money}|${JSON.stringify(have)}`;
   const known = steps6.get(key);
   if (known !== undefined) return known;
-  const shop = LEVEL_DATA[id].catalog;
-  const wins = (add: Parts) => {
+  const found = purchases(id).find(([cost, add]) => {
+    if (cost > money) return false;
     const all: Parts = { ...have };
-    for (const [k, c] of Object.entries(add) as [ComponentKind, number][]) all[k] = (all[k] ?? 0) + c;
+    for (const [k, c] of add) all[k] = (all[k] ?? 0) + c;
     return levelPasses(id, levelWave(id, all, i, { variation: 0.02, twist }), margin);
-  };
-  const options: [number, Parts][] = [];
-  const grow = (at: number, cost: number, size: number, add: Parts) => {
-    options.push([cost, add]);
-    if (size < 7) for (let k = at; k < shop.length; k++) {
-      const c = cost + SPECS[shop[k]].cost;
-      if (c <= money) grow(k, c, size + 1, { ...add, [shop[k]]: (add[shop[k]] ?? 0) + 1 });
-    }
-  };
-  grow(0, 0, 0, {});
-  options.sort((a, b) => a[0] - b[0]);
-  const found = options.find(([, add]) => wins(add))?.[1] ?? null;
-  steps6.set(key, found);
-  return found;
+  });
+  const buy = found ? (Object.fromEntries(found[1]) as Parts) : null;
+  steps6.set(key, buy);
+  return buy;
 }
 const costOf = (p: Parts) => (Object.entries(p) as [ComponentKind, number][]).reduce((a, [k, c]) => a + SPECS[k].cost * c, 0);
 export type LevelPlay = { won: boolean; spent: number; waves: number; picks: string[] };
@@ -1035,6 +1049,7 @@ const wins = (xs: { won: boolean }[]) => xs.filter((x) => x.won).length;
 function engineJob() {
   const rand = dice(1);
   let differ = 0;
+  let flipped = 0;
   let farthest = 0;
   let down = 0;
   const cases = 20000;
@@ -1045,13 +1060,14 @@ function engineJob() {
     const real = simulate(boardOf(b), wave, seed, mods, { latencyGoalMs: sc.latencyGoalMs });
     const mine = byHand(b, wave, mods, variation);
     if (mine.fullest === Infinity) { if (real.survived) differ++; continue; }
+    if (real.survived !== (mine.fullest <= 1 && Math.round(mine.latency) < sc.latencyGoalMs)) flipped++;
     farthest = Math.max(farthest, Math.abs(real.bottleneck.util - mine.fullest) / mine.fullest);
     if (Math.abs(real.bottleneck.util - mine.fullest) > 0.002 * mine.fullest || Math.abs(real.latencyMs - mine.latency) > 1 + 0.02 * mine.latency) differ++;
     const more = simulate(boardOf(b), { ...wave, requests: Math.round(wave.requests * 1.1) }, 1, mods, { exact: true });
     const less1 = simulate(boardOf(b), wave, 1, mods, { exact: true });
     if (more.latencyMs < less1.latencyMs || more.bottleneck.util < less1.bottleneck.util - 1e-9) down++;
   }
-  return { cases, differ, farthest, down };
+  return { cases, differ, flipped, farthest, down };
 }
 
 type Effect = { size: number[]; full: number[]; ms: number[] };
@@ -1119,20 +1135,22 @@ function levelsJob(id: string) {
   const exact = at(0);
   const high = at(0.02);
   const lost = (r: LevelRun) => r.rows.flatMap((x, i) => (levelPasses(id, x) ? [] : [`w${i + 1} ${pct(x.util)} ${x.latency} ms`]));
-  const cheap = cheapestNear(id, run);
+  const good = REPAIR[id] ?? run;
+  const fixed = [-0.02, 0, 0.02].map((v) => levelRun(id, good, { variation: v }));
+  const cheap = cheapestNear(id, good);
   const from = range(d.waves.length - 1);
   const bases = from.map((k) => cheapestNear(id, cheap.plan, { from: k }));
-  const value = (tw: Twist) => from.map((k, i) => Math.max(0, bases[i].spent - cheapestNear(id, bases[i].plan, { from: k, twist: tw }).spent + (tw.cash ?? 0)));
+  const value = (tw: Twist, times = from.length) => from.slice(0, times).map((k, i) => Math.max(0, bases[i].spent - cheapestNear(id, bases[i].plan, { from: k, twist: tw }).spent + (tw.cash ?? 0)));
   const seeds = range(8);
   const pay = (w: number) => (checkpointsOf(id).includes(w) ? 10 : 0);
   const players = (margin: number, extra?: (w: number) => number) => ({ none: [levelPlayer(id, "none", 1, extra, margin)], first: seeds.map((s) => levelPlayer(id, "first", s, extra, margin)), smart: seeds.map((s) => levelPlayer(id, "smart", s, extra, margin)) });
   return {
     id, goal: d.latencyGoalMs, spent: exact.spent, available: exact.available, tightest: exact.tightest, load: Math.max(...exact.rows.map((x) => x.util)), late: Math.max(...exact.rows.map((x) => x.latency / d.latencyGoalMs)),
-    loadHigh: Math.max(...high.rows.map((x) => x.util)), lateHigh: Math.max(...high.rows.map((x) => x.latency / d.latencyGoalMs)), lost: lost(exact), lostHigh: lost(high), limit: starLimit(id), cheap: cheap.ok ? cheap.spent : null,
+    loadHigh: Math.max(...high.rows.map((x) => x.util)), lateHigh: Math.max(...high.rows.map((x) => x.latency / d.latencyGoalMs)), lost: lost(exact), lostHigh: lost(high), limit: starLimit(id), ref: Math.max(...fixed.map((x) => x.spent)), repaired: id in REPAIR, repairOk: fixed.every((x) => x.ok), cheap: cheap.ok ? cheap.spent : null,
     cheapPlan: cheap.plan.map((x) => Object.entries(x).filter(([, n]) => n).map(([k, n]) => (n > 1 ? `${n}×${k}` : k)).join("+") || "-").join(" | "),
     loses: PROOF[id].loses.map((l) => ({ name: l.name, wave: l.wave, survives: [-0.02, 0, 0.02].filter((v) => levelPasses(id, levelWave(id, l.build, l.wave - 1, { variation: v }))) })),
-    cards: LEVEL_CARDS[id].map(([title, tw]) => ({ title, value: tw && value(tw) })), general: Object.entries(GENERAL_TWIST).map(([c, tw]) => ({ title: c, value: value(tw) })),
-    dials: (LEVEL_DIALS[id] ?? []).flatMap(([option, tw]) => (tw ? [{ option, lost: lost(levelRun(id, run, { twist: tw })), over: levelRun(id, run, { twist: tw }).ok, cheap: cheapestNear(id, run, { twist: tw }) }] : [])).map((x) => ({ option: x.option, lost: x.lost, money: x.over || x.lost.length > 0, cheap: x.cheap.ok ? x.cheap.spent : null })),
+    cards: LEVEL_CARDS[id].map(([title, tw]) => ({ title, value: tw && value(tw) })), general: Object.entries(GENERAL_TWIST).map(([c, tw]) => ({ title: c, value: value(tw, 1) })),
+    dials: (LEVEL_DIALS[id] ?? []).flatMap(([option, tw]) => (tw ? [{ option, lost: lost(levelRun(id, run, { twist: tw })), over: levelRun(id, run, { twist: tw }).ok, cheap: cheapestNear(id, good, { twist: tw }) }] : [])).map((x) => ({ option: x.option, lost: x.lost, money: x.over || x.lost.length > 0, cheap: x.cheap.ok ? x.cheap.spent : null })),
     tight: players(1), roomy: players(0.75), paid: players(1, pay),
   };
 }
@@ -1196,12 +1214,13 @@ function printPrices(rows: ReturnType<typeof pricesJob>[]) {
 function printLevels(rows: ReturnType<typeof levelsJob>[]) {
   console.log("## Yeni 26 bölüm\n");
   table(["bölüm", "örnek / eldeki", "kalan", "en dar an", "doluluk 0 → +%2", "gecikme/hedef 0 → +%2", "kaybettiği", "+%2 ile", "★★ sınırı", "bulunan en ucuz"], rows.map((r) => [r.id, `${r.spent}/${r.available}`, pct(1 - r.spent / r.available), `$${r.tightest}`, `${pct(r.load)} → ${pct(r.loadHigh)}`, `${pct(r.late)} → ${pct(r.lateHigh)}`, r.lost.join(", ") || "-", r.lostHigh.join(", ") || "-", r.limit, r.cheap ?? "bulunamadı"]));
+  for (const r of rows) if (r.repaired) console.log(`Düzeltilmiş örnek koşu ${r.id}: $${r.ref}, −%2/0/+%2 ile ${r.repairOk ? "kazanır" : "KAYBEDER"}`);
   for (const r of rows) for (const l of r.loses) if (l.survives.length) console.log(`Kaybetmesi gereken "${l.name}" (${r.id}, dalga ${l.wave}) şu sapmalarla geçer: ${l.survives.join(", ")}`);
   console.log();
-  table(["bölüm", "bölüm kartları: 1., 2.… dalgadan sonra alınırsa $", "genel kartlar $"], rows.map((r) => [r.id, r.cards.map((c) => `${c.title}: ${c.value ? c.value.join(" ") : "etkisi yok"}`).join("; "), r.general.filter((c) => c.value.some((v) => v)).map((c) => `${c.title} ${c.value.join(" ")}`).join("; ")]));
+  table(["bölüm", "bölüm kartları: 1., 2.… dalgadan sonra alınırsa $", "genel kartlar, 1. dalgadan sonra $"], rows.map((r) => [r.id, r.cards.map((c) => `${c.title}: ${c.value ? c.value.join(" ") : "etkisi yok"}`).join("; "), r.general.filter((c) => c.value.some((v) => v)).map((c) => `${c.title} ${c.value.join(" ")}`).join("; ")]));
   table(["bölüm", "yanlış ayar", "örnek kurulum", "en ucuz: doğru → yanlış ayar"], rows.flatMap((r) => r.dials.map((x) => [r.id, x.option, x.lost[0] ?? (x.money ? "yine kazanır" : "parası yetmez"), `${r.cheap ?? "?"} → ${x.cheap ?? "bulunamadı"}`])));
   const every = rows.flatMap((r) => (["tight", "roomy", "paid"] as const).flatMap((m) => (["none", "first", "smart"] as const).flatMap((c) => r[m][c].map((x) => ({ key: `${m} ${c}`, ...x, r })))));
-  const rules: [string, (r: (typeof rows)[number]) => number][] = [["bugün", (r) => r.limit], ["örnek", (r) => r.spent], ["en ucuz", (r) => r.cheap ?? r.spent], ["örnek − 20", (r) => r.spent - 20], ["en ucuz − 20", (r) => (r.cheap ?? r.spent) - 20]];
+  const rules: [string, (r: (typeof rows)[number]) => number][] = [["bugün", (r) => r.limit], ["örnek", (r) => Math.ceil(r.ref / 5) * 5], ["en ucuz", (r) => r.cheap ?? r.ref], ["örnek − 20", (r) => r.ref - 20], ["en ucuz − 20", (r) => (r.cheap ?? r.ref) - 20]];
   console.log("Kısa görüşlü oyuncu. tight: en ucuz alım; roomy: %25 pay bırakır; paid: tight + soru ödülleri. Sağdaki sütunlar: kazananların kaçı ★★ alırdı?\n");
   table(["oyuncu", "kazandı", ...rules.map(([n]) => n)], [...new Set(every.map((x) => x.key))].map((key) => { const mine = every.filter((x) => x.key === key); const won = mine.filter((x) => x.won); return [key, `${won.length}/${mine.length}`, ...rules.map(([, f]) => pct(won.filter((x) => x.spent <= f(x.r)).length / won.length))]; }));
   for (const [name, f] of rules) console.log(`${name}: hiçbir koşunun ulaşamadığı bölümler: ${rows.filter((r) => !every.some((x) => x.r === r && x.won && x.spent <= f(r))).map((r) => r.id).join(", ") || "yok"}`);
@@ -1216,7 +1235,7 @@ async function main(sections: string[]) {
   const jobs: Job[] = [...(on("engine") ? ["engine" as const] : []), ...(on("cards") ? CLASSIC.map((s) => `cards:${s.id}` as const) : []), ...(on("prices") ? CLASSIC.map((s) => `prices:${s.id}` as const) : []), ...(on("levels") ? levels.map((id) => `levels:${id}` as const) : [])];
   const out = await spread(jobs);
   const of = <X,>(name: string) => out.filter((_, i) => jobs[i].split(":")[0] === name) as X[];
-  for (const e of of<ReturnType<typeof engineJob>>("engine")) console.log(`## Motor\n\n${e.cases} rastgele tahta: elle hesaptan farklı ${e.differ}, en büyük doluluk farkı ${(e.farthest * 100).toFixed(2)}%. Yük %10 artınca gecikmesi ya da doluluğu düşen: ${e.down}.\n`);
+  for (const e of of<ReturnType<typeof engineJob>>("engine")) console.log(`## Motor\n\n${e.cases} rastgele tahta: elle hesaptan farklı ${e.differ} (sonucu değişen ${e.flipped}), en büyük doluluk farkı ${(e.farthest * 100).toFixed(2)}%. Yük %10 artınca gecikmesi ya da doluluğu düşen: ${e.down}.\n`);
   if (on("cards")) printCards(of("cards"));
   if (on("prices")) printPrices(of("prices"));
   if (on("levels")) printLevels(of("levels"));
