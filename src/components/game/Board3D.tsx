@@ -426,8 +426,8 @@ export default function Board3D(props: BoardProps) {
       {/* Erişilebilir etiketler: 3D nesnelerle aynı eylemler */}
       <div className={styles.labels}>
         {board.nodes.map((n) => {
-          const down = !!forecast?.loads[n.id]?.down;
           const load = forecast?.loads[n.id];
+          const down = !!load?.down;
           const free = !!load && !down && n.kind !== "client" && !hasLimit(load);
           const util = n.kind === "client" || down || free ? undefined : load?.util;
           const sel = selection === n.id;
