@@ -199,7 +199,7 @@ export function simulate(board: Board, wave: Wave, seed = 1, mods: Mods = baseMo
   const bLabel = label(board, bId, t);
   const why =
     errors > 0
-      ? t("{name} kapasitesinin %{pct}'i kadar yük aldı; kapasiteyi aşan {errors} istek düştü.", { name: bLabel, pct: Math.round(pressure * 100), errors })
+      ? t("{name} taşıyabileceğinden fazla yük aldı (%{pct}); kapasiteyi aşan {errors} istek düştü.", { name: bLabel, pct: Math.round(pressure * 100), errors })
       : !survived
         ? t("Tüm istekler işlendi ama {name} %{pct} dolulukta kuyruk biriktirdi; tahmini gecikme {latency} ms ≥ {goal} ms.", { name: bLabel, pct: Math.round(pressure * 100), latency: latencyMs, goal })
         : t("Kapasite ve gecikme hedefi karşılandı. En yoğun bileşen: {name} (%{pct}).", { name: bLabel, pct: Math.round(pressure * 100) });

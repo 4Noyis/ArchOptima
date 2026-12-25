@@ -179,6 +179,7 @@ The formulas are the ones in `src/lib/game/simulation.ts`, with more parts.
 | `job(x)` | x × 10 ÷ (10 + drainSeconds): work that may finish after the wave |
 
 - **Load** of a part = what it carries ÷ (capacity × number of copies). Over 100% means lost requests.
+- **Servers share the load equally**, also when their types differ. The weakest server decides: Go next to Node.js carries no more than Node.js.
 - **Database load** = reads ÷ read capacity + writes ÷ write capacity.
 - **Waiting time** = service time × load ÷ (1 − load), with the load capped at 97%.
 - **Latency** = the sum of base time and waiting time along the path of a request.

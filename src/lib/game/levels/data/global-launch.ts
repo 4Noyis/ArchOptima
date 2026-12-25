@@ -13,7 +13,7 @@ export const data: LevelData = {
     { requests: 650, readShare: 0.88, spike: 1.1, reward: 40, event: "oceanLag" },
     { requests: 900, readShare: 0.89, spike: 1.1, reward: 40, event: "dbBackup" },
     { requests: 1150, readShare: 0.89, spike: 1.15, reward: 40, event: "coldCache" },
-    { requests: 1400, readShare: 0.9, spike: 1.2, reward: 40, event: "regionDown" },
+    { requests: 1400, readShare: 0.9, spike: 1.2, reward: 40, event: "regionDown", struck: { postgres: "x-repl", cassandra: "x-repl" } },
     { requests: 1700, readShare: 0.9, spike: 1.25, reward: 0, event: "hotKey" },
   ],
   model: (s) => {

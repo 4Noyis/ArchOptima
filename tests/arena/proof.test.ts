@@ -9,7 +9,7 @@ import { analyze } from "../../src/lib/game/board";
 import { LEVEL_ORDER, LEVELS } from "../../src/lib/game/levels";
 import type { Build } from "../../src/lib/game/levels/types";
 import { SCENARIOS } from "../../src/lib/game/scenario";
-import { boardOf, designOf, expectIntro, expectLoses, expectNumbers, expectRows, expectWins, finalBuild, forecastOf, playRun, SEEDS, simulateOf, type Losing, type Row } from "./kit";
+import { boardOf, designOf, expectIntro, expectLoses, expectNumbers, expectRows, expectRules, expectWins, finalBuild, forecastOf, playRun, SEEDS, simulateOf, type Losing, type Row } from "./kit";
 import { STAND_IN } from "./proof-levels";
 import json from "./proof.json";
 
@@ -56,6 +56,11 @@ describe.each(ids)("%s", (id) => {
     expect(proof[id].loses).toEqual(doc.loses);
   });
 
+  it("geçme kuralları tasarımla aynı dalgada, aynı formülle; parça eksilince dalga kaybedilir", () => {
+    // Tek istisna: flash-sale'de birden çok sunucu zaten ancak pod yönlendiriciyle bağlanabilir, ilk kural oyunda hiç bozulamaz.
+    expect(expectRules(LEVELS[id])).toEqual(id === "flash-sale" ? ["flash-sale 1"] : []);
+  });
+
   it("örnek kurulum her tohumda kazanır; bütün parçalar bağlı", () => expectWins(id, fix?.run ?? doc.run));
 
   it("doluluk, gecikme ve para tasarımdaki tabloyla aynı", () => {
@@ -89,6 +94,28 @@ describe("istisnalar yalnız gerektiği sürece durur", () => {
     const wins = lose ? SEEDS.filter((seed) => simulateOf(id, boardOf(id, lose.build), lose.wave, seed).survived) : [];
     expect(wins, `${id} “${name}” artık başka tohumlarda kazanıyor ya da hiç kazanmıyor: NARROW içindeki satırı düzeltin ya da silin`).toEqual(seeds);
   });
+});
+
+it("sınama takımı, gevşetilen ya da başka dalgaya taşınan her kuralı yakalar", () => {
+  const missed: string[] = [];
+  let rules = 0;
+  for (const id of ids) {
+    const level = LEVELS[id];
+    const last = level.data.waves.length;
+    level.data.rules.forEach((rule, i) => {
+      rules++;
+      const tries = [{ ...rule, ok: () => true }, ...[rule.wave - 1, rule.wave + 1].filter((wave) => wave >= 0 && wave <= last).map((wave) => ({ ...rule, wave }))];
+      for (const changed of tries) {
+        const data = { ...level.data, rules: level.data.rules.map((r, j) => (j === i ? changed : r)) };
+        try {
+          expectRules({ ...level, data });
+          missed.push(`${id} ${i + 1}: dalga ${changed.wave}`);
+        } catch {}
+      }
+    });
+  }
+  expect(missed).toEqual([]);
+  expect(rules).toBeGreaterThanOrEqual(67);
 });
 
 it.each(ids)("%s: tasarımdaki sorular bölümden istenen metin kurallarına uyar", (id) => {

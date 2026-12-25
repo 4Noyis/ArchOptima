@@ -143,10 +143,23 @@ export function simulateLevel(level: LevelDef, board: Board, topo: Topology, wav
   const broken = data.rules.flatMap((rule, i) => ((rule.wave === 0 || rule.wave === number) && !rule.ok(s) ? [i] : []));
   const bill = data.bill && of(data.bill.kind).length && number < data.waves.length ? (typeof data.bill.perWave === "number" ? data.bill.perWave : data.bill.perWave(s)) : 0;
   const ranked = Object.entries(loads).filter(([id, l]) => id !== CLIENT_ID && !l.down).sort((x, y) => y[1].util - x[1].util);
-  const [topId, topLoad] = dead.length || !ranked.length ? [dead[0]?.id ?? CLIENT_ID, { util: 0 }] : ranked[0];
+  const [fullest, topLoad] = dead.length || !ranked.length ? [dead[0]?.id ?? CLIENT_ID, { util: 0 }] : ranked[0];
+  let topId = fullest;
   const served = dead.length ? 0 : Math.min(wave.requests, Math.floor(wave.requests / Math.max(1, topLoad.util)));
   const errors = wave.requests - served;
   const survived = !errors && latencyMs < goal && !broken.length;
+  // Yedeği devralan arıza (`struck`): model yedeği zaten hesaba katar, burada yalnız tahtada kimin çalıştığı düzeltilir.
+  for (const [kind, by] of Object.entries(wave.struck ?? {}) as [ComponentKind, ComponentKind][]) {
+    const hit = of(kind).find((n) => !down.has(n.id));
+    if (!hit) continue;
+    const spare = broken.length ? undefined : of(by).find((n) => n.id !== hit.id); // kural tutmuyorsa yedek devralamamıştır
+    const work = loads[hit.id];
+    const own = by === kind && spare ? loads[spare.id] : { load: 0, util: 0 };
+    if (spare) loads[spare.id] = { ...work, load: r1(work.load + own.load), util: work.util + own.util, note: [t("{name} arızalı, işini bu parça yapıyor", { name: label(board, hit.id, t) }), work.note].filter(Boolean).join(" · ") };
+    loads[hit.id] = { load: 0, capacity: 0, util: 0, unit: work.unit, note: t("Arızalı: bu dalga trafik almıyor"), down: true };
+    down.add(hit.id);
+    if (spare && topId === hit.id) topId = spare.id;
+  }
   const name = label(board, topId, t);
   const pct = Math.round(topLoad.util * 100);
   const why = broken.length
@@ -156,7 +169,7 @@ export function simulateLevel(level: LevelDef, board: Board, topo: Topology, wav
         ? t("{name} çöktü ve yerine geçecek başka sunucu yok: tüm istekler düştü. Yük dengeleyici arkasında en az iki sunucu tek arıza noktasını kaldırır.", { name })
         : t("{name} çöktü ve yedeği yok: tüm istekler düştü. Aynı türden ikinci bir parça işi devralır.", { name })
       : errors
-        ? t("{name} kapasitesinin %{pct}'i kadar yük aldı; kapasiteyi aşan {errors} istek düştü.", { name, pct, errors })
+        ? t("{name} taşıyabileceğinden fazla yük aldı (%{pct}); kapasiteyi aşan {errors} istek düştü.", { name, pct, errors })
         : !survived
           ? t("Tüm istekler işlendi ama {name} %{pct} dolulukta kuyruk biriktirdi; tahmini gecikme {latency} ms ≥ {goal} ms.", { name, pct, latency: latencyMs, goal })
           : t("Kapasite ve gecikme hedefi karşılandı. En yoğun bileşen: {name} (%{pct}).", { name, pct });
