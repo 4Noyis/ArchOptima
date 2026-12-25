@@ -1,0 +1,217 @@
+---
+id: nearby
+number: 12
+title: "Nearby Rides"
+titleTr: "Yakındaki Araçlar"
+tier: medium
+stars: 6
+track: location
+status: new
+difficulty: {concepts: 1, paths: 2, correctness: 1, failure: 1, latency: 2, budget: 1, score: 8}
+budget: 160
+latencyGoalMs: 320
+cacheHit: 0.6
+edgeShare: 0.5
+drainSeconds: 0
+catalog:
+  new: [geo-index]
+  known: [envoy, node, go, redis, kafka, mysql, postgres, replica, elasticsearch]
+  decoys: [replica, elasticsearch]
+waves:
+  - {requests: 150, seconds: 10, readShare: 0.6, spike: 1, reward: 30, event: regionLag, label: "Airport morning", up: 0.4}
+  - {requests: 340, seconds: 10, readShare: 0.6, spike: 1.1, reward: 40, event: driverSwarm, label: "Rush hour", up: 0.75}
+  - {requests: 440, seconds: 10, readShare: 0.6, spike: 1.15, reward: 45, event: noisyNeighbor, label: "Rain", up: 0.4}
+  - {requests: 560, seconds: 10, readShare: 0.6, spike: 1.2, reward: 55, event: dbBackup, label: "Friday night", up: 0.45}
+  - {requests: 700, seconds: 10, readShare: 0.65, spike: 1.25, reward: 0, event: hotCell, label: "The concert ends", up: 0.35}
+referenceRun:
+  - {envoy: 1, geo-index: 1, node: 1, postgres: 1}
+  - {kafka: 1}
+  - {node: 1}
+  - {redis: 1}
+  - {node: 1}
+mechanics: [M1, M2, M9, M11]
+sources: [uber-h3-2018, kafka-intro, bytebytego-sdi-course]
+---
+
+# 12. Nearby Rides
+
+> Where is the closest car, when all the cars are moving?
+
+**Medium · ★★★★★★** · Location · new level · difficulty 8/18
+
+| Budget | Waves | Latency goal | Money in total | Reference run spends |
+|---|---|---|---|---|
+| $160 | 5 | 320 ms | $330 | $265 |
+
+## Story
+
+Drivers report their position every few seconds. Riders ask for the closest car. The concert ends at eleven.
+
+## Goals
+
+**What the player learns**
+
+- A normal index cannot answer "near me" well. Group positions into cells and read the cell and its neighbours.
+- Position updates are many and short-lived. Send them through a stream, not into the main database.
+- Cell size is a trade: large cells hold too many cars, tiny cells mean many lookups.
+
+**Objectives**
+
+- ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
+- ★★ Do it for $290 or less.
+- ★★★ Keep the geo index below 90% load in the last wave.
+
+## Target architecture
+
+```mermaid
+flowchart LR
+  D[Drivers] -->|position| E[Envoy] --> K>Kafka] --> G[(Geo index)]
+  R[Riders] -->|near me| E --> A[Search servers]
+  A --> G
+  A -->|car details| C[(Redis)] -.-> P[(PostgreSQL)]
+```
+
+- **Hexagons.** In a hexagon grid all neighbours are at the same distance. One call returns all cells within k steps, which is close to a circle. ([H3: Uber's Hexagonal Hierarchical Spatial Index](https://www.uber.com/blog/h3/))
+- **Levels of detail.** H3 cells are hierarchical; each finer level has one seventh of the area. ([H3: Uber's Hexagonal Hierarchical Spatial Index](https://www.uber.com/blog/h3/))
+- **Keep the index in memory.** Positions are small and change often, so they live in memory; the truth about cars and drivers stays in the database. (Our own reasoning, no source.)
+
+## Catalog
+
+| Tool | Cost | Numbers | Role | |
+|---|---|---|---|---|
+| Geo index (geohash / H3) | $30 | 250 ops/s | Groups locations into cells, so "near me" reads a few cells instead of the whole table. | **new** |
+| Envoy | $25 | 300 req/s · +4 ms · bots −50% | Layer-7 proxy that keeps long connections and can split traffic by weight. |  |
+| Node.js | $30 | 30 req/s · 55 ms · GC | Common and cheap; garbage collection can slow it. |  |
+| Go | $45 | 45 req/s · 35 ms | Low base time, no GC penalty in this game. |  |
+| Redis | $25 | 600 ops/s | Shared in-memory store: cache, sessions, counters. |  |
+| Apache Kafka | $35 | 400 msg/s · halves DB writes | Durable, partitioned log. Events stay after they are read, so many consumers can use them. |  |
+| MySQL | $40 | 50 reads/s · 30 writes/s | Mid-price relational database. |  |
+| PostgreSQL | $60 | 65 reads/s · 40 writes/s | Strong relational database with transactions and constraints. |  |
+
+**Traps.** They are in the shop, they look useful, and they do not solve this level:
+
+- **Read replica** ($45, +90% reads · 0 writes): Position updates are writes. A copy only helps the reads.
+- **Elasticsearch** ($50, 60 queries/s · 90 docs/s): It can search by distance, but it does not like thousands of updates per second.
+
+## Waves
+
+| # | Name | Requests | Peak/s | Reads | Reward | Event | Effect | Answer |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Airport morning | 150 | 15 | 60% | $30 | `regionLag` Far away users | +60 ms for every request; share `up` = 40% | short queues; an edge in front |
+| 2 | Rush hour | 340 | 37 | 60% | $40 | `driverSwarm` Driver swarm | 75% of the requests are position updates; share `up` = 75% | a stream and a geo index |
+| 3 | Rain | 440 | 51 | 60% | $45 | `noisyNeighbor` Noisy neighbour | application servers lose 15% capacity; share `up` = 40% | one more server |
+| 4 | Friday night | 560 | 67 | 60% | $55 | `dbBackup` Database backup | database capacity −25%; share `up` = 45% | fewer reads through a cache, fewer writes through a queue |
+| 5 | The concert ends | 700 | 88 | 65% | – | `hotCell` Hot cell | everybody is in the same cell: the geo index does twice the work; share `up` = 35% | spare index capacity, or the split card |
+
+## Load model
+
+What each part has to carry, per second. Symbols are explained in the [README](../README.md#how-the-numbers-work).
+
+| Symbol | Value |
+|---|---|
+| `geo` | `1 if n(geo-index) else 0` |
+| `s` | `P·(1-up)` |
+| `u` | `P·up` |
+| `hot` | `2 if event="hotCell" else 1` |
+
+| Part | Load |
+|---|---|
+| Application servers | `s` |
+| Database | reads `s·(1-hit)+(0 if geo else s·4)`, writes `s·.12+(0 if geo and n(kafka) else u)` |
+| Redis | `s` |
+| Envoy | `RAW` |
+| Apache Kafka | `u` |
+| Geo index (geohash / H3) | `(u+s·1.3)·hot` |
+
+`up` is the share of position updates. They pass Envoy and Kafka and never reach a search server. In the last wave everybody is in the same cell, so the geo index does twice the work.
+
+## Dial
+
+**Cell size.** One setting, three choices. It costs nothing.
+
+- **City district**: few lookups, but 3× too many cars per answer.
+- ✔ **A few blocks**: one cell and its neighbours are enough.
+- **One building**: cars are precise, but a search needs 4× as many lookups.
+
+## Reference run
+
+One way to win, bought wave by wave. No cards and no question rewards are counted.
+
+| Wave | Buy | Spent / available | Fullest part | Latency | Why |
+|---|---|---|---|---|---|
+| 1 | Envoy + Geo index (geohash / H3) + Node.js + PostgreSQL | $145 / $160 | PostgreSQL 32% | 150 ms | Positions go into cells from day one. A search reads one cell and its neighbours. |
+| 2 | Apache Kafka | $180 / $190 | Servers 31% | 85 ms | Three of four requests are positions. Kafka takes them out of the database. |
+| 3 | Node.js | $210 / $230 | Servers 60% | 153 ms | Rain slows the servers down and everybody wants a car. A second server helps. |
+| 4 | Redis | $235 / $275 | Servers 62% | 136 ms | The backup hurts the database. Redis answers the questions about plates and drivers. |
+| 5 | Node.js | $265 / $330 | Geo index (geohash / H3) 84% | 157 ms | Everyone stands in one cell. The index works twice as hard and still holds. |
+
+**Builds that lose**
+
+- **Positions in the database** (Envoy + Go + Redis + PostgreSQL + Read replica): fails in wave 3. 19 position updates per second, and a distance calculation for each car.
+- **Index without a stream** (Envoy + Go + Redis + PostgreSQL + Geo index (geohash / H3)): fails in wave 4. Each position is still written to the database first.
+
+## Questions
+
+### Entry question
+
+> The concert ends: 88 requests per second. A third are cars that report their position.  
+> You have $160, 5 waves, and a 320 ms limit.  
+> How do you find the closest car?
+
+| Answer | Good | Reply |
+|---|---|---|
+| Send the car that is free the longest |  | Fair to the driver. He is on the other side of the river. |
+| Look into the cell of the rider and its neighbours | ✔ | Yes. A few small lists instead of the whole city. |
+| Compute the distance to every car |  | For each rider, for each car. The rider will walk. |
+
+### Checkpoint after wave 1
+
+> A car sends its position every four seconds. Where does it go?
+
+| Answer | Good | Reply |
+|---|---|---|
+| Into the main database, forever |  | You collect a museum of old positions. |
+| Through a stream into an index in memory | ✔ | Right. The new position replaces the old one. |
+| Nowhere, the rider can call |  | The last taxi company that did this is a museum too. |
+
+### Checkpoint after wave 3
+
+> Fifty thousand people leave one stadium. What breaks first?
+
+| Answer | Good | Reply |
+|---|---|---|
+| The cell that contains the stadium | ✔ | Correct. Load is not spread evenly, people are not either. |
+| Everything, equally |  | That would be easy to plan for. It never happens. |
+| The database |  | It holds names and plates. It is having a quiet evening. |
+
+## Cards
+
+Level cards, offered next to the general ones:
+
+- **Split the hot cell**: a crowded cell is divided into seven smaller ones: hot cell has no effect.
+- **Update only when moving**: cars that stand still are silent: position updates −30%.
+
+## Ending
+
+- **Won:** Everyone got home. One rider rated the algorithm five stars. I feel seen.
+- **Lost:** The rider is still waiting in the rain. Check where the positions pile up.
+
+## Build notes
+
+Two different clients on the left side: drivers and riders. The position path ends in the index, not in a server.
+
+Mechanics: M1 Per-level catalog, M2 Traffic classes, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
+
+Related in this repo: [`designs/proximity-service`](../../../catalog/system-design/designs/proximity-service.yaml).
+
+## Sources
+
+| Source | Part | Used for | Status |
+|---|---|---|---|
+| [H3: Uber's Hexagonal Hierarchical Spatial Index](https://www.uber.com/blog/h3/) (`uber-h3-2018`) | Why hexagons / indexing | neighbour distance, kRing, resolutions, supply and demand per cell | read |
+| [Apache Kafka — Introduction](https://kafka.apache.org/intro) (`kafka-intro`) | Main concepts | same key, same partition: updates of one car stay in order | read |
+| [System Design Interview (ByteByteGo online course)](https://bytebytego.com/courses/system-design-interview) (`bytebytego-sdi-course`) | Proximity Service / Nearby Friends | chapter reference only | chapter title only |
+
+Costs, capacities and event effects are game assumptions. They do not come from the sources.
+
+[← Chat App](11-chat.md) · [All levels](../README.md) · [Device Telemetry →](13-telemetry.md)
