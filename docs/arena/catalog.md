@@ -219,7 +219,7 @@ Everything the [levels](README.md) use: 92 tools, 80 events, 11 mechanics. All n
 | Silent target | `silentTarget` | one factory stops sending | an alert for missing data | [13](levels/13-telemetry.md) |
 | Label explosion | `cardinality` | every point costs 60% more to write | batches through Kafka; drop the label | [13](levels/13-telemetry.md) |
 | Slow store | `storeSlow` | the time-series store loses 25% capacity | a log in front of the store | [13](levels/13-telemetry.md) |
-| Alert storm | `alertStorm` | three times as many rule queries | downsampled data | [13](levels/13-telemetry.md) |
+| Alert storm | `alertStorm` | twice as many rule queries, 40% more database queries | downsampled data | [13](levels/13-telemetry.md) |
 | Two leaders | `tieBreak` | equal scores need an order | a score log with times | [14](levels/14-leaderboard.md) |
 | Sorted set crash | `storeCrash` | the main sorted set is lost | a follower, and a log to rebuild from | [14](levels/14-leaderboard.md) |
 | New trend | `trending` | a new word becomes the most wanted one | a query log and a tree that is rebuilt | [15](levels/15-autocomplete.md) |
