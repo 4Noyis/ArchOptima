@@ -64,7 +64,7 @@
   "Arızalı": "Down",
   "göster": "show",
   "Dalgayı başlat": "Start wave",
-  "Kazanmak için 0 düşen istek ve < {ms} ms. Gerçek sonuç tahminden ±%2 sapabilir (tohum).": "To win: 0 dropped requests and < {ms} ms. The actual result may differ from the forecast by ±2% (seed).",
+  "Kazanmak için 0 düşen istek ve < {ms} ms. Gerçek yük tahminden en çok %2 sapar; “kıl payı” tahmin bu yüzden kaybedebilir.": "To win: 0 dropped requests and < {ms} ms. The actual load differs from the forecast by at most 2%, so a “close call” can still lose.",
   "DALGA {n} GEÇİLDİ": "WAVE {n} PASSED",
   "Düşen": "Dropped",
   "Tepe yük": "Peak load",

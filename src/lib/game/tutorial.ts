@@ -5,7 +5,7 @@ import { roleOf, SPECS, type Role } from "./components";
 import { scenarioOf, type Run } from "./run";
 import { catalogOf, TUTORIAL } from "./scenario";
 import type { Line } from "./story";
-import { forecast, simulate } from "./simulation";
+import { forecast, outlookOf } from "./simulation";
 
 export type TutorialStep = Line & {
   id: string;
@@ -29,6 +29,7 @@ export const TUTORIAL_HINTS = mAll({
   buyCache: { text: "Darboğaz veritabanı. Memcached ya da Redis al: sık okunanı aklında tutar, veritabanı nefes alır.", mood: "idea", target: "catalog" },
   linkCache: { text: "Önbellek süs olarak çalışmaz: her sunucudan ona bir bağlantı çek.", mood: "idea", target: "board" },
   grow: { text: "Tahmin hâlâ kırmızı. Darboğazı büyüt: bir sunucu daha ya da önbellek. İşe yaramayanı satabilirsin.", mood: "worried", target: "wavePanel" },
+  close: { text: "Kıl payı! Yük biraz fazla gelirse dalga gider. Darboğazı biraz daha büyüt: bir sunucu daha ya da önbellek.", mood: "worried", target: "wavePanel" },
 } as const satisfies Record<string, Line>);
 
 const ofRole = (b: Board, ...roles: Role[]) => b.nodes.filter((n) => roles.includes(roleOf(n.kind)));
@@ -36,12 +37,11 @@ const cheapest = (role: Role) => Math.min(...catalogOf(TUTORIAL).filter((k) => r
 /** Satın alma ipucu: para yetmiyorsa önce satışı anlatır. */
 const buy = (run: Run, role: Role, hint: Line | null): Line | null => (run.budget < cheapest(role) ? TUTORIAL_HINTS.money : hint);
 
-/** Sıradaki dalga bu tahtayla geçiliyor mu? Paneldeki tahmin ve gerçek (tohumlu) sonuç birlikte yeşil olmalı. */
+/** Sıradaki dalga bu tahtayla geçiliyor mu? Kıl payı yetmez: panel yeşil olmalı. */
 function ready(run: Run): boolean {
   const sc = scenarioOf(run);
-  const wave = sc.waves[run.waveIndex];
-  if (!forecast(run.board, wave, run.mods, sc.latencyGoalMs)?.survived) return false;
-  return simulate(run.board, wave, run.seed, run.mods, { latencyGoalMs: sc.latencyGoalMs }).survived;
+  const f = forecast(run.board, sc.waves[run.waveIndex], run.mods, sc.latencyGoalMs);
+  return !!f && outlookOf(f) === "wins";
 }
 
 /** Yük dengeleyicinin eksik kablosu; hepsi tamamsa null. */
@@ -85,7 +85,7 @@ function prepareHint(run: Run): Line | null {
     const wire = lbWiring(b) ?? (lacksDb(b) ? TUTORIAL_HINTS.serverDb : null);
     if (wire) return wire;
   }
-  return buy(run, "cache", TUTORIAL_HINTS.grow);
+  return buy(run, "cache", f.close ? TUTORIAL_HINTS.close : TUTORIAL_HINTS.grow);
 }
 
 type Def = TutorialStep & {

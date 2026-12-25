@@ -13,7 +13,7 @@ import { EDGE_SHARE, QUEUE_BATCH, REPLICA_SHARE, SHOP, SPECS, type ComponentKind
 import { eventEffect, EVENTS } from "@/lib/game/events";
 import { newRun, reduceRun, refundFor, type Run } from "@/lib/game/run";
 import { SCENARIOS } from "@/lib/game/scenario";
-import { baseMods, peakRate, simulate, type Mods } from "@/lib/game/simulation";
+import { baseMods, forecast, outlookOf, peakRate, simulate, type Mods } from "@/lib/game/simulation";
 import { CHECKPOINT_REWARD } from "@/lib/game/story";
 import { boardOf, byHand, CLASSIC, dice, LEVEL_DATA, levelPasses, levelRun, levelWave, PROOF, randomCase, REPAIR, starLimit, type Parts } from "../scripts/balance";
 
@@ -70,13 +70,21 @@ describe("motor", () => {
     }
   });
 
-  // B1: tahmin sapmasız yükle hesaplanır, dalga %2'ye kadar fazla gelir; kıl payı yeşil tahmin kaybedebilir.
-  it.fails("B1: tahmini kazanan kurulum hiçbir tohumda kaybetmez", () => {
-    for (const { build, wave, mods, sc } of cases(3000, 5)) {
-      const goal = { latencyGoalMs: sc.latencyGoalMs };
-      if (!simulate(boardOf(build), wave, 1, mods, { ...goal, exact: true }).survived) continue;
-      for (const seed of [1, 2, 3]) expect(simulate(boardOf(build), wave, seed, mods, goal).survived).toBe(true);
+  // B1: dalga tahminden %2'ye kadar fazla yükle gelebilir. "Kazanır" yalnız her tohumda kazanan, "kıl payı" yalnız bazılarında kaybeden kurulumdur.
+  it("B1: tahmini kazanan kurulum hiçbir tohumda kaybetmez, kıl payı olan birinde kaybeder", () => {
+    const seen = { wins: 0, close: 0, loses: 0 };
+    for (const { build, wave, mods, sc } of cases(6000, 5)) {
+      const board = boardOf(build);
+      const f = forecast(board, wave, mods, sc.latencyGoalMs)!;
+      const lost = [1, 2, 3].filter((seed) => !simulate(board, wave, seed, mods, { latencyGoalMs: sc.latencyGoalMs }).survived).length;
+      const outlook = outlookOf(f);
+      seen[outlook]++;
+      expect(outlook === "wins").toBe(lost === 0);
+      if (outlook === "close") expect(lost).toBe(1);
+      if (outlook === "loses") expect(lost).toBeGreaterThanOrEqual(2);
     }
+    expect(Math.min(seen.wins, seen.loses)).toBeGreaterThan(500);
+    expect(seen.close).toBeGreaterThan(30);
   });
 });
 

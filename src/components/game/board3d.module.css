@@ -28,6 +28,8 @@
 .idle { border-style: dashed; color: #465670; box-shadow: none; }
 .selected.idle { color: #fff; }
 .pct { font-family: var(--font-geist-mono), monospace; font-weight: 500; font-variant-numeric: tabular-nums; }
+.close { color: #a84300; }
+.selected .close { color: #fff; }
 .down { padding: 0 5px; border-radius: 4px; background: #b42318; color: #fff; font-size: 12px; }
 @media (max-width: 600px) { .label { gap: 3px; padding: 1px 5px; font-size: 12px; } }
 .fallback { display: grid; place-items: center; height: 100%; color: #0f1f38; font-size: 15px; }

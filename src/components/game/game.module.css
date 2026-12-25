@@ -1,6 +1,6 @@
 /*
  * Mimari Arenası: soğuk mavi teknik arayüz. Yüzeyler, sahnedeki plakalar gibi alttan ince bir kalınlık gösterir.
- * Yeşil / sarı / kırmızı yalnız durum içindir ve hep StatusIcon ile birlikte kullanılır.
+ * Yeşil / sarı / turuncu / kırmızı yalnız durum içindir ve hep StatusIcon ile birlikte kullanılır.
  */
 .game {
   --page: #e4ebf4;
@@ -16,6 +16,7 @@
   --ok: #0b6b40;
   --warn: #7a5200;
   --bad: #b42318;
+  --close: #a84300;
   --mono: var(--font-geist-mono), ui-monospace, monospace;
   --slab: 0 3px 0 var(--edge);
   position: relative;
@@ -43,6 +44,9 @@
 .bad, .is_bad { color: var(--bad); }
 .is_warn { color: var(--warn); }
 .is_off { color: var(--muted); }
+/* Kıl payı: tahmin tutuyor, ama yük biraz fazla gelirse tutmayacak. */
+.close, .is_close, .closeNote { color: var(--close); }
+.closeNote::first-letter { text-transform: uppercase; }
 .statusLine { display: flex; align-items: center; gap: 6px; }
 
 /* ------------------------------ HUD ------------------------------ */
@@ -209,6 +213,8 @@
 .nodeTarget .nodeBtn { cursor: copy; }
 .nodeNoTarget { opacity: .5; }
 .nodeOver, .nodeDown { --top: #fdeeec; }
+.nodeClose { --top: #fff2e6; }
+.closeWord { color: var(--close); font-weight: 600; }
 .nodeOver .hexStatus { animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
 .nodeMark { position: absolute; z-index: 3; left: 8%; top: 14%; display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--edge); border-radius: 6px; background: #fff; color: var(--ink); pointer-events: none; }
@@ -222,6 +228,7 @@
   .nodeBtn .logoChip { bottom: 2px; width: 15px; height: 15px; border-radius: 4px; }
   .nodeBtn .logoChip > * { transform: scale(.75); }
   .nodeBtn small { gap: 3px; font-size: clamp(11px, 13cqw, 12px); min-height: 14px; line-height: 14px; }
+  .closePct { display: none; }
   .meter { display: none; }
   .nodeBtn b { max-width: 88%; font-size: clamp(10px, 14cqw, 12px); letter-spacing: -.02em; line-height: 1.1; }
   .hexStatus { stroke-width: 2.5px; }

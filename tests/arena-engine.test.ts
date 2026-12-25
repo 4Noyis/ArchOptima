@@ -13,7 +13,7 @@ import { simulateLevel } from "../src/lib/game/levels/engine";
 import type { Build, LevelCard, LevelDef } from "../src/lib/game/levels/types";
 import { newRun, reduceRun, refundFor, scenarioOf, type Action, type Run } from "../src/lib/game/run";
 import { scenarioById } from "../src/lib/game/scenario";
-import { baseMods, forecast, simulate } from "../src/lib/game/simulation";
+import { baseMods, forecast, outlookOf, simulate } from "../src/lib/game/simulation";
 import { boardOf, designOf, expectWorksWith, finalBuild, forecastOf, playRun, simulateOf } from "./arena/kit";
 
 /** Metni yazılmamış bölümler + ayarı, kartları ve ek bağlantısı olan bir video bölümü. */
@@ -490,6 +490,33 @@ describe("fatura", () => {
     const last = go(at(boardOf("video", cdn), 4, "hot"), { type: "test" });
     expect([last.phase, last.spent, "bill" in last.history[0]]).toEqual(["won", 0, false]);
     expect(forecastOf("video", boardOf("video", VIDEO), 3)).not.toHaveProperty("bill");
+  });
+});
+
+describe("tahminin sözü, yük modeli olan bölümlerde", () => {
+  it("“kazanır” her tohumda kazanan, “kıl payı” birinde kaybeden kurulumdur; 26 bölüm, her dalga", () => {
+    const seen = { wins: 0, close: 0, loses: 0 };
+    for (const level of Object.values(LEVELS)) {
+      const { run, goal } = { run: designOf(level.id).run, goal: scenarioById(level.id).latencyGoalMs };
+      scenarioById(level.id).waves.forEach((wave, i) => {
+        const build = finalBuild(level.id, run.slice(0, i + 1));
+        const variants: Build[] = [build, ...Object.keys(build).filter((k) => (build[k as ComponentKind] ?? 0) > 1).map((k) => ({ ...build, [k]: build[k as ComponentKind]! - 1 }))];
+        for (const parts of variants)
+          for (const scale of [0.9, 1, 1.05, 1.1, 1.15, 1.2, 1.3]) {
+            const board = boardOf(level.id, parts);
+            const w = { ...wave, requests: Math.round(wave.requests * scale) };
+            const mods = { ...baseMods(level.data.cacheHit), edgeShare: level.data.edgeShare };
+            const f = forecast(board, w, mods, goal);
+            if (!f) continue;
+            const lost = [1, 2, 3].filter((seed) => !simulate(board, w, seed, mods, { latencyGoalMs: goal }).survived).length;
+            const outlook = outlookOf(f);
+            seen[outlook]++;
+            expect(outlook, `${level.id} ${i + 1} ×${scale}`).toBe(lost === 0 ? "wins" : lost === 1 ? "close" : "loses");
+          }
+      });
+    }
+    expect(Math.min(seen.wins, seen.loses)).toBeGreaterThan(300);
+    expect(seen.close).toBeGreaterThan(20);
   });
 });
 

@@ -37,6 +37,8 @@ export type WaveResult = {
   broken?: readonly number[];
   /** Dalga geçilince kesilecek fatura (level.data.bill); fatura yoksa alan da yok. */
   bill?: number;
+  /** Yalnız tahminde: beklenen yükte geçiyor ama en yüksek yükte kaybediyor (kıl payı). Değeri, en yüksek yükteki sonuçtur. */
+  close?: WaveResult;
 };
 export type SimOptions = { exact?: boolean; topology?: Topology; latencyGoalMs?: number };
 
@@ -54,8 +56,11 @@ export const edgeHitOf = (kind: ComponentKind, mods: Mods, cold = 0) => {
   return pageHit === undefined ? Math.min(0.9, (mods.edgeShare ?? EDGE_SHARE) * mods.cacheHit) : Math.max(0, pageHit + cold);
 };
 
+/** Gerçek dalganın tepe çarpanı, tohuma göre tahmindekinden en çok bu kadar sapar. */
+export const SPIKE_SPREAD = 0.02;
+
 export function peakRate(wave: Wave, seed: number, exact = false) {
-  const variation = exact ? 0 : (((seed * 17 + wave.requests) % 3) - 1) * 0.02;
+  const variation = exact ? 0 : (((seed * 17 + wave.requests) % 3) - 1) * SPIKE_SPREAD;
   return (wave.requests / wave.seconds) * (wave.spike + variation);
 }
 
@@ -212,11 +217,19 @@ function firstInstalled(board: Board, apps: GNode[]): GNode | undefined {
   return [...apps].sort((a, b) => order.get(a.id)! - order.get(b.id)!)[0];
 }
 
-/** Oyuncuya kurarken gösterilen tahmin (tohum sapması yok). Geçersiz topolojide null. */
+/** Oyuncuya kurarken gösterilen tahmin (tohum sapması yok). Geçersiz topolojide null. Sonucu `outlookOf` ile okunur. */
 export function forecast(board: Board, wave: Wave, mods: Mods, latencyGoalMs?: number, t: T = tTr): WaveResult | null {
   const topo = analyze(board, t);
   if (!topo.valid) return null;
-  return simulate(board, wave, 1, mods, { exact: true, topology: topo, latencyGoalMs }, t);
+  const at = (spike: number) => simulate(board, { ...wave, spike }, 1, mods, { exact: true, topology: topo, latencyGoalMs }, t);
+  const expected = at(wave.spike);
+  // Yük artınca sonuç hiç iyileşmez: en yüksek yükte kazanan, her tohumda kazanır.
+  const worst = expected.survived ? at(wave.spike + SPIKE_SPREAD) : expected;
+  return expected.survived && !worst.survived ? { ...expected, close: worst } : expected;
 }
+
+/** Tahminin sözü. `wins`: her tohumda geçer · `close`: kıl payı, yük biraz fazla gelirse kaybedilir · `loses`: beklenen yükte kaybedilir. */
+export type Outlook = "wins" | "close" | "loses";
+export const outlookOf = (f: WaveResult): Outlook => (!f.survived ? "loses" : f.close ? "close" : "wins");
 
 export const nodeName = (board: Board, id: string, t: T = tTr) => (byId(board, id) ? label(board, id, t) : id);

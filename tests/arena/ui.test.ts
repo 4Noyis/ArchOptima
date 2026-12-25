@@ -1,10 +1,11 @@
 import fs from "node:fs";
-import { createElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { billOf, billText } from "@/components/game/bill";
 import Board2D from "@/components/game/Board2D";
 import Board3D from "@/components/game/Board3D";
+import { closeParts, closeText } from "@/components/game/forecast";
 import { newTools, trackOf } from "@/components/game/levelInfo";
 import { capacityText, loadState } from "@/components/game/partStats";
 import { isPrebuilt } from "@/components/game/Prebuilt";
@@ -12,15 +13,18 @@ import { markCleared, markStars, parseStars, starCount } from "@/components/game
 import { packetMaterial } from "@/components/game/scene3d";
 import { LINK_KIND, PACKET_PATH } from "@/components/game/shared";
 import { goalsOf } from "@/components/game/Stars";
+import { COLOR } from "@/components/game/StatusIcon";
+import WaveBar from "@/components/game/WaveBar";
 import { I18nProvider } from "@/i18n/context";
 import { makeT, tTr, type T } from "@/i18n/core";
+import { en } from "@/i18n/en";
 import { analyze, type Board, type GNode } from "@/lib/game/board";
 import { SPECS, type ComponentKind } from "@/lib/game/components";
 import { LEVELS } from "@/lib/game/levels";
 import type { LevelDef } from "@/lib/game/levels/types";
 import { newRun, reduceRun, type Action, type Run } from "@/lib/game/run";
 import { catalogOf, SCENARIOS } from "@/lib/game/scenario";
-import { baseMods, type NodeLoad, type WaveResult } from "@/lib/game/simulation";
+import { baseMods, forecast, outlookOf, type NodeLoad, type WaveResult } from "@/lib/game/simulation";
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -188,6 +192,72 @@ describe("tahta", () => {
     const go = draw(View, "go", { load: 9, capacity: 45, util: 0.2, unit: "istek/sn", note: "" });
     expect(go).toMatch(/aria-label="[^"]*tahmini doluluk %20 \(rahat\)"/);
     expect(go).toContain(">%20<");
+  });
+});
+
+describe("kıl payı tahmin", () => {
+  const nothing = () => {};
+  const page = (lang: "tr" | "en", view: ReactElement) => renderToStaticMarkup(createElement(I18nProvider, { lang, dict: lang === "en" ? en : undefined, catalog: {} } as unknown as Parameters<typeof I18nProvider>[0], view));
+  /** Bölümün ilk dalgasında, yükü adım adım artırarak bulunan ilk kıl payı tahmin. */
+  const closeCall = (id: string, parts: ComponentKind[], ok: (f: WaveResult) => boolean) => {
+    const bought = go({ ...go(newRun(1), { type: "start", scenario: id }), budget: 999 }, ...parts.map((kind) => ({ type: "place", kind }) as const));
+    const chain = ["client", ...bought.board.nodes.filter((n) => n.id !== "client").map((n) => n.id)];
+    const run = go(bought, ...chain.slice(1).map((to, i) => ({ type: "connect", from: chain[i], to }) as const));
+    const sc = SCENARIOS.find((s) => s.id === id)!;
+    for (let requests = 100; requests < 3000; requests++) {
+      const f = forecast(run.board, { ...sc.waves[0], requests }, run.mods, sc.latencyGoalMs)!;
+      if (outlookOf(f) === "close" && ok(f)) return { run, topo: analyze(run.board, tTr), f };
+    }
+    throw new Error("kıl payı bulunamadı");
+  };
+  const cases = [["blog", ["python", "sqlite"]], ["weather-api", ["node", "mysql"]]] as [string, ComponentKind[]][];
+  const bar = ({ run, topo, f }: ReturnType<typeof closeCall>, lang: "tr" | "en" = "tr") => page(lang, createElement(WaveBar, { run, topo, forecast: f, playing: false, onStart: nothing, onShow: nothing, onDial: nothing }));
+
+  it.each(cases)("%s: dalga paneli ne yeşil ne kırmızı; nedenini yazar", (id, parts) => {
+    const c = closeCall(id, parts, () => true);
+    const html = bar(c);
+    const say = html.match(/<p id="run-why"[^]*?<\/p>/)![0];
+    expect(say).toContain(closeText(c.f, tTr)!);
+    expect(say).toMatch(/^<p id="run-why" class="[^"]*close/);
+    expect(say).toContain(`fill="${COLOR.close}"`);
+    expect(html).not.toContain("Hazır: bu dalga geçer görünüyor.");
+    expect(html).toMatch(/<span class="[^"]*srOnly[^"]*">kıl payı<\/span>/);
+    expect(bar(c, "en")).toContain(closeText(c.f, tEn)!);
+    expect(closeText(c.f, tEn)).toMatch(/^Close call: /);
+    // Aynı tahta en yüksek yükte de kazanıyorsa panel yeşil kalır.
+    expect(bar({ ...c, f: { ...c.f, close: undefined } })).toContain("Hazır: bu dalga geçer görünüyor.");
+  });
+  it("cümle neyin taştığını ya da gecikmenin kaç ms olacağını söyler", () => {
+    const slow = closeCall("blog", ["python", "sqlite"], (f) => !f.close!.errors);
+    expect(closeText(slow.f, tTr)).toBe(`Kıl payı: yük biraz fazla gelirse gecikme ${slow.f.close!.latencyMs} ms olur ve dalga kaybedilir.`);
+    expect(slow.f.close!.latencyMs).toBeGreaterThanOrEqual(SCENARIOS.find((s) => s.id === "blog")!.latencyGoalMs);
+    const worst = { ...slow.f.close!, errors: 3, bottleneck: { id: "python-1", util: 1.01, label: "Python sunucu" }, loads: { "python-1": { load: 1, capacity: 1, util: 1.01, unit: "", note: "" }, "sqlite-1": { load: 1, capacity: 1, util: 0.9, unit: "", note: "" } } };
+    expect(closeText({ ...slow.f, close: worst }, tTr)).toBe("Kıl payı: yük biraz fazla gelirse Python sunucu taşar ve dalga kaybedilir.");
+    expect([...closeParts({ ...slow.f, close: worst }, tTr)]).toEqual([["python-1", "kıl payı: yük biraz fazla gelirse taşar"]]);
+    expect(closeText({ ...slow.f, close: { ...worst, errors: 0, broken: [0] } }, tTr)).toBe("Kıl payı: yük biraz fazla gelirse dalga kaybedilir.");
+    expect([closeText({ ...slow.f, close: undefined }, tTr), closeText(null, tTr), closeParts(null, tTr).size]).toEqual([null, null, 0]);
+  });
+  it.each(cases.flatMap(([id, parts]) => ([["2B", Board2D], ["3B", Board3D]] as const).map(([name, View]) => [id, name, parts, View] as const)))("%s, %s tahta: parça işaret, yazı ve erişilebilir adla ayrılır", (id, _, parts, View) => {
+    fakeCanvas();
+    const c = closeCall(id, parts, () => true);
+    const near = closeParts(c.f, tTr);
+    expect(near.size).toBeGreaterThan(0);
+    const html = page("tr", createElement(View, {
+      board: c.run.board, topo: c.topo, forecast: c.f, selection: null, tool: { type: "none" }, editable: true, hover: null, dragging: null, playing: false, reducedMotion: true, prebuilt: new Set<string>(),
+      onNodeActivate: nothing, onNodePointerDown: nothing, onPortPointerDown: nothing, onNodeKey: nothing, onBackground: nothing, onDisconnect: nothing, onHover: nothing,
+      resolverRef: { current: null }, apiRef: { current: null },
+    }));
+    const buttons = html.match(/<button[^>]*sütun[^]*?<\/button>/g)!.filter((b) => b.includes("kıl payı"));
+    expect(buttons).toHaveLength(near.size);
+    for (const b of buttons) {
+      expect(b).toMatch(/aria-label="[^"]*tahmini doluluk %\d+ \([^)]*\), kıl payı: yük biraz fazla gelirse [^"]*"/);
+      expect(b).toContain(">kıl payı</span>");
+      expect(b).toContain(`fill="${COLOR.close}"`);
+    }
+  });
+  it("rengi hiçbir bağlantının ya da başka durumun rengi değildir", () => {
+    const others = [...Object.values(LINK_KIND).map((k) => k.color), ...Object.entries(COLOR).filter(([k]) => k !== "close").map(([, c]) => c)];
+    expect(others).not.toContain(COLOR.close);
   });
 });
 

@@ -5,12 +5,13 @@ import { label, type Topology } from "@/lib/game/board";
 import { EVENTS } from "@/lib/game/events";
 import { starsOf } from "@/lib/game/levels/stars";
 import { scenarioOf, type Run } from "@/lib/game/run";
-import type { WaveResult } from "@/lib/game/simulation";
+import { outlookOf, type WaveResult } from "@/lib/game/simulation";
 import { billOf, billText } from "./bill";
 import { BrokenRules, DAMAGE_WORD, DamageIcon } from "./Damage";
 import { DialHint } from "./Dial";
+import { closeText } from "./forecast";
 import { Goals } from "./Stars";
-import { StatusIcon } from "./StatusIcon";
+import { StatusIcon, type Tone } from "./StatusIcon";
 import styles from "./game.module.css";
 
 /** Dalga kontrolü tek satırda: ne geliyor, tahmin tutuyor mu, başlat. Geri kalan her şey "Ayrıntı" altında. */
@@ -32,7 +33,17 @@ export default function WaveBar({ run, topo, forecast, playing, onStart, onShow,
   const broken = shown?.broken ?? [];
   const damage = level ? [...new Set(broken.map((i) => level.rules[i].damage))] : [];
   const bill = billText(run, shown, playing, t);
-  const good = forecast && !slow && !forecast.errors && !broken.length;
+  /** Tahminin sözü; kurulum hatası varken ya da tahmin yokken kaybeder sayılır. */
+  const outlook = error || !forecast ? "loses" : outlookOf(forecast);
+  const worst = building ? forecast?.close : undefined;
+  /** Göstergenin durumu: şimdiki değer tutmuyorsa kötü, yalnız en yüksek yükte tutmuyorsa kıl payı. */
+  const gauge = (bad: boolean, badAtWorst: boolean | undefined): Tone => (bad ? "bad" : badAtWorst ? "close" : "ok");
+  const mark = { ok: styles.good, close: styles.close, bad: styles.bad } as Record<Tone, string>;
+  const latency = gauge(slow, worst && worst.latencyMs >= sc.latencyGoalMs);
+  const dropped = gauge(!!shown?.errors, worst && worst.errors > 0);
+  const harm = gauge(broken.length > 0, worst && !!worst.broken?.length);
+  const say: Tone = outlook === "wins" ? "ok" : outlook === "close" ? "close" : "bad";
+  const near = <span className={styles.srOnly}>{t("kıl payı")}</span>;
   return (
     <section className={styles.wave} data-tour="wavePanel" aria-label={t("Dalga kontrolü")}>
       {event && (
@@ -52,25 +63,25 @@ export default function WaveBar({ run, topo, forecast, playing, onStart, onShow,
             <small>{t("istek/sn")}</small>
           </dd>
         </div>
-        <div className={shown ? (slow ? styles.bad : styles.good) : ""}>
+        <div className={shown ? mark[latency] : ""}>
           <dt>
-            {shown && <StatusIcon tone={slow ? "bad" : "ok"} size={12} />} {t("Gecikme")}
+            {shown && <StatusIcon tone={latency} size={12} />} {t("Gecikme")} {latency === "close" && near}
           </dt>
           <dd>
             {shown ? shown.latencyMs : "–"}
             <small>/ {sc.latencyGoalMs} ms</small>
           </dd>
         </div>
-        <div className={shown ? (shown.errors ? styles.bad : styles.good) : ""}>
+        <div className={shown ? mark[dropped] : ""}>
           <dt>
-            {shown && <StatusIcon tone={shown.errors ? "bad" : "ok"} size={12} />} {t("Düşen")}
+            {shown && <StatusIcon tone={dropped} size={12} />} {t("Düşen")} {dropped === "close" && near}
           </dt>
           <dd>{shown ? shown.errors : "–"}</dd>
         </div>
         {!!level?.rules.length && (
-          <div className={shown ? (broken.length ? styles.bad : styles.good) : ""}>
+          <div className={shown ? mark[harm] : ""}>
             <dt>
-              {shown && (damage.length ? <DamageIcon kind={damage[0]} size={12} /> : <StatusIcon tone="ok" size={12} />)} {t("Hasar")}
+              {shown && (damage.length ? <DamageIcon kind={damage[0]} size={12} /> : <StatusIcon tone={harm} size={12} />)} {t("Hasar")} {harm === "close" && near}
             </dt>
             <dd>
               {shown ? broken.length : "–"}
@@ -99,8 +110,8 @@ export default function WaveBar({ run, topo, forecast, playing, onStart, onShow,
         </div>
       )}
       {level && building && <BrokenRules level={level} broken={broken} text="hint" label={t("Bu dalga için eksikler")} />}
-      <p id="run-why" className={`${styles.waveSay} ${building && (error || !good) ? styles.bad : styles.good}`}>
-        {building && <StatusIcon tone={error || !good ? "bad" : "ok"} />}
+      <p id="run-why" className={`${styles.waveSay} ${building ? mark[say] : ""}`}>
+        {building && <StatusIcon tone={say} />}
         {!building ? null : error ? (
           <>
             {error.text}{" "}
@@ -110,8 +121,10 @@ export default function WaveBar({ run, topo, forecast, playing, onStart, onShow,
               </button>
             )}
           </>
-        ) : good ? (
+        ) : outlook === "wins" ? (
           t("Hazır: bu dalga geçer görünüyor.")
+        ) : outlook === "close" ? (
+          closeText(forecast, t)
         ) : forecast && !forecast.errors && !slow ? (
           t("Kapasite yetiyor, ama yukarıdaki eksik dalgayı kaybettirir.")
         ) : forecast?.down.length && forecast.errors === forecast.requests ? (
@@ -147,7 +160,7 @@ export default function WaveBar({ run, topo, forecast, playing, onStart, onShow,
               {last.why}
             </p>
           )}
-          <p>{t("Kazanmak için 0 düşen istek ve < {ms} ms. Gerçek sonuç tahminden ±%2 sapabilir (tohum).", { ms: sc.latencyGoalMs })}</p>
+          <p>{t("Kazanmak için 0 düşen istek ve < {ms} ms. Gerçek yük tahminden en çok %2 sapar; “kıl payı” tahmin bu yüzden kaybedebilir.", { ms: sc.latencyGoalMs })}</p>
           {!!level?.rules.length && <p>{t("Hasar, bu dalgada tutmayan kuralların sayısıdır. Bir tanesi bile dalgayı kaybettirir.")}</p>}
         </div>
       </details>

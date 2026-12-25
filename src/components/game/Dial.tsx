@@ -28,8 +28,8 @@ export function DialSetting({ dial, value, editable, forecast, onChange }: { dia
       ))}
       {editable && forecast && (
         <p className={styles.statusLine} role="status">
-          <StatusIcon tone={broken || !forecast.survived ? "bad" : toneOf(forecast.bottleneck.util)} />
-          {broken ? t("Tahmin: bir kural tutmuyor") : t("Tahmin: {ms} ms, en yoğun %{pct}", { ms: forecast.latencyMs, pct: Math.round(forecast.bottleneck.util * 100) })}
+          <StatusIcon tone={!forecast.survived ? "bad" : forecast.close ? "close" : toneOf(forecast.bottleneck.util)} />
+          {broken ? t("Tahmin: bir kural tutmuyor") : t(forecast.close ? "Tahmin kıl payı: {ms} ms, en yoğun %{pct}" : "Tahmin: {ms} ms, en yoğun %{pct}", { ms: forecast.latencyMs, pct: Math.round(forecast.bottleneck.util * 100) })}
         </p>
       )}
     </fieldset>

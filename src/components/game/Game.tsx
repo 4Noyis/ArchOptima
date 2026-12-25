@@ -17,7 +17,7 @@ import { currentStep, TUTORIAL_STEPS } from "@/lib/game/tutorial";
 import ScenarioSelect from "./ScenarioSelect";
 import { Coach, Narrator, NarratorNote, type NarratorChoice } from "./Narrator";
 import { IsoIcon } from "./IsoIcon";
-import { StatusIcon } from "./StatusIcon";
+import { COLOR, StatusIcon } from "./StatusIcon";
 import { markCleared, markStars, markTourSeen, tourSeen } from "./progress";
 import { starsOf } from "@/lib/game/levels/stars";
 import type { WaveResult } from "@/lib/game/simulation";
@@ -26,7 +26,7 @@ import Board2D from "./Board2D";
 import Catalog from "./Catalog";
 import { BrokenRules, DAMAGE_WORD, DamageIcon } from "./Damage";
 import { DialSetting } from "./Dial";
-import { forecastFor } from "./forecast";
+import { closeParts, forecastFor } from "./forecast";
 import { capacityText, loadState } from "./partStats";
 import { isPrebuilt, PrebuiltMark } from "./Prebuilt";
 import { Goals, StarRating } from "./Stars";
@@ -570,7 +570,7 @@ export default function Game() {
       </div>
 
       {tip && !drag?.moved && !dialogOpen && !talking && !(tip.id && tip.id === run.selection) && (!tip.id || byId(run.board, tip.id)) && (
-        <HoverCard kind={tip.kind} rect={tip.rect} hit={sc.cacheHit} load={tip.id ? shownLoads?.loads[tip.id] : undefined} missing={!tip.id && run.phase === "build" ? SPECS[tip.kind].cost - run.budget : undefined} />
+        <HoverCard kind={tip.kind} rect={tip.rect} hit={sc.cacheHit} load={tip.id ? shownLoads?.loads[tip.id] : undefined} near={tip.id && !topo.idle.includes(tip.id) ? closeParts(shownLoads, t).get(tip.id) : undefined} missing={!tip.id && run.phase === "build" ? SPECS[tip.kind].cost - run.budget : undefined} />
       )}
 
       {/* Sürüklenen hayalet */}
@@ -803,12 +803,14 @@ function Inspector({
   const valid = checks.filter((x) => x.c.ok);
   const invalid = checks.filter((x) => !x.c.ok);
   const canStart = SOURCE_ROLES.includes(s.role);
-  const shown = load && loadState(n.kind, load, t);
+  const near = closeParts(forecastLoads, t).get(id);
+  const state = load && loadState(n.kind, load, t);
+  const shown = state && { ...state, tone: near ? ("close" as const) : state.tone };
   const linkName = (from: string, to: string) => t("{from} → {to} bağlantısını kaldır", { from: label(run.board, from, t), to: label(run.board, to, t) });
   return (
     <section className={`${styles.inspector} ${n.at[0] > 3 ? styles.inspectorLeft : ""}`} data-tour="inspector" aria-labelledby="inspect-title">
       <header>
-        <IsoIcon kind={n.kind} led={heat(load?.util)} className={styles.tipArt} />
+        <IsoIcon kind={n.kind} led={near ? COLOR.close : heat(load?.util)} className={styles.tipArt} />
         <h2 id="inspect-title">{label(run.board, id, t)}</h2>
         <button type="button" onClick={onClose} aria-label={t("Kapat")}>
           ×
@@ -822,9 +824,10 @@ function Inspector({
       )}
       {shown?.full !== undefined && (
         <span className={styles.meterBig} aria-hidden>
-          <i style={{ width: `${Math.min(100, shown.full * 100)}%`, background: heat(shown.full) }} />
+          <i style={{ width: `${Math.min(100, shown.full * 100)}%`, background: near ? COLOR.close : heat(shown.full) }} />
         </span>
       )}
+      {near && <p className={styles.closeNote}>{near}</p>}
       {isPrebuilt(run, n) && (
         <p className={styles.statusLine}>
           <PrebuiltMark /> {t("Baştan beri burada")}
