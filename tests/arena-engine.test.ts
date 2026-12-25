@@ -2,12 +2,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { makeT } from "../src/i18n/core";
+import { makeT, tTr } from "../src/i18n/core";
 import { en } from "../src/i18n/en";
 import { analyze, canConnect, initialBoard, type Board } from "../src/lib/game/board";
 import { CARDS, cardOffer, eligibleCards, type CardId } from "../src/lib/game/cards";
 import { SPECS, type ComponentKind } from "../src/lib/game/components";
 import { LEVELS } from "../src/lib/game/levels";
+import { simulateLevel } from "../src/lib/game/levels/engine";
 import type { Build, LevelCard, LevelDef } from "../src/lib/game/levels/types";
 import { newRun, reduceRun, refundFor, scenarioOf, type Action, type Run } from "../src/lib/game/run";
 import { scenarioById } from "../src/lib/game/scenario";
@@ -84,6 +85,30 @@ describe("yük modeli", () => {
     const none = { ...board, links: board.links.filter((l) => l.to !== "redis-1") };
     expect(reads(half)).toBeCloseTo((reads(board) + reads(none)) / 2, 0);
     expect(reads(none)).toBeCloseTo(reads(board) / 0.4, 0); // isabet %60
+    expect(analyze(half).issues.map((i) => [i.level, i.nodes])).toEqual([["warn", ["redis-1"]]]); // oyuncu da uyarılır
+    expect(analyze(board).issues).toEqual([]);
+  });
+  it("sıcak kayıt: önbellek yoksa veritabanının okuma kapasitesi %15 düşer, varsa isabet 15 puan artar", () => {
+    const wave = LEVELS.pastebin.data.waves.findIndex((w) => w.event === "hotKey") + 1;
+    const at = (cache: number) => forecastOf("pastebin", boardOf("pastebin", { nginx: 1, node: 2, postgres: 1, minio: 1, redis: cache }), wave);
+    expect(at(0).loads["postgres-1"].note).toMatch(/\/ 55\.3 /); // 65 · 0,85
+    expect(at(1).loads["postgres-1"].note).toMatch(/\/ 65 /);
+    expect(at(1).dbReads / at(0).dbReads).toBeCloseTo(1 - 0.75, 1); // isabet %60 + 15 puan
+  });
+  it("okuma replikası yalnız okuma kapasitesi ekler (+%90)", () => {
+    const at = (replica: number) => forecastOf("pastebin", boardOf("pastebin", { nginx: 1, node: 2, postgres: 1, minio: 1, replica }), 1);
+    const [one, two] = [at(0), at(1)];
+    const [reads, writes] = [one.dbReads, one.loads["postgres-1"].load - one.dbReads];
+    expect(two.dbReads).toBe(reads);
+    expect(two.loads["postgres-1"].util).toBeCloseTo(reads / (65 * 1.9) + writes / 40, 2);
+    expect(two.loads["replica-1"]).toMatchObject({ capacity: 58.5, unit: "okuma/sn" });
+    expect(two.loads["replica-1"].util).toBeCloseTo(reads / (65 * 1.9), 2);
+  });
+  it("önbelleği modellenmeyen bölümde (noCacheModel) isabet, önbellek kurulmadan da tamdır", () => {
+    const { pastebin } = LEVELS;
+    const board = boardOf("pastebin", { nginx: 1, node: 2, postgres: 1, minio: 1 });
+    const reads = (noCacheModel: boolean) => simulateLevel({ ...pastebin, data: { ...pastebin.data, noCacheModel } }, board, analyze(board), scenarioById("pastebin").waves[0], 1, { ...baseMods(0.6), cards: [] }, { exact: true }, tTr).dbReads;
+    expect(reads(true)).toBeCloseTo(reads(false) * 0.4, 1);
   });
   it("kartların genel etkileri modelde de geçerli", () => {
     const board = boardOf("pastebin", { nginx: 1, node: 2, postgres: 1, redis: 1 });
@@ -252,6 +277,10 @@ describe("kurulum denetimi", () => {
     const build: Build = { facade: 1, java: 1, "module-svc": 1, mysql: 1, postgres: 1, "cdc-sync": 1 };
     for (const sync of [["mysql-1>cdc-sync-1", "cdc-sync-1>postgres-1"], ["cdc-sync-1>mysql-1", "cdc-sync-1>postgres-1"]]) expect(errors(bare("monolith-split", build, [...links, ...sync]))).toEqual([]);
   });
+  it("denetim parçası trafik iletmez: yalnız ona bağlı önbellek boşta sayılır", () => {
+    const links = ["client>node-1", "node-1>postgres-1", "ansible-1>node-1", "ansible-1>redis-1"];
+    expect(analyze(bare("office-portal", { node: 1, postgres: 1, ansible: 1, redis: 1 }, links)).idle).toEqual(["redis-1"]);
+  });
   it("boşta kalan parça uyarı verir, dalgayı engellemez", () => {
     const board = bare("video", { node: 1, mysql: 1, minio: 1, cdn: 1 }, ["client>node-1", "node-1>mysql-1"]);
     const topo = analyze(board);
@@ -336,6 +365,8 @@ describe("kartlar", () => {
     expect([r.budget - before.budget, r.earned, r.spent]).toEqual([15, 15, 0]);
     const part = r.board.nodes.at(-1)!;
     expect([part.kind, part.paid, refundFor(r, part.id)]).toEqual(["encoder", 0, 0]);
+    const both = go({ ...r, phase: "cards", offer: ["light"] }, { type: "pick", card: "light" });
+    expect(both.mods.cards).toEqual(["gift", "light"]); // önceki kart da etkisini korur
   });
 });
 
