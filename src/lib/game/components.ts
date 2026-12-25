@@ -213,5 +213,5 @@ export const REPLICA_SHARE = 0.9;
 export const roleOf = (k: ComponentKind): Role => SPECS[k].role;
 /** Kendi başına dolabilen parça mı? Ayar, zamanlanmış iş ve yedek gibi parçaların kapasitesi yoktur. */
 export const hasCapacity = (k: ComponentKind): boolean => SPECS[k].capacity !== undefined || SPECS[k].readCapacity !== undefined;
-/** Kapasitenin birimi, katalogdaki değerden: "20 iş/sn" → "iş/sn". Sayıyla başlamayan değerde boş. */
-export const unitOf = (k: ComponentKind, t: T = tTr): string => t(SPECS[k].stats).match(/^\d+ ([^·]+?)(?: ·|$)/)?.[1] ?? "";
+/** Kapasitenin birimi, katalogdaki değerden: "20 iş/sn" → "iş/sn". Tek kapasitesi olmayan (okuma ve yazma ayrı) ya da değeri sayıyla başlamayan parçada boş. */
+export const unitOf = (k: ComponentKind, t: T = tTr): string => (SPECS[k].capacity === undefined ? "" : (t(SPECS[k].stats).match(/^\d+ ([^·]+?)(?: ·|$)/)?.[1] ?? ""));

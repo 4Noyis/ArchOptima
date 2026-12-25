@@ -157,6 +157,8 @@ describe("ayrıntı kartı", () => {
     expect(["worker-push", "ws-gateway", "minio", "sast"].map((k) => loadText(k as ToolKind, load, tTr).split(" · ")[0])).toEqual(["12 iş/sn", "12 açık bağlantı", "12 nesne/sn", "12 değişiklik/sn"]);
     expect(loadText("ws-gateway", load, tEn)).toMatch(/^12 open connections · 60%/);
     expect(TOOLS.filter((k) => SPECS[k].capacity !== undefined && (!unitOf(k) || !unitOf(k, tEn)))).toEqual([]);
+    // Okuma ve yazma kapasitesi ayrı olan veritabanlarında ve önbellekte birim simülasyondan gelir.
+    for (const k of KINDS.filter((x) => SPECS[x].readCapacity !== undefined || SPECS[x].role === "cache")) expect(loadText(k, load, tTr), k).toMatch(/^12 \? · /);
     for (const util of [NaN, 0]) expect(loadText("etcd", { ...load, load: 0, util, unit: "" }, tTr)).toBe("çalışıyor");
     expect(loadText("encoder", { ...load, down: true }, tTr)).toBe("ARIZA · trafik yok");
     expect(toneOf(NaN)).toBe("off");
@@ -164,7 +166,7 @@ describe("ayrıntı kartı", () => {
 });
 
 describe("bağlantı türleri", () => {
-  const board = (from: ComponentKind[], to: ComponentKind): Board => ({ ...({} as Board), nodes: [...from, to].map((kind, i) => ({ id: `${kind}-${i}`, kind, at: [i, 0] as [number, number] })), links: from.map((k, i) => ({ from: `${k}-${i}`, to: `${to}-${from.length}` })) });
+  const board = (from: ComponentKind[], to: ComponentKind): Board => ({ ...({} as Board), nodes: [...from, to].map((kind, i) => ({ id: `${kind}-${i}`, kind, at: [i, 0] as [number, number], boughtWave: 0, paid: 0 })), links: from.map((k, i) => ({ from: `${k}-${i}`, to: `${to}-${from.length}` })) });
   it("türü hedefin rolü belirler", () => {
     const kinds: [Role, ComponentKind, string][] = [["store", "minio", "store"], ["worker", "encoder", "job"], ["gate", "sast", "job"], ["service", "saga", "http"], ["app", "module-svc", "http"], ["control", "etcd", "http"], ["queue", "rabbitmq", "queue"], ["db", "scylla", "db"], ["replica", "standby", "db"], ["cache", "redis", "cache"]];
     for (const [role, kind, want] of kinds) {
