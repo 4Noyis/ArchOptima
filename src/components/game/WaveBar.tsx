@@ -46,7 +46,7 @@ export default function WaveBar({ run, topo, forecast, playing, onStart, onShow,
         <div>
           <dt>{t("Gelen")}</dt>
           <dd>
-            {Math.round(shown?.loads.client.load ?? (wave.requests / wave.seconds) * wave.spike)}
+            {Math.round(shown?.loads.client.load ?? Number(((wave.requests / wave.seconds) * wave.spike).toFixed(1)))}
             <small>{t("istek/sn")}</small>
           </dd>
         </div>
