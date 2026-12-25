@@ -1,10 +1,13 @@
 /** Yeni araçlar ve olaylar: metinler, sayılar, katalog grupları, simgeler, ayrıntı kartı ve bağlantı türleri. */
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { createElement, type ComponentProps } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { gameLogo, GAME_LOGOS, LINK_KIND, linkKind, linkTraffic, PACKET_PATH, TONE_COLOR, toneOf } from "../../src/components/game/shared";
-import { loadText, shopStats, shopSummary } from "../../src/components/game/HoverCard";
+import { hasLimit, HoverCard, loadText, shopStats, shopSummary } from "../../src/components/game/HoverCard";
 import { ROLE_COLOR } from "../../src/components/game/isoModels";
+import { I18nProvider } from "../../src/i18n/context";
 import { en } from "../../src/i18n/en";
 import { makeT, tTr } from "../../src/i18n/core";
 import type { Board } from "../../src/lib/game/board";
@@ -12,8 +15,10 @@ import { hasCapacity, SHOP_GROUPS, SPECS, unitOf, type ComponentKind, type Role 
 import { EVENTS, type EventId } from "../../src/lib/game/events";
 import type { LevelData } from "../../src/lib/game/levels/types";
 import { catalogOf, SCENARIOS, TUTORIAL } from "../../src/lib/game/scenario";
+import { simulate, type NodeLoad } from "../../src/lib/game/simulation";
 import { LEVEL_EVENTS } from "../../src/lib/game/tools/events";
 import { TOOL_NUMBERS, type ToolKind } from "../../src/lib/game/tools/numbers";
+import type { Catalog } from "../../src/lib/schema";
 
 const tEn = makeT(en);
 const LANGS = [["tr", tTr], ["en", tEn]] as const;
@@ -21,8 +26,21 @@ const TOOLS = Object.keys(TOOL_NUMBERS) as ToolKind[];
 const KINDS = Object.keys(SPECS).filter((k) => k !== "client") as ComponentKind[];
 const NEW_EVENTS = Object.values(LEVEL_EVENTS);
 const TR_LETTER = /[çğışÇĞİŞ]/;
-/** Tahtadaki altıgene ve katalog düğmesine sığan en uzun kısa ad. */
-const SHORT_MAX = 12;
+/** Oyunun yazı tipinde (Geist 600) harflerin genişliği, 1000 px boyda; tarayıcıda ölçüldü. Harf çiftlerinin birbirine yaklaşması (kerning) sayılmaz, gerçek ad en çok 1–2 px daha dardır. */
+const GLYPH: Record<string, number> = {
+  0: 683, 1: 427, 2: 642, 3: 637, 4: 643, 5: 656, 6: 615, 7: 538, 8: 644, 9: 618, " ": 236, "-": 418, ".": 225, "#": 552,
+  A: 709, B: 695, C: 724, D: 708, E: 615, F: 600, G: 726, H: 719, I: 290, J: 617, K: 672, L: 586, M: 902, N: 748, O: 763, P: 664, Q: 757, R: 689, S: 668, T: 584, U: 699, V: 709, W: 991, X: 660, Y: 613, Z: 577,
+  a: 580, b: 621, c: 580, d: 621, e: 591, f: 429, g: 620, h: 601, i: 269, j: 308, k: 628, l: 297, m: 892, n: 601, o: 603, p: 621, q: 621, r: 409, s: 553, t: 427, u: 597, v: 584, w: 839, x: 628, y: 570, z: 567,
+  Ç: 724, Ö: 763, Ü: 699, Ş: 668, İ: 290, ç: 580, ö: 603, ü: 597, ğ: 620, ı: 269, ş: 553,
+};
+const widthOf = (text: string, size: number, spacing: number) =>
+  [...text].reduce((sum, c) => {
+    if (GLYPH[c] === undefined) throw new Error(`Ölçülmemiş harf: ${c}`);
+    return sum + (GLYPH[c] * size) / 1000 + spacing;
+  }, 0);
+/** 1280 px genişlikteki pencerede altıgenin yazı alanı (91 px plakanın %74'ü, 11 px yazı) ve katalog düğmesi (12 px yazı). */
+const onBoard = (text: string) => widthOf(text, 11, -0.22) <= 67;
+const inShop = (text: string) => widthOf(text, 12, -0.12) <= 71;
 
 type Shop = { id: string; kinds: readonly ComponentKind[]; events: EventId[]; hit: number };
 const dir = path.join(process.cwd(), "src/lib/game/levels/data");
@@ -54,8 +72,23 @@ describe("araç metinleri", () => {
     }).map(([l]) => `${k} (${l})`));
     expect(bad).toEqual([]);
   });
-  it(`kısa ad en çok ${SHORT_MAX} harf`, () => {
-    expect(TOOLS.flatMap((k) => LANGS.map(([, t]) => t(SPECS[k].short)).filter((s) => s.length > SHORT_MAX))).toEqual([]);
+  it("kısa ad 1280 px pencerede altıgene ve katalog düğmesine sığar", () => {
+    const bad = KINDS.flatMap((k) => LANGS.map(([, t]) => t(SPECS[k].short)).filter((s) => !onBoard(s) || !inShop(s)));
+    expect(bad).toEqual([]);
+  });
+  it("birden çok alınan aracın adı sıra numarasıyla da sığar", () => {
+    // Tasarımın çözümlerinde ve tuzaklarında iki ya da daha çok alınanlar; ayrıca kapasitesi olan her işçi.
+    type Proof = Record<string, { run: Record<string, number>[]; loses: { build: Record<string, number> }[] }>;
+    const proof = JSON.parse(fs.readFileSync(path.join(process.cwd(), "tests/arena/proof.json"), "utf8")) as Proof;
+    const many = new Set<string>(TOOLS.filter((k) => SPECS[k].role === "worker" && hasCapacity(k)));
+    for (const { run, loses } of Object.values(proof)) {
+      const total: Record<string, number> = {};
+      for (const step of run) for (const [k, n] of Object.entries(step)) total[k] = (total[k] ?? 0) + n;
+      for (const build of [total, ...loses.map((l) => l.build)]) for (const [k, n] of Object.entries(build)) if (n > 1) many.add(k);
+    }
+    expect(many.size).toBeGreaterThan(20);
+    const bad = KINDS.filter((k) => many.has(k)).flatMap((k) => LANGS.map(([, t]) => `${t(SPECS[k].short)} #2`).filter((s) => !onBoard(s)));
+    expect(bad).toEqual([]);
   });
   it("bir bölümde satılan iki aracın kısa adı aynı değil", () => {
     for (const s of SHOPS) for (const [l, t] of LANGS) expect(new Set(s.kinds.map((k) => t(SPECS[k].short))).size, `${s.id} ${l}`).toBe(s.kinds.length);
@@ -111,6 +144,32 @@ describe("olay metinleri", () => {
     });
     expect(bad).toEqual([]);
   });
+  it("karşı önlem, olayın geçtiği bir bölümde satılmayan bir parça türünü anmaz", () => {
+    const role = (...roles: Role[]) => (k: ComponentKind) => roles.includes(SPECS[k].role);
+    const is = (...kinds: ComponentKind[]) => (k: ComponentKind) => kinds.includes(k);
+    const words: [string, RegExp, (k: ComponentKind) => boolean][] = [
+      ["kuyruk", /kuyru[kğ]|\bqueues?\b/iu, role("queue")],
+      ["önbellek", /önbelle[kğ]|\bcaches?\b/iu, role("cache")],
+      ["veritabanı", /veritaban|\bdatabases?\b/iu, role("db")],
+      ["sunucu", /sunucu|\bservers?\b/iu, role("app")],
+      ["okuma replikası", /replika|\breplicas?\b/iu, role("replica")],
+      ["yük dengeleyici", /yük dengeleyici|load balancer/iu, role("lb")],
+      ["CDN", /\bCDN\b/u, is("cdn")],
+      ["işçi", /işçi|\bworkers?\b/iu, role("worker")],
+      ["nesne deposu", /nesne depo|object storage/iu, is("minio")],
+      ["yedek veritabanı", /yedek veritabanı|standby/iu, is("standby")],
+      ["ağ geçidi", /ağ geçi[td]|\bgateways?\b/iu, is("kong", "ws-gateway")],
+      ["bot süzgeci", /bot süz|filters bots/iu, (k) => SPECS[k].botFilter !== undefined],
+      ["pub/sub", /pub\/sub/iu, is("nats")],
+      ["tarayıcı", /tarayıcıların|scanners/iu, role("gate")],
+      ["bölge", /ikinci bir bölge|her bölge|second region|each region/iu, is("region-b")],
+      ["duraklamasız sunucu", /etkilenmeyen bir sunucu|without this pause/iu, (k) => SPECS[k].role === "app" && !SPECS[k].gc],
+    ];
+    const bad = Object.values(EVENTS).flatMap((e) =>
+      words.filter(([, re]) => re.test(e.counter) || re.test(tEn(e.counter))).flatMap(([word, , sells]) => SHOPS.filter((s) => s.events.includes(e.id) && !s.kinds.some(sells)).map((s) => `${e.id}: ${word} (${s.id})`)),
+    );
+    expect(bad).toEqual([]);
+  });
 });
 
 describe("katalog ve görünüş", () => {
@@ -159,9 +218,46 @@ describe("ayrıntı kartı", () => {
     expect(TOOLS.filter((k) => SPECS[k].capacity !== undefined && (!unitOf(k) || !unitOf(k, tEn)))).toEqual([]);
     // Okuma ve yazma kapasitesi ayrı olan veritabanlarında ve önbellekte birim simülasyondan gelir.
     for (const k of KINDS.filter((x) => SPECS[x].readCapacity !== undefined || SPECS[x].role === "cache")) expect(loadText(k, load, tTr), k).toMatch(/^12 \? · /);
-    for (const util of [NaN, 0]) expect(loadText("etcd", { ...load, load: 0, util, unit: "" }, tTr)).toBe("çalışıyor");
+    for (const util of [NaN, 0]) expect(loadText("etcd", { ...load, load: 0, util, capacity: Infinity, unit: "" }, tTr)).toBe("çalışıyor");
     expect(loadText("encoder", { ...load, down: true }, tTr)).toBe("ARIZA · trafik yok");
     expect(toneOf(NaN)).toBe("off");
+  });
+});
+
+describe("ayrıntı kartının durum rengi", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  /** Tahtadaki bir parçanın kartı; durum satırının sınıf adı (is_ok, is_warn…) ve yazısı. */
+  const status = (kind: ComponentKind, load: Partial<NodeLoad>) => {
+    vi.stubGlobal("document", { documentElement: { clientWidth: 1280 } });
+    vi.stubGlobal("window", { innerHeight: 800 });
+    const card = createElement(HoverCard, { kind, rect: { left: 0, top: 0, width: 10, height: 10 }, hit: 0.6, load: { load: 0, util: 0, capacity: 10, unit: "", note: "", ...load } });
+    const html = renderToStaticMarkup(createElement(I18nProvider, { lang: "tr", catalog: {} as Catalog } as ComponentProps<typeof I18nProvider>, card));
+    const m = html.match(/<p class="([^"]*is_[^"]*)">(.*?)<\/p>/)!;
+    return `${m[1].match(/is_(ok|warn|bad|off)/)![1]} ${m[2].replace(/<[^>]*>/g, "")}`;
+  };
+  it("dolacak sınırı olmayan parça, yükü ne yazarsa yazsın, sağlıklı görünür", () => {
+    const free = TOOLS.filter((k) => !hasCapacity(k));
+    expect(free.length).toBeGreaterThan(20);
+    for (const k of free) for (const util of [0, 0.7, 3, NaN, Infinity]) expect(status(k, { load: 40, util, capacity: Infinity }), `${k} ${util}`).toBe("ok çalışıyor");
+  });
+  it("okuma replikası tahtadaki yükünü ve doluluğunu gösterir", () => {
+    const kinds: ComponentKind[] = ["client", "node", "mysql", "replica"];
+    const board: Board = {
+      ...({} as Board),
+      nodes: kinds.map((kind, i) => ({ id: kind, kind, at: [i, 0], boughtWave: 0, paid: 0 })),
+      links: [["client", "node"], ["node", "mysql"], ["mysql", "replica"]].map(([from, to]) => ({ from, to })),
+    };
+    const at = (requests: number) => simulate(board, { requests, seconds: 1, readShare: 0.9, spike: 1, label: "", reward: 0 }, 1, undefined, { exact: true }).loads.replica;
+    for (const [requests, tone] of [[30, "ok"], [400, "bad"]] as const) {
+      const load = at(requests);
+      expect(hasLimit(load)).toBe(true);
+      expect(load.load).toBeGreaterThan(0);
+      expect(status("replica", load)).toMatch(new RegExp(`^${tone} ${load.load} okuma/sn · %${Math.round(load.util * 100)} \\(`));
+    }
+  });
+  it("çöken parça kırmızıdır; kapasitesi olan parçanın rengi doluluğundan gelir", () => {
+    expect(status("etcd", { load: 0, util: 0, down: true })).toBe("bad ARIZA · trafik yok");
+    expect([0.3, 0.7, 1.2].map((util) => status("encoder", { load: 1, util }).split(" ")[0])).toEqual(["ok", "warn", "bad"]);
   });
 });
 

@@ -24,7 +24,7 @@ const CORE_EVENTS: Record<CoreEventId, GameEvent> = mAll<Record<CoreEventId, Gam
   campaign: {
     id: "campaign", icon: "✎", title: "Kampanya günü", topic: "Yazma yükü",
     effect: "Kampanya çok sayıda yeni kayıt getiriyor: yazmaların payı 10 puan artar.",
-    counter: "Yazma kapasitesi yüksek bir veritabanı ya da yazma kuyruğu; önbellek yazmalara yardım etmez.",
+    counter: "Veritabanında yazmalara yetecek kapasite bırakın; önbellek yazmalara yardım etmez.",
   },
   bots: {
     id: "bots", icon: "⚑", title: "Bot taraması", topic: "Güvenlik",
@@ -48,13 +48,13 @@ const CORE_EVENTS: Record<CoreEventId, GameEvent> = mAll<Record<CoreEventId, Gam
   },
   gcPause: {
     id: "gcPause", icon: "⧗", title: "Çöp toplama duraklaması", topic: "Çalışma zamanı",
-    effect: "Bellek baskısı: Node.js ve Java sunucularının kapasitesi %25 düşer, taban gecikmesi +40 ms artar.",
+    effect: "Bellek baskısı: Node.js ve Java sunucularının kapasitesi %25 düşer, taban gecikmesi 40 ms artar.",
     counter: "Bu duraklamadan etkilenmeyen bir sunucu türü seçin ya da yedek kapasite ekleyin; hangisinin etkilendiği katalogda yazar.",
   },
   dbBackup: {
     id: "dbBackup", icon: "⛁", title: "Veritabanı yedeği", topic: "Operasyon",
     effect: "Yedekleme işi diski meşgul eder: veritabanı okuma ve yazma kapasitesi %25 düşer.",
-    counter: "Okumaları önbellek ya da okuma replikasıyla, yazmaları bir kuyrukla azaltın; sorgu optimizasyonu kartı da yardımcı olur.",
+    counter: "Okumaları önbellek ya da okuma replikasıyla azaltın ve boş kapasite bırakın; sorgu optimizasyonu kartı da yardımcı olur.",
   },
   noisyNeighbor: {
     id: "noisyNeighbor", icon: "≋", title: "Gürültülü komşu", topic: "Altyapı",
@@ -64,7 +64,7 @@ const CORE_EVENTS: Record<CoreEventId, GameEvent> = mAll<Record<CoreEventId, Gam
   regionLag: {
     id: "regionLag", icon: "◎", title: "Bölgeler arası ağ gecikmesi", topic: "Ağ",
     effect: "Kullanıcıların bir kısmı uzak bölgeden geliyor: her isteğe sabit +60 ms eklenir.",
-    counter: "Kuyrukları kısa tutun (düşük doluluk), Go sunucular ve açık tutulan bağlantılar kartıyla tabanı düşürün.",
+    counter: "Parçaları fazla doldurmayın; Go sunucular ve açık tutulan bağlantılar kartı da süreyi kısaltır.",
   },
 });
 

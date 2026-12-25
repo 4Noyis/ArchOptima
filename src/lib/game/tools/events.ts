@@ -108,7 +108,7 @@ export const LEVEL_EVENTS: Record<LevelEventId, GameEvent> = mAll<Record<LevelEv
   },
   bigUploads: {
     id: "bigUploads", icon: "⇧", title: "Yükleme yoğunluğu", topic: "Dosya yükü",
-    effect: "Dosya yükleyenlerin payı bu dalga iki katına çıkar.",
+    effect: "Yüklemelerin payı bu dalga iki katına çıkar.",
     counter: "Kullanıcıya yükleme izni verin, dosya doğrudan depoya gitsin. Kuyruğun arkasına işçi ekleyin.",
   },
   brokerDown: {
@@ -148,7 +148,7 @@ export const LEVEL_EVENTS: Record<LevelEventId, GameEvent> = mAll<Record<LevelEv
   },
   crawlTrap: {
     id: "crawlTrap", icon: "▦", title: "Tarayıcı tuzağı", topic: "Tekrarlar",
-    effect: "Bir sitede sonu gelmeyen bir takvim var: okunacak sayfa sayısı dört katına çıkar.",
+    effect: "Bir sitede sonu gelmeyen bir takvim var: indiriciler gerçek sayfa sayısının dört katını okur.",
     counter: "Okunan sayfaları görülenler kümesinde tutun, linkleri izleme derinliğini sınırlayın.",
   },
   dataDrift: {
@@ -163,7 +163,7 @@ export const LEVEL_EVENTS: Record<LevelEventId, GameEvent> = mAll<Record<LevelEv
   },
   dnsSlow: {
     id: "dnsSlow", icon: "?", title: "Yavaş DNS", topic: "Ağ",
-    effect: "Site adları geç çözülüyor: bir sayfayı indirmek %120 daha uzun sürer.",
+    effect: "Site adları geç çözülüyor: adresi hazır olmayan bir sayfayı indirmek %120 daha uzun sürer.",
     counter: "Adresleri kendi DNS önbelleğinizde tutun.",
   },
   doubleClick: {
@@ -213,7 +213,7 @@ export const LEVEL_EVENTS: Record<LevelEventId, GameEvent> = mAll<Record<LevelEv
   },
   hotPartition: {
     id: "hotPartition", icon: "◉", title: "Sıcak bölüm", topic: "Veri erişimi",
-    effect: "Binlerce kişi aynı kanalı okuyor: veritabanında okuma üç katına çıkar.",
+    effect: "Binlerce kişi aynı kanalı okuyor: veritabanına giden okumalar olağan dalgalardakinin iki katına çıkar.",
     counter: "Aynı anda gelen aynı okumaları birleştiren bir veri servisi.",
   },
   lateEvents: {
@@ -233,7 +233,7 @@ export const LEVEL_EVENTS: Record<LevelEventId, GameEvent> = mAll<Record<LevelEv
   },
   legacyOff: {
     id: "legacyOff", icon: "○", title: "Eski sistem kapanıyor", topic: "Sistem geçişi",
-    effect: "Monolit ve veritabanı kapatılır; bütün yük yeni servislere ve yeni veritabanına kalır.",
+    effect: "Monolit, kendi veritabanıyla birlikte kapatılır; bütün yük yeni servislere ve yeni veritabanına kalır.",
     counter: "Yeni servisler bütün yükü kendi başına taşıyabilmeli; yetmiyorsa bir tane daha ekleyin.",
   },
   legacyPatch: {
@@ -403,7 +403,7 @@ export const LEVEL_EVENTS: Record<LevelEventId, GameEvent> = mAll<Record<LevelEv
   },
   tamperedArtifact: {
     id: "tamperedArtifact", icon: "≢", title: "Değiştirilmiş imaj", topic: "Güvenlik",
-    effect: "Kayıt deposundaki imaj sizin derlediğiniz imaj değil; biri değiştirmiş.",
+    effect: "İmaj deposundaki imaj sizin derlediğiniz imaj değil; biri değiştirmiş.",
     counter: "İmajı imzalayın, imzası tutmayanı kabul politikası kümeye almasın.",
   },
   tieBreak: {

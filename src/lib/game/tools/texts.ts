@@ -33,7 +33,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   kgs: {
     name: "Anahtar üretim servisi", short: "Anahtarlar", roleLabel: "Kısa kod üretici",
-    summary: "Kısa kodları önceden üretip hazır tutar; yeni link kaydedilirken kodun boşta olup olmadığına bakmak gerekmez. Okumalara etkisi yok.",
+    summary: "Kısa kodları önceden üretip hazır tutar; yeni link kaydedilirken kodun boşta olup olmadığı veritabanına sorulmaz. Var olan bir link açılırken kullanılmaz.",
     stats: "200 anahtar/sn",
   },
   kong: {
@@ -52,7 +52,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
     stats: "200 mesaj/sn · mesaj başına tek işçi",
   },
   "worker-push": {
-    name: "Push işçisi", short: "Push işçisi", roleLabel: "Arka plan işçisi",
+    name: "Push işçisi", short: "Push", roleLabel: "Arka plan işçisi",
     summary: "Kuyruktan iş alır ve telefon bildirimini APNs ya da FCM ile gönderir; kullanıcı onu beklemez. E-posta göndermez.",
     stats: "20 iş/sn",
   },
@@ -67,7 +67,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
     stats: "hatalı mesajı kenara alır",
   },
   "idem-store": {
-    name: "İdempotency deposu", short: "İdempotent", roleLabel: "Tekrar önleyici",
+    name: "Idempotency deposu", short: "Idempotent", roleLabel: "Tekrar önleyici",
     summary: "Biten işlemlerin kimliğini hatırlar; aynı iş ikinci kez gelirse yeniden yapılmaz. Kaybolmuş bir işi geri getirmez.",
     stats: "500 anahtar/sn",
   },
@@ -77,7 +77,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
     stats: "150 izin/sn",
   },
   thumbnailer: {
-    name: "Küçük resim işçisi", short: "Küçük resim", roleLabel: "Arka plan işçisi",
+    name: "Küçük resim işçisi", short: "Küçültme", roleLabel: "Arka plan işçisi",
     summary: "Yüklenen resmin küçük kopyalarını arka planda hazırlar, kullanıcı beklemez. İşini kuyruktan alır; kuyruk yoksa boş durur.",
     stats: "12 resim/sn",
   },
@@ -107,7 +107,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
     stats: "300 istek/sn · +4 ms · bot −%50",
   },
   "ws-gateway": {
-    name: "WebSocket ağ geçidi", short: "WebSocket", roleLabel: "Bağlantı sunucusu",
+    name: "WebSocket ağ geçidi", short: "Ağ geçidi", roleLabel: "Bağlantı sunucusu",
     summary: "Her kullanıcıyla bir bağlantıyı açık tutar ve yeni mesajı oradan gönderir; telefon durmadan “yeni mesaj var mı?” diye sormaz. Başka bir geçide bağlı kullanıcıya ulaşamaz.",
     stats: "800 açık bağlantı",
   },
@@ -138,7 +138,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   downsampler: {
     name: "Özetleme görevi", short: "Özetleme", roleLabel: "Zamanlanmış iş",
-    summary: "Eski ölçümleri saatlik ortalamalara çevirir; grafikler haftalarca ham veriyi okumak zorunda kalmaz. Yeni ölçümlerin yazma yükünü azaltmaz.",
+    summary: "Eski ölçümleri saatlik ortalamalara çevirir; grafikler haftaların ham verisini okumak zorunda kalmaz. Yeni ölçümlerin yazma yükünü azaltmaz.",
     stats: "sorguları küçük tutar",
   },
   alerting: {
@@ -147,7 +147,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
     stats: "kuralları her dakika denetler",
   },
   zset: {
-    name: "Redis sıralı küme", short: "Sıralı küme", roleLabel: "Bellek içi sıralama",
+    name: "Redis sıralı küme", short: "Sıralama", roleLabel: "Bellek içi sıralama",
     summary: "Puanları bellekte hep sıralı tutar; bir oyuncunun sırası tablo taranmadan bulunur. Yalnız bellektedir: çökerse sıralama da gider.",
     stats: "150 işlem/sn",
   },
@@ -182,7 +182,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
     stats: "80 yayın/sn",
   },
   "block-server": {
-    name: "Blok sunucusu", short: "Blok sunucu", roleLabel: "Dosya bölme",
+    name: "Blok sunucusu", short: "Bloklar", roleLabel: "Dosya bölme",
     summary: "Dosyayı bloklara böler, zaten kayıtlı olanları atlar, yalnız kalanları depoya yazar. Dosya adları ve sürümler veritabanında durur.",
     stats: "40 blok işlemi/sn",
   },
@@ -263,11 +263,11 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   "green-env": {
     name: "Yeşil ortam (blue-green)", short: "Yeşil ortam", roleLabel: "İkinci tam ortam",
-    summary: "Canlı ortamın tam bir kopyasıdır; trafik tek hamlede ona geçer, gerekirse aynı hızla döner. Yeni sürümü önce az kişiyle denemenizi sağlamaz.",
+    summary: "Canlı ortamın tam bir kopyasıdır; trafik tek hamlede ona geçer, gerekirse aynı hızla döner. Yeni sürümü önce az kişiyle deneyemezsiniz.",
     stats: "canlı ortamın tam kopyası",
   },
   "secret-scan": {
-    name: "Sır tarayıcı", short: "Sır tarama", roleLabel: "Güvenlik kapısı",
+    name: "Sır tarayıcı", short: "Sırlar", roleLabel: "Güvenlik kapısı",
     summary: "İçinde parola ya da anahtar olan değişikliği koda girmeden durdurur. Daha önce sızmış bir anahtarı geçersiz kılmaz.",
     stats: "60 değişiklik/sn · +20 ms",
   },
@@ -282,7 +282,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
     stats: "40 değişiklik/sn · +40 ms",
   },
   "image-scan": {
-    name: "İmaj taraması", short: "İmaj tarama", roleLabel: "Güvenlik kapısı",
+    name: "İmaj taraması", short: "İmaj", roleLabel: "Güvenlik kapısı",
     summary: "Konteyner imajındaki sistem paketlerini ve ayarları denetler. İmaj sonradan değiştirilirse bunu fark etmez.",
     stats: "35 imaj/sn · +50 ms",
   },
@@ -293,7 +293,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   signer: {
     name: "İmzalayıcı (cosign)", short: "İmzalayıcı", roleLabel: "Güvenlik kapısı",
-    summary: "Derlenen paketi imzalar ve nerede derlendiğini kaydeder. İmza tek başına korumaz; dağıtımda birinin ona bakması gerekir.",
+    summary: "Derlenen paketi imzalar ve nerede derlendiğini kaydeder. İmza tek başına korumaz; dağıtımda onu denetleyen bir parça da gerekir.",
     stats: "100 paket/sn · +10 ms",
   },
   admission: {
@@ -308,7 +308,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   breaker: {
     name: "Devre kesici", short: "Kesici", roleLabel: "Arıza koruması",
-    summary: "Sürekli hata veren bir servise çağrıları keser, bir süre sonra birkaç denemeyle yoklar. Arızalı servisi onarmaz.",
+    summary: "Sürekli hata veren bir servise giden çağrıları keser, bir süre sonra birkaç denemeyle yoklar. Arızalı servisi onarmaz.",
     stats: "kapalı / açık / yarı açık",
   },
   recon: {
@@ -318,7 +318,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   "outbox-relay": {
     name: "Outbox aktarıcı (CDC)", short: "Outbox", roleLabel: "Arka plan işçisi",
-    summary: "Siparişle birlikte veritabanına yazılan olayları okuyup kuyruğa gönderir; kuyruk kapalıysa olay kaybolmaz. Veritabanına biraz ek yazma getirir.",
+    summary: "Siparişle birlikte veritabanına yazılan olayları okuyup kuyruğa gönderir; kuyruk kapalıysa olay kaybolmaz. Veritabanının yazma yükünü artırır.",
     stats: "80 olay/sn",
   },
   saga: {
@@ -347,7 +347,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
     stats: "35 okuma · 70 yazma /sn",
   },
   "data-service": {
-    name: "Veri servisi", short: "Veri servisi", roleLabel: "İstek birleştirme",
+    name: "Veri servisi", short: "Veri servisi##kısa", roleLabel: "İstek birleştirme",
     summary: "Aynı anda gelen aynı okumaları tek bir veritabanı sorgusunda birleştirir. Önbellek değildir: yanıtı saklamaz, farklı okumaları azaltmaz.",
     stats: "200 istek/sn",
   },
@@ -357,7 +357,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
     stats: "250 istek/sn · +5 ms",
   },
   "module-svc": {
-    name: "Ayrılmış servis", short: "Yeni servis", roleLabel: "Uygulama sunucusu",
+    name: "Ayrılmış servis", short: "Modül", roleLabel: "Uygulama sunucusu",
     summary: "Monolitten ayrılmış tek bir özelliği çalıştırır, örneğin ürün kataloğunu. Eski sistemin veri modelini anlamaz.",
     stats: "45 istek/sn · 35 ms taban",
   },
@@ -383,7 +383,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   "x-repl": {
     name: "Bölgeler arası replikasyon", short: "Replikasyon", roleLabel: "Bölgeler arası kopya",
-    summary: "Veriyi sürekli diğer bölgeye kopyalar; okumalar paylaşılır ve bir bölge kapanınca veri diğerinde durur. Kopya birkaç an geriden gelir.",
+    summary: "Veriyi sürekli diğer bölgeye kopyalar; okumalar paylaşılır ve bir bölge kapanınca veri diğerinde durur. Kopya biraz geriden gelir.",
     stats: "yazmaları diğer bölgeye taşır",
   },
 });

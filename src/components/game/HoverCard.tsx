@@ -29,10 +29,13 @@ export const shopSummary = (kind: ComponentKind, hit: number, t: T) =>
       ? t(SPECS.redis.summary).replace(t("%65"), t("%{n}", { n: Math.round(hit * 100) }))
       : t("Sunucuların ortak belleği: sayaçları, oturumları ve hazır sonuçları tutar. Kalıcı kayıtlar için uygun değildir.");
 
-/** Tahtadaki parçanın durumu: yük ve doluluk; kapasitesi olmayan parçada yalnız çalıştığı. */
+/** Parçanın dolacak bir sınırı var mı? Katalogdan değil yükten okunur: okuma replikasının sınırı, kopyası olduğu veritabanından gelir. */
+export const hasLimit = (load: NodeLoad) => [load.load, load.util, load.capacity].every(Number.isFinite);
+
+/** Tahtadaki parçanın durumu: yük ve doluluk; dolacak sınırı olmayan parçada yalnız çalıştığı. */
 export function loadText(kind: ComponentKind, load: NodeLoad, t: T): string {
   if (load.down) return t("ARIZA · trafik yok");
-  if (!hasCapacity(kind) || !Number.isFinite(load.load) || !Number.isFinite(load.util)) return t("çalışıyor");
+  if (!hasLimit(load)) return t("çalışıyor");
   return `${load.load} ${unitOf(kind, t) || load.unit} · ${t("%{n}", { n: Math.round(load.util * 100) })} (${heatLabel(load.util, t)})`;
 }
 
@@ -43,7 +46,7 @@ export function HoverCard({ kind, rect, hit, load, missing }: { kind: ComponentK
   const t = useT();
   const s = SPECS[kind];
   const above = rect.top > 250;
-  const tone = load?.down ? "bad" : hasCapacity(kind) ? toneOf(load?.util) : "ok";
+  const tone = load?.down ? "bad" : load && !hasLimit(load) ? "ok" : toneOf(load?.util);
   const x = Math.max(10 + WIDTH / 2, Math.min(document.documentElement.clientWidth - 10 - WIDTH / 2, rect.left + rect.width / 2));
   return (
     <div role="tooltip" className={styles.tip} style={{ left: x, width: WIDTH, ...(above ? { bottom: window.innerHeight - rect.top + 10 } : { top: rect.top + rect.height + 10 }) }}>
