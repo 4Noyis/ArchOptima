@@ -6,24 +6,33 @@ import { m, upper, type T } from "@/i18n/core";
 import { useI18n, useT } from "@/i18n/context";
 import { useHandoff } from "@/i18n/handoff";
 import { analyze, byId, canConnect, canOccupy, label, nodeAt, SOURCE_ROLES, type Cell } from "@/lib/game/board";
-import { CARDS, type CardId } from "@/lib/game/cards";
+import { cardOf } from "@/lib/game/cards";
 import { EVENTS, type EventId } from "@/lib/game/events";
 import { BOARD, SPECS, roleOf, type ComponentKind } from "@/lib/game/components";
 import { affordable, newRun, reduceRun, refundFor, scenarioOf, type Action, type Run } from "@/lib/game/run";
 import { SCENARIOS, TUTORIAL } from "@/lib/game/scenario";
+import type { LevelDef } from "@/lib/game/levels/types";
 import { CHECKPOINT_REWARD, checkpointAfter, storyOf, WELCOME, type Quiz } from "@/lib/game/story";
 import { currentStep, TUTORIAL_STEPS } from "@/lib/game/tutorial";
 import ScenarioSelect from "./ScenarioSelect";
 import { Coach, Narrator, NarratorNote, type NarratorChoice } from "./Narrator";
 import { IsoIcon } from "./IsoIcon";
 import { StatusIcon } from "./StatusIcon";
-import { markCleared, markTourSeen, tourSeen } from "./progress";
-import { cacheHitOf, edgeHitOf, forecast as forecastOf, type WaveResult } from "@/lib/game/simulation";
+import { markCleared, markStars, markTourSeen, tourSeen } from "./progress";
+import { starsOf } from "@/lib/game/levels/stars";
+import type { WaveResult } from "@/lib/game/simulation";
+import { billOf } from "./bill";
 import Board2D from "./Board2D";
 import Catalog from "./Catalog";
+import { BrokenRules, DAMAGE_WORD, DamageIcon } from "./Damage";
+import { DialSetting } from "./Dial";
+import { forecastFor } from "./forecast";
+import { capacityText, loadState } from "./partStats";
+import { isPrebuilt, PrebuiltMark } from "./Prebuilt";
+import { Goals, StarRating } from "./Stars";
 import { HoverCard, type Rect } from "./HoverCard";
 import WaveBar from "./WaveBar";
-import { CATEGORY_COLOR, heat, heatLabel, LINK_KIND, linkKind, PACKET_PATH, toneOf, type LinkKind, type Tool, type ViewProps } from "./shared";
+import { CATEGORY_COLOR, heat, LINK_KIND, linkKind, PACKET_PATH, type LinkKind, type Tool, type ViewProps } from "./shared";
 import styles from "./game.module.css";
 
 const Board3D = dynamic(() => import("./Board3D"), {
@@ -36,8 +45,8 @@ function Loading3D() {
   return <div className={styles.webglFallback}>{t("3D fabrika hazırlanıyor…")}</div>;
 }
 
-/** Açık anlatım: karşılama turu ya da etkin senaryonun hikâyesi. */
-type Scene = "welcome" | "story" | null;
+/** Açık anlatım: karşılama turu, etkin senaryonun hikâyesi ya da kazanınca sorulan kapanış sorusu. */
+type Scene = "welcome" | "story" | "debrief" | null;
 
 type DragPayload = { type: "place"; kind: ComponentKind } | { type: "move"; id: string } | { type: "link"; from: string };
 type DragState = { payload: DragPayload; x: number; y: number; cell: Cell | null; moved: boolean };
@@ -83,8 +92,11 @@ export default function Game() {
     runRef.current = run;
   });
   useEffect(() => {
-    if (run.phase === "won") markCleared(run.scenario);
-  }, [run.phase, run.scenario]);
+    if (run.phase !== "won") return;
+    markCleared(run.scenario);
+    const stars = starsOf(run);
+    if (stars) markStars(run.scenario, stars);
+  }, [run]);
   const [rawTool, setTool] = useState<Tool>({ type: "none" });
   const [drag, setDrag] = useState<DragState | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -98,6 +110,7 @@ export default function Game() {
   const apiRef = useRef<ViewProps["apiRef"]["current"]>(null);
   const suppressClick = useRef(false);
   const firstCard = useRef<HTMLButtonElement>(null);
+  const debriefLink = useRef<HTMLButtonElement>(null);
 
   const editable = run.phase === "build" && !playing;
   const tool: Tool = editable ? rawTool : { type: "none" };
@@ -106,11 +119,12 @@ export default function Game() {
   const scNum = SCENARIOS.indexOf(sc) + 1;
   const nextScenario = SCENARIOS[scNum];
   const topo = useMemo(() => analyze(run.board, t), [run.board, t]);
-  const forecast = useMemo(() => (run.phase === "build" ? forecastOf(run.board, wave, run.mods, sc.latencyGoalMs, t) : null), [run.board, run.phase, wave, run.mods, sc.latencyGoalMs, t]);
+  const forecast = useMemo(() => (run.phase === "build" ? forecastFor(run, run.waveIndex, t) : null), [run, t]);
   const last = run.history.at(-1);
   /** Tahtada gösterilen yük: kurulumda tahmin, dalgadan sonra gerçekleşen sonuç. */
   const shownLoads = run.phase === "build" && !playing ? forecast : (last ?? null);
   const selected = run.selection ? byId(run.board, run.selection) : undefined;
+  const prebuilt = useMemo(() => new Set(run.board.nodes.filter((n) => isPrebuilt(run, n)).map((n) => n.id)), [run]);
 
   useEffect(() => {
     if (run.phase === "cards" && !playing) firstCard.current?.focus();
@@ -269,16 +283,19 @@ export default function Game() {
     setAnswer(null);
     if (checkpoint) return dispatch({ type: "continue" });
     if (scene === "welcome") markTourSeen();
+    // Cevap balonu yeniden kurar; odağın döneceği yeri burada söylemek gerekir.
+    if (scene === "debrief") setTimeout(() => debriefLink.current?.focus());
     setScene(null);
   };
   const tutorial = run.scenario === TUTORIAL.id;
   const story = storyOf(sc.id);
-  const quiz: Quiz = checkpoint ?? story;
+  const debrief = scene === "debrief" ? sc.level?.debrief : undefined;
+  const quiz: Quiz = checkpoint ?? debrief ?? story;
   const picked = scene !== "welcome" && answer !== null ? quiz.answers[answer] : null;
   const sceneLines = scene === "welcome" ? WELCOME : picked ? [{ text: picked.reply, mood: picked.good ? "happy" : "worried" } as const] : quiz.intro;
   const firstAnswer = run.answered[run.waveIndex];
   const checkpointNote = !checkpoint
-    ? undefined
+    ? debrief && t("Kapanış sorusu · ödülü yok, merak için")
     : !picked
       ? firstAnswer === undefined
         ? t("Dalga arası soru · doğru cevap +${n}", { n: CHECKPOINT_REWARD })
@@ -301,7 +318,7 @@ export default function Game() {
           ]
         : [{ label: m("İşe koyulalım"), primary: true, onSelect: closeScene }]
       : picked
-        ? [...(picked.good ? [] : [{ label: m("Başka cevap ver"), onSelect: () => setAnswer(null) }]), { label: checkpoint ? m("Kart seçmeye geç") : m("Kurmaya başla"), primary: true, onSelect: closeScene }]
+        ? [...(picked.good ? [] : [{ label: m("Başka cevap ver"), onSelect: () => setAnswer(null) }]), { label: checkpoint ? m("Kart seçmeye geç") : debrief ? m("Bitir") : m("Kurmaya başla"), primary: true, onSelect: closeScene }]
         : quiz.answers.map((a, i) => ({
             label: a.text,
             primary: i === 0,
@@ -353,9 +370,25 @@ export default function Game() {
     apiRef,
   };
 
+  /** Ayarın parçasını seçer, paneli açılınca seçili seçeneğe odaklanır. */
+  const openDial = () => {
+    const part = run.board.nodes.find((n) => n.kind === sc.level?.dial?.on);
+    if (!part) return;
+    dispatch({ type: "select", id: part.id });
+    setTimeout(() => {
+      const dial = document.querySelector("[data-dial]");
+      dial?.scrollIntoView({ block: "nearest" });
+      dial?.querySelector<HTMLInputElement>("input:checked")?.focus({ preventScroll: true });
+    });
+  };
+
+  /** Kazanılan koşunun yıldızları; yıldızsız bölümde ve kayıpta null. */
+  const won = run.phase === "won" ? starsOf(run) : null;
+  const broken = last?.broken ?? [];
   const dialogOpen = run.phase === "cards" && !playing;
   const finished = (run.phase === "lost" || run.phase === "won") && !playing;
   const nodeCount = run.board.nodes.length - 1;
+  const inherited = prebuilt.size > 0;
 
   return (
     <main className={styles.game}>
@@ -400,12 +433,12 @@ export default function Game() {
           </div>
         </header>
 
-        <WaveBar run={run} topo={topo} forecast={forecast} playing={playing} onStart={runWave} onShow={(id) => dispatch({ type: "select", id })} />
+        <WaveBar run={run} topo={topo} forecast={forecast} playing={playing} onStart={runWave} onShow={(id) => dispatch({ type: "select", id })} onDial={openDial} />
 
         {/* ---------------------------- Tahta ---------------------------- */}
-        <section className={`${styles.stage} ${coach ? styles.stageCoached : ""}`} aria-label={t("Mimari alanı")}>
+        <section className={`${styles.stage} ${sc.level ? styles.stageLevel : ""} ${coach ? styles.stageCoached : ""}`} aria-label={t("Mimari alanı")}>
           <div className={`${styles.stageView} ${playing ? styles.stagePlaying : ""}`} data-tour="board">
-            {run.view === "2d" ? <Board2D {...viewProps} /> : <Board3D {...viewProps} />}
+            {run.view === "2d" ? <Board2D {...viewProps} prebuilt={prebuilt} /> : <Board3D {...viewProps} prebuilt={prebuilt} />}
             <div className={styles.stageBar}>
               <div className={styles.segment} role="group" aria-label={t("Görünüm")}>
                 {(["2d", "3d"] as const).map((v) => (
@@ -433,12 +466,13 @@ export default function Game() {
             )}
             {playing && last && (
               <div className={styles.playback} role="status" aria-live="polite">
-                <PlaybackCounter result={last} ms={reducedMotion ? 300 : 2600} />
+                <PlaybackCounter result={last} level={sc.level} ms={reducedMotion ? 300 : 2600} />
                 <i style={{ animationDuration: reducedMotion ? "0.3s" : "2.6s" }} />
               </div>
             )}
-            {run.board.links.length > 0 && <Legend kinds={[...new Set(run.board.links.map((l) => linkKind(run.board, l)))]} />}
+            {(run.board.links.length > 0 || inherited) && <Legend kinds={[...new Set(run.board.links.map((l) => linkKind(run.board, l)))]} prebuilt={inherited} />}
             {nodeCount === 0 && editable && <p className={styles.emptyHint}>{t("Katalogdan parça sürükle, sonra ● noktasından tutup bağla.")}</p>}
+            {inherited && editable && run.waveIndex === 0 && nodeCount === prebuilt.size && !selected && <p className={styles.emptyHint}>{t("Bu parçalar sana kaldı. Üstlerine ekle; satarsan para gelmez.")}</p>}
             {selected && !finished && (
               <Inspector
                 key={selected.id}
@@ -453,6 +487,7 @@ export default function Game() {
                 onMove={(at) => dispatch({ type: "move", id: selected.id, at })}
                 onSell={() => dispatch({ type: "remove", id: selected.id })}
                 onStartConnect={() => startConnect(selected.id)}
+                onDial={(option) => dispatch({ type: "dial", option })}
               />
             )}
             {finished && last && (
@@ -461,8 +496,16 @@ export default function Game() {
                   <NarratorNote line={run.phase === "won" ? storyOf(sc.id).won : storyOf(sc.id).lost} />
                   <h2 className={`${styles.statusLine} ${run.phase === "won" ? styles.good : styles.bad}`}>
                     <StatusIcon tone={run.phase === "won" ? "ok" : "bad"} size={22} />
-                    {run.phase === "won" ? t("Sefer kazanıldı!") : t("Bir daha dene")}</h2>
-                  <p>{last.why}</p>
+                    {run.phase === "won" ? t("Sefer kazanıldı!") : t("Bir daha dene")}
+                    {won && <StarRating row={won} />}
+                  </h2>
+                  {sc.level && <BrokenRules level={sc.level} broken={broken} text="why" label={t("Tutmayan kurallar")} />}
+                  {won ? <Goals level={sc.level!} earned={won} className={styles.goalsList} /> : !broken.some((i) => t(sc.level!.rules[i].why) === last.why) && <p>{last.why}</p>}
+                  {run.phase === "won" && sc.level?.debrief && (
+                    <button ref={debriefLink} type="button" className={styles.backLink} onClick={() => setScene("debrief")}>
+                      {t("Mimar'ın son bir sorusu var")}
+                    </button>
+                  )}
                   {run.phase === "won" && nextScenario && (
                     <button type="button" className={styles.primary} onClick={() => startScenario(nextScenario.id)}>
                       {t("Sıradaki: {title}", { title: t(nextScenario.title) })} <span aria-hidden>→</span>
@@ -508,7 +551,7 @@ export default function Game() {
             {t("Klavye: bileşene Tab →")} <kbd>Enter</kbd> {t("seç")} · <kbd>←↑→↓</kbd> {t("taşı")} · <kbd>B</kbd> {t("bağlantı başlat")} · <kbd>Delete</kbd> {t("sat")} · <kbd>Esc</kbd> {t("vazgeç. Görünüm değişse de tahta, seçim ve ilerleme korunur.")}
           </p>
           <p>
-            {t("Bütçe tek seferlik kurgu $ birimidir; bu turda alınan bileşen tam, önceki turlardan kalan yarı fiyatına satılır. Her dalga {seconds} sn; tepe hız = istek/sn × tepe çarpanı. HAProxy trafiği bağlı sunuculara eşit (round-robin) böler; HAProxy yoksa istemci yalnız tek sunucuya gidebilir. Node.js 30, Go 45 istek/sn/sunucu; SQLite 36 okuma + 24 yazma, PostgreSQL 65 + 40 sorgu/sn (okuma ve yazma aynı kapasiteyi paylaşır). Redis, bu senaryoda bağlı sunucuların okumalarının %{hit} kadarını veritabanına gitmeden karşılar (verinin önbelleğe uygunluğu senaryoya göre değişir). Gecikme = taban + her bileşende doluluğa bağlı kuyruk eğrisi; ölçülmüş p95 değildir. Gerçek benchmark, yük testi veya üretim tavsiyesi değildir.", { seconds: wave.seconds, hit: Math.round(sc.cacheHit * 100) })}
+            {t("Bütçe tek seferlik kurgu $ birimidir; bu turda alınan bileşen tam, önceki turlardan kalan yarı fiyatına satılır. Her dalga {seconds} sn; tepe hız = istek/sn × tepe çarpanı. Yük dengeleyici trafiği bağlı sunuculara eşit (round-robin) böler; o yoksa istemci yalnız tek sunucuya gidebilir. Veritabanında okuma ve yazma aynı kapasiteyi paylaşır. Verinin önbelleğe uygunluğu senaryoya göre değişir; burada %{hit}. Gecikme = taban + her bileşende doluluğa bağlı kuyruk eğrisi; ölçülmüş p95 değildir. Gerçek benchmark, yük testi veya üretim tavsiyesi değildir.", { seconds: wave.seconds, hit: Math.round(sc.cacheHit * 100) })}
           </p>
         </details>
       </div>
@@ -556,30 +599,37 @@ export default function Game() {
           <section className={styles.cards} role="dialog" aria-modal="true" aria-labelledby="card-title" aria-describedby="card-desc">
             <div className={styles.cardsHeading}>
               <span>
-                {t("DALGA {n} GEÇİLDİ · +{reward} BÜTÇE · BİR KART SEÇ", { n: run.waveIndex + 1, reward: money(wave.reward) })}
+                {billOf(last)
+                  ? t("DALGA {n} GEÇİLDİ · +{reward} BÜTÇE · −{bill} FATURA · BİR KART SEÇ", { n: run.waveIndex + 1, reward: money(wave.reward), bill: money(billOf(last)) })
+                  : t("DALGA {n} GEÇİLDİ · +{reward} BÜTÇE · BİR KART SEÇ", { n: run.waveIndex + 1, reward: money(wave.reward) })}
               </span>
               <h2 id="card-title">{t("Sonraki dalgaya hazırlan")}</h2>
               <p id="card-desc">{t("Yalnız bir kart alabilirsin. Kartlar bedavadır; etkileri tahtana ve bütçene uygulanır. Önizleme, sıradaki dalganın tahminini şimdiki tahtanla karşılaştırır.")}</p>
             </div>
             {sc.waves[run.waveIndex + 1].event && <EventBanner id={sc.waves[run.waveIndex + 1].event!} label={t("SIRADAKİ: DALGA {n} · {requests} İSTEK", { n: run.waveIndex + 2, requests: sc.waves[run.waveIndex + 1].requests })} />}
-            <div className={styles.cardGrid}>
-              {run.offer.map((card, i) => (
-                <button ref={i === 0 ? firstCard : undefined} key={card} className={styles.card} style={{ "--cat": CATEGORY_COLOR[CARDS[card].category], animationDelay: reducedMotion ? "0s" : `${i * 110}ms` } as React.CSSProperties} onClick={() => dispatch({ type: "pick", card })}>
+            <div className={styles.cardGrid} style={{ "--n": run.offer.length } as React.CSSProperties}>
+              {run.offer.map((card, i) => {
+                const face = cardOf(card, sc.level);
+                const own = sc.level?.cards.some((c) => c.id === card);
+                return (
+                <button ref={i === 0 ? firstCard : undefined} key={card} className={styles.card} style={{ "--cat": CATEGORY_COLOR[face.category], animationDelay: reducedMotion ? "0s" : `${i * 110}ms` } as React.CSSProperties} onClick={() => dispatch({ type: "pick", card })}>
                   <span className={styles.cardBand}>
                     <span className={styles.cardIcon} aria-hidden>
-                      {CARDS[card].icon}
+                      {face.icon}
                     </span>
-                    <span>{upper(t(CARDS[card].category), lang)}</span>
+                    <span>{upper(t(face.category), lang)}</span>
+                    {own && <span className={styles.cardOwn}>{t("bölüme özel")}</span>}
                     <span className={styles.cardNum}>0{i + 1}</span>
                   </span>
-                  <strong>{t(CARDS[card].title)}</strong>
-                  <span className={styles.benefit}>↗ {t(CARDS[card].benefit)}</span>
-                  <span className={styles.cost}>↘ {t(CARDS[card].tradeoff)}</span>
+                  <strong>{t(face.title)}</strong>
+                  <span className={styles.benefit}>↗ {t(face.benefit)}</span>
+                  <span className={styles.cost}>↘ {t(face.tradeoff)}</span>
                   <CardPreview run={run} card={card} />
-                  <span className={styles.prereq}>{CARDS[card].prerequisite === m("Yok") ? t("Önkoşul: Yok") : t("Önkoşul: {text}", { text: t(CARDS[card].prerequisite) })}</span>
+                  <span className={styles.prereq}>{face.prerequisite === m("Yok") ? t("Önkoşul: Yok") : t("Önkoşul: {text}", { text: t(face.prerequisite) })}</span>
                   <span className={styles.pick}>{t("BU KARTI SEÇ →")}</span>
                 </button>
-              ))}
+                );
+              })}
             </div>
           </section>
         </div>
@@ -593,7 +643,7 @@ export default function Game() {
 /* ------------------------------------------------------------------ */
 
 /** Tahtadaki trafik türleri: renk ve paket biçimi. */
-function Legend({ kinds }: { kinds: LinkKind[] }) {
+function Legend({ kinds, prebuilt }: { kinds: LinkKind[]; /** Tahtada başlangıçtan kalan parça var. */ prebuilt: boolean }) {
   const t = useT();
   return (
     <ul className={styles.legend} aria-label={t("Bağlantı türleri")}>
@@ -606,6 +656,11 @@ function Legend({ kinds }: { kinds: LinkKind[] }) {
           {t(LINK_KIND[k].label)}
         </li>
       ))}
+      {prebuilt && (
+        <li>
+          <PrebuiltMark size={26} /> {t("Baştan beri burada")}
+        </li>
+      )}
     </ul>
   );
 }
@@ -633,19 +688,22 @@ function EventBanner({ id, label: heading }: { id: EventId; label: string }) {
   );
 }
 
-function CardPreview({ run, card }: { run: Run; card: CardId }) {
+function CardPreview({ run, card }: { run: Run; card: Run["offer"][number] }) {
   const t = useT();
   const sc = scenarioOf(run);
-  const next = sc.waves[run.waveIndex + 1];
   const after = reduceRun({ ...run, offer: [card] }, { type: "pick", card }, t);
-  const before = forecastOf(run.board, next, run.mods, sc.latencyGoalMs, t);
-  const then = forecastOf(after.board, next, after.mods, sc.latencyGoalMs, t);
+  const before = forecastFor(run, run.waveIndex + 1, t);
+  const then = forecastFor(after, run.waveIndex + 1, t);
+  /** Kartın verdiği parça bağlanana kadar tahmini değiştirmez. */
+  const part = sc.level?.cards.find((c) => c.id === card)?.grant?.part;
   const rows: [string, string, string, boolean][] = [];
   if (after.budget !== run.budget) rows.push([t("Bütçe"), money(run.budget), money(after.budget), true]);
   if (before && then) {
     if (then.latencyMs !== before.latencyMs) rows.push([t("Gecikme"), `${before.latencyMs} ms`, `${then.latencyMs} ms`, then.latencyMs < before.latencyMs]);
     if (Math.round(then.bottleneck.util * 100) !== Math.round(before.bottleneck.util * 100)) rows.push([t("En yoğun"), pct(before.bottleneck.util, t), pct(then.bottleneck.util, t), then.bottleneck.util < before.bottleneck.util]);
     if (then.errors !== before.errors) rows.push([t("Düşen"), String(before.errors), String(then.errors), then.errors < before.errors]);
+    const [had, has] = [before.broken?.length ?? 0, then.broken?.length ?? 0];
+    if (has !== had) rows.push([t("Hasar"), String(had), String(has), has < had]);
   }
   return (
     <span className={styles.preview}>
@@ -660,15 +718,16 @@ function CardPreview({ run, card }: { run: Run; card: CardId }) {
           </span>
         ))
       ) : (
-        <span className={styles.previewNone}>{card === "freeServer" ? t("Sunucuyu bağlayınca kapasite eklenir.") : !before ? t("Mimari şu an geçersiz; önce hataları giderin.") : t("Şimdiki tahtada tahmini değiştirmez.")}</span>
+        <span className={styles.previewNone}>{card === "freeServer" ? t("Sunucuyu bağlayınca kapasite eklenir.") : part ? t("Parçayı bağlayınca işe yarar.") : !before ? t("Mimari şu an geçersiz; önce hataları giderin.") : t("Şimdiki tahtada tahmini değiştirmez.")}</span>
       )}
     </span>
   );
 }
 
 /** Dalga sırasında karşılanan/düşen istekleri sayarak gösterir. */
-function PlaybackCounter({ result, ms }: { result: WaveResult; ms: number }) {
+function PlaybackCounter({ result, level, ms }: { result: WaveResult; level: LevelDef | undefined; ms: number }) {
   const t = useT();
+  const damage = level ? (result.broken ?? []).map((i) => level.rules[i].damage) : [];
   const [progress, setProgress] = useState(0);
   useEffect(() => {
     let raf = 0;
@@ -690,6 +749,12 @@ function PlaybackCounter({ result, ms }: { result: WaveResult; ms: number }) {
           <span className={styles.bad}>{Math.round(result.errors * progress)}</span> {t("düştü")}
         </>
       )}
+      {[...new Set(damage)].map((d) => (
+        <span key={d} className={styles.counterDamage}>
+          <DamageIcon kind={d} size={16} />
+          <span className={styles.bad}>{damage.filter((x) => x === d).length}</span> {t(DAMAGE_WORD[d])}
+        </span>
+      ))}
       <small> {t("/ {requests} istek · tepe {peak}/sn", { requests: result.requests, peak: result.peakRate })}</small>
     </b>
   );
@@ -710,23 +775,26 @@ function Inspector({
   onMove,
   onSell,
   onStartConnect,
+  onDial,
   onClose,
 }: {
   run: Run;
   id: string;
   editable: boolean;
-  forecastLoads: ReturnType<typeof forecastOf>;
+  forecastLoads: WaveResult | null;
   tool: Tool;
   onConnect: (to: string) => void;
   onDisconnect: (from: string, to: string) => void;
   onMove: (at: Cell) => void;
   onSell: () => void;
   onStartConnect: () => void;
+  onDial: (option: string) => void;
   onClose: () => void;
 }) {
   const t = useT();
   const n = byId(run.board, id)!;
   const s = SPECS[n.kind];
+  const dial = scenarioOf(run).level?.dial;
   const load = forecastLoads?.loads[id];
   const outgoing = run.board.links.filter((l) => l.from === id);
   const incoming = run.board.links.filter((l) => l.to === id);
@@ -735,7 +803,7 @@ function Inspector({
   const valid = checks.filter((x) => x.c.ok);
   const invalid = checks.filter((x) => !x.c.ok);
   const canStart = SOURCE_ROLES.includes(s.role);
-  const capText = s.role === "db" ? t("{read} okuma + {write} yazma /sn", { read: s.readCapacity! + run.mods.dbRead, write: s.writeCapacity! + run.mods.dbWrite }) : s.role === "app" ? t("{n} istek/sn", { n: s.capacity! + run.mods.appBonus }) : s.role === "lb" ? t("{n} istek/sn", { n: s.capacity! + run.mods.lbBonus }) : s.role === "cache" ? `${t("{n} işlem/sn", { n: s.capacity! })} · ${t("%{pct} isabet", { pct: Math.round(cacheHitOf(n.kind, run.mods) * 100) })}` : s.role === "edge" ? `${t("{n} istek/sn", { n: s.capacity! })} · ${t("%{pct} okuma isabeti", { pct: Math.round(edgeHitOf(n.kind, run.mods) * 100) })}` : s.role === "queue" ? t("{n} mesaj/sn", { n: s.capacity! }) : s.role === "replica" ? t("birincilin okuma kapasitesinin %90'ı") : "—";
+  const shown = load && loadState(n.kind, load, t);
   const linkName = (from: string, to: string) => t("{from} → {to} bağlantısını kaldır", { from: label(run.board, from, t), to: label(run.board, to, t) });
   return (
     <section className={`${styles.inspector} ${n.at[0] > 3 ? styles.inspectorLeft : ""}`} data-tour="inspector" aria-labelledby="inspect-title">
@@ -746,23 +814,23 @@ function Inspector({
           ×
         </button>
       </header>
-      {load && (
+      {shown && (
         <p className={styles.statusLine}>
-          {n.kind !== "client" && <StatusIcon tone={load.down ? "bad" : toneOf(load.util)} />}
-          {load.load} {load.unit}
-          {n.kind !== "client" && (
-            <b className={styles[`is_${load.down ? "bad" : toneOf(load.util)}`]}>
-              {" "}
-              {pct(load.util, t)} ({heatLabel(load.util, t)})
-            </b>
-          )}
+          {shown.tone && <StatusIcon tone={shown.tone} />}
+          {shown.load} {shown.state && <b className={styles[`is_${shown.tone}`]}>{shown.state}</b>}
         </p>
       )}
-      {load && n.kind !== "client" && (
+      {shown?.full !== undefined && (
         <span className={styles.meterBig} aria-hidden>
-          <i style={{ width: `${Math.min(100, load.util * 100)}%`, background: heat(load.util) }} />
+          <i style={{ width: `${Math.min(100, shown.full * 100)}%`, background: heat(shown.full) }} />
         </span>
       )}
+      {isPrebuilt(run, n) && (
+        <p className={styles.statusLine}>
+          <PrebuiltMark /> {t("Baştan beri burada")}
+        </p>
+      )}
+      {dial?.on === n.kind && <DialSetting dial={dial} value={run.dial} editable={editable} forecast={forecastLoads} onChange={onDial} />}
       {outgoing.length + incoming.length > 0 && (
         <ul className={styles.linkList}>
           {[...incoming, ...outgoing].map((l) => (
@@ -800,9 +868,7 @@ function Inspector({
       <details className={styles.why}>
         <summary>{t("Ayrıntı")}</summary>
         <p>{t(s.summary)}</p>
-        <p>
-          {t("Kapasite")}: {capText}
-        </p>
+        {n.kind !== "client" && <p>{capacityText(n.kind, run.mods, t)}</p>}
         {load?.note && <p>{load.note}</p>}
         {editable && canStart && invalid.length > 0 && (
           <ul>

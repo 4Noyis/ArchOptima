@@ -122,6 +122,10 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 
 The CDN answers `edgeShare × cacheHit` of the reads (72%) and stops 80% of the bots. Varnish is cheaper and answers half of the reads, but it stands in your own data center: no bot filter, and no shorter way for the user.
 
+**Pass rules.** Besides capacity and latency the wave needs:
+
+- Wave 3: the storm warning must not be an hour old. (`not n(cdn) or dial != "1h"`)
+
 ## Dial
 
 **Time to live on the CDN.** One setting, three choices. It costs nothing.
@@ -194,7 +198,12 @@ Level cards, offered next to the general ones:
 
 ## Build notes
 
-Needs `edgeShare` per level (today it is a constant, 0.5). Weather uses 0.9 because the answer is public.
+Built as the pilot of the level contract: numbers in `src/lib/game/levels/data/weather-api.ts`, texts in `src/lib/game/levels/weather-api.ts`, English in `src/i18n/en/levels/weather-api.json`, tests in `tests/arena/weather-api.test.ts`.
+
+- **Edge share.** `edgeShare` is 0.9 because the answer is public. It is the share of cacheable reads that the edge answers at 60 seconds; the dial scales it.
+- **Dial.** 10 seconds = 40%, 60 seconds = 90%, 1 hour = 100% of the cacheable reads. The level starts at 10 seconds, and that is not enough: in wave 3 one Go server gets 57.5 × (1 − 0.96 × 0.8 × 0.4) = 39.8 requests per second and can carry 38.3 (noisy neighbour). At 60 seconds it gets 17.8. The reference run is played at 60 seconds.
+- **Pass rule.** Wave 3 is lost with the 1 hour setting while a CDN is on the board. The kind of damage is `late`.
+- **Card.** *Stale while refresh* halves what the edge misses (40% becomes 70%, 90% becomes 95%) and gives back half of the 25 points that a cold cache takes from Redis. It needs a CDN on the board.
 
 Mechanics: M1 Per-level catalog, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 
