@@ -32,6 +32,8 @@ export type WaveResult = {
   botLoad: number;
   /** Olay nedeniyle devre dışı kalan bileşenler. */
   down: string[];
+  /** Bu dalgada sağlanmayan geçme kuralları: level.rules içindeki sıraları. Kuralı olmayan bölümde yok. */
+  broken?: readonly number[];
 };
 
 const r1 = (x: number) => Math.round(x * 10) / 10;

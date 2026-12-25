@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyMods } from "../src/lib/game/cards";
 import { type ComponentKind } from "../src/lib/game/components";
 import { EVENTS } from "../src/lib/game/events";
+import { LEVEL_ORDER } from "../src/lib/game/levels";
 import { newRun, reduceRun, scenarioOf, type Action, type Run } from "../src/lib/game/run";
 import { scenarioById, SCENARIOS, TIER_ORDER, URL_SHORTENER, type Wave } from "../src/lib/game/scenario";
 import { baseMods, forecast } from "../src/lib/game/simulation";
@@ -11,10 +12,11 @@ const go = (r: Run, ...a: Action[]) => a.reduce(reduceRun, r);
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 
 describe("senaryo kataloğu", () => {
-  it("13 yeni + URL kısaltıcı = 14 senaryo; kimlikler benzersiz", () => {
-    expect(SCENARIOS).toHaveLength(14);
-    expect(new Set(SCENARIOS.map((s) => s.id)).size).toBe(14);
-    expect(SCENARIOS).toContain(URL_SHORTENER);
+  it("eski 14 senaryonun hepsi duruyor; kimlikler benzersiz ve tasarımdaki listede", () => {
+    expect(SCENARIOS.length).toBeGreaterThanOrEqual(14);
+    expect(new Set(SCENARIOS.map((s) => s.id)).size).toBe(SCENARIOS.length);
+    expect(SCENARIOS.filter((s) => !(LEVEL_ORDER as readonly string[]).includes(s.id))).toEqual([]);
+    expect(SCENARIOS.map((s) => s.id)).toContain(URL_SHORTENER.id);
   });
   it("kolaydan uzmana sıralı; kademe içi sıra 1'den başlar ve artar", () => {
     const tiers = SCENARIOS.map((s) => TIER_ORDER.indexOf(s.tier));

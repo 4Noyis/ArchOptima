@@ -4,8 +4,11 @@
  * Etkiler SİMÜLASYON varsayımıdır.
  */
 import { mAll } from "@/i18n/core";
+import { LEVEL_EVENTS, type LevelEventId } from "./tools/events";
 
-export type EventId = "campaign" | "bots" | "coldCache" | "serverCrash" | "hotKey" | "gcPause" | "dbBackup" | "noisyNeighbor" | "regionLag";
+/** Genel olaylar: etkileri eventEffect içinde. Bölüme özel olanların etkisi bölümün yük modelindedir. */
+export type CoreEventId = "campaign" | "bots" | "coldCache" | "serverCrash" | "hotKey" | "gcPause" | "dbBackup" | "noisyNeighbor" | "regionLag";
+export type EventId = CoreEventId | LevelEventId;
 
 export type GameEvent = {
   id: EventId;
@@ -17,7 +20,7 @@ export type GameEvent = {
   counter: string;
 };
 
-export const EVENTS: Record<EventId, GameEvent> = mAll<Record<EventId, GameEvent>>({
+const CORE_EVENTS: Record<CoreEventId, GameEvent> = mAll<Record<CoreEventId, GameEvent>>({
   campaign: {
     id: "campaign", icon: "✎", title: "Kampanya linkleri", topic: "Yazma yükü",
     effect: "Pazarlama ekibi toplu kısa link üretiyor: yazma payı +%10.",
@@ -64,6 +67,8 @@ export const EVENTS: Record<EventId, GameEvent> = mAll<Record<EventId, GameEvent
     counter: "Kuyrukları kısa tutun (düşük doluluk), Go sunucular ve açık tutulan bağlantılar kartıyla tabanı düşürün.",
   },
 });
+
+export const EVENTS: Record<EventId, GameEvent> = { ...CORE_EVENTS, ...LEVEL_EVENTS };
 
 /** Olay etkisinin simülasyona girdisi. */
 export type EventEffect = {

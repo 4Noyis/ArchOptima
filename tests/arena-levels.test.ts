@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import en from "../src/i18n/en/story.json";
+import { en } from "../src/i18n/en";
 import { SHOP, SPECS, type ComponentKind } from "../src/lib/game/components";
 import { newRun, reduceRun, type Action, type Run } from "../src/lib/game/run";
 import { catalogOf, scenarioById, SCENARIOS } from "../src/lib/game/scenario";

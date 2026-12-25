@@ -32,6 +32,8 @@ export type Run = {
   tested: { board: Board; mods: Mods }[];
   /** Dalga arası sorulara verilen ilk cevap: dalga sırası → seçenek sırası. Ödül yalnız ona göre verilir. */
   answered: Record<number, number>;
+  /** Bölüm ayarının seçili seçeneği (level.dial.options[].id); ayar yoksa "". */
+  dial: string;
   offer: CardId[];
   picked: CardId[];
   selection: string | null;
@@ -43,7 +45,7 @@ export const newRun = (seed = 1, view: View = "2d", scenarioId: string = URL_SHO
   const sc = scenarioById(scenarioId);
   return {
     phase: "select", scenario: sc.id, seed, waveIndex: 0, budget: sc.budget, spent: 0, earned: 0, board: initialBoard(), mods: baseMods(sc.cacheHit),
-    history: [], tested: [], answered: {}, offer: [], picked: [], selection: null, view, notice: null,
+    history: [], tested: [], answered: {}, dial: sc.level?.dial?.initial ?? "", offer: [], picked: [], selection: null, view, notice: null,
   };
 };
 
@@ -64,6 +66,8 @@ export type Action =
   | { type: "test" }
   /** Dalga arası soruya cevap. Yalnız ilk cevap sayılır; oyuncu öğrenmek için yeniden deneyebilir. */
   | { type: "answer"; choice: number }
+  /** Bölüm ayarını değiştir (yalnız kurulumda, ayarın parçası tahtadayken; bedava). */
+  | { type: "dial"; option: string }
   /** Sorudan kartlara geç; cevap vermeden de geçilebilir. */
   | { type: "continue" }
   | { type: "pick"; card: CardId }
@@ -191,6 +195,11 @@ export function reduceRun(run: Run, action: Action, lang: T | number = tTr): Run
       if (!chosen || run.waveIndex in run.answered) return run;
       const reward = chosen.good ? CHECKPOINT_REWARD : 0;
       return { ...run, answered: { ...run.answered, [run.waveIndex]: action.choice }, budget: run.budget + reward, earned: run.earned + reward };
+    }
+    case "dial": {
+      const dial = scenarioOf(run).level?.dial;
+      if (!dial || !editable(run) || !run.board.nodes.some((x) => x.kind === dial.on) || !dial.options.some((o) => o.id === action.option)) return run;
+      return { ...run, dial: action.option };
     }
     case "continue":
       return run.phase === "question" ? { ...run, phase: "cards" } : run;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import en from "../src/i18n/en/game.json";
+import { en } from "../src/i18n/en";
 import { makeT } from "../src/i18n/core";
 import { analyze, canConnect, canOccupy, label, shortLabel } from "../src/lib/game/board";
 import { CARDS } from "../src/lib/game/cards";

@@ -68,6 +68,11 @@ export const ROLE_COLOR: Record<Role, string> = {
   queue: "#6c66d6",
   db: "#2c539f",
   replica: "#7d9bd0",
+  store: "#3f86b5",
+  worker: "#7487c4",
+  service: "#4a8fc7",
+  control: "#7a86a0",
+  gate: "#8579cf",
 };
 
 const top = (p: Prim) => p.at[1] + (p.k === "box" ? p.size[1] : p.k === "cyl" ? p.h : p.k === "sphere" ? p.r * 2 : p.r);

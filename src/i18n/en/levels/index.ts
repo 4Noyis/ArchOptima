@@ -1,0 +1,31 @@
+import type { Dict } from "../../core";
+import adClicks from "./ad-clicks.json";
+import autocomplete from "./autocomplete.json";
+import chat from "./chat.json";
+import fileSync from "./file-sync.json";
+import flashSale from "./flash-sale.json";
+import globalLaunch from "./global-launch.json";
+import leaderboard from "./leaderboard.json";
+import ledger from "./ledger.json";
+import messageArchive from "./message-archive.json";
+import monolithSplit from "./monolith-split.json";
+import nearby from "./nearby.json";
+import newsFeed from "./news-feed.json";
+import notification from "./notification.json";
+import officePortal from "./office-portal.json";
+import orderEvents from "./order-events.json";
+import pastebin from "./pastebin.json";
+import photoMeta from "./photo-meta.json";
+import publicApi from "./public-api.json";
+import releaseDay from "./release-day.json";
+import supplyChain from "./supply-chain.json";
+import telemetry from "./telemetry.json";
+import ticketing from "./ticketing.json";
+import urlShortener from "./url-shortener.json";
+import video from "./video.json";
+import weatherApi from "./weather-api.json";
+import webCrawler from "./web-crawler.json";
+
+/** Bölümlerin İngilizce metinleri; her bölümün kendi dosyası var. */
+const levels: Dict = { ...adClicks, ...autocomplete, ...chat, ...fileSync, ...flashSale, ...globalLaunch, ...leaderboard, ...ledger, ...messageArchive, ...monolithSplit, ...nearby, ...newsFeed, ...notification, ...officePortal, ...orderEvents, ...pastebin, ...photoMeta, ...publicApi, ...releaseDay, ...supplyChain, ...telemetry, ...ticketing, ...urlShortener, ...video, ...weatherApi, ...webCrawler };
+export default levels;

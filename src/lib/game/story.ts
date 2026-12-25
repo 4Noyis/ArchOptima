@@ -1,5 +1,6 @@
 /** Anlatıcının metinleri: karşılama turu ve senaryo hikâyeleri. */
 import { mAll } from "@/i18n/core";
+import { LEVELS } from "./levels";
 
 /** Ekrandaki alanlar; Game.tsx ve ScenarioSelect.tsx içinde data-tour olarak işaretli. */
 export type TourTarget = "budget" | "waves" | "event" | "catalog" | "board" | "inspector" | "wavePanel" | "start";
@@ -266,6 +267,6 @@ export const STORIES: Record<string, Story> = mAll<Record<string, Story>>({
     lost: { text: "Dünya biraz bekleyecek. Seni düşüren dalganın konusuna bak ve o önlemi daha erken kur.", mood: "worried" },
   },
 });
-export const storyOf = (scenarioId: string): Story => STORIES[scenarioId] ?? FALLBACK;
+export const storyOf = (scenarioId: string): Story => LEVELS[scenarioId]?.story ?? STORIES[scenarioId] ?? FALLBACK;
 /** Bu dalga (0 tabanlı) geçilince sorulacak soru. */
 export const checkpointAfter = (scenarioId: string, waveIndex: number): Checkpoint | undefined => storyOf(scenarioId).checkpoints?.find((c) => c.after === waveIndex + 1);

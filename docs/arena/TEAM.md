@@ -1,0 +1,63 @@
+# Building the arena: who writes what
+
+The designs in [`levels/`](levels/) are turned into playable levels by several agents at the same time. This page keeps them out of each other's way. A manager splits the work, a tester scores it, the manager merges it.
+
+## Branches
+
+- **Integration branch:** `claude/mimari-arena-level-design-de641f`. Only the manager writes to it. Nobody touches `main`.
+- **Work branches:** `arena/<package>`, one per package, started from the integration branch.
+- Commit small steps and push after each one: `git push -u origin arena/<package>`. Commit messages are in Turkish, like the rest of the history.
+- Never rewrite pushed commits. If the integration branch moved, merge it into your branch: `git fetch origin && git merge origin/claude/mimari-arena-level-design-de641f`.
+
+## Who owns which file
+
+Change only files you own. If you need something in another file, do not edit it: write it in your report under **Requests**.
+
+| Package | Files |
+|---|---|
+| `engine` | `src/lib/game/{simulation,board,run,cards,hex}.ts`, `src/lib/game/live/**`, `src/lib/game/levels/{types,index,stars}.ts` and new engine files next to them, `src/lib/game/tools/numbers.ts`, `src/i18n/en/arena-engine.json`, the shared tests in `tests/*.ts`, `tests/arena/kit.ts`, `tests/arena/proof*` |
+| `tools` | `src/lib/game/components.ts`, `src/lib/game/events.ts`, `src/lib/game/tools/{texts,events}.ts`, `src/i18n/en/arena-tools.json`, `src/components/game/{shared.ts,isoModels.ts,IsoIcon.tsx,HoverCard.tsx,Catalog.tsx}`, `tests/arena/tools.test.ts` |
+| `ui` | the other files in `src/components/game/`, `src/i18n/en/{arena-ui,narrator}.json`, and the pilot level `weather-api` |
+| `math` | `docs/arena/balance-report.md`, `scripts/balance.ts`, `tests/balance.test.ts` |
+| level packages | for each level `<id>`: `src/lib/game/levels/<id>.ts`, `src/lib/game/levels/data/<id>.ts`, `src/i18n/en/levels/<id>.json`, `tests/arena/<id>.test.ts`, the level's file in `docs/arena/levels/` |
+
+`src/i18n/en/game.json` and `story.json` belong to the levels that already exist. The same Turkish text must have the same English text in every file. If a short text needs another translation, add a context: `Akış##panel`.
+
+## The contract
+
+[`src/lib/game/levels/types.ts`](../../src/lib/game/levels/types.ts) describes a level. The numbers, formulas and rules in `levels/data/` were generated from the designs, so they already match. `level` stays `null` until a level is ready; then it appears in the game by itself.
+
+| Where | What it gives |
+|---|---|
+| `scenario.level` | the `LevelDef` of the running level, `undefined` in the old levels |
+| `run.dial`, action `{ type: "dial", option }` | the chosen setting |
+| `result.broken` | indexes of the pass rules that failed, also in the forecast |
+| `cardOf(id, level)` | the text of a general card or a level card |
+| `starsOf(run)` | the three stars, `null` in the old levels |
+
+## Working rules
+
+- Dependencies: `cp -Rc <main worktree>/node_modules .` makes a copy that takes no disk space. Do not run `npm install`.
+- The disk is nearly full and the machine has 8 cores. While you work, run only the tests of your files. Run the whole suite once before you ask for a review. Only the tester runs `next build`.
+- Start your own dev server on your own port and stop it when you are done. Port 3000 belongs to the user.
+- Turkish is the source language. Write it the way a person speaks: short sentences, no word-for-word translation of the English design.
+- Costs and capacities are game values. Do not call them benchmarks.
+
+## Review: ten criteria
+
+One point each. The tester writes one line of evidence for every point.
+
+1. **Scope.** Only owned files changed, the branch is pushed and merges without conflicts.
+2. **Checks.** All tests, lint, type check and the production build are clean.
+3. **Design.** Numbers, waves, shop, rules and questions are the ones in the design file. Every difference is explained in the build notes.
+4. **Balance.** The reference run wins with seeds 1–8 and the losing builds lose in the wave the design names.
+5. **Real play.** Played in the browser from the first wave to a win, and once to a loss. The console has no errors.
+6. **Maths.** Three values were computed by hand from the formulas and match the screen.
+7. **Turkish.** Correct, natural and at most 190 characters per line. No text recommends a tool the level does not sell.
+8. **English.** Complete, and it says the same as the Turkish text.
+9. **Edges.** Switching the language in the middle of a run, playing again, selling a connected part, an unconnected part, a 375 px screen and the keyboard.
+10. **Code.** Fits the style of the repo, has no leftovers, and its tests fail when a number is broken on purpose.
+
+If a criterion does not apply to a package, the point is given only when nothing in the package could break it.
+
+**A package passes with 8 points or more and no blocker.** A blocker is a crash, a level that cannot be won, a wrong number, a failing check or a file of somebody else. With a blocker the package goes back, whatever the score is. A passed package goes to the manager, who checks it again and merges it.

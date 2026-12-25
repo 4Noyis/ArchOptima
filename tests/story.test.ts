@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import en from "../src/i18n/en/story.json";
+import { en } from "../src/i18n/en";
 import { SCENARIOS, TUTORIAL } from "../src/lib/game/scenario";
 import { checkpointAfter, NARRATOR_NAME, STORIES, storyOf, WELCOME, type Line, type Quiz, type TourTarget } from "../src/lib/game/story";
 

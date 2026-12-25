@@ -1,0 +1,2244 @@
+{
+ "weather-api": {
+  "run": [
+   {
+    "go": 1,
+    "sqlite": 1
+   },
+   {
+    "cdn": 1
+   },
+   {
+    "redis": 1
+   },
+   {},
+   {}
+  ],
+  "rows": [
+   {
+    "util": 0.43,
+    "top": "sqlite",
+    "latency": 132,
+    "spent": 55,
+    "available": 110
+   },
+   {
+    "util": 0.3,
+    "top": "sqlite",
+    "latency": 20,
+    "spent": 105,
+    "available": 140
+   },
+   {
+    "util": 0.46,
+    "top": "servers",
+    "latency": 21,
+    "spent": 130,
+    "available": 180
+   },
+   {
+    "util": 0.74,
+    "top": "servers",
+    "latency": 39,
+    "spent": 130,
+    "available": 230
+   },
+   {
+    "util": 0.69,
+    "top": "servers",
+    "latency": 32,
+    "spent": 130,
+    "available": 290
+   }
+  ],
+  "loses": [
+   {
+    "name": "Two Go servers, no edge",
+    "build": {
+     "nginx": 1,
+     "go": 2,
+     "sqlite": 1,
+     "redis": 1
+    },
+    "wave": 4
+   },
+   {
+    "name": "Bigger database",
+    "build": {
+     "go": 1,
+     "mysql": 1,
+     "replica": 1
+    },
+    "wave": 3
+   }
+  ]
+ },
+ "pastebin": {
+  "run": [
+   {
+    "node": 1,
+    "postgres": 1
+   },
+   {
+    "minio": 1
+   },
+   {
+    "nginx": 1,
+    "node": 1,
+    "cleaner": 1,
+    "redis": 1
+   },
+   {
+    "node": 1
+   },
+   {}
+  ],
+  "rows": [
+   {
+    "util": 0.39,
+    "top": "postgres",
+    "latency": 91,
+    "spent": 90,
+    "available": 120
+   },
+   {
+    "util": 0.89,
+    "top": "servers",
+    "latency": 441,
+    "spent": 110,
+    "available": 150
+   },
+   {
+    "util": 0.71,
+    "top": "servers",
+    "latency": 182,
+    "spent": 185,
+    "available": 190
+   },
+   {
+    "util": 0.81,
+    "top": "postgres",
+    "latency": 188,
+    "spent": 215,
+    "available": 240
+   },
+   {
+    "util": 0.75,
+    "top": "servers",
+    "latency": 209,
+    "spent": 215,
+    "available": 300
+   }
+  ],
+  "loses": [
+   {
+    "name": "Text stays in the database",
+    "build": {
+     "nginx": 1,
+     "node": 3,
+     "redis": 1,
+     "postgres": 1
+    },
+    "wave": 4
+   },
+   {
+    "name": "Replica instead of object storage",
+    "build": {
+     "nginx": 1,
+     "node": 2,
+     "mysql": 1,
+     "replica": 1
+    },
+    "wave": 3
+   }
+  ]
+ },
+ "office-portal": {
+  "run": [
+   {
+    "node": 1,
+    "postgres": 1
+   },
+   {
+    "haproxy": 1,
+    "node": 1,
+    "redis": 1
+   },
+   {
+    "ansible": 1
+   },
+   {
+    "haproxy": 1,
+    "keepalived": 1
+   },
+   {
+    "standby": 1,
+    "node": 1
+   }
+  ],
+  "rows": [
+   {
+    "util": 0.5,
+    "top": "servers",
+    "latency": 105,
+    "spent": 90,
+    "available": 130
+   },
+   {
+    "util": 0.88,
+    "top": "servers",
+    "latency": 361,
+    "spent": 160,
+    "available": 160
+   },
+   {
+    "util": 0.61,
+    "top": "servers",
+    "latency": 136,
+    "spent": 170,
+    "available": 200
+   },
+   {
+    "util": 0.77,
+    "top": "servers",
+    "latency": 209,
+    "spent": 195,
+    "available": 250
+   },
+   {
+    "util": 0.66,
+    "top": "postgres",
+    "latency": 161,
+    "spent": 270,
+    "available": 310
+   }
+  ],
+  "loses": [
+   {
+    "name": "One load balancer",
+    "build": {
+     "haproxy": 1,
+     "node": 3,
+     "redis": 1,
+     "postgres": 1,
+     "ansible": 1
+    },
+    "wave": 4
+   },
+   {
+    "name": "Replica instead of standby",
+    "build": {
+     "haproxy": 2,
+     "keepalived": 1,
+     "node": 3,
+     "redis": 1,
+     "postgres": 1,
+     "replica": 1,
+     "ansible": 1
+    },
+    "wave": 5
+   }
+  ]
+ },
+ "url-shortener": {
+  "run": [
+   {
+    "node": 1,
+    "cassandra": 1
+   },
+   {
+    "haproxy": 1,
+    "redis": 1
+   },
+   {
+    "node": 1
+   },
+   {
+    "node": 2,
+    "kgs": 1
+   },
+   {
+    "node": 1
+   }
+  ],
+  "rows": [
+   {
+    "util": 0.33,
+    "top": "servers",
+    "latency": 83,
+    "spent": 105,
+    "available": 140
+   },
+   {
+    "util": 0.85,
+    "top": "servers",
+    "latency": 298,
+    "spent": 145,
+    "available": 170
+   },
+   {
+    "util": 0.83,
+    "top": "cassandra",
+    "latency": 237,
+    "spent": 175,
+    "available": 210
+   },
+   {
+    "util": 0.87,
+    "top": "servers",
+    "latency": 348,
+    "spent": 250,
+    "available": 260
+   },
+   {
+    "util": 0.75,
+    "top": "servers",
+    "latency": 196,
+    "spent": 280,
+    "available": 320
+   }
+  ],
+  "loses": [
+   {
+    "name": "One big Java server",
+    "build": {
+     "haproxy": 1,
+     "java": 1,
+     "redis": 1,
+     "cassandra": 1
+    },
+    "wave": 4
+   },
+   {
+    "name": "MySQL keeps up?",
+    "build": {
+     "haproxy": 1,
+     "node": 4,
+     "redis": 1,
+     "mysql": 1
+    },
+    "wave": 4
+   }
+  ]
+ },
+ "public-api": {
+  "run": [
+   {
+    "go": 1,
+    "postgres": 1
+   },
+   {
+    "kong": 1,
+    "redis": 1
+   },
+   {
+    "go": 1,
+    "etcd": 1
+   },
+   {},
+   {
+    "node": 1
+   }
+  ],
+  "rows": [
+   {
+    "util": 0.43,
+    "top": "servers",
+    "latency": 123,
+    "spent": 105,
+    "available": 155
+   },
+   {
+    "util": 0.67,
+    "top": "servers",
+    "latency": 113,
+    "spent": 165,
+    "available": 185
+   },
+   {
+    "util": 0.49,
+    "top": "servers",
+    "latency": 88,
+    "spent": 225,
+    "available": 225
+   },
+   {
+    "util": 0.76,
+    "top": "servers",
+    "latency": 174,
+    "spent": 225,
+    "available": 275
+   },
+   {
+    "util": 0.84,
+    "top": "kong",
+    "latency": 293,
+    "spent": 255,
+    "available": 335
+   }
+  ],
+  "loses": [
+   {
+    "name": "More servers instead of a limiter",
+    "build": {
+     "nginx": 1,
+     "go": 2,
+     "node": 1,
+     "postgres": 1
+    },
+    "wave": 5
+   },
+   {
+    "name": "Rules in a config file",
+    "build": {
+     "kong": 1,
+     "redis": 1,
+     "go": 2,
+     "postgres": 1
+    },
+    "wave": 3
+   }
+  ]
+ },
+ "notification": {
+  "run": [
+   {
+    "mysql": 1,
+    "node": 1,
+    "rabbitmq": 1,
+    "worker-mail": 1,
+    "worker-push": 1
+   },
+   {
+    "nginx": 1,
+    "node": 1,
+    "rabbitmq": 1
+   },
+   {
+    "dlq": 1,
+    "redis": 1
+   },
+   {
+    "idem-store": 1,
+    "node": 1,
+    "worker-push": 1
+   },
+   {
+    "node": 1,
+    "worker-mail": 1
+   }
+  ],
+  "rows": [
+   {
+    "util": 0.5,
+    "top": "servers",
+    "latency": 110,
+    "spent": 135,
+    "available": 150
+   },
+   {
+    "util": 0.6,
+    "top": "mysql",
+    "latency": 144,
+    "spent": 200,
+    "available": 210
+   },
+   {
+    "util": 0.79,
+    "top": "servers",
+    "latency": 214,
+    "spent": 235,
+    "available": 275
+   },
+   {
+    "util": 0.73,
+    "top": "servers",
+    "latency": 178,
+    "spent": 300,
+    "available": 345
+   },
+   {
+    "util": 0.73,
+    "top": "servers",
+    "latency": 178,
+    "spent": 350,
+    "available": 420
+   }
+  ],
+  "loses": [
+   {
+    "name": "Servers send directly",
+    "build": {
+     "nginx": 1,
+     "node": 3,
+     "mysql": 1,
+     "worker-push": 1,
+     "worker-mail": 1
+    },
+    "wave": 2
+   },
+   {
+    "name": "One shared queue",
+    "build": {
+     "nginx": 1,
+     "node": 2,
+     "redis": 1,
+     "mysql": 1,
+     "rabbitmq": 1,
+     "worker-push": 1,
+     "worker-mail": 1
+    },
+    "wave": 2
+   }
+  ]
+ },
+ "photo-meta": {
+  "run": [
+   {
+    "cassandra": 1,
+    "go": 1,
+    "minio": 1,
+    "presigner": 1
+   },
+   {
+    "cdn": 1,
+    "rabbitmq": 1,
+    "thumbnailer": 1
+   },
+   {
+    "haproxy": 1,
+    "node": 1,
+    "redis": 1
+   },
+   {
+    "go": 1
+   },
+   {
+    "node": 1
+   }
+  ],
+  "rows": [
+   {
+    "util": 0.61,
+    "top": "servers",
+    "latency": 91,
+    "spent": 155,
+    "available": 195
+   },
+   {
+    "util": 0.6,
+    "top": "cassandra",
+    "latency": 100,
+    "spent": 255,
+    "available": 265
+   },
+   {
+    "util": 0.83,
+    "top": "servers",
+    "latency": 249,
+    "spent": 325,
+    "available": 335
+   },
+   {
+    "util": 0.68,
+    "top": "servers",
+    "latency": 123,
+    "spent": 370,
+    "available": 405
+   },
+   {
+    "util": 0.7,
+    "top": "servers",
+    "latency": 154,
+    "spent": 400,
+    "available": 475
+   }
+  ],
+  "loses": [
+   {
+    "name": "Uploads through the servers",
+    "build": {
+     "cdn": 1,
+     "nginx": 1,
+     "go": 2,
+     "redis": 1,
+     "cassandra": 1,
+     "minio": 1,
+     "rabbitmq": 1,
+     "thumbnailer": 1
+    },
+    "wave": 3
+   },
+   {
+    "name": "No CDN",
+    "build": {
+     "haproxy": 1,
+     "go": 3,
+     "redis": 1,
+     "cassandra": 1,
+     "minio": 1,
+     "presigner": 1,
+     "rabbitmq": 1,
+     "thumbnailer": 1
+    },
+    "wave": 4
+   }
+  ]
+ },
+ "news-feed": {
+  "run": [
+   {
+    "node": 1,
+    "postgres": 1
+   },
+   {
+    "fanout": 1,
+    "haproxy": 1,
+    "neo4j": 1,
+    "node": 1,
+    "rabbitmq": 1,
+    "redis": 1
+   },
+   {},
+   {
+    "node": 1
+   },
+   {
+    "node": 1
+   }
+  ],
+  "rows": [
+   {
+    "util": 0.77,
+    "top": "postgres",
+    "latency": 164,
+    "spent": 90,
+    "available": 220
+   },
+   {
+    "util": 0.57,
+    "top": "servers",
+    "latency": 119,
+    "spent": 250,
+    "available": 260
+   },
+   {
+    "util": 0.79,
+    "top": "servers",
+    "latency": 232,
+    "spent": 250,
+    "available": 300
+   },
+   {
+    "util": 0.76,
+    "top": "fanout",
+    "latency": 179,
+    "spent": 280,
+    "available": 340
+   },
+   {
+    "util": 0.88,
+    "top": "postgres",
+    "latency": 218,
+    "spent": 310,
+    "available": 380
+   }
+  ],
+  "loses": [
+   {
+    "name": "Collect posts when the feed opens",
+    "build": {
+     "haproxy": 1,
+     "go": 2,
+     "redis": 1,
+     "postgres": 1
+    },
+    "wave": 2
+   },
+   {
+    "name": "CDN in front",
+    "build": {
+     "cdn": 1,
+     "go": 1,
+     "redis": 1,
+     "postgres": 1
+    },
+    "wave": 3
+   }
+  ]
+ },
+ "ticketing": {
+  "run": [
+   {
+    "node": 1,
+    "postgres": 1
+   },
+   {
+    "haproxy": 1,
+    "node": 1
+   },
+   {
+    "idem-store": 1,
+    "seat-hold": 1
+   },
+   {
+    "node": 2,
+    "redis": 1
+   },
+   {
+    "waiting-room": 1
+   }
+  ],
+  "rows": [
+   {
+    "util": 0.44,
+    "top": "servers",
+    "latency": 97,
+    "spent": 90,
+    "available": 95
+   },
+   {
+    "util": 0.66,
+    "top": "postgres",
+    "latency": 159,
+    "spent": 135,
+    "available": 140
+   },
+   {
+    "util": 0.79,
+    "top": "postgres",
+    "latency": 297,
+    "spent": 170,
+    "available": 195
+   },
+   {
+    "util": 0.72,
+    "top": "servers",
+    "latency": 188,
+    "spent": 255,
+    "available": 265
+   },
+   {
+    "util": 0.85,
+    "top": "postgres",
+    "latency": 213,
+    "spent": 285,
+    "available": 345
+   }
+  ],
+  "loses": [
+   {
+    "name": "Buy for the average",
+    "build": {
+     "haproxy": 1,
+     "node": 4,
+     "redis": 1,
+     "idem-store": 1,
+     "seat-hold": 1,
+     "postgres": 1
+    },
+    "wave": 5
+   },
+   {
+    "name": "Cassandra for the writes",
+    "build": {
+     "haproxy": 1,
+     "node": 2,
+     "redis": 1,
+     "cassandra": 1
+    },
+    "wave": 3
+   }
+  ]
+ },
+ "chat": {
+  "run": [
+   {
+    "cassandra": 1,
+    "envoy": 1,
+    "node": 1,
+    "ws-gateway": 1
+   },
+   {
+    "ws-gateway": 1
+   },
+   {
+    "nats": 1
+   },
+   {
+    "snowflake": 1,
+    "ws-gateway": 1
+   },
+   {
+    "redis": 1,
+    "ws-gateway": 1
+   }
+  ],
+  "rows": [
+   {
+    "util": 0.62,
+    "top": "ws-gateway",
+    "latency": 97,
+    "spent": 170,
+    "available": 180
+   },
+   {
+    "util": 0.56,
+    "top": "ws-gateway",
+    "latency": 91,
+    "spent": 210,
+    "available": 220
+   },
+   {
+    "util": 0.81,
+    "top": "ws-gateway",
+    "latency": 75,
+    "spent": 230,
+    "available": 270
+   },
+   {
+    "util": 0.75,
+    "top": "servers",
+    "latency": 139,
+    "spent": 280,
+    "available": 330
+   },
+   {
+    "util": 0.83,
+    "top": "servers",
+    "latency": 142,
+    "spent": 345,
+    "available": 400
+   }
+  ],
+  "loses": [
+   {
+    "name": "Polling with more servers",
+    "build": {
+     "envoy": 1,
+     "go": 3,
+     "redis": 1,
+     "cassandra": 1
+    },
+    "wave": 3
+   },
+   {
+    "name": "Gateways without pub/sub",
+    "build": {
+     "envoy": 1,
+     "ws-gateway": 2,
+     "go": 1,
+     "redis": 1,
+     "cassandra": 1
+    },
+    "wave": 3
+   }
+  ]
+ },
+ "nearby": {
+  "run": [
+   {
+    "envoy": 1,
+    "geo-index": 1,
+    "node": 1,
+    "postgres": 1
+   },
+   {
+    "kafka": 1
+   },
+   {
+    "node": 1
+   },
+   {
+    "redis": 1
+   },
+   {
+    "node": 1
+   }
+  ],
+  "rows": [
+   {
+    "util": 0.32,
+    "top": "postgres",
+    "latency": 150,
+    "spent": 145,
+    "available": 160
+   },
+   {
+    "util": 0.31,
+    "top": "servers",
+    "latency": 85,
+    "spent": 180,
+    "available": 190
+   },
+   {
+    "util": 0.6,
+    "top": "servers",
+    "latency": 153,
+    "spent": 210,
+    "available": 230
+   },
+   {
+    "util": 0.62,
+    "top": "servers",
+    "latency": 136,
+    "spent": 235,
+    "available": 275
+   },
+   {
+    "util": 0.84,
+    "top": "geo-index",
+    "latency": 157,
+    "spent": 265,
+    "available": 330
+   }
+  ],
+  "loses": [
+   {
+    "name": "Positions in the database",
+    "build": {
+     "envoy": 1,
+     "go": 1,
+     "redis": 1,
+     "postgres": 1,
+     "replica": 1
+    },
+    "wave": 3
+   },
+   {
+    "name": "Index without a stream",
+    "build": {
+     "envoy": 1,
+     "go": 1,
+     "redis": 1,
+     "postgres": 1,
+     "geo-index": 1
+    },
+    "wave": 4
+   }
+  ]
+ },
+ "telemetry": {
+  "run": [
+   {
+    "collector": 1,
+    "influxdb": 1
+   },
+   {
+    "alerting": 1
+   },
+   {
+    "downsampler": 1,
+    "kafka": 1
+   },
+   {
+    "collector": 1
+   },
+   {}
+  ],
+  "rows": [
+   {
+    "util": 0.42,
+    "top": "influxdb",
+    "latency": 73,
+    "spent": 70,
+    "available": 80
+   },
+   {
+    "util": 0.75,
+    "top": "influxdb",
+    "latency": 114,
+    "spent": 85,
+    "available": 110
+   },
+   {
+    "util": 0.84,
+    "top": "collector",
+    "latency": 94,
+    "spent": 135,
+    "available": 140
+   },
+   {
+    "util": 0.84,
+    "top": "influxdb",
+    "latency": 152,
+    "spent": 155,
+    "available": 170
+   },
+   {
+    "util": 0.84,
+    "top": "influxdb",
+    "latency": 154,
+    "spent": 155,
+    "available": 200
+   }
+  ],
+  "loses": [
+   {
+    "name": "PostgreSQL for everything",
+    "build": {
+     "collector": 1,
+     "postgres": 1,
+     "alerting": 1,
+     "kafka": 1
+    },
+    "wave": 3
+   },
+   {
+    "name": "Keep every point forever",
+    "build": {
+     "collector": 2,
+     "influxdb": 1,
+     "kafka": 1,
+     "alerting": 1
+    },
+    "wave": 5
+   }
+  ]
+ },
+ "leaderboard": {
+  "run": [
+   {
+    "go": 1,
+    "postgres": 1
+   },
+   {
+    "zset": 1
+   },
+   {
+    "go": 1,
+    "haproxy": 1,
+    "kafka": 1
+   },
+   {
+    "go": 1,
+    "redis": 1,
+    "zset-replica": 1
+   },
+   {
+    "zset": 1
+   }
+  ],
+  "rows": [
+   {
+    "util": 0.83,
+    "top": "postgres",
+    "latency": 125,
+    "spent": 105,
+    "available": 155
+   },
+   {
+    "util": 0.73,
+    "top": "servers",
+    "latency": 151,
+    "spent": 140,
+    "available": 220
+   },
+   {
+    "util": 0.75,
+    "top": "postgres",
+    "latency": 142,
+    "spent": 235,
+    "available": 285
+   },
+   {
+    "util": 0.65,
+    "top": "postgres",
+    "latency": 100,
+    "spent": 335,
+    "available": 350
+   },
+   {
+    "util": 0.74,
+    "top": "servers",
+    "latency": 152,
+    "spent": 370,
+    "available": 415
+   }
+  ],
+  "loses": [
+   {
+    "name": "Rank with SQL",
+    "build": {
+     "haproxy": 1,
+     "go": 2,
+     "redis": 1,
+     "postgres": 1,
+     "replica": 1
+    },
+    "wave": 3
+   },
+   {
+    "name": "Sorted set without a follower",
+    "build": {
+     "haproxy": 1,
+     "go": 3,
+     "redis": 1,
+     "postgres": 1,
+     "zset": 1,
+     "kafka": 1
+    },
+    "wave": 4
+   }
+  ]
+ },
+ "autocomplete": {
+  "run": [
+   {
+    "go": 1,
+    "mongodb": 1,
+    "trie-cache": 1
+   },
+   {
+    "cdn": 1
+   },
+   {
+    "haproxy": 1,
+    "kafka": 1,
+    "node": 1,
+    "redis": 1,
+    "trie-builder": 1
+   },
+   {
+    "go": 1
+   },
+   {
+    "node": 1
+   }
+  ],
+  "rows": [
+   {
+    "util": 0.69,
+    "top": "mongodb",
+    "latency": 132,
+    "spent": 110,
+    "available": 185
+   },
+   {
+    "util": 0.76,
+    "top": "mongodb",
+    "latency": 84,
+    "spent": 160,
+    "available": 240
+   },
+   {
+    "util": 0.69,
+    "top": "servers",
+    "latency": 78,
+    "spent": 285,
+    "available": 295
+   },
+   {
+    "util": 0.65,
+    "top": "servers",
+    "latency": 56,
+    "spent": 330,
+    "available": 350
+   },
+   {
+    "util": 0.64,
+    "top": "servers",
+    "latency": 128,
+    "spent": 360,
+    "available": 405
+   }
+  ],
+  "loses": [
+   {
+    "name": "Search in the table",
+    "build": {
+     "haproxy": 1,
+     "go": 2,
+     "redis": 1,
+     "postgres": 1
+    },
+    "wave": 2
+   },
+   {
+    "name": "Never rebuild the tree",
+    "build": {
+     "cdn": 1,
+     "haproxy": 1,
+     "go": 2,
+     "mongodb": 1,
+     "trie-cache": 1
+    },
+    "wave": 3
+   }
+  ]
+ },
+ "video": {
+  "run": [
+   {
+    "encoder": 1,
+    "minio": 1,
+    "mysql": 1,
+    "node": 1,
+    "presigner": 1,
+    "rabbitmq": 1,
+    "stream-origin": 1
+   },
+   {
+    "encoder": 1
+   },
+   {
+    "cdn": 1,
+    "haproxy": 1,
+    "node": 1
+   },
+   {
+    "redis": 1
+   },
+   {
+    "node": 2
+   }
+  ],
+  "rows": [
+   {
+    "util": 0.33,
+    "top": "servers",
+    "latency": 49,
+    "spent": 195,
+    "available": 210
+   },
+   {
+    "util": 0.73,
+    "top": "servers",
+    "latency": 108,
+    "spent": 225,
+    "available": 270
+   },
+   {
+    "util": 0.8,
+    "top": "mysql",
+    "latency": 123,
+    "spent": 320,
+    "available": 330
+   },
+   {
+    "util": 0.86,
+    "top": "servers",
+    "latency": 167,
+    "spent": 351,
+    "available": 390
+   },
+   {
+    "util": 0.68,
+    "top": "servers",
+    "latency": 85,
+    "spent": 417,
+    "available": 450
+   }
+  ],
+  "loses": [
+   {
+    "name": "No CDN at all",
+    "build": {
+     "haproxy": 1,
+     "node": 3,
+     "redis": 1,
+     "minio": 1,
+     "presigner": 1,
+     "rabbitmq": 1,
+     "encoder": 2,
+     "mysql": 1,
+     "stream-origin": 1
+    },
+    "wave": 5
+   },
+   {
+    "name": "One encoder",
+    "build": {
+     "haproxy": 1,
+     "node": 2,
+     "minio": 1,
+     "presigner": 1,
+     "rabbitmq": 1,
+     "encoder": 1,
+     "mysql": 1,
+     "stream-origin": 1
+    },
+    "wave": 3
+   }
+  ]
+ },
+ "file-sync": {
+  "run": [
+   {
+    "block-server": 1,
+    "minio": 1,
+    "node": 1,
+    "postgres": 1,
+    "sync-notifier": 1
+   },
+   {},
+   {
+    "haproxy": 1,
+    "node": 1,
+    "rabbitmq": 1
+   },
+   {
+    "redis": 1
+   },
+   {
+    "block-server": 1,
+    "node": 1
+   }
+  ],
+  "rows": [
+   {
+    "util": 0.4,
+    "top": "servers",
+    "latency": 77,
+    "spent": 170,
+    "available": 180
+   },
+   {
+    "util": 0.77,
+    "top": "servers",
+    "latency": 170,
+    "spent": 170,
+    "available": 215
+   },
+   {
+    "util": 0.79,
+    "top": "postgres",
+    "latency": 176,
+    "spent": 240,
+    "available": 255
+   },
+   {
+    "util": 0.81,
+    "top": "servers",
+    "latency": 235,
+    "spent": 265,
+    "available": 305
+   },
+   {
+    "util": 0.87,
+    "top": "postgres",
+    "latency": 289,
+    "spent": 330,
+    "available": 365
+   }
+  ],
+  "loses": [
+   {
+    "name": "Devices ask for changes",
+    "build": {
+     "haproxy": 1,
+     "go": 2,
+     "redis": 1,
+     "postgres": 1,
+     "minio": 1,
+     "block-server": 1
+    },
+    "wave": 3
+   },
+   {
+    "name": "One block server on deadline night",
+    "build": {
+     "haproxy": 1,
+     "go": 3,
+     "redis": 1,
+     "postgres": 1,
+     "minio": 1,
+     "block-server": 1,
+     "sync-notifier": 1,
+     "rabbitmq": 1
+    },
+    "wave": 5
+   }
+  ]
+ },
+ "web-crawler": {
+  "run": [
+   {
+    "elasticsearch": 1,
+    "fetcher": 2,
+    "frontier": 1,
+    "minio": 1,
+    "parser": 1
+   },
+   {
+    "seen-set": 1
+   },
+   {
+    "dns-cache": 1,
+    "fetcher": 1
+   },
+   {
+    "fetcher": 1,
+    "parser": 1
+   },
+   {
+    "fetcher": 2
+   }
+  ],
+  "rows": [
+   {
+    "util": 0.68,
+    "top": "fetcher",
+    "latency": 447,
+    "spent": 160,
+    "available": 170
+   },
+   {
+    "util": 0.82,
+    "top": "fetcher",
+    "latency": 524,
+    "spent": 180,
+    "available": 195
+   },
+   {
+    "util": 0.88,
+    "top": "parser",
+    "latency": 396,
+    "spent": 210,
+    "available": 230
+   },
+   {
+    "util": 0.73,
+    "top": "fetcher",
+    "latency": 358,
+    "spent": 250,
+    "available": 270
+   },
+   {
+    "util": 0.82,
+    "top": "parser",
+    "latency": 435,
+    "spent": 290,
+    "available": 315
+   }
+  ],
+  "loses": [
+   {
+    "name": "More fetchers, no memory",
+    "build": {
+     "frontier": 1,
+     "fetcher": 5,
+     "parser": 2,
+     "minio": 1,
+     "elasticsearch": 1,
+     "dns-cache": 1
+    },
+    "wave": 4
+   },
+   {
+    "name": "No DNS cache",
+    "build": {
+     "frontier": 1,
+     "fetcher": 3,
+     "parser": 1,
+     "minio": 1,
+     "elasticsearch": 1,
+     "seen-set": 1
+    },
+    "wave": 3
+   }
+  ]
+ },
+ "flash-sale": {
+  "run": [
+   {
+    "mysql": 1,
+    "node": 1
+   },
+   {
+    "autoscaler": 1,
+    "pod-router": 1
+   },
+   {
+    "cdn": 1,
+    "node": 1
+   },
+   {
+    "order-worker": 1,
+    "rabbitmq": 1,
+    "stock-counter": 1
+   },
+   {
+    "node": 2
+   }
+  ],
+  "rows": [
+   {
+    "util": 0.62,
+    "top": "servers",
+    "latency": 144,
+    "spent": 70,
+    "available": 75
+   },
+   {
+    "util": 0.77,
+    "top": "servers",
+    "latency": 209,
+    "spent": 125,
+    "available": 145
+   },
+   {
+    "util": 0.58,
+    "top": "mysql",
+    "latency": 114,
+    "spent": 205,
+    "available": 215
+   },
+   {
+    "util": 0.74,
+    "top": "servers",
+    "latency": 168,
+    "spent": 270,
+    "available": 285
+   },
+   {
+    "util": 0.84,
+    "top": "order-worker",
+    "latency": 214,
+    "spent": 330,
+    "available": 355
+   }
+  ],
+  "loses": [
+   {
+    "name": "One big pool",
+    "build": {
+     "java": 1,
+     "redis": 1,
+     "mysql": 1,
+     "stock-counter": 1
+    },
+    "wave": 4
+   },
+   {
+    "name": "Stock check in the database",
+    "build": {
+     "pod-router": 1,
+     "node": 4,
+     "redis": 1,
+     "mysql": 1
+    },
+    "wave": 4
+   }
+  ]
+ },
+ "release-day": {
+  "run": [
+   {
+    "rollouts": 1
+   },
+   {
+    "readiness": 1
+   },
+   {
+    "feature-flags": 1
+   },
+   {
+    "canary-analysis": 1,
+    "node": 1
+   },
+   {
+    "node": 1
+   }
+  ],
+  "rows": [
+   {
+    "util": 0.42,
+    "top": "servers",
+    "latency": 94,
+    "spent": 25,
+    "available": 65
+   },
+   {
+    "util": 0.63,
+    "top": "servers",
+    "latency": 138,
+    "spent": 35,
+    "available": 80
+   },
+   {
+    "util": 0.88,
+    "top": "servers",
+    "latency": 370,
+    "spent": 50,
+    "available": 100
+   },
+   {
+    "util": 0.75,
+    "top": "servers",
+    "latency": 212,
+    "spent": 100,
+    "available": 125
+   },
+   {
+    "util": 0.82,
+    "top": "postgres",
+    "latency": 212,
+    "spent": 130,
+    "available": 155
+   }
+  ],
+  "loses": [
+   {
+    "name": "Release to everybody",
+    "build": {
+     "haproxy": 1,
+     "node": 3,
+     "redis": 1,
+     "postgres": 1
+    },
+    "wave": 1
+   },
+   {
+    "name": "Canary without analysis",
+    "build": {
+     "haproxy": 1,
+     "node": 3,
+     "redis": 1,
+     "postgres": 1,
+     "rollouts": 1,
+     "readiness": 1,
+     "feature-flags": 1
+    },
+    "wave": 4
+   }
+  ]
+ },
+ "supply-chain": {
+  "run": [
+   {
+    "secret-scan": 1
+   },
+   {
+    "image-scan": 1,
+    "sca": 1
+   },
+   {
+    "redis": 1,
+    "sast": 1
+   },
+   {
+    "isolated-runner": 1,
+    "sast": 1
+   },
+   {
+    "admission": 1,
+    "isolated-runner": 1,
+    "signer": 1
+   },
+   {
+    "image-scan": 1,
+    "secret-scan": 1
+   }
+  ],
+  "rows": [
+   {
+    "util": 0.17,
+    "top": "secret-scan",
+    "latency": 22,
+    "spent": 15,
+    "available": 60
+   },
+   {
+    "util": 0.48,
+    "top": "image-scan",
+    "latency": 147,
+    "spent": 55,
+    "available": 105
+   },
+   {
+    "util": 0.53,
+    "top": "sast",
+    "latency": 275,
+    "spent": 110,
+    "available": 150
+   },
+   {
+    "util": 0.8,
+    "top": "isolated-runner",
+    "latency": 427,
+    "spent": 170,
+    "available": 200
+   },
+   {
+    "util": 0.67,
+    "top": "secret-scan",
+    "latency": 417,
+    "spent": 230,
+    "available": 250
+   },
+   {
+    "util": 0.69,
+    "top": "sca",
+    "latency": 441,
+    "spent": 265,
+    "available": 300
+   }
+  ],
+  "loses": [
+   {
+    "name": "Three code scanners",
+    "build": {
+     "secret-scan": 1,
+     "sast": 2,
+     "sca": 1,
+     "image-scan": 1
+    },
+    "wave": 4
+   },
+   {
+    "name": "Sign, but do not check",
+    "build": {
+     "secret-scan": 1,
+     "sast": 1,
+     "sca": 1,
+     "image-scan": 1,
+     "isolated-runner": 1,
+     "signer": 1
+    },
+    "wave": 5
+   }
+  ]
+ },
+ "ledger": {
+  "run": [
+   {
+    "go": 1,
+    "postgres": 1,
+    "psp-adapter": 1
+   },
+   {
+    "idem-store": 1,
+    "rabbitmq": 1
+   },
+   {
+    "recon": 1
+   },
+   {
+    "breaker": 1,
+    "dlq": 1,
+    "go": 1,
+    "haproxy": 1,
+    "psp-adapter": 1
+   },
+   {
+    "standby": 1
+   }
+  ],
+  "rows": [
+   {
+    "util": 0.27,
+    "top": "servers",
+    "latency": 54,
+    "spent": 135,
+    "available": 150
+   },
+   {
+    "util": 0.49,
+    "top": "servers",
+    "latency": 78,
+    "spent": 175,
+    "available": 200
+   },
+   {
+    "util": 0.74,
+    "top": "servers",
+    "latency": 150,
+    "spent": 195,
+    "available": 255
+   },
+   {
+    "util": 0.72,
+    "top": "postgres",
+    "latency": 139,
+    "spent": 305,
+    "available": 315
+   },
+   {
+    "util": 0.84,
+    "top": "postgres",
+    "latency": 215,
+    "spent": 350,
+    "available": 380
+   }
+  ],
+  "loses": [
+   {
+    "name": "Retry without a key",
+    "build": {
+     "haproxy": 1,
+     "go": 1,
+     "postgres": 1,
+     "psp-adapter": 1,
+     "rabbitmq": 1
+    },
+    "wave": 2
+   },
+   {
+    "name": "One provider, no breaker",
+    "build": {
+     "haproxy": 1,
+     "go": 2,
+     "postgres": 1,
+     "psp-adapter": 1,
+     "rabbitmq": 1,
+     "idem-store": 1,
+     "recon": 1,
+     "dlq": 1
+    },
+    "wave": 4
+   }
+  ]
+ },
+ "order-events": {
+  "run": [
+   {
+    "envoy": 1,
+    "go": 1,
+    "node": 1,
+    "postgres": 1
+   },
+   {
+    "kafka": 1,
+    "order-worker": 1,
+    "outbox-relay": 1
+   },
+   {
+    "redis": 1
+   },
+   {
+    "node": 1,
+    "saga": 1
+   },
+   {
+    "idem-store": 1,
+    "order-worker": 1
+   }
+  ],
+  "rows": [
+   {
+    "util": 0.51,
+    "top": "servers",
+    "latency": 205,
+    "spent": 160,
+    "available": 195
+   },
+   {
+    "util": 0.56,
+    "top": "postgres",
+    "latency": 113,
+    "spent": 235,
+    "available": 245
+   },
+   {
+    "util": 0.65,
+    "top": "servers",
+    "latency": 139,
+    "spent": 260,
+    "available": 295
+   },
+   {
+    "util": 0.79,
+    "top": "order-worker",
+    "latency": 143,
+    "spent": 315,
+    "available": 345
+   },
+   {
+    "util": 0.84,
+    "top": "postgres",
+    "latency": 205,
+    "spent": 350,
+    "available": 395
+   }
+  ],
+  "loses": [
+   {
+    "name": "Call everybody in a row",
+    "build": {
+     "envoy": 1,
+     "go": 2,
+     "postgres": 1,
+     "redis": 1,
+     "saga": 1
+    },
+    "wave": 3
+   },
+   {
+    "name": "Send the event after the commit",
+    "build": {
+     "envoy": 1,
+     "go": 1,
+     "node": 1,
+     "postgres": 1,
+     "kafka": 1,
+     "order-worker": 1
+    },
+    "wave": 2
+   }
+  ]
+ },
+ "ad-clicks": {
+  "run": [
+   {
+    "clickhouse": 1,
+    "collector": 1
+   },
+   {
+    "aggregator": 1,
+    "idem-store": 1,
+    "kafka": 1
+   },
+   {
+    "collector": 1
+   },
+   {
+    "aggregator": 1,
+    "minio": 1,
+    "recompute": 1
+   },
+   {
+    "aggregator": 1
+   }
+  ],
+  "rows": [
+   {
+    "util": 0.58,
+    "top": "clickhouse",
+    "latency": 20,
+    "spent": 70,
+    "available": 120
+   },
+   {
+    "util": 0.71,
+    "top": "collector",
+    "latency": 63,
+    "spent": 160,
+    "available": 165
+   },
+   {
+    "util": 0.88,
+    "top": "aggregator",
+    "latency": 65,
+    "spent": 180,
+    "available": 215
+   },
+   {
+    "util": 0.69,
+    "top": "collector",
+    "latency": 85,
+    "spent": 260,
+    "available": 270
+   },
+   {
+    "util": 0.88,
+    "top": "collector",
+    "latency": 71,
+    "spent": 300,
+    "available": 325
+   }
+  ],
+  "loses": [
+   {
+    "name": "Count in Redis",
+    "build": {
+     "collector": 1,
+     "redis": 1,
+     "idem-store": 1,
+     "clickhouse": 1
+    },
+    "wave": 3
+   },
+   {
+    "name": "Keep only the sums",
+    "build": {
+     "collector": 2,
+     "kafka": 1,
+     "aggregator": 2,
+     "idem-store": 1,
+     "clickhouse": 1
+    },
+    "wave": 4
+   }
+  ]
+ },
+ "message-archive": {
+  "run": [
+   {
+    "go": 1,
+    "scylla": 3
+   },
+   {
+    "data-service": 1
+   },
+   {
+    "envoy": 1,
+    "node": 1,
+    "scylla": 1
+   },
+   {
+    "node": 2
+   },
+   {
+    "node": 1,
+    "scylla": 1
+   }
+  ],
+  "rows": [
+   {
+    "util": 0.31,
+    "top": "servers",
+    "latency": 52,
+    "spent": 180,
+    "available": 190
+   },
+   {
+    "util": 0.58,
+    "top": "servers",
+    "latency": 86,
+    "spent": 210,
+    "available": 250
+   },
+   {
+    "util": 0.66,
+    "top": "servers",
+    "latency": 145,
+    "spent": 310,
+    "available": 325
+   },
+   {
+    "util": 0.9,
+    "top": "scylla",
+    "latency": 160,
+    "spent": 370,
+    "available": 415
+   },
+   {
+    "util": 0.9,
+    "top": "scylla",
+    "latency": 168,
+    "spent": 445,
+    "available": 515
+   }
+  ],
+  "loses": [
+   {
+    "name": "Two nodes",
+    "build": {
+     "envoy": 1,
+     "go": 1,
+     "scylla": 2,
+     "data-service": 1
+    },
+    "wave": 1
+   },
+   {
+    "name": "No data service",
+    "build": {
+     "envoy": 1,
+     "go": 1,
+     "scylla": 4
+    },
+    "wave": 2
+   }
+  ]
+ },
+ "monolith-split": {
+  "run": [
+   {
+    "facade": 1
+   },
+   {
+    "acl": 1,
+    "module-svc": 1,
+    "redis": 1
+   },
+   {
+    "cdc-sync": 1,
+    "postgres": 1
+   },
+   {
+    "facade": 1,
+    "keepalived": 1
+   },
+   {},
+   {
+    "module-svc": 1
+   }
+  ],
+  "rows": [
+   {
+    "util": 0.73,
+    "top": "mysql",
+    "latency": 147,
+    "spent": 25,
+    "available": 115
+   },
+   {
+    "util": 0.6,
+    "top": "mysql",
+    "latency": 94,
+    "spent": 95,
+    "available": 150
+   },
+   {
+    "util": 0.6,
+    "top": "servers",
+    "latency": 97,
+    "spent": 175,
+    "available": 185
+   },
+   {
+    "util": 0.7,
+    "top": "servers",
+    "latency": 123,
+    "spent": 210,
+    "available": 220
+   },
+   {
+    "util": 0.79,
+    "top": "servers",
+    "latency": 193,
+    "spent": 210,
+    "available": 255
+   },
+   {
+    "util": 0.87,
+    "top": "servers",
+    "latency": 306,
+    "spent": 245,
+    "available": 290
+   }
+  ],
+  "loses": [
+   {
+    "name": "Second monolith",
+    "build": {
+     "java": 2,
+     "mysql": 1,
+     "facade": 1,
+     "redis": 1
+    },
+    "wave": 2
+   },
+   {
+    "name": "One facade",
+    "build": {
+     "java": 1,
+     "mysql": 1,
+     "facade": 1,
+     "module-svc": 1,
+     "acl": 1,
+     "postgres": 1,
+     "cdc-sync": 1
+    },
+    "wave": 4
+   }
+  ]
+ },
+ "global-launch": {
+  "run": [
+   {
+    "go": 1,
+    "postgres": 1
+   },
+   {
+    "cdn": 1
+   },
+   {
+    "geo-dns": 1,
+    "region-b": 1
+   },
+   {
+    "redis": 1
+   },
+   {
+    "haproxy": 1,
+    "node": 1,
+    "x-repl": 1
+   },
+   {
+    "node": 3
+   },
+   {}
+  ],
+  "rows": [
+   {
+    "util": 0.44,
+    "top": "servers",
+    "latency": 107,
+    "spent": 105,
+    "available": 250
+   },
+   {
+    "util": 0.71,
+    "top": "servers",
+    "latency": 132,
+    "spent": 155,
+    "available": 290
+   },
+   {
+    "util": 0.82,
+    "top": "postgres",
+    "latency": 129,
+    "spent": 245,
+    "available": 330
+   },
+   {
+    "util": 0.76,
+    "top": "servers",
+    "latency": 101,
+    "spent": 270,
+    "available": 370
+   },
+   {
+    "util": 0.76,
+    "top": "servers",
+    "latency": 142,
+    "spent": 345,
+    "available": 410
+   },
+   {
+    "util": 0.77,
+    "top": "servers",
+    "latency": 154,
+    "spent": 435,
+    "available": 450
+   },
+   {
+    "util": 0.53,
+    "top": "postgres",
+    "latency": 73,
+    "spent": 435,
+    "available": 490
+   }
+  ],
+  "loses": [
+   {
+    "name": "One strong region",
+    "build": {
+     "cdn": 1,
+     "haproxy": 1,
+     "go": 3,
+     "redis": 1,
+     "postgres": 1,
+     "replica": 1
+    },
+    "wave": 3
+   },
+   {
+    "name": "Two regions, one database copy missing",
+    "build": {
+     "cdn": 1,
+     "haproxy": 1,
+     "go": 4,
+     "redis": 1,
+     "postgres": 1,
+     "region-b": 1,
+     "geo-dns": 1
+    },
+    "wave": 6
+   }
+  ]
+ }
+}

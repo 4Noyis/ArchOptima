@@ -5,6 +5,7 @@
 import { mAll } from "@/i18n/core";
 import { freeCell, type Board } from "./board";
 import { SPECS, roleOf } from "./components";
+import type { LevelDef } from "./levels/types";
 import type { Mods } from "./simulation";
 
 export type CardId = "funding" | "freeServer" | "appTune" | "dbTune" | "cacheWarm" | "lbTune";
@@ -19,6 +20,8 @@ export const CARDS: Record<CardId, Card> = mAll<Record<CardId, Card>>({
   cacheWarm: { id: "cacheWarm", category: "Önbellek", icon: "ϟ", title: "Önbellek ısıtma", benefit: "Önbellek isabeti +15 puan (Redis'te en az %80); soğuk önbellek olayından etkilenmez.", tradeoff: "Yazmalara faydası yok; sunucular önbelleğe bağlı değilse etkisiz.", prerequisite: "Tahtada önbellek", max: 1 },
   lbTune: { id: "lbTune", category: "Ağ", icon: "⇄", title: "Açık tutulan bağlantılar", benefit: "Yük dengeleyicinin gecikmesi 4 ms azalır, kapasitesi +150 istek/sn olur.", tradeoff: "Yalnız yük dengeleyici trafik yolundaysa fark yaratır.", prerequisite: "Tahtada yük dengeleyici", max: 1 },
 });
+/** Kartın görünen yüzü: genel kart ya da bölümün kendi kartı. */
+export const cardOf = (id: string, level?: LevelDef): Omit<Card, "id" | "max"> => level?.cards.find((c) => c.id === id) ?? CARDS[id as CardId];
 export const FUNDING = 50;
 export const CARD_ORDER: CardId[] = ["funding", "freeServer", "appTune", "dbTune", "cacheWarm", "lbTune"];
 

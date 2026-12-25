@@ -4,9 +4,12 @@
  */
 import { mAll } from "@/i18n/core";
 import { palette } from "@/lib/theme";
+import { TOOL_NUMBERS, type ToolKind } from "./tools/numbers";
+import { TOOL_TEXTS } from "./tools/texts";
 
-export type Role = "client" | "edge" | "lb" | "app" | "cache" | "queue" | "db" | "replica";
-export type ComponentKind =
+export type Role = "client" | "edge" | "lb" | "app" | "cache" | "queue" | "db" | "replica" | "store" | "worker" | "service" | "control" | "gate";
+/** İlk günden beri olan araçlar; sonradan gelenler tools/numbers.ts içinde. */
+export type CoreKind =
   | "client"
   | "cdn"
   | "haproxy"
@@ -24,6 +27,7 @@ export type ComponentKind =
   | "postgres"
   | "cassandra"
   | "replica";
+export type ComponentKind = CoreKind | ToolKind;
 export type Shape = "client" | "globe" | "router" | "rack" | "disks" | "pipe" | "cylinder" | "replica";
 
 export type ComponentSpec = {
@@ -65,7 +69,7 @@ export type ComponentSpec = {
 
 export const BOARD = { cols: 7, rows: 4 } as const;
 
-export const SPECS: Record<ComponentKind, ComponentSpec> = mAll<Record<ComponentKind, ComponentSpec>>({
+const CORE: Record<CoreKind, ComponentSpec> = mAll<Record<CoreKind, ComponentSpec>>({
   client: {
     kind: "client", role: "client", name: "İstemciler", short: "İstemci", roleLabel: "Trafik kaynağı", cost: 0, color: palette.umber, shape: "client", logo: "",
     summary: "Kısa linke tıklayan kullanıcılar. Sabittir; isteklerin girdiği tek yer.", stats: "Dalga trafiğini üretir", home: [0, 2],
@@ -168,6 +172,9 @@ export const SPECS: Record<ComponentKind, ComponentSpec> = mAll<Record<Component
     stats: "400 istek/sn · +3 ms · okumaların %50'si", home: [1, 2],
   },
 });
+
+const TOOLS = Object.fromEntries((Object.keys(TOOL_NUMBERS) as ToolKind[]).map((k) => [k, { ...TOOL_NUMBERS[k], ...TOOL_TEXTS[k] }])) as Record<ToolKind, ComponentSpec>;
+export const SPECS: Record<ComponentKind, ComponentSpec> = { ...CORE, ...TOOLS };
 
 /** Kendi kataloğu olmayan senaryoların ortak kataloğu (istemci hariç); bkz. scenario.ts → catalogOf. */
 export const SHOP: ComponentKind[] = ["cdn", "haproxy", "nginx", "python", "node", "go", "java", "redis", "memcached", "kafka", "sqlite", "mysql", "postgres", "cassandra", "replica"];
