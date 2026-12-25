@@ -10,9 +10,38 @@ import { SPECS, type ComponentKind } from "../src/lib/game/components";
 import { CLIENT_ID, type Board, type GNode } from "../src/lib/game/board";
 import { applyMods, CARD_ORDER, eligibleCards, FUNDING, type CardId } from "../src/lib/game/cards";
 import { eventEffect } from "../src/lib/game/events";
+import { data as weatherApi } from "../src/lib/game/levels/data/weather-api";
+import { data as pastebin } from "../src/lib/game/levels/data/pastebin";
+import { data as officePortal } from "../src/lib/game/levels/data/office-portal";
+import { data as urlShortener } from "../src/lib/game/levels/data/url-shortener";
+import { data as publicApi } from "../src/lib/game/levels/data/public-api";
+import { data as notification } from "../src/lib/game/levels/data/notification";
+import { data as photoMeta } from "../src/lib/game/levels/data/photo-meta";
+import { data as newsFeed } from "../src/lib/game/levels/data/news-feed";
+import { data as ticketing } from "../src/lib/game/levels/data/ticketing";
+import { data as chat } from "../src/lib/game/levels/data/chat";
+import { data as nearby } from "../src/lib/game/levels/data/nearby";
+import { data as telemetry } from "../src/lib/game/levels/data/telemetry";
+import { data as leaderboard } from "../src/lib/game/levels/data/leaderboard";
+import { data as autocomplete } from "../src/lib/game/levels/data/autocomplete";
+import { data as video } from "../src/lib/game/levels/data/video";
+import { data as fileSync } from "../src/lib/game/levels/data/file-sync";
+import { data as webCrawler } from "../src/lib/game/levels/data/web-crawler";
+import { data as flashSale } from "../src/lib/game/levels/data/flash-sale";
+import { data as releaseDay } from "../src/lib/game/levels/data/release-day";
+import { data as supplyChain } from "../src/lib/game/levels/data/supply-chain";
+import { data as ledger } from "../src/lib/game/levels/data/ledger";
+import { data as orderEvents } from "../src/lib/game/levels/data/order-events";
+import { data as adClicks } from "../src/lib/game/levels/data/ad-clicks";
+import { data as messageArchive } from "../src/lib/game/levels/data/message-archive";
+import { data as monolithSplit } from "../src/lib/game/levels/data/monolith-split";
+import { data as globalLaunch } from "../src/lib/game/levels/data/global-launch";
+import type { LevelData, Model, Sym } from "../src/lib/game/levels/types";
 import { newRun, reduceRun, refundFor, scenarioOf, type Action, type Run } from "../src/lib/game/run";
 import { catalogOf, SCENARIOS, type Scenario, type Wave } from "../src/lib/game/scenario";
 import { baseMods, forecast, simulate, type Mods } from "../src/lib/game/simulation";
+import proof from "../tests/arena/proof.json";
+import { badness, improve, rewire } from "../tests/autoplay";
 
 /* ------------------------------------------------------------------ */
 /* 1. Elle hesap: belgelerdeki formüller, simulation.ts'e bakılmadan    */
@@ -353,6 +382,34 @@ export function moneyAfter(sc: Scenario, mods: Mods): Float32Array[] {
   return after;
 }
 
+const okMemo = new Map<string, Uint8Array[]>();
+/** Kartsız en ucuz oyun: bitirmek için baştan gereken para (`start`) ve toplam harcama (`total`). `ban`: bu araç satılmasaydı. */
+export function cheapestGame(sc: Scenario, ban?: ComponentKind): { start: number; total: number } {
+  const s = spaceOf(sc);
+  let ok = okMemo.get(sc.id);
+  if (!ok) okMemo.set(sc.id, (ok = sc.waves.map((w) => passes(s, w, baseMods(sc.cacheHit), 0.02))));
+  const dims = dimsOf(s);
+  const uses = new Uint8Array(s.size);
+  if (ban) for (let b = 0; b < s.size; b++) {
+    let x = b;
+    const at = [0, 0, 0, 0, 0, 0];
+    for (let d = 5; d >= 0; d--) { at[d] = x % dims[d]; x = Math.floor(x / dims[d]); }
+    const has = s.edges[at[0]] === ban || s.lbs[at[1]] === ban || s.apps[at[2]][s.appKinds.indexOf(ban)] > 0 || s.caches[at[3]] === ban || (ban === "kafka" && s.queues[at[4]] > 0) || s.dbs[at[5]].kind === ban || (ban === "replica" && s.dbs[at[5]].copies > 0);
+    if (has) uses[b] = 1;
+  }
+  const solve = (income: boolean) => {
+    let next: Float32Array | null = null;
+    for (let i = sc.waves.length - 1; i >= 0; i--) {
+      const need: Float32Array | null = next && reach(s, next);
+      const f = new Float32Array(s.size);
+      for (let b = 0; b < s.size; b++) f[b] = !ok[i][b] || uses[b] ? NEVER : !need ? 0 : income ? Math.max(0, need[b] - sc.waves[i].reward) : Math.min(NEVER, need[b]);
+      next = f;
+    }
+    return reach(s, next!)[0];
+  };
+  return { start: solve(true), total: solve(false) };
+}
+
 /* ------------------------------------------------------------------ */
 /* 3. Oyuncular: gerçek motorda, gerçek kurallarla oynar                */
 /* ------------------------------------------------------------------ */
@@ -360,7 +417,7 @@ export function moneyAfter(sc: Scenario, mods: Mods): Float32Array[] {
 const go = (r: Run, ...a: Action[]) => a.reduce((x, y) => reduceRun(x, y), r);
 type Owned = { at: number[]; counts: Map<ComponentKind, number>; /** Türün satılınca getireceği paralar, büyükten küçüğe. */ back: Map<ComponentKind, number[]>; extra: number };
 /** Tahtadaki parçalar, çözücünün kurulum uzayında. Uzaya sığmayanlar (üçüncü tür sunucu) `extra` olarak sayılır ve bağlanmaz. */
-function owned(run: Run): Owned {
+export function owned(run: Run): Owned {
   const counts = new Map<ComponentKind, number>();
   const back = new Map<ComponentKind, number[]>();
   for (const n of run.board.nodes.slice(1)) {
@@ -462,7 +519,7 @@ function wire(r: Run, target: Build): Run {
 export type Style = "planner" | "careful" | "trusting";
 const tableOf = (sc: Scenario, mods: Mods, i: number, style: Style) => (style === "planner" ? moneyAfter(sc, mods)[i] : stepTable(sc, mods, i, style === "careful" ? 0.02 : 0));
 /** Kart olmadan ya da `card` alınınca, sıradaki dalgadan sona kadar gereken para (bugünkü tahtadan). */
-function needed(run: Run, waveIndex: number, mods: Mods, freeNode: boolean, style: Style): number {
+export function needed(run: Run, waveIndex: number, mods: Mods, freeNode: boolean, style: Style): number {
   const sc = scenarioOf(run);
   const s = spaceOf(sc);
   const o = owned({ ...run, waveIndex });
@@ -531,3 +588,334 @@ export function play(sc: Scenario, o: Options): Played {
   }
   return { won: r.phase === "won", run: r, seats };
 }
+
+/* ------------------------------------------------------------------ */
+/* 4. Sıradan oyuncu: tests/autoplay.ts gibi adım adım iyileştirir       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Kart seçme biçimi:
+ *   smart   her kartı sıradaki dalgada dener, veri katmanını da düşünür (tests/autoplay.ts ile aynı kural)
+ *   preview yalnız kartın üstündeki önizlemeye bakar
+ *   first   ilk kartı alır (rastgele seçim gibi)
+ *   none    kart almaz
+ */
+export type Policy = "smart" | "preview" | "first" | "none";
+export type Ordinary = { won: boolean; run: Run; seats: Run[]; picks: (CardId | undefined)[] };
+
+/** Kalan dalgalarda veri katmanının en yüksek doluluğu; %85 altı 0 sayılır (tests/autoplay.ts ile aynı). */
+function dataPressure(r: Run): number {
+  const sc = scenarioOf(r);
+  let worst = 0;
+  for (const wave of sc.waves.slice(r.waveIndex)) {
+    const f = forecast(r.board, wave, r.mods, sc.latencyGoalMs);
+    if (!f) return 9;
+    for (const [id, l] of Object.entries(f.loads)) if (/postgres|mysql|sqlite|redis/.test(id)) worst = Math.max(worst, l.util);
+  }
+  return worst < 0.85 ? 0 : worst;
+}
+const less = (a: number[], b: number[]) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; };
+const taking = (r: Run, card: CardId) => go({ ...r, offer: [card] }, { type: "pick", card });
+function choose(r: Run, offer: CardId[], policy: Policy, after: (r: Run, card: CardId) => Run = (x) => x): CardId | undefined {
+  if (policy === "none" || !offer.length) return undefined;
+  if (policy === "first") return offer[0];
+  let best: CardId | undefined;
+  let bestKey = [Infinity];
+  for (const card of offer) {
+    const next = after(taking(r, card), card);
+    let key: number[];
+    if (policy === "preview") key = [Math.round(badness(next)), card === "funding" ? 0 : 1];
+    else {
+      const after = improve(rewire(next));
+      key = [badness(after) >= 1000 ? 1 : 0, Math.round(dataPressure(after) * 20), -after.budget];
+    }
+    if (!best || less(key, bestKey)) { best = card; bestKey = key; }
+  }
+  return best;
+}
+export function ordinary(sc: Scenario, seed: number, policy: Policy, o: { ban?: CardId; force?: CardId; budget?: number; /** Dalga i geçilince eklenen para (soru ödülü). */ bonus?: (wave: number) => number; /** Kartın etkisini değiştirerek denemek için: kart alındıktan sonraki koşu. */ after?: (r: Run, card: CardId) => Run } = {}): Ordinary {
+  let r = go(newRun(seed), { type: "start", scenario: sc.id });
+  r = { ...r, budget: r.budget + (o.budget ?? 0) };
+  const seats: Run[] = [];
+  const picks: (CardId | undefined)[] = [];
+  while (r.phase !== "won" && r.phase !== "lost") {
+    if (r.phase === "build") {
+      const b = improve(r);
+      const t = go(b, { type: "test" });
+      if (t.phase === "build") return { won: false, run: b, seats, picks };
+      r = t;
+    } else if (r.phase === "question") r = go(r, { type: "continue" });
+    else {
+      r = { ...r, budget: r.budget + (o.bonus?.(r.waveIndex) ?? 0) };
+      seats.push(r);
+      const offer = r.offer.filter((c) => c !== o.ban);
+      const card = o.force && offer.includes(o.force) ? o.force : choose(r, offer, policy, o.after);
+      picks.push(card);
+      if (!card) r = { ...r, phase: "build", waveIndex: r.waveIndex + 1, offer: [] };
+      else {
+        r = taking(r, card);
+        r = rewire(o.after ? o.after(r, card) : r);
+      }
+    }
+  }
+  return { won: r.phase === "won", run: r, seats, picks };
+}
+
+/* ------------------------------------------------------------------ */
+/* 5. Yeni 26 bölüm: motor yazılırken tasarım modelinin (gen/model.py)  */
+/*    aynısı. tests/arena/proof.json satırlarıyla karşılaştırılır.      */
+/* ------------------------------------------------------------------ */
+
+export const LEVEL_DATA: Readonly<Record<string, LevelData>> = {
+  "weather-api": weatherApi,
+  "pastebin": pastebin,
+  "office-portal": officePortal,
+  "url-shortener": urlShortener,
+  "public-api": publicApi,
+  "notification": notification,
+  "photo-meta": photoMeta,
+  "news-feed": newsFeed,
+  "ticketing": ticketing,
+  "chat": chat,
+  "nearby": nearby,
+  "telemetry": telemetry,
+  "leaderboard": leaderboard,
+  "autocomplete": autocomplete,
+  "video": video,
+  "file-sync": fileSync,
+  "web-crawler": webCrawler,
+  "flash-sale": flashSale,
+  "release-day": releaseDay,
+  "supply-chain": supplyChain,
+  "ledger": ledger,
+  "order-events": orderEvents,
+  "ad-clicks": adClicks,
+  "message-archive": messageArchive,
+  "monolith-split": monolithSplit,
+  "global-launch": globalLaunch,
+};
+export type Parts = Partial<Record<ComponentKind, number>>;
+export type Proof = { run: Parts[]; rows: { util: number; top: string; latency: number; spent: number; available: number }[]; loses: { name: string; build: Parts; wave: number }[] };
+export const PROOF = proof as unknown as Record<string, Proof>;
+/** Ayarı veride okunan bölümlerde belgedeki en iyi seçenek. */
+const BEST_DIAL: Record<string, string> = { "weather-api": "60s" };
+
+/** Bölüm kartının etkisi: tasarım belgesindeki cümlenin sayıya çevrilmiş hali. */
+export type Twist = {
+  /** Etkisi silinen olaylar. */ calm?: string[];
+  users?: number; bots?: number; hit?: number; edge?: number; /** Yalnız bu olayda geçerli ek değerler. */ x?: { on: string; to: Record<string, number> };
+  model?: (m: Model, s: Sym) => Model;
+  appBonus?: number; dbRead?: number; dbWrite?: number; warm?: boolean; lbCut?: number;
+  free?: Parts; cash?: number; billCut?: number;
+};
+export type Reading = { util: number; top: string; latency: number; broken: number[]; utils: Record<string, number> };
+
+export function levelWave(id: string, have: Parts, i: number, o: { variation?: number; twist?: Twist } = {}): Reading {
+  const d = LEVEL_DATA[id];
+  const w = d.waves[i];
+  const tw = o.twist ?? {};
+  const calm = tw.calm?.includes(w.event) ?? false;
+  const e = eventEffect(calm ? undefined : w.event);
+  const n = (k: ComponentKind) => have[k] ?? 0;
+  const kinds = (Object.keys(have) as ComponentKind[]).filter((k) => n(k) > 0);
+  const U = (w.requests / 10) * (w.spike + (o.variation ?? 0)) * (tw.users ?? 1);
+  const r = w.readShare + e.readShareDelta;
+  const bots = e.botExtra * (tw.bots ?? 1);
+  const cache = n("redis") > 0 || n("memcached") > 0;
+  const base = Math.min(0.95, d.cacheHit + (tw.hit ?? 0));
+  let hit = clamp(base + (tw.warm ? 0 : e.cacheHitDelta) + (e.hotKey ? 0.15 : 0) - (n("memcached") && !n("redis") ? 0.1 : 0), 0, 0.95);
+  let dbMult = e.dbCapMult;
+  if (!cache && !d.noCacheModel) { hit = 0; if (e.hotKey) dbMult *= 0.85; }
+  const B = U * bots * kinds.reduce((f, k) => f * (1 - (SPECS[k].botFilter ?? 0)), 1);
+  const s: Sym = {
+    wave: i + 1, event: calm ? undefined : w.event, U, B, P: U + B, RAW: U * (1 + bots), r, w: 1 - r, hit,
+    edge: n("cdn") ? (tw.edge ?? d.edgeShare) * base : 0, n, x: (k) => (tw.x?.on === w.event ? tw.x?.to[k] : undefined) ?? w.x?.[k] ?? 0,
+    job: (a) => (a * 10) / (10 + d.drainSeconds), dial: BEST_DIAL[id] ?? "", card: () => false,
+  };
+  const m = tw.model ? tw.model(d.model(s), s) : d.model(s);
+  const utils: Record<string, number> = {};
+  const never: Reading = { util: 9, top: "none", latency: 9999, broken: [], utils };
+  let appMs = 0;
+  if (m.app !== undefined) {
+    let apps = kinds.filter((k) => SPECS[k].role === "app").flatMap((k) => Array<ComponentKind>(n(k)).fill(k));
+    if (apps.length > 1 && !kinds.some((k) => SPECS[k].role === "lb")) return never;
+    if (e.crashFirstApp || s.event === "legacyOff") apps = apps.slice(1);
+    if (!apps.length) return never;
+    const each = m.app / apps.length;
+    utils.servers = Math.max(...apps.map((k) => each / ((SPECS[k].capacity! + (tw.appBonus ?? 0)) * e.appCapMult * (SPECS[k].gc ? e.nodeCapMult : 1))));
+    appMs = apps.reduce((a, k) => a + SPECS[k].baseMs!, 0) / apps.length + wait(utils.servers, Math.max(...apps.map((k) => SPECS[k].serviceMs!)));
+  }
+  let dbMs = 0;
+  if (m.db) {
+    let dbs = d.dbKinds.filter((k) => n(k) > 0);
+    if (s.event === "legacyOff") dbs = dbs.filter((k) => k !== "mysql").length ? dbs.filter((k) => k !== "mysql") : dbs;
+    if (!dbs.length) return never;
+    const k = dbs[0];
+    const alive = (d.dbRing ? n(k) : 1) - (calm ? 0 : w.dbDown ?? 0);
+    const f = d.dbFactor ?? 1;
+    utils[k] = alive <= 0 ? 9 : (m.db.reads * f) / ((SPECS[k].readCapacity! + (tw.dbRead ?? 0)) * dbMult * alive * (1 + 0.9 * n("replica"))) + (m.db.writes * f) / ((SPECS[k].writeCapacity! + (tw.dbWrite ?? 0)) * dbMult * alive);
+    dbMs = (SPECS[k].baseMs ?? 0) + wait(utils[k], SPECS[k].serviceMs!);
+  }
+  for (const [k, load] of Object.entries(m.parts) as [ComponentKind, number][]) if (n(k)) {
+    const up = n(k) - (calm ? 0 : w.down?.[k] ?? 0);
+    utils[k] = up > 0 ? load / (SPECS[k].capacity! * up) : 9;
+  }
+  let ms = (m.extraMs ?? 0) + e.extraMs + (e.nodeExtraMs && (n("node") || n("java")) ? e.nodeExtraMs : 0);
+  for (const [k, weight] of m.path) {
+    if (k === "app") ms += weight * appMs;
+    else if (k === "db") ms += weight * dbMs;
+    else if (n(k)) ms += weight * (Math.max(0, (SPECS[k].baseMs ?? 0) - (SPECS[k].role === "lb" ? tw.lbCut ?? 0 : 0)) + wait(utils[k] ?? 0, SPECS[k].serviceMs ?? 0));
+  }
+  const top = Object.keys(utils).reduce((a, b) => ((utils[b] ?? 0) > (utils[a] ?? 0) ? b : a), "none");
+  return { util: utils[top] ?? 0, top, latency: Math.round(ms), broken: d.rules.flatMap((rule, j) => ((rule.wave === 0 || rule.wave === i + 1) && !rule.ok(s) ? [j] : [])), utils };
+}
+export const levelPasses = (id: string, x: Reading, margin = 1) => x.util <= 1 * margin && (margin === 1 ? x.latency < LEVEL_DATA[id].latencyGoalMs : x.latency <= margin * LEVEL_DATA[id].latencyGoalMs) && !x.broken.length;
+
+export type LevelRun = { ok: boolean; rows: (Reading & { spent: number; available: number })[]; spent: number; available: number; tightest: number };
+/** Bir satın alma planını baştan sona dener. `from`: kartın alındığı dalga (bu dalgadan itibaren geçerli). */
+export function levelRun(id: string, plan: readonly Parts[], o: { variation?: number; twist?: Twist; from?: number; margin?: number } = {}): LevelRun {
+  const d = LEVEL_DATA[id];
+  const have: Parts = { ...(d.prebuilt as Parts) };
+  let available = d.budget;
+  let spent = 0;
+  let tightest = Infinity;
+  let ok = true;
+  const rows: LevelRun["rows"] = [];
+  d.waves.forEach((w, i) => {
+    const on = o.twist && i >= (o.from ?? 0) ? o.twist : undefined;
+    if (o.twist && i === (o.from ?? 0)) {
+      available += o.twist.cash ?? 0;
+      for (const [k, c] of Object.entries(o.twist.free ?? {}) as [ComponentKind, number][]) have[k] = (have[k] ?? 0) + c;
+    }
+    for (const [k, c] of Object.entries(plan[i] ?? {}) as [ComponentKind, number][]) {
+      have[k] = (have[k] ?? 0) + c;
+      spent += SPECS[k].cost * (c > 0 ? c : c / 2);
+    }
+    const x = levelWave(id, have, i, { variation: o.variation, twist: on });
+    if (!levelPasses(id, x, o.margin) || spent > available) ok = false;
+    tightest = Math.min(tightest, available - spent);
+    rows.push({ ...x, spent, available });
+    available += w.reward;
+    if (d.bill && have[d.bill.kind] && i < d.waves.length - 1) spent += Math.max(0, d.bill.perWave - (on?.billCut ?? 0));
+  });
+  return { ok, rows, spent, available, tightest };
+}
+
+/** Yerel arama: plana yakın, en ucuz kazanan plan (±%2 sapmanın iki yönünde de). Alt sınır değil, bulunan en iyisi. `from` öncesi dalgalar sabittir. */
+export function cheapestNear(id: string, start: readonly Parts[], o: { twist?: Twist; from?: number; only?: readonly ComponentKind[] } = {}): { plan: Parts[]; spent: number; ok: boolean } {
+  const d = LEVEL_DATA[id];
+  const shop = o.only ?? d.catalog;
+  const lock = o.from ?? 0;
+  const seen = new Map<string, [number, number]>();
+  // [kaybedilen dalga ve eksik para, harcama]
+  const score = (p: Parts[]): [number, number] => {
+    const key = JSON.stringify(p.map((x) => Object.entries(x).filter(([, n]) => n).sort()));
+    const known = seen.get(key);
+    if (known) return known;
+    const r = levelRun(id, p, { ...o, variation: 0.02 });
+    const goal = d.latencyGoalMs;
+    const miss = r.rows.reduce((a, x) => a + Math.max(0, x.util - 1) + Math.max(0, (x.latency + 1 - goal) / goal) + x.broken.length + Math.max(0, x.spent - x.available) / 10, 0);
+    const v: [number, number] = [miss < 1e-9 ? 0 : miss, r.spent];
+    seen.set(key, v);
+    return v;
+  };
+  const better = (a: [number, number], b: [number, number]) => a[0] < b[0] - 1e-9 || (a[0] <= b[0] + 1e-9 && a[1] < b[1]);
+  const change = (p: Parts[], i: number, k: ComponentKind, by: number) => p.map((x, j) => (j === i ? { ...x, [k]: (x[k] ?? 0) + by } : x));
+  let plan = d.waves.map((_, i) => ({ ...(start[i] ?? {}) }));
+  let now = score(plan);
+  for (let round = 0; round < 60; round++) {
+    let best = plan;
+    let bestV = now;
+    const look = (p: Parts[]) => { const v = score(p); if (better(v, bestV)) { best = p; bestV = v; } };
+    const have = plan.flatMap((x, i) => (i < lock ? [] : (Object.keys(x) as ComponentKind[]).filter((k) => x[k]! > 0).map((k) => [i, k] as const)));
+    const adds = plan.flatMap((_, i) => (i < lock ? [] : shop.map((k) => [i, k] as const)));
+    if (now[0]) for (const [i, k] of adds) look(change(plan, i, k, 1));
+    for (const [i, k] of have) {
+      const less1 = change(plan, i, k, -1);
+      look(less1);
+      for (const [j, a] of adds) look(change(less1, j, a, 1));
+      for (const [i2, k2] of have) {
+        if (less1[i2][k2]! <= 0) continue;
+        const less2 = change(less1, i2, k2, -1);
+        look(less2);
+        for (const [j, a] of adds) if (SPECS[a].cost < SPECS[k].cost + SPECS[k2].cost || now[0]) look(change(less2, j, a, 1));
+      }
+    }
+    if (best === plan) break;
+    plan = best;
+    now = bestV;
+  }
+  return { plan, spent: now[1], ok: now[0] === 0 };
+}
+
+const db = (read: number, write: number) => (m: Model): Model => ({ ...m, db: m.db && { reads: m.db.reads * read, writes: m.db.writes * write } });
+const part = (k: ComponentKind, f: number) => (m: Model): Model => ({ ...m, parts: { ...m.parts, [k]: (m.parts[k] ?? 0) * f } });
+const both = (...fs: ((m: Model, s: Sym) => Model)[]) => (m: Model, s: Sym) => fs.reduce((a, f) => f(a, s), m);
+/**
+ * Belgelerdeki 51 bölüm kartının etkisi (docs/arena/levels/*.md → "Cards"). `null`: yazıldığı haliyle dalgayı geçmeye etkisi yok.
+ * Sayısı belgede olmayanlar yorumdur; `guess` ile işaretlidir.
+ */
+export const LEVEL_CARDS: Record<string, [title: string, twist: Twist | null, guess?: string][]> = {
+  "weather-api": [["Stale while refresh", { edge: 0.95 }, "misses of the CDN halved (as in arena/ui)"]],
+  pastebin: [["Compression", { model: (m, s) => (s.n("minio") ? m : db(0.75, 0.75)(m)) }], ["Index + query tuning", { dbRead: 15, dbWrite: 8 }]],
+  "office-portal": [["Fire drill", { calm: ["serverCrash"] }, "the server crash has no effect"], ["Spare parts", { free: { node: 1 } }]],
+  "url-shortener": [["HAProxy keep-alive", { lbCut: 4 }], ["Reserved key block", null]],
+  "public-api": [["Dark launch", null], ["Retry-After header", { x: { on: "retryStorm", to: { ab: 1 } } }]],
+  notification: [["Priority lane", { calm: ["bigNewsletter"] }, "the big newsletter has no effect"], ["Prefetch = 1", { calm: ["providerSlow"] }, "the slow provider has no effect"]],
+  "photo-meta": [["Lazy thumbnails", { model: part("thumbnailer", 0.5) }], ["Batch likes", { model: db(1, 0.7) }]],
+  "news-feed": [["Active users only", { model: (m, s) => ({ ...part("fanout", 0.6)(m), parts: { ...m.parts, fanout: (m.parts.fanout ?? 0) * 0.6, redis: s.P * s.r + ((m.parts.redis ?? 0) - s.P * s.r) * 0.6 } }) }], ["Feed length 200", null]],
+  ticketing: [["Verified fan list", { bots: 0.5 }], ["Seat map snapshot", { hit: 0.15 }]],
+  chat: [["Reconnect with jitter", { calm: ["reconnectStorm"] }, "no gateway is lost"], ["Typing indicators off", { model: both(db(1, 0.85), part("nats", 0.85), part("snowflake", 0.85)) }]],
+  nearby: [["Split the hot cell", { calm: ["hotCell"] }], ["Update only when moving", { model: (m, s) => {
+    const cut = s.P * s.x("up") * 0.3;
+    const quiet = s.n("geo-index") && s.n("kafka");
+    return { ...m, db: { reads: m.db!.reads, writes: m.db!.writes - (quiet ? 0 : cut) }, parts: { ...m.parts, kafka: m.parts.kafka! - cut, "geo-index": m.parts["geo-index"]! - cut * (s.event === "hotCell" ? 2 : 1) } };
+  } }]],
+  telemetry: [["Drop unused labels", { calm: ["cardinality"] }], ["Batch size 500", { model: db(1, 0.8) }]],
+  leaderboard: [["Top 10 in memory", { model: (m, s) => ({ ...m, parts: { ...m.parts, zset: m.parts.zset! - 0.4 * s.P * s.r * (s.event === "hotKey" ? 1.5 : 1) } }) }], ["Season archive", { dbRead: 15 }]],
+  autocomplete: [["Wait 50 ms between letters", { users: 0.7 }], ["Longer TTL on the edge", { edge: 0.8 }]],
+  video: [["Encode on demand", { model: part("encoder", 0.7) }], ["Off-peak fill", { billCut: 2 }]],
+  "file-sync": [["Deduplicate across users", { model: both(part("minio", 0.75), part("block-server", 0.75)) }], ["Cold storage for old versions", { cash: 20 }]],
+  "web-crawler": [["Crawl by importance", { users: 0.8 }], ["Contact page", { calm: ["slowSite"] }]],
+  "flash-sale": [["Virtual queue for the sale", { users: 0.8 }], ["Rehearsal", null]],
+  "release-day": [["Smaller releases", null], ["Error budget", null]],
+  "supply-chain": [["Pinned versions", { model: part("sca", 0.7) }], ["Trusted base image", { model: part("image-scan", 0.5) }]],
+  ledger: [["Second pair of eyes", null], ["Provider discount", { cash: 10 }, "$10 when the second adapter is bought"]],
+  "order-events": [["Schema registry", null], ["Compacted topic", { model: (m, s) => (s.event === "replay" ? part("order-worker", 0.5)(m) : m) }]],
+  "ad-clicks": [["Checkpoints every second", { calm: ["aggregatorCrash"] }], ["Split the hot ad", null]],
+  "message-archive": [["Hinted handoff", null], ["Repair at night", null]],
+  "monolith-split": [["Shadow reads", null], ["Two teams, two backlogs", { free: { "module-svc": 1 } }]],
+  "global-launch": [["Region drill", { calm: ["regionDown"] }, "the second region keeps half of the load"], ["Follow the sun", { calm: ["dbBackup"] }]],
+};
+/** Genel kartların yeni bölümlerdeki karşılığı (aynı sayılar). */
+export const GENERAL_TWIST: Partial<Record<CardId, Twist>> = {
+  freeServer: { free: { node: 1 } }, appTune: { appBonus: 8 }, dbTune: { dbRead: 15, dbWrite: 8 }, cacheWarm: { hit: 0.15, warm: true }, lbTune: { lbCut: 4 },
+};
+
+/** Seçilmemesi gereken ayarların sayıya çevrilmiş hali; `null`: belge bir dalganın kaybedildiğini söyler (kural). */
+export const LEVEL_DIALS: Record<string, [option: string, twist: Twist | null][]> = {
+  "weather-api": [["10 seconds", { edge: 0.4 }], ["1 hour", null]],
+  "public-api": [["Fail closed", null], ["Local counters (half of the flood, only during the outage)", { x: { on: "counterOutage", to: { ab: 0.15 } } }],
+    ["Local counters (half of the flood, always)", { model: (m, s) => {
+      const f = (1 + s.x("ab") * 0.5) / (m.app! / s.U);
+      return s.n("kong") && s.n("redis") ? { ...db(f, f)(m), app: m.app! * f } : m;
+    } }]],
+  "photo-meta": [["1 day", { model: part("thumbnailer", 3) }], ["No limit", null]],
+  "news-feed": [["Push to everyone", { model: (m, s) => (s.event === "celebrity" ? { ...m, parts: { ...m.parts, fanout: m.parts.fanout! * 8, redis: s.P * s.r + (m.parts.redis! - s.P * s.r) * 8 } } : m) }],
+    ["Pull when opened", { model: (m, s) => ({ ...m, db: { reads: s.P * s.r * 5, writes: m.db!.writes }, parts: { ...m.parts, fanout: 0, redis: s.P * s.r } }) }]],
+  ticketing: [["None: check, then write", null], ["Optimistic lock", { model: (m, s) => (s.event === "onSale" ? db(1, 2 / 1.1)(m) : m) }]],
+  nearby: [["City district", { model: (m, s) => ({ ...m, parts: { ...m.parts, "geo-index": m.parts["geo-index"]! + 2 * 1.3 * s.P * (1 - s.x("up")) * (s.event === "hotCell" ? 2 : 1) } }) }],
+    ["One building", { model: (m, s) => ({ ...m, parts: { ...m.parts, "geo-index": m.parts["geo-index"]! + 3 * 1.3 * s.P * (1 - s.x("up")) * (s.event === "hotCell" ? 2 : 1) } }) }]],
+  leaderboard: [["One set, no split", { model: (m, s) => ({ ...m, parts: { ...m.parts, zset: m.parts.zset! * Math.max(1, s.n("zset")) } }) }],
+    ["By user hash", { model: (m, s) => ({ ...m, parts: { ...m.parts, zset: m.parts.zset! + 2 * s.P * s.r * (s.event === "hotKey" ? 1.5 : 1) } }) }]],
+  video: [["Everything", { billCut: -14, model: (m, s) => (s.n("cdn") ? { ...m, parts: { ...m.parts, cdn: s.P * 0.5, "stream-origin": 0, minio: s.P * s.x("up") * 4 } } : m) }],
+    ["Nothing", { model: (m, s) => ({ ...m, parts: { ...m.parts, cdn: 0, "stream-origin": s.P * 0.5, minio: s.P * 0.5 + s.P * s.x("up") * 4 } }) }]],
+  "file-sync": [["The whole file", { model: both(part("block-server", 3), part("minio", 3)) }], ["Changed blocks, 64 KB", { model: (m, s) => ({ ...m, db: { reads: m.db!.reads, writes: m.db!.writes + 7 * s.P * s.x("up") } }) }]],
+  "flash-sale": [["Off", { model: (m, s) => (s.n("autoscaler") ? { ...m, app: m.app! / 0.7 } : m) }], ["By CPU load", null]],
+  "release-day": [["1% for 1 minute", null], ["50% for 1 minute", {}]],
+  "supply-chain": [["Report only", null], ["Block everything", { model: (m) => ({ ...m, parts: Object.fromEntries(Object.entries(m.parts).map(([k, v]) => [k, v! * 1.25])) }) }]],
+  ledger: [["Do nothing", null], ["Retry with a new key", null]],
+  "ad-clicks": [["0 seconds", null], ["5 minutes", null]],
+  "message-archive": [["Write 1, read 1", null], ["Write 3, read 1", null]],
+  "monolith-split": [["The checkout", null], ["Everything at once", null]],
+};
