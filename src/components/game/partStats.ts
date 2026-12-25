@@ -19,11 +19,14 @@ export function capacityText(kind: ComponentKind, mods: Mods, t: T): string {
   return `${t("Kapasite")}: ${n} ${unitOf(kind, t) ?? t("istek/sn")}${pct ? ` · ${t(s.role === "edge" ? "%{pct} okuma isabeti" : "%{pct} isabet", { pct })}` : ""}`;
 }
 
+/** Parçanın dolacak bir sınırı var mı? Zamanlanmış iş, ayar ve yedek gibi parçalarda yok; onlarda yüzde değil "çalışıyor" yazar. */
+export const hasLimit = (load: NodeLoad) => [load.load, load.util, load.capacity].every(Number.isFinite);
+
 /** Tahtadaki parçanın durumu: yük, doluluk ve rengi. `full` yoksa parçanın dolacak bir sınırı da yok (istemci, zamanlanmış iş). */
 export function loadState(kind: ComponentKind, load: NodeLoad, t: T): { load?: string; state?: string; tone?: StatusTone; full?: number } {
   const text = `${load.load} ${unitOf(kind, t) ?? load.unit}`;
   if (kind === "client") return { load: text };
   if (load.down) return { state: t("ARIZA · trafik yok"), tone: "bad" };
-  if (![load.load, load.util, load.capacity].every(Number.isFinite)) return { state: t("çalışıyor"), tone: "ok" };
+  if (!hasLimit(load)) return { state: t("çalışıyor"), tone: "ok" };
   return { load: text, state: `${t("%{n}", { n: Math.round(load.util * 100) })} (${heatLabel(load.util, t)})`, tone: toneOf(load.util), full: load.util };
 }

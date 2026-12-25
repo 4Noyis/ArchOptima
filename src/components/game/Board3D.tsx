@@ -17,6 +17,7 @@ import { MODEL_HEIGHT, ROLE_COLOR } from "./isoModels";
 import { badge, cellMark, contactShadow, disposeScene, floorSheet, Model, packetMaterial } from "./scene3d";
 import { PrebuiltMark, type BoardProps } from "./Prebuilt";
 import { StatusIcon } from "./StatusIcon";
+import { hasLimit } from "./partStats";
 import { GAME_LOGOS, heatLabel, LINK_KIND, linkKind, linkTraffic, packetCount, TONE_COLOR, toneOf, type LinkKind, type StatusTone, type ViewProps } from "./shared";
 import styles from "./board3d.module.css";
 
@@ -426,7 +427,9 @@ export default function Board3D(props: BoardProps) {
       <div className={styles.labels}>
         {board.nodes.map((n) => {
           const down = !!forecast?.loads[n.id]?.down;
-          const util = n.kind === "client" || down ? undefined : forecast?.loads[n.id]?.util;
+          const load = forecast?.loads[n.id];
+          const free = !!load && !down && n.kind !== "client" && !hasLimit(load);
+          const util = n.kind === "client" || down || free ? undefined : load?.util;
           const sel = selection === n.id;
           const target = tool.type === "connect" && tool.from !== n.id ? canConnect(board, tool.from, n.id, t) : null;
           const name = label(board, n.id, t);
@@ -444,7 +447,7 @@ export default function Board3D(props: BoardProps) {
                 type="button"
                 className={`${styles.label} ${sel ? styles.selected : ""} ${idle.has(n.id) ? styles.idle : ""}`}
                 aria-pressed={sel}
-                aria-label={`${where}${prebuilt.has(n.id) ? `, ${t("baştan beri burada")}` : ""}${util !== undefined ? `, ${t("tahmini doluluk %{pct} ({level})", { pct: Math.round(util * 100), level: heatLabel(util, t) })}` : ""}${idle.has(n.id) ? `, ${t("boşta")}` : ""}${down ? `, ${t("olay nedeniyle arızalı")}` : ""}${target && !target.ok ? `. ${t("Bağlanamaz: {reason}", { reason: target.reason })}` : ""}`}
+                aria-label={`${where}${prebuilt.has(n.id) ? `, ${t("baştan beri burada")}` : ""}${util !== undefined ? `, ${t("tahmini doluluk %{pct} ({level})", { pct: Math.round(util * 100), level: heatLabel(util, t) })}` : ""}${free ? `, ${t("çalışıyor")}` : ""}${idle.has(n.id) ? `, ${t("boşta")}` : ""}${down ? `, ${t("olay nedeniyle arızalı")}` : ""}${target && !target.ok ? `. ${t("Bağlanamaz: {reason}", { reason: target.reason })}` : ""}`}
                 title={target && !target.ok ? target.reason : undefined}
                 onPointerDown={(e) => e.button === 0 && onNodePointerDown(n.id, e.nativeEvent)}
                 onClick={(e) => e.detail === 0 && onNodeActivate(n.id)}
