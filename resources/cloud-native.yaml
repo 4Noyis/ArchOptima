@@ -1,0 +1,167 @@
+# Kubernetes, konteyner ve bulut temelleri
+category: cloud-native
+items:
+  - id: k8s-basics-tutorial
+    title: "Learn Kubernetes Basics"
+    type: guide
+    publisher: "Kubernetes"
+    url: https://kubernetes.io/docs/tutorials/kubernetes-basics/
+    access: open
+    license: "CC BY 4.0"
+    topics: [kubernetes, containers, learning]
+    summary: "Küme kurmaktan uygulama dağıtmaya, dışarı açmaya, ölçeklemeye ve güncellemeye kadar Kubernetes'in temellerini adım adım gösteren resmi eğitim."
+
+  - id: k8s-namespaces
+    title: "Namespaces"
+    type: tool-doc
+    publisher: "Kubernetes"
+    url: https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/
+    access: open
+    license: "CC BY 4.0"
+    topics: [kubernetes, multi-tenancy]
+    summary: "Tek bir kümeyi ekiplere veya projelere bölmek için ad alanları; kaynak adları ad alanı içinde benzersizdir."
+
+  - id: k8s-configmap
+    title: "ConfigMaps"
+    type: tool-doc
+    publisher: "Kubernetes"
+    url: https://kubernetes.io/docs/concepts/configuration/configmap/
+    access: open
+    license: "CC BY 4.0"
+    topics: [kubernetes, configuration]
+    summary: "Gizli olmayan ayarları imajdan ayırıp ortam değişkeni, komut argümanı veya dosya olarak Pod'a vermek."
+
+  - id: k8s-secret
+    title: "Secrets"
+    type: tool-doc
+    publisher: "Kubernetes"
+    url: https://kubernetes.io/docs/concepts/configuration/secret/
+    access: open
+    license: "CC BY 4.0"
+    topics: [kubernetes, secrets, security]
+    summary: "Parola, token ve anahtar gibi hassas verileri Pod tanımından ve imajdan ayrı tutmak; güvenli kullanım için dikkat edilecekler."
+
+  - id: k8s-resource-management
+    title: "Resource Management for Pods and Containers"
+    type: tool-doc
+    publisher: "Kubernetes"
+    url: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+    access: open
+    license: "CC BY 4.0"
+    topics: [kubernetes, scheduling, cost]
+    summary: "Konteynerler için CPU ve bellek istek (request) ve sınırları (limit); zamanlayıcının ve kubelet'in bunları nasıl kullandığı."
+
+  - id: k8s-resource-quotas
+    title: "Resource Quotas"
+    type: tool-doc
+    publisher: "Kubernetes"
+    url: https://kubernetes.io/docs/concepts/policy/resource-quotas/
+    access: open
+    license: "CC BY 4.0"
+    topics: [kubernetes, multi-tenancy, governance]
+    summary: "Kümeyi paylaşan ekiplerin toplam kaynak tüketimini ad alanı bazında sınırlamak."
+
+  - id: k8s-service
+    title: "Service"
+    type: tool-doc
+    publisher: "Kubernetes"
+    url: https://kubernetes.io/docs/concepts/services-networking/service/
+    access: open
+    license: "CC BY 4.0"
+    topics: [kubernetes, networking, load-balancing]
+    summary: "Sürekli değişen Pod'ların önüne tek ve kalıcı bir ağ adresi koymak; ClusterIP, NodePort ve LoadBalancer türleri."
+
+  - id: k8s-ingress
+    title: "Ingress"
+    type: tool-doc
+    publisher: "Kubernetes"
+    url: https://kubernetes.io/docs/concepts/services-networking/ingress/
+    access: open
+    license: "CC BY 4.0"
+    topics: [kubernetes, networking, routing]
+    summary: "HTTP ve HTTPS trafiğini alan adı ve yola göre küme içindeki servislere yönlendirmek; çalışması için bir Ingress denetleyicisi gerekir."
+
+  - id: k8s-persistent-volumes
+    title: "Persistent Volumes"
+    type: tool-doc
+    publisher: "Kubernetes"
+    url: https://kubernetes.io/docs/concepts/storage/persistent-volumes/
+    access: open
+    license: "CC BY 4.0"
+    topics: [kubernetes, storage, stateful]
+    summary: "Depolamanın yaşam döngüsünü Pod'dan ayırmak; PersistentVolume ile PersistentVolumeClaim ilişkisi."
+
+  - id: k8s-statefulset
+    title: "StatefulSets"
+    type: tool-doc
+    publisher: "Kubernetes"
+    url: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/
+    access: open
+    license: "CC BY 4.0"
+    topics: [kubernetes, stateful, databases]
+    summary: "Kalıcı depolama veya sabit ağ kimliği isteyen uygulamaları, her Pod'un kimliğini koruyarak çalıştırmak."
+
+  - id: k8s-probes
+    title: "Configure Liveness, Readiness and Startup Probes"
+    type: guide
+    publisher: "Kubernetes"
+    url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+    access: open
+    license: "CC BY 4.0"
+    topics: [kubernetes, health-checks, resilience]
+    summary: "Takılan konteyneri yeniden başlatmak, hazır olmayanı trafikten çıkarmak ve yavaş açılanı beklemek için sağlık kontrolleri."
+
+  - id: k8s-security-context
+    title: "Configure a Security Context for a Pod or Container"
+    type: guide
+    publisher: "Kubernetes"
+    url: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+    access: open
+    license: "CC BY 4.0"
+    topics: [kubernetes, security, hardening]
+    summary: "Konteynerin hangi kullanıcıyla, hangi yetki ve dosya izinleriyle çalışacağını Pod veya konteyner düzeyinde sınırlamak."
+
+  - id: k3s-quick-start
+    title: "K3s – Quick-Start Guide"
+    type: guide
+    publisher: "K3s"
+    url: https://docs.k3s.io/quick-start
+    access: open
+    topics: [kubernetes, edge, learning]
+    summary: "Hafif Kubernetes dağıtımı K3s ile varsayılan ayarlarla hızlıca küme kurmak ve yeni düğüm eklemek."
+
+  - id: cncf-landscape
+    title: "CNCF Landscape"
+    type: reference-architecture
+    publisher: "CNCF"
+    url: https://landscape.cncf.io/
+    access: open
+    topics: [cloud-native, tool-selection]
+    summary: "Bulut-yerel proje ve ürünleri kategorilerine göre gösteren etkileşimli harita; araç seçerken alternatifleri görmek için."
+
+  - id: redhat-linux-container
+    title: "What is a Linux container?"
+    type: article
+    publisher: "Red Hat"
+    url: https://www.redhat.com/en/topics/containers/whats-a-linux-container
+    access: open
+    topics: [containers, fundamentals]
+    summary: "Sistemin geri kalanından yalıtılmış süreçler olarak Linux konteynerleri ve uygulama taşımayı neden kolaylaştırdıkları."
+
+  - id: redhat-virtualization
+    title: "What is virtualization?"
+    type: article
+    publisher: "Red Hat"
+    url: https://www.redhat.com/en/topics/virtualization/what-is-virtualization
+    access: open
+    topics: [virtualization, fundamentals]
+    summary: "Tek bir fiziksel makineden birden fazla sanal ortam oluşturma; sanal makine yaklaşımının temelleri."
+
+  - id: redhat-cloud-computing
+    title: "Understanding cloud computing"
+    type: article
+    publisher: "Red Hat"
+    url: https://www.redhat.com/en/topics/cloud-computing
+    access: open
+    topics: [cloud, fundamentals]
+    summary: "Bulut teknolojilerine, bulutun nasıl konumlandırıldığına ve güvenlikte nelere dikkat edileceğine giriş."

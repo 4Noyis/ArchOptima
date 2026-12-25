@@ -102,3 +102,17 @@ export const designScaleLabels: Record<import("./schema").Profile["design"]["sca
   large: "Büyük (milyonlarca)",
   unknown: "Bilmiyorum",
 });
+
+/** Kütüphane kategorileri: `resources/*.yaml` içindeki `category`; Obsidian'daki klasör adları da budur. */
+export const resourceCategoryLabels: Record<string, string> = mAll({
+  books: "Kitaplar",
+  frameworks: "Çerçeveler & rehberler",
+  security: "Güvenlik & tedarik zinciri",
+  delivery: "Teslimat & araç dokümanları",
+  "vendor-docs": "Ticari araç dokümanları",
+  "engineering-blogs": "Mühendislik blogları",
+  "system-design": "Sistem tasarımı",
+  "cloud-native": "Kubernetes & konteyner",
+  "web-data": "Web, API & veri",
+  obsidian: "Obsidian'dan eklenenler",
+});

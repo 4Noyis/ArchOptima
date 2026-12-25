@@ -6,6 +6,7 @@
     "catalog:build": "tsx scripts/build-catalog.ts",
     "catalog:check": "tsx scripts/build-catalog.ts --check",
     "links:check": "tsx scripts/check-links.ts",
+    "obsidian:sync": "tsx scripts/obsidian-sync.ts",
     "predev": "npm run catalog:build",
     "dev": "next dev",
     "prebuild": "npm run catalog:build",

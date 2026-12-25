@@ -1,0 +1,98 @@
+# Web protokolleri, API, diller ve zaman serisi verisi
+category: web-data
+items:
+  - id: mdn-http-messages
+    title: "HTTP messages"
+    type: guide
+    publisher: "MDN Web Docs"
+    url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Messages
+    access: open
+    license: "CC BY-SA 2.5"
+    topics: [http, protocols]
+    summary: "İstemci ile sunucu arasındaki istek ve yanıtların yapısı: başlangıç satırı, başlıklar ve gövde."
+
+  - id: mdn-http-get
+    title: "GET request method"
+    type: tool-doc
+    publisher: "MDN Web Docs"
+    url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Methods/GET
+    access: open
+    license: "CC BY-SA 2.5"
+    topics: [http, api-design]
+    summary: "GET isteğinin yalnızca veri okumak için kullanılması ve gövde taşımaması gerektiğini açıklayan başvuru sayfası."
+
+  - id: mdn-js-execution-model
+    title: "JavaScript execution model"
+    type: tool-doc
+    publisher: "MDN Web Docs"
+    url: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Execution_model
+    access: open
+    license: "CC BY-SA 2.5"
+    topics: [javascript, concurrency]
+    summary: "JavaScript çalışma ortamının yapısı: yığın, iş kuyruğu ve olay döngüsü; tek iş parçacığında eşzamanlılığın nasıl sağlandığı."
+
+  - id: rfc-9112-http11
+    title: "RFC 9112 – HTTP/1.1"
+    type: standard
+    publisher: "IETF"
+    year: 2022
+    url: https://datatracker.ietf.org/doc/html/rfc9112
+    access: open
+    topics: [http, protocols]
+    summary: "HTTP/1.1 mesajlarının söz dizimini, ayrıştırılmasını ve bağlantı yönetimini tanımlayan standart."
+
+  - id: fielding-rest
+    title: "Architectural Styles and the Design of Network-based Software Architectures – Chapter 5: REST"
+    type: research
+    authors: [Roy Thomas Fielding]
+    publisher: "University of California, Irvine"
+    year: 2000
+    url: https://ics.uci.edu/~fielding/pubs/dissertation/rest_arch_style.htm
+    access: open
+    topics: [rest, api-design, architecture]
+    summary: "REST'i tanımlayan doktora tezinin ilgili bölümü: durumsuzluk, önbellek, tek tip arayüz ve katmanlı sistem kısıtları."
+
+  - id: wsgi-what-is
+    title: "What is WSGI?"
+    type: article
+    publisher: "WSGI.org"
+    url: https://wsgi.readthedocs.io/en/latest/what.html
+    access: open
+    topics: [python, web-server]
+    summary: "Python web sunucuları ile uygulamaları arasındaki standart arayüz WSGI'nin kısa tanıtımı."
+
+  - id: go-effective-go
+    title: "Effective Go"
+    type: guide
+    publisher: "Go"
+    url: https://go.dev/doc/effective_go
+    access: open
+    topics: [go, concurrency]
+    summary: "Go'yu dilin kendi alışkanlıklarına uygun yazmak için resmi rehber; arayüzler, hatalar, goroutine ve kanallar dahil."
+
+  - id: go-gin-rest-tutorial
+    title: "Tutorial: Developing a RESTful API with Go and Gin"
+    type: guide
+    publisher: "Go"
+    url: https://go.dev/doc/tutorial/web-service-gin
+    access: open
+    topics: [go, rest, api-design]
+    summary: "Go ve Gin çatısıyla veri listeleyen, ekleyen ve tek kayıt döndüren küçük bir REST servisi yazma eğitimi."
+
+  - id: influxdb-v2-docs
+    title: "InfluxDB OSS v2 Documentation"
+    type: tool-doc
+    publisher: "InfluxData"
+    url: https://docs.influxdata.com/influxdb/v2/
+    access: open
+    topics: [time-series, databases, observability]
+    summary: "Yoğun yazma ve sorgu yükü için tasarlanmış açık kaynak zaman serisi veritabanı InfluxDB'nin dokümantasyonu."
+
+  - id: influxdb-line-protocol
+    title: "Line protocol (InfluxDB)"
+    type: tool-doc
+    publisher: "InfluxData"
+    url: https://docs.influxdata.com/influxdb/cloud/reference/syntax/line-protocol/
+    access: open
+    topics: [time-series, observability]
+    summary: "Ölçüm, etiket, alan ve zaman damgasından oluşan, InfluxDB'ye veri yazmak için kullanılan metin biçimi."

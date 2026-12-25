@@ -20,7 +20,7 @@ dayanan **3–5 farklı karakterde** mimari öneri üretir. Her önerinin **nede
   hedef platform, uyumluluk) göre önerilen araçlar yıldızla işaretlenir; üzerine gelince neden
   önerildiği ve dayandığı kaynaklar görünür. Kurallar aynı YAML dosyasında, PR ile genişletilebilir.
 - 🏷️ **Logolar** — formda, öneri kartlarında, araç envanterinde ve diyagram kartlarında araç/platform logoları.
-- 📚 **Kaynak kütüphanesi** — `resources/` altında 80+ kaynak; her öneri bunlara bağlı.
+- 📚 **Kaynak kütüphanesi** — `resources/` altında 170+ kaynak; her öneri bunlara bağlı.
 
 ## Hızlı başlangıç
 
@@ -35,6 +35,7 @@ npm run dev        # http://localhost:3000
 | `npm test` | Öneri motoru ve katalog testleri (Vitest) |
 | `npm run catalog:check` | YAML şema + çapraz referans doğrulaması |
 | `npm run links:check` | Kaynak URL'lerinin erişilebilirliği |
+| `npm run obsidian:sync` | Kütüphaneyi Obsidian'daki `ArchOptima Kaynaklar` klasörüyle eşitler ([ayrıntı](resources/README.md#obsidian-ile-eşitleme)) |
 | `npm run typecheck` / `npm run lint` / `npm run build` | Kalite kapıları |
 
 ## Nasıl çalışır?

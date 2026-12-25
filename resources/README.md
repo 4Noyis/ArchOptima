@@ -11,6 +11,10 @@ Kullanıcı bir önerinin **nereden geldiğini** ve **neden verildiğini** burad
 | `delivery.yaml` | CI/CD, GitOps, sürüm stratejileri, araç dokümanları |
 | `vendor-docs.yaml` | Ticari araçların (SonarQube, Fortify, CrowdStrike…) resmi dokümanları |
 | `engineering-blogs.yaml` | Şirketlerin kamuya açık mühendislik yazıları ve topolojileri |
+| `system-design.yaml` | Sistem tasarımı rehberleri ve bulut desenleri |
+| `cloud-native.yaml` | Kubernetes, konteyner ve bulut temelleri |
+| `web-data.yaml` | HTTP, REST, diller ve zaman serisi verisi |
+| `obsidian.yaml` | Obsidian'dan içe alınanlar (`npm run obsidian:sync` üretir; ilk eklemede oluşur) |
 
 ## İçerik politikası
 
@@ -59,3 +63,22 @@ references:
     section: "Best Practices"
     why: "Kaynak kodu ve ortam manifestlerinin ayrı depolarda tutulmasını önerir."
 ```
+
+## Obsidian ile eşitleme
+
+```bash
+npm run obsidian:sync              # iki yönlü eşitle
+npm run obsidian:sync -- --dry-run # yalnızca ne olacağını göster
+```
+
+Obsidian'da açık olan kasada `ArchOptima Kaynaklar` klasörünü kullanır; başka hiçbir notu okumaz ve
+değiştirmez. Başka kasa için `OBSIDIAN_VAULT=/yol` verin.
+
+- **Kütüphane → Obsidian:** Her kaynak, başlığı not adı ve linki `url` özelliği olan bir nottur.
+  `Kaynaklar.md` hepsini kategoriye göre başlık + link olarak listeler. İşaretli bölümün dışına
+  yazdığınız notlar korunur; hiçbir not silinmez.
+- **Obsidian → kütüphane:** `Yeni kaynaklar.md` içine `- [Başlık](https://...)` satırı ekleyin veya
+  klasöre `url` özelliği olan bir not koyun. Link kütüphanede varsa eşleşir, yoksa
+  `obsidian.yaml` dosyasına eklenir. İsteğe bağlı not özellikleri: `summary`, `topics`.
+- Depo herkese açık: commit etmeden önce `obsidian.yaml` içeriğine bakın. Kendi yazdığınız Türkçe
+  özet ve başlıkların İngilizcesi `catalog/i18n/en/resources.json` dosyasına eklenmeli.
