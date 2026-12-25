@@ -122,7 +122,7 @@ export function canConnect(b: Board, from: string, to: string, t: T = tTr): Chec
   }
   // ra === "app"
   if (rz === "app") return fail(t("Sunucular birbirine istek zinciri kurmaz; aynı veritabanını paylaşarak birlikte çalışırlar."));
-  if (rz === "lb" || rz === "edge") return fail(t("Ters yön: trafik {z} üzerinden sunucuya akar. Bağlantıyı {z}'den başlatın.", { z: Z }));
+  if (rz === "lb" || rz === "edge") return fail(t("Ters yön: trafik {z} üzerinden sunucuya akar. Bağlantıyı oradan sunucuya çizin.", { z: Z }));
   if (rz === "db" && hasOut("db")) return fail(t("{a} zaten bir veritabanına bağlı. Her sunucu tek birincil veritabanı kullanır; iki ayrı veritabanı veriyi böler.", { a: A }));
   if (rz === "cache" && hasOut("cache")) return fail(t("{a} zaten bir önbelleğe bağlı.", { a: A }));
   if (rz === "queue" && hasOut("queue")) return fail(t("{a} zaten bir kuyruğa yazıyor.", { a: A }));

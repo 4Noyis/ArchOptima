@@ -199,7 +199,9 @@ export function expectRows(id: string, build: readonly Build[], rows: readonly R
   steps.forEach(({ run, forecast: f }, i) => {
     const at = `${id} dalga ${i + 1}`;
     const row = rows[i];
-    const kind = byId(run.board, f.bottleneck.id)!.kind;
+    const top = byId(run.board, f.bottleneck.id)!.kind;
+    // Çöken parçanın işini yapan yedek, belgede çökenin adıyla yazar.
+    const kind = (Object.entries(scenarioOf(run).waves[i].struck ?? {}).find(([, by]) => by === top)?.[0] as ComponentKind | undefined) ?? top;
     expect(roleOf(kind) === "app" ? "app" : kind, at).toBe(row.top);
     expect(Math.abs(f.bottleneck.util - row.util), `${at} doluluk: motor ${f.bottleneck.util.toFixed(3)}, belge ${row.util}`).toBeLessThanOrEqual(TOLERANCE.util);
     expect(Math.abs(f.latencyMs - row.latency), `${at} gecikme: motor ${f.latencyMs}, belge ${row.latency}`).toBeLessThanOrEqual(TOLERANCE.latency);
@@ -333,6 +335,29 @@ export function expectRules(level: LevelDef) {
   return guarded;
 }
 
+/** `worksWith`: istenen türler bölümde var; parça son tahtada çalışıyor, bağlantısı sökülünce boşta kalıyor ve oyuncuya ne bağlayacağı söyleniyor. */
+export function expectWorksWith(level: LevelDef) {
+  const { id, data } = level;
+  const known = new Set<ComponentKind>(["client", ...data.catalog, ...(Object.keys(data.prebuilt ?? {}) as ComponentKind[])]);
+  const base = finalBuild(id, designOf(id).run);
+  for (const [kind, wanted] of Object.entries(level.worksWith ?? {}) as [ComponentKind, readonly ComponentKind[]][]) {
+    for (const k of [kind, ...wanted]) expect([...known], `${id} worksWith.${kind}`).toContain(k);
+    const board = boardOf(id, { ...base, [kind]: base[kind] || 1 });
+    const parts = board.nodes.filter((n) => n.kind === kind);
+    const kindAt = (node: string) => byId(board, node)!.kind;
+    expect(analyze(board).idle.filter((n) => kindAt(n) === kind), `${id}: ${kind} son tahtada boşta`).toEqual([]);
+    const cut = { ...board, links: board.links.filter((l) => !((kindAt(l.to) === kind && wanted.includes(kindAt(l.from))) || (kindAt(l.from) === kind && wanted.includes(kindAt(l.to))))) };
+    for (const t of [makeT(), makeT(en)]) {
+      const { idle, issues } = analyze(cut, t);
+      for (const n of parts) {
+        expect(idle, `${id}: ${n.id} bağlantısı sökülünce`).toContain(n.id);
+        const said = issues.filter((i) => i.nodes.includes(n.id)).map((i) => i.text).join(" ");
+        expect(wanted.some((k) => said.includes(t(SPECS[k].name))), `${id}: ${said}`).toBe(true);
+      }
+    }
+  }
+}
+
 /** Bir bölümün bütün ortak sınamaları. `level` null ise anlaşılır bir hata verir. */
 export function checkLevel(level: LevelDef | null) {
   if (!level) throw new Error("Bölüm henüz yazılmamış: levels/<id>.ts içinde `level` null");
@@ -345,6 +370,7 @@ export function checkLevel(level: LevelDef | null) {
       expectNumbers(level);
     });
     it("geçme kuralları: aynı dalga, aynı formül; parça eksilince dalga kaybedilir", () => expectRules(level));
+    it("yalnız belli bir parçaya bağlıyken çalışanlar (worksWith)", () => expectWorksWith(level));
     it("dalga adları, kural metinleri, yıldız sınırı ve ayar", () => {
       expect(level.waves.map((x) => dict[x])).toEqual(doc.waves.map((w) => w.label));
       expect(level.rules.length).toBe(data.rules.length);

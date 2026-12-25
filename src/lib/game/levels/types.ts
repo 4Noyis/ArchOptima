@@ -60,7 +60,7 @@ export type Model = {
   extraMs?: number;
 };
 
-export type LevelWave = Pick<Wave, "requests" | "readShare" | "spike" | "reward" | "x" | "down" | "dbDown"> & { event: EventId };
+export type LevelWave = Pick<Wave, "requests" | "readShare" | "spike" | "reward" | "x" | "down" | "dbDown" | "struck"> & { event: EventId };
 /** `wave` 0 ise her dalgada, değilse yalnız o dalgada aranır. Sağlanmazsa dalga kaybedilir. */
 export type Rule = { wave: number; ok: (s: Sym) => boolean };
 
@@ -156,4 +156,12 @@ export type LevelDef = {
   cards: readonly LevelCard[];
   stars: Stars;
   wires?: readonly Wire[];
+  /**
+   * Parça yalnız sayılan türlerden birine bağlıyken çalışır; değilse boşta kalır (kural sağlamaz) ve oyuncuya ne bağlayacağı söylenir.
+   *   { "worker-mail": ["rabbitmq"], keepalived: ["haproxy"] }
+   * Yük taşıyan parçaya bağlantı o türden GELMELİDİR; yük taşımayan yardımcıda (isHelper) yön önemsizdir.
+   * Denetim kapılarının sırası da böyle yazılır: her kapı, kendisinden hemen önce durabilenleri sayar, ilk sırada durabilen "client"i de.
+   *   { sast: ["client", "secret-scan"], sca: ["client", "secret-scan", "sast"] }
+   */
+  worksWith?: Partial<Record<ComponentKind, readonly ComponentKind[]>>;
 };

@@ -4,16 +4,17 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { makeT, tTr } from "../src/i18n/core";
 import { en } from "../src/i18n/en";
-import { analyze, canConnect, initialBoard, type Board } from "../src/lib/game/board";
+import { analyze, canConnect, initialBoard, label, type Board } from "../src/lib/game/board";
 import { CARDS, cardOffer, eligibleCards, type CardId } from "../src/lib/game/cards";
 import { SPECS, type ComponentKind } from "../src/lib/game/components";
+import { EVENTS } from "../src/lib/game/events";
 import { LEVELS } from "../src/lib/game/levels";
 import { simulateLevel } from "../src/lib/game/levels/engine";
 import type { Build, LevelCard, LevelDef } from "../src/lib/game/levels/types";
 import { newRun, reduceRun, refundFor, scenarioOf, type Action, type Run } from "../src/lib/game/run";
 import { scenarioById } from "../src/lib/game/scenario";
-import { baseMods, forecast } from "../src/lib/game/simulation";
-import { boardOf, finalBuild, forecastOf, simulateOf } from "./arena/kit";
+import { baseMods, forecast, simulate } from "../src/lib/game/simulation";
+import { boardOf, designOf, expectWorksWith, finalBuild, forecastOf, playRun, simulateOf } from "./arena/kit";
 
 /** Metni yazılmamış bölümler + ayarı, kartları ve ek bağlantısı olan bir video bölümü. */
 vi.mock("../src/lib/game/levels", async (original) => {
@@ -34,7 +35,18 @@ vi.mock("../src/lib/game/levels", async (original) => {
       },
     },
   };
-  return { ...(await original<object>()), LEVELS: { ...levels, video } };
+  /** Yalnız belli bir parçaya bağlıyken çalışanlar: bölümlerin yazacağı biçimde. */
+  const works = (id: string, worksWith: LevelDef["worksWith"]) => ({ [id]: { ...levels[id], worksWith } });
+  const gates = ["client", "secret-scan", "sast", "isolated-runner", "sca", "image-scan", "signer", "admission"] as const;
+  return {
+    ...(await original<object>()),
+    LEVELS: {
+      ...levels, video,
+      ...works("notification", { "worker-push": ["rabbitmq"], "worker-mail": ["rabbitmq"], dlq: ["rabbitmq"] }),
+      ...works("office-portal", { keepalived: ["haproxy"] }),
+      ...works("supply-chain", Object.fromEntries(gates.slice(1).map((g, i) => [g, gates.slice(0, i + 1)]))),
+    },
+  };
 });
 
 const go = (r: Run, ...a: Action[]) => a.reduce(reduceRun, r);
@@ -66,7 +78,7 @@ describe("yük modeli", () => {
     expect(two.loads["node-1"].util).toBeCloseTo(one.loads["node-1"].util / 2, 10);
     expect(two.loads["node-2"].util).toBe(two.loads["node-1"].util);
     expect(one.errors).toBe(620 - Math.floor(620 / one.loads["node-1"].util));
-    expect(one.why).toMatch(/kapasitesinin %\d+'i kadar yük aldı/);
+    expect(one.why).toMatch(/taşıyabileceğinden fazla yük aldı \(%1\d\d\)/);
   });
   it("trafiğe bağlı olmayan parça ne yük taşır ne kural sağlar", () => {
     const build: Build = { haproxy: 2, node: 3, redis: 1, postgres: 1, ansible: 1, keepalived: 1 };
@@ -178,6 +190,85 @@ describe("arızalar", () => {
   });
 });
 
+describe("yedeği devralan arıza yalnız gösterilir", () => {
+  const cases: [string, number, string, string][] = [["office-portal", 4, "haproxy-1", "haproxy-2"], ["office-portal", 5, "postgres-1", "standby-1"], ["leaderboard", 4, "zset-1", "zset-replica-1"], ["ledger", 5, "postgres-1", "standby-1"], ["global-launch", 6, "postgres-1", "x-repl-1"]];
+  const boardAt = (id: string, wave: number) => boardOf(id, finalBuild(id, designOf(id).run.slice(0, wave)));
+  /** Aynı dalga, gösterim alanı olmadan: motorun hesabı. */
+  const plain = (id: string, board: Board, wave: number) => {
+    const { struck, ...rest } = scenarioById(id).waves[wave - 1];
+    expect(struck, id).toBeDefined();
+    return forecast(board, rest, { ...baseMods(LEVELS[id].data.cacheHit), edgeShare: LEVELS[id].data.edgeShare, cards: [] }, scenarioById(id).latencyGoalMs)!;
+  };
+  it.each(cases)("%s %i. dalga: %s arızalı görünür, işini %s yapar; sonuç aynı kalır", (id, wave, hit, spare) => {
+    const board = boardAt(id, wave);
+    const [now, before] = [forecastOf(id, board, wave), plain(id, board, wave)];
+    expect([now.latencyMs, now.errors, now.served, now.survived, now.broken, now.bottleneck.util]).toEqual([before.latencyMs, before.errors, before.served, before.survived, before.broken, before.bottleneck.util]);
+    expect(now.down).toEqual([hit]);
+    expect(now.loads[hit]).toMatchObject({ load: 0, down: true });
+    expect(now.loads[spare].note).toMatch(/arızalı, işini bu parça yapıyor/);
+    expect(now.loads[spare].util).toBeCloseTo(before.loads[hit].util + (hit.startsWith("haproxy") ? before.loads[spare].util : 0), 10);
+    expect(now.bottleneck.id).toBe(before.bottleneck.id === hit ? spare : before.bottleneck.id);
+    expect(plain(id, board, wave).down).toEqual([]);
+  });
+  it("yedek yoksa parça yine arızalı görünür ve kimse onun işini yapıyor sayılmaz", () => {
+    const board = boardAt("ledger", 5);
+    const alone = { ...board, links: board.links.filter((l) => l.to !== "standby-1") };
+    const f = forecastOf("ledger", alone, 5);
+    expect([f.down, f.survived, f.loads["postgres-1"].down]).toEqual([["postgres-1"], false, true]);
+    expect(Object.values(f.loads).filter((l) => /işini bu parça/.test(l.note))).toEqual([]);
+  });
+  it("metni bir parçanın çalışmadığını söyleyen olayda tahtada arızalı parça vardır", () => {
+    // Dışarıdaki servisler ve kısa kesintiler tahtadaki bir parça değildir.
+    const outside = ["pspOutage", "serviceDown", "brokerDown", "counterOutage"];
+    const silent: string[] = [];
+    for (const { id, data } of Object.values(LEVELS))
+      data.waves.forEach((w, i) => {
+        if (!/dalga boyunca (?:kapalı|çalışmaz|çöker|yanıt vermez)|kapatılır|biri çöker|ulaşamaz/.test(EVENTS[w.event].effect) || outside.includes(w.event)) return;
+        if (!forecastOf(id, boardOf(id, finalBuild(id, designOf(id).run)), i + 1).down.length) silent.push(`${id} ${i + 1} ${w.event}`);
+      });
+    expect(silent).toEqual([]);
+  });
+});
+
+describe("yalnız belli bir parçaya bağlıyken çalışanlar (worksWith)", () => {
+  const issuesOf = (b: Board, id: string, t = tTr) => analyze(b, t).issues.filter((i) => i.nodes.includes(id)).map((i) => [i.level, i.text]);
+  it("sınama takımı üç örnek bölümde de alanı doğrular; alanı olmayan bölümde bir şey istemez", () => {
+    for (const id of ["notification", "office-portal", "supply-chain", "video"]) expectWorksWith(LEVELS[id]);
+    expect(() => expectWorksWith({ ...LEVELS.notification, worksWith: { dlq: ["minio"] } })).toThrow();
+  });
+  it("örnek kurulumlar koşulu sağlar", () => {
+    for (const id of ["notification", "office-portal", "supply-chain"]) expect([id, playRun(id, designOf(id).run).at(-1)!.run.phase]).toEqual([id, "won"]);
+  });
+  it("yalnız veritabanına asılı işçi boşta kalır: kural bozulur, ne bağlanacağı söylenir", () => {
+    const links = ["client>node-1", "node-1>mysql-1", "node-1>rabbitmq-1", "rabbitmq-1>worker-mail-1", "mysql-1>worker-push-1", "node-1>dlq-1"];
+    const build: Build = { node: 1, mysql: 1, rabbitmq: 1, "worker-mail": 1, "worker-push": 1, dlq: 1 };
+    const board = bare("notification", build, links);
+    expect(analyze(board).idle).toEqual(["worker-push-1", "dlq-1"]);
+    expect(issuesOf(board, "worker-push-1")).toEqual([["warn", "Push işçisi işe yaramıyor: ona RabbitMQ parçasından bağlantı çizin."]]);
+    expect(issuesOf(board, "dlq-1", makeT(en))).toEqual([["warn", "Dead-letter queue does nothing yet: draw a connection to it from RabbitMQ."]]);
+    expect(forecastOf("notification", board, 3).broken).toEqual([0, 2]);
+    const fixed = bare("notification", build, [...links, "rabbitmq-1>worker-push-1", "rabbitmq-1>dlq-1"]);
+    expect([analyze(fixed).issues, forecastOf("notification", fixed, 3).broken]).toEqual([[], []]);
+  });
+  it("yardımcıda yönün önemi yok; başka parçaya bağlı keepalived çalışmaz", () => {
+    const build: Build = { haproxy: 2, node: 1, redis: 1, postgres: 1, keepalived: 1 };
+    const path = ["client>haproxy-1", "client>haproxy-2", "haproxy-1>node-1", "haproxy-2>node-1", "node-1>postgres-1", "node-1>redis-1"];
+    const wrong = bare("office-portal", build, [...path, "keepalived-1>redis-1"]);
+    expect(analyze(wrong).idle).toEqual(["keepalived-1"]);
+    expect(issuesOf(wrong, "keepalived-1")).toEqual([["warn", "keepalived işe yaramıyor: onu HAProxy parçasına bağlayın."]]);
+    expect(forecastOf("office-portal", wrong, 4).broken).toEqual([1]);
+    expect(analyze(bare("office-portal", build, [...path, "keepalived-1>haproxy-1"])).issues).toEqual([]);
+  });
+  it("denetim kapıları sıraya uyar: imzadan sonra gelen kod taraması ve arkasındakiler sayılmaz", () => {
+    const build: Build = { "secret-scan": 1, sast: 1, signer: 1, admission: 1 };
+    const right = bare("supply-chain", build, ["client>secret-scan-1", "secret-scan-1>sast-1", "sast-1>signer-1", "signer-1>admission-1"]);
+    expect(analyze(right).issues).toEqual([]);
+    const wrong = bare("supply-chain", build, ["client>secret-scan-1", "secret-scan-1>signer-1", "signer-1>sast-1", "sast-1>admission-1"]);
+    expect(analyze(wrong).idle).toEqual(["sast-1", "admission-1"]);
+    expect(issuesOf(wrong, "sast-1")[0][1]).toMatch(/işe yaramıyor: ona Sır tarayıcı parçasından bağlantı çizin/);
+  });
+});
+
 describe("bağlantı kuralları", () => {
   const link = (level: string, build: Build, from: string, to: string, links: string[] = []) => canConnect(bare(level, build, links), from, to);
   const ok = { ok: true };
@@ -215,12 +306,86 @@ describe("bağlantı kuralları", () => {
     ["message-archive", { go: 1, scylla: 1, cassandra: 1 }, "go-1", "cassandra-1", /aynı türden olur/, ["go-1>scylla-1"]],
     ["ledger", { go: 1, postgres: 2 }, "go-1", "postgres-2", /zaten bir veritabanına bağlı/, ["go-1>postgres-1"]],
     ["supply-chain", { "secret-scan": 1, "feature-flags": 1 }, "secret-scan-1", "feature-flags-1", /yönetir/],
-    ["video", { minio: 1, node: 1 }, "minio-1", "node-1", /içindekileri işleyen işçilere/],
-    ["video", { rabbitmq: 1, node: 1 }, "rabbitmq-1", "node-1", /kuyruktan okumaz/],
+    ["video", { minio: 1, node: 1 }, "minio-1", "node-1", /bağlantı çıkabilir: Video kodlayıcı\.$/],
+    ["video", { rabbitmq: 1, node: 1 }, "rabbitmq-1", "node-1", /mesajları okumaz\. Mesajları şunlar alabilir: Video kodlayıcı\.$/],
     ["video", { encoder: 1, node: 1 }, "encoder-1", "node-1", /isteğin arkasında çalışır/],
+    // Dosyanın sunuculara uğramadan gittiği bölümler: ileti bunu yanlışlamaz, tahtada ne bağlanacağını söyler.
+    ["photo-meta", { minio: 1 }, "client", "minio-1", /doğrudan gidebilir, ama izni sunucudan alınır.*Yükleme izni servisi/],
+    ["photo-meta", { minio: 1, cdn: 1 }, "cdn-1", "minio-1", /doğrudan gidip gelir, sunuculara uğramaz/],
+    ["video", { "stream-origin": 1 }, "client", "stream-origin-1", /doğrudan gidip gelir, sunuculara uğramaz/],
+    ["file-sync", { "block-server": 1 }, "client", "block-server-1", /doğrudan gidip gelir, sunuculara uğramaz/],
+    ["file-sync", { minio: 1 }, "client", "minio-1", /Blok sunucusu üzerinden yazılır/],
+    ["pastebin", { minio: 1 }, "client", "minio-1", /yetki denetimi atlanır/],
+    // Yedekler sorgu yanıtlamaz; okuma replikası yanıtlar.
+    ["office-portal", { standby: 1, postgres: 1 }, "standby-1", "postgres-1", /kopyaladığı parçayı izler/],
+    ["leaderboard", { "zset-replica": 1, zset: 1 }, "zset-replica-1", "zset-1", /kopyaladığı parçayı izler/],
+    ["global-launch", { "x-repl": 1, postgres: 1 }, "x-repl-1", "postgres-1", /kopyaladığı parçayı izler/],
+    ["office-portal", { replica: 1, postgres: 1 }, "replica-1", "postgres-1", /sorguları yanıtlar/],
+    ["supply-chain", { "secret-scan": 1, redis: 1, sast: 1 }, "redis-1", "sast-1", /sorguları yanıtlar/],
+    ["pastebin", { postgres: 1, replica: 3 }, "postgres-1", "replica-3", /en çok iki okuma replikası/, ["postgres-1>replica-1", "postgres-1>replica-2"]],
   ])("%s: %o içinde %s → %s reddedilir", (level, build, from, to, reason, links) => {
     const check = link(level, build, from, to, links);
     expect(check.ok ? "bağlandı" : check.reason).toMatch(reason);
+  });
+
+  it("dolu girişe parça ekleyen oyuncu, iletinin dediğini yapınca hep geçerli bağlantılara varır", () => {
+    const told = { between: 0, behind: 0 };
+    for (const level of Object.values(LEVELS)) {
+      const kinds = [...new Set([...level.data.catalog, ...(Object.keys(level.data.prebuilt ?? {}) as ComponentKind[])])];
+      const all = bare(level.id, Object.fromEntries(kinds.map((k) => [k, 1])));
+      const join = (b: Board, from: string, to: string): Board | null => (canConnect(b, from, to).ok ? { ...b, links: [...b.links, { from, to }] } : null);
+      const named = (text: string) => all.nodes.find((n) => label(all, n.id) === text)!.id;
+      const doors = all.nodes.filter((n) => canConnect(all, "client", n.id).ok);
+      for (const x of doors)
+        for (const y of [null, ...doors])
+          for (const z of doors) {
+            const start = join(all, "client", x.id)!;
+            const board = y && y !== x ? join(start, x.id, y.id) : start;
+            if (!board || z === x || z === y) continue;
+            const check = canConnect(board, "client", z.id);
+            if (check.ok) continue;
+            const at = `${level.id}: istemci → ${x.id}${y ? ` → ${y.id}` : ""}, sonra istemci → ${z.id}: ${check.reason}`;
+            const put = /^Önce (.+) → (.+) bağlantısını kaldırın, sonra araya (.+) koyun: \1 → \3 → \2\.$/.exec(check.reason);
+            const back = /^(.+) trafiği zaten (.+) parçasına gidiyor; yanına.* (.+) parçasını onun arkasına bağlayın\.$/.exec(check.reason);
+            if (put) {
+              const [from, to, mid] = put.slice(1).map(named);
+              const cut = { ...board, links: board.links.filter((l) => !(l.from === from && l.to === to)) };
+              expect(cut.links.length, at).toBe(board.links.length - 1);
+              const first = join(cut, from, mid);
+              expect(first && join(first, mid, to), at).not.toBeNull();
+              told.between++;
+            } else if (back) {
+              expect(join(board, named(back[2]), z.id), at).not.toBeNull();
+              told.behind++;
+            } else expect(check.reason, at).toMatch(/bir yük dengeleyiciye bağlayın|arkasına yük dengeleyici koyun|tek kademeli yük dengeleme|Önde tek bir önbellek yeter|Aynı türden parçalar/);
+          }
+    }
+    expect(told.between).toBeGreaterThan(100);
+    expect(told.behind).toBeGreaterThan(50);
+  });
+  it("en sık rastlanan sıra: önce sunucu, sonra CDN ya da yük dengeleyici", () => {
+    const step = (build: Build, from: string, to: string, links: string[]) => canConnect(bare("photo-meta", build, links), from, to);
+    expect(step({ go: 1, cdn: 1 }, "client", "cdn-1", ["client>go-1"])).toEqual({ ok: false, reason: "Önce İstemciler → Go sunucu bağlantısını kaldırın, sonra araya Cloudflare CDN koyun: İstemciler → Cloudflare CDN → Go sunucu." });
+    // CDN'in arkası da doluysa oradaki yolu söyler.
+    expect(step({ go: 1, cdn: 1, haproxy: 1 }, "client", "haproxy-1", ["client>cdn-1", "cdn-1>go-1"])).toEqual({ ok: false, reason: "Önce Cloudflare CDN → Go sunucu bağlantısını kaldırın, sonra araya HAProxy koyun: Cloudflare CDN → HAProxy → Go sunucu." });
+    expect(step({ go: 1, cdn: 1 }, "client", "go-1", ["client>cdn-1", "cdn-1>go-1"])).toMatchObject({ reason: expect.stringMatching(/onun arkasında, ayrı bir bağlantı gerekmez/) });
+  });
+  it("iletiler yalnız bölümde bulunan parça türlerinden söz eder", () => {
+    const words: [RegExp, string[]][] = [[/işçi/i, ["worker"]], [/servis/i, ["service"]], [/kuyru/i, ["queue"]], [/yük dengeleyici/i, ["lb"]], [/önbelle/i, ["cache", "edge"]], [/replika/i, ["replica"]]];
+    const wrong = new Set<string>();
+    for (const level of Object.values(LEVELS)) {
+      const kinds = [...new Set([...level.data.catalog, ...(Object.keys(level.data.prebuilt ?? {}) as ComponentKind[])])];
+      const roles = new Set<string>(kinds.map((k) => SPECS[k].role));
+      const board = bare(level.id, Object.fromEntries(kinds.map((k) => [k, 1])));
+      const bareText = (text: string) => Object.values(SPECS).map((s) => s.name).sort((a, b) => b.length - a.length).reduce((x, name) => x.replaceAll(name, "…"), text);
+      const texts = board.nodes.flatMap((a) => board.nodes.map((z) => canConnect(board, a.id, z.id))).flatMap((c) => (c.ok ? [] : [c.reason]));
+      for (const q of kinds.filter((k) => SPECS[k].role === "queue")) texts.push(...errors(bare(level.id, { [q]: 1 }, [`client>${q}-1`])));
+      for (const text of texts) {
+        expect(text, level.id).not.toMatch(/: \.|: ?$|'(?:den|dan|ten|tan)/);
+        for (const [word, needs] of words) if (word.test(bareText(text)) && !needs.some((r) => roles.has(r))) wrong.add(`${level.id}: ${text}`);
+      }
+    }
+    expect([...wrong]).toEqual([]);
   });
 
   it("26 bölümde her parça çifti için ya bağlantı kurulur ya da iki dilde kısa bir neden gösterilir", () => {
@@ -312,6 +477,34 @@ describe("fatura", () => {
     const last = go(at(boardOf("video", cdn), 4, "hot"), { type: "test" });
     expect([last.phase, last.spent, "bill" in last.history[0]]).toEqual(["won", 0, false]);
     expect(forecastOf("video", boardOf("video", VIDEO), 3)).not.toHaveProperty("bill");
+  });
+});
+
+describe("sınır değerler", () => {
+  it.each<[string, () => Board]>([
+    ["video", () => boardOf("video", VIDEO)],
+    ["blog", () => ["python", "sqlite"].reduce((r, kind) => go(r, { type: "place", kind: kind as ComponentKind }), start("blog")).board],
+  ])("%s: gecikme hedefe eşitse dalga kaybedilir, 1 ms altındaysa kazanılır", (id, make) => {
+    const board = id === "blog" ? { ...make(), links: [{ from: "client", to: "python-1" }, { from: "python-1", to: "sqlite-1" }] } : make();
+    const wave = scenarioById(id).waves[1 - 1];
+    const at = (latencyGoalMs: number) => simulate(board, wave, 1, baseMods(), { exact: true, latencyGoalMs });
+    const { latencyMs } = at(10_000);
+    expect([at(latencyMs).latencyMs, at(latencyMs).errors, at(latencyMs).survived, at(latencyMs + 1).survived]).toEqual([latencyMs, 0, false, true]);
+  });
+  it("denetim kapısı veritabanına bağlanmaz", () => {
+    // Bugün hiçbir bölüm ikisini birlikte satmıyor; kural yine de rol bazında geçerli.
+    const board = bare("supply-chain", { "secret-scan": 1, postgres: 1 });
+    expect(canConnect(board, "secret-scan-1", "postgres-1")).toMatchObject({ ok: false, reason: expect.stringMatching(/denetim kapısıdır/) });
+  });
+  it("fatura eldeki paradan çoksa kalan para biter, bütçe eksiye düşmez", () => {
+    const base = { ...start("video"), board: boardOf("video", { ...VIDEO, cdn: 1, redis: 1, node: 4 }), dial: "all", mods: { ...start("video").mods, dial: "all" }, waveIndex: 3 };
+    const pay = (budget: number) => {
+      const r = go({ ...base, budget }, { type: "test" });
+      return [r.phase, r.budget, r.spent];
+    };
+    const { reward } = LEVELS.video.data.waves[3];
+    expect(pay(0)).toEqual(["cards", reward - 20, 20]);
+    expect(pay(5 - reward)).toEqual(["cards", 0, 5]); // fatura 20, elde yalnız 5 var
   });
 });
 
