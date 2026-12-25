@@ -14,7 +14,7 @@ export type TutorialStep = Line & {
 
 /** Duruma göre adımın metninin yerine geçen ipuçları. */
 export const TUTORIAL_HINTS = mAll({
-  money: { text: "Para yetmedi. Gereksiz bir bileşeni seçip sat: bu turda aldıkların tam iade edilir. Pişmanlık burada bedava.", mood: "worried", target: "board" },
+  money: { text: "Para yetmedi. Gereksiz bir bileşeni seçip sat: bu turda aldıkların tam iade edilir. Pişmanlık burada bedava.", mood: "worried", pose: "shrug", target: "board" },
   halfPath: { text: "Yol yarım kaldı: zincirin ucundaki bileşeni seç ve onu sunucuya bağla.", mood: "idea", target: "board" },
   red: { text: "Bir şey ters. Üstteki çubuktaki kırmızı yazı ne olduğunu söylüyor; onu gider, gerekirse fazlalığı sat.", mood: "worried", target: "wavePanel" },
   buyServer: { text: "Sunucu kalmadı. Katalogdan bir uygulama sunucusu al; istekleri boşluk karşılayamıyor.", mood: "worried", target: "catalog" },
@@ -124,9 +124,9 @@ const STEPS: readonly Def[] = [
   { id: "start", wave: 0, text: TEXTS.start, mood: "happy", target: "start", done: never },
   /* Kart adımı yalnız kart aşamasında gösterilir. */
   { id: "card", wave: 0, text: TEXTS.card, mood: "happy", done: never },
-  { id: "look", wave: 1, text: TEXTS.look, mood: "worried", target: "wavePanel" },
+  { id: "look", wave: 1, text: TEXTS.look, mood: "worried", pose: "think", target: "wavePanel" },
   { id: "prepare", wave: 1, text: TEXTS.prepare, mood: "worried", target: "wavePanel", done: ready, hint: prepareHint },
-  { id: "finish", wave: 1, text: TEXTS.finish, mood: "happy", target: "start", done: never },
+  { id: "finish", wave: 1, text: TEXTS.finish, mood: "happy", pose: "coffee", target: "start", done: never },
 ];
 
 export const TUTORIAL_STEPS: readonly TutorialStep[] = STEPS;
