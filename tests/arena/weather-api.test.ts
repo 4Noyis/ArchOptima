@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import { SPECS } from "@/lib/game/components";
+import { eventEffect } from "@/lib/game/events";
+import type { Build, Sym } from "@/lib/game/levels/types";
+import { level as built } from "@/lib/game/levels/weather-api";
+
+/** Beklenen sayılar elle hesaplandı: docs/arena/README.md → "How the numbers work". */
+const level = built!;
+const { data } = level;
+const GO = SPECS.go.capacity!;
+
+/** Tasarım belgesindeki semboller: verilen dalga ve tahta için saniyelik yükler. */
+function sym(wave: number, build: Build, { dial = "60s", cards = [] as string[] } = {}): Sym {
+  const w = data.waves[wave - 1];
+  const fx = eventEffect(w.event);
+  const n: Sym["n"] = (kind) => build[kind] ?? 0;
+  const U = (w.requests / 10) * w.spike;
+  const bots = U * fx.botExtra;
+  const B = bots * (1 - (n("cdn") ? SPECS.cdn.botFilter! : n("nginx") ? SPECS.nginx.botFilter! : 0));
+  const hit = n("redis") ? data.cacheHit + fx.cacheHitDelta + (fx.hotKey ? 0.15 : 0) : 0;
+  const edge = n("cdn") ? data.edgeShare * data.cacheHit : 0;
+  return { wave, event: w.event, U, B, P: U + B, RAW: U + bots, r: w.readShare, w: 1 - w.readShare, hit, edge, n, x: () => 0, job: (v) => v, dial, card: (id) => cards.includes(id) };
+}
+const model = (...args: Parameters<typeof sym>) => data.model(sym(...args));
+/** Bu dalgada tutmayan kuralların sırası. */
+const broken = (...args: Parameters<typeof sym>) => data.rules.flatMap((x, i) => ((x.wave === 0 || x.wave === args[0]) && !x.ok(sym(...args)) ? [i] : []));
+
+const START: Build = { go: 1, sqlite: 1 };
+const EDGE: Build = { ...START, cdn: 1 };
+const FULL: Build = { ...EDGE, redis: 1 };
+
+describe("Hava Durumu API'si: yük", () => {
+  it("örnek koşuda sunucuya belgedeki kadar istek varır", () => {
+    const app = [START, EDGE, FULL, FULL, FULL].map((b, i) => model(i + 1, b).app!);
+    [15, 10.43, 17.76, 33.14, 30.91].forEach((x, i) => expect(app[i], `dalga ${i + 1}`).toBeCloseTo(x, 1));
+  });
+  it("Varnish okumaların yarısını, CDN daha çoğunu durdurur; replika sunucunun yükünü azaltmaz", () => {
+    // 3. dalga: 57,5 istek, %96 okuma
+    expect(model(3, { ...START, varnish: 1 }).app).toBeCloseTo(57.5 * (1 - 0.96 * 0.5), 2);
+    expect(model(3, EDGE).app).toBeCloseTo(57.5 * (1 - 0.96 * 0.72), 2);
+    expect(model(3, { go: 1, mysql: 1, replica: 1 }).app).toBeCloseTo(57.5, 2);
+  });
+  it("Redis yalnız veritabanı okumalarını azaltır", () => {
+    expect(model(3, EDGE).db!.reads).toBeCloseTo(17.76 * 0.96, 1);
+    expect(model(3, FULL).db!.reads).toBeCloseTo(17.76 * 0.96 * 0.2, 1);
+    expect(model(3, FULL).db!.writes).toBeCloseTo(model(3, EDGE).db!.writes, 5);
+  });
+});
+
+describe("Hava Durumu API'si: ayar", () => {
+  const dial = level.dial!;
+  it("süre uzadıkça sunucuya daha az istek iner", () => {
+    // 2. dalga: 33 istek, %95 okuma, %80'i saklanabilir
+    const app = dial.options.map((o) => model(2, EDGE, { dial: o.id }).app!);
+    expect(app[0]).toBeCloseTo(33 * (1 - 0.95 * 0.8 * 0.4), 2);
+    expect(app[1]).toBeCloseTo(33 * (1 - 0.95 * 0.8 * 0.9), 2);
+    expect(app[2]).toBeCloseTo(33 * (1 - 0.95 * 0.8), 2);
+  });
+  it("başlangıçtaki 10 saniye 3. dalgada tek sunucuyu taşırır, 60 saniye taşırmaz", () => {
+    const capacity = GO * eventEffect("noisyNeighbor").appCapMult;
+    expect(dial.initial).toBe("10s");
+    expect(model(3, FULL, { dial: dial.initial }).app).toBeGreaterThan(capacity);
+    expect(model(3, FULL, { dial: "60s" }).app! / capacity).toBeCloseTo(0.46, 2);
+  });
+  it("CDN yokken ayarın etkisi yoktur", () => {
+    for (const o of dial.options) expect(model(3, START, { dial: o.id })).toEqual(model(3, START));
+  });
+  it("seçeneklerin yazdığı yüzdeler modeldekiyle aynıdır", () => {
+    const share = (id: string) => Math.round(((1 - model(1, EDGE, { dial: id }).app! / 15) / (0.95 * 0.8)) * 100);
+    expect(dial.options.map((o) => share(o.id))).toEqual([40, 90, 100]);
+    expect(dial.options[0].effect).toContain("%40");
+    expect(dial.options[1].effect).toContain("%90");
+    expect(dial.options[2].effect).toContain("hepsini");
+  });
+});
+
+describe("Hava Durumu API'si: kural", () => {
+  it("bir saatlik saklama yalnız fırtına uyarısını (3. dalga) kaybettirir", () => {
+    expect([1, 2, 3, 4, 5].map((w) => broken(w, FULL, { dial: "1h" }).length)).toEqual([0, 0, 1, 0, 0]);
+    expect(level.rules[broken(3, FULL, { dial: "1h" })[0]].damage).toBe("late");
+  });
+  it("kısa sürede ya da CDN'siz tahtada kural bozulmaz", () => {
+    expect(broken(3, FULL, { dial: "10s" })).toEqual([]);
+    expect(broken(3, FULL, { dial: "60s" })).toEqual([]);
+    expect(broken(3, START, { dial: "1h" })).toEqual([]);
+  });
+});
+
+describe("Hava Durumu API'si: kart ve yıldız", () => {
+  const cards = ["stale"];
+  it("\"Yenilerken eskisini göster\" CDN'in kaçırdığını yarıya indirir", () => {
+    // 10 saniyede pay %40'tan %70'e çıkar: 3. dalgada 57,5 · (1 − 0,96 · 0,8 · 0,7)
+    expect(model(3, EDGE, { dial: "10s", cards }).app).toBeCloseTo(26.59, 1);
+    expect(model(3, START, { cards })).toEqual(model(3, START));
+  });
+  it("kart soğuk önbelleğin 25 puanlık kaybının yarısını geri verir, başka dalgada vermez", () => {
+    const miss = (wave: number, c: string[]) => {
+      const m = model(wave, FULL, { cards: c });
+      return m.db!.reads / (m.app! * data.waves[wave - 1].readShare);
+    };
+    expect(miss(2, [])).toBeCloseTo(0.45, 5);
+    expect(miss(2, cards)).toBeCloseTo(0.325, 5);
+    expect(miss(3, cards)).toBeCloseTo(miss(3, []), 5);
+  });
+  it("üçüncü yıldız tek uygulama sunucusu ister; ikinci yıldızın bütçesi örnek koşuya yeter", () => {
+    const ok = (build: Build) => level.stars.third.ok({ spent: 0, history: [], rightAnswers: 0, cards: [], dial: "60s", n: (k) => build[k] ?? 0 });
+    expect([FULL, { node: 1 }, { go: 2 }, { go: 1, node: 1 }].map(ok)).toEqual([true, true, false, false]);
+    const cost = SPECS.go.cost + SPECS.sqlite.cost + SPECS.cdn.cost + SPECS.redis.cost;
+    expect(cost).toBe(130);
+    expect(level.stars.spent).toBe(195);
+  });
+});
+
+describe("Hava Durumu API'si: metindeki sayılar", () => {
+  const peak = (wave: number) => Math.floor((data.waves[wave - 1].requests / 10) * data.waves[wave - 1].spike);
+  it("giriş ve ara soru, dalga verisindeki sayıları söyler", () => {
+    const intro = level.story.intro.map((l) => l.text).join(" ");
+    for (const part of [`saniyede ${peak(5)} istek`, `$${data.budget}`, `${data.waves.length} dalga`, `${data.latencyGoalMs} ms`]) expect(intro).toContain(part);
+    expect(level.story.checkpoints![0].answers[2].reply).toContain(`3. dalgada saniyede ${peak(3)} istek`);
+  });
+});

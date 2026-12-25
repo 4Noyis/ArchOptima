@@ -22,7 +22,7 @@ waves:
   - {requests: 300, seconds: 10, readShare: 0.95, spike: 1.1, reward: 40, event: coldCache, label: "Model update"}
   - {requests: 500, seconds: 10, readShare: 0.96, spike: 1.15, reward: 50, event: noisyNeighbor, label: "Storm warning"}
   - {requests: 700, seconds: 10, readShare: 0.96, spike: 1.25, reward: 60, event: bots, label: "Scraper apps"}
-  - {requests: 820, seconds: 10, readShare: 0.97, spike: 1.25, reward: 0, event: hotKey, label: "Hurricane tracker"}
+  - {requests: 820, seconds: 10, readShare: 0.97, spike: 1.25, reward: 0, event: hotKey, label: "Hurricane tracking"}
 referenceRun:
   - {go: 1, sqlite: 1}
   - {cdn: 1}
@@ -100,7 +100,7 @@ flowchart LR
 | 2 | Model update | 300 | 33 | 95% | $40 | `coldCache` Cold cache | cache hit rate −25 points | spare database capacity, or the warm-up card |
 | 3 | Storm warning | 500 | 57 | 96% | $50 | `noisyNeighbor` Noisy neighbour | application servers lose 15% capacity | one more server |
 | 4 | Scraper apps | 700 | 88 | 96% | $60 | `bots` Bot scan | +35% traffic from bots | a filter at the entrance: CDN 80%, HAProxy 70%, Envoy 50%, Nginx 40% |
-| 5 | Hurricane tracker | 820 | 102 | 97% | – | `hotKey` Hot key | hit rate +15 points with a cache; without one the database loses 15% of its reads | connect all servers to the cache |
+| 5 | Hurricane tracking | 820 | 102 | 97% | – | `hotKey` Hot key | hit rate +15 points with a cache; without one the database loses 15% of its reads | connect all servers to the cache |
 
 ## Load model
 
@@ -194,7 +194,12 @@ Level cards, offered next to the general ones:
 
 ## Build notes
 
-Needs `edgeShare` per level (today it is a constant, 0.5). Weather uses 0.9 because the answer is public.
+Built as the pilot of the level contract: numbers in `src/lib/game/levels/data/weather-api.ts`, texts in `src/lib/game/levels/weather-api.ts`, English in `src/i18n/en/levels/weather-api.json`, tests in `tests/arena/weather-api.test.ts`.
+
+- **Edge share.** `edgeShare` is 0.9 because the answer is public. It is the share of cacheable reads that the edge answers at 60 seconds; the dial scales it.
+- **Dial.** 10 seconds = 40%, 60 seconds = 90%, 1 hour = 100% of the cacheable reads. The level starts at 10 seconds, and that is not enough: in wave 3 one Go server gets 57.5 × (1 − 0.96 × 0.8 × 0.4) = 39.8 requests per second and can carry 38.3 (noisy neighbour). At 60 seconds it gets 17.8. The reference run is played at 60 seconds.
+- **Pass rule.** Wave 3 is lost with the 1 hour setting while a CDN is on the board. The kind of damage is `late`.
+- **Card.** *Stale while refresh* halves what the edge misses (40% becomes 70%, 90% becomes 95%) and gives back half of the 25 points that a cold cache takes from Redis. It needs a CDN on the board.
 
 Mechanics: M1 Per-level catalog, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 

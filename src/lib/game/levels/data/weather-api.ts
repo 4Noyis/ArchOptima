@@ -6,7 +6,7 @@ const EDGE = { "10s": 0.4, "60s": 0.9, "1h": 1 } as Record<string, number>;
 
 export const data: LevelData = {
   number: 2, tier: "kolay", stars: 2, track: "foundations",
-  budget: 110, latencyGoalMs: 400, cacheHit: 0.8, drainSeconds: 10, edgeShare: EDGE["60s"],
+  budget: 110, latencyGoalMs: 400, cacheHit: 0.8, drainSeconds: 0, edgeShare: EDGE["60s"],
   catalog: ["cdn", "nginx", "node", "go", "redis", "sqlite", "mysql", "replica", "varnish"],
   traps: ["replica"],
   dbKinds: ["sqlite", "mysql"],
