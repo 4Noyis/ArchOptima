@@ -172,7 +172,7 @@
 
 /* 2B tahta: aynı zemin ve plakaların üstten görünüşü */
 .board2dScroll { position: absolute; inset: 0; container-type: size; display: flex; overflow: auto; }
-.board2d { --zoom: 1; position: relative; flex: none; aspect-ratio: var(--ratio); width: calc(max(600px, min(98cqw, 97cqh * var(--ratio))) * var(--zoom)); margin: auto; }
+.board2d { --zoom: 1; position: relative; flex: none; aspect-ratio: var(--ratio); width: calc(max(600px, min(max(98cqw, 700px), 97cqh * var(--ratio))) * var(--zoom)); margin: auto; }
 .cells { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .cell { fill: #ffffffd9; stroke: #93a8c3; stroke-width: 2; stroke-linejoin: round; }
 .cell path { fill: none; stroke: #a9bacf; stroke-width: 3; stroke-linecap: round; }
@@ -191,7 +191,7 @@
 .hexStatus { fill: none; stroke: var(--status); stroke-width: 4px; }
 .nodeBtn { position: absolute; inset: 0; display: grid; justify-items: center; align-content: center; gap: 1px; width: 100%; padding: 0 0 6%; border: 0; background: none; color: var(--ink); line-height: 1.2; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); cursor: grab; touch-action: none; user-select: none; }
 .nodeBtn .nodeArt { width: 38cqw; }
-.nodeBtn b { max-width: 90%; overflow: hidden; font-size: clamp(12px, 11.5cqw, 16px); white-space: nowrap; }
+.nodeBtn b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 80%; overflow: hidden; overflow-wrap: break-word; font-size: clamp(12px, 11.5cqw, 16px); line-height: 1.2; text-align: center; text-wrap: balance; }
 .nodeBtn small { display: flex; align-items: center; gap: 4px; min-height: 16px; color: var(--ink); font-size: 13px; font-variant-numeric: tabular-nums; line-height: 16px; white-space: nowrap; }
 .meter, .meterBig { position: relative; display: block; height: 6px; overflow: hidden; border-radius: 3px; background: #d5deea; }
 .meter { width: 40%; height: 5px; margin-top: 1px; }
@@ -215,17 +215,18 @@
 .port { position: absolute; z-index: 3; right: -11px; top: 50%; width: 22px; height: 22px; margin-top: -11px; border: 5px solid white; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 1.5px var(--blue-deep); cursor: crosshair; touch-action: none; }
 .port::after { content: ""; position: absolute; inset: -14px; }
 .port:hover { border-width: 3px; }
-/* Dar plakada simge küçülür, doluluk çubuğu yerini yüzdeye bırakır */
+/* Dar plakada simge küçülür, doluluk çubuğu yerini yüzdeye bırakır; uzun ad kesilmez, en çok iki satıra iner */
 @container (max-width: 92px) {
-  .nodeBtn .nodeArt { width: 34cqw; }
-  .nodeBtn .logoChip { width: 15px; height: 15px; border-radius: 4px; }
+  .nodeBtn { gap: 0; padding-bottom: 8%; }
+  .nodeBtn .nodeArt { width: max(20px, 45cqw - 11.5px); }
+  .nodeBtn .logoChip { bottom: 2px; width: 15px; height: 15px; border-radius: 4px; }
   .nodeBtn .logoChip > * { transform: scale(.75); }
-  .nodeBtn small { font-size: 12px; min-height: 14px; line-height: 14px; }
+  .nodeBtn small { gap: 3px; font-size: clamp(11px, 13cqw, 12px); min-height: 14px; line-height: 14px; }
   .meter { display: none; }
-  .nodeBtn b { max-width: 74%; font-size: 11px; letter-spacing: -.02em; }
+  .nodeBtn b { max-width: 88%; font-size: clamp(10px, 14cqw, 12px); letter-spacing: -.02em; line-height: 1.1; }
   .hexStatus { stroke-width: 2.5px; }
   .hexEdge { stroke-width: .75px; }
-  .port { right: -9px; width: 16px; height: 16px; margin-top: -8px; border-width: 3.5px; }
+  .port { right: -11px; width: 16px; height: 16px; margin-top: -8px; border-width: 3.5px; }
 }
 
 /* ------------------------------ Seçili parça ------------------------------ */
@@ -413,12 +414,13 @@
   .gauges small { display: block; margin: 0; }
   .waveSay { align-items: flex-start; padding: 0 0 22px; }
   .waveSay > svg { margin-top: 3px; }
-  .stage { height: 580px; }
+  .stage { height: 610px; }
   /* Yıldızlı kapanış uzundur: koşu bitince kullanılmayan katalog yerini ona bırakır */
   .stageLevel:has(.finishWrap) .catalog { display: none; }
   .stageLevel:has(.finishWrap) .stageView { border-radius: 9px; }
   .emptyHint { top: auto; bottom: 44px; max-width: calc(100% - 20px); }
-  .legend { bottom: 44px; }
+  /* Yan yana dizilir: tahtanın alt köşesini değil, altındaki boşluğu kullanır */
+  .legend { right: 10px; bottom: 36px; display: flex; flex-wrap: wrap; gap: 0 12px; padding: 4px 8px; font-size: 11px; line-height: 17px; }
   .inspector { width: 220px; }
   .event { gap: 10px; padding: 12px; }
   .cardOverlay { padding: 10px; }
