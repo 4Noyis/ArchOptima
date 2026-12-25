@@ -58,10 +58,11 @@ Starts when `engine`, `tools` and `ui` are merged. `weather-api` is the example 
 
 - One commit and one push per level, so that finished levels can be reviewed while the next one is written.
 - The test of a level is `checkLevel(level)` from `tests/arena/kit.ts` plus the cases that only this level has.
-- Correct the design file and the data before you write the level. These are known (`balance-report.md`, B3, B4, B6 and B8):
+- Correct the design file and the data before you write the level. These are known (`balance-report.md`, B3, B4 and B8):
   - The reference run loses: photo-meta (wave 4), autocomplete (wave 4), pastebin (wave 2), release-day (wave 3). The report names a tested repair for each.
   - video: the losing build "No CDN at all" survives with three of eight seeds.
   - photo-meta: a losing build uses Nginx, which the level does not sell. news-feed: the text of the dial says +20%, the model uses 1.1.
+- The diagram of a level must be playable. The general connection rules refuse some of its links; open them with `wires` in the level file: Kong to Redis (public-api), Envoy to Kafka (nearby), client and CDN to MinIO and MinIO to RabbitMQ (photo-meta), client and CDN to stream-origin (video), client to block-server (file-sync), HAProxy to waiting room (ticketing), seen-set to frontier (web-crawler), stock-counter to RabbitMQ (flash-sale).
 - After the correction, delete the row of the level in `tests/arena/proof.test.ts`. That row is the only edit allowed outside the level's own files.
 
 ## Review: ten criteria
