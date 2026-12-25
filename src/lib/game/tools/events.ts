@@ -204,7 +204,7 @@ export const LEVEL_EVENTS: Record<LevelEventId, GameEvent> = mAll<Record<LevelEv
   fetcherCrash: {
     id: "fetcherCrash", icon: "⤓", title: "Sayfa indirici çöktü", topic: "Dayanıklılık",
     effect: "Sayfa indiricilerden biri dalga boyunca çalışmaz.",
-    counter: "Yükün gerektirdiğinden bir fazla sayfa indirici. Yarım kalan adresler URL kuyruğuna döner.",
+    counter: "Yükün gerektirdiğinden bir fazla sayfa indirici. Yarım kalan adresler URL sırasına döner.",
   },
   hotCell: {
     id: "hotCell", icon: "⬢", title: "Kalabalık hücre", topic: "Veri erişimi",
@@ -267,7 +267,7 @@ export const LEVEL_EVENTS: Record<LevelEventId, GameEvent> = mAll<Record<LevelEv
     counter: "Her yazmada ve her okumada, üç kopyanın ikisinden yanıt bekleyin.",
   },
   nodeDown: {
-    id: "nodeDown", icon: "◌", title: "Düğüm çöktü", topic: "Dayanıklılık",
+    id: "nodeDown", icon: "▽", title: "Düğüm çöktü", topic: "Dayanıklılık",
     effect: "Veritabanı düğümlerinden biri dalga boyunca çalışmaz.",
     counter: "Verinin üç kopyası olsun ve ikisinin yanıtı yetsin; kalan düğümler yükü taşıyabilmeli.",
   },
@@ -298,7 +298,7 @@ export const LEVEL_EVENTS: Record<LevelEventId, GameEvent> = mAll<Record<LevelEv
   },
   paymentRefused: {
     id: "paymentRefused", icon: "¤", title: "Ödeme reddedildi", topic: "İş akışı",
-    effect: "Siparişin dört adımından üçüncüsü başarısız oluyor; ilk ikisi yapılmıştı bile.",
+    effect: "Siparişin dört adımından üçüncüsü başarısız oluyor; ilk ikisi çoktan yapılmıştı.",
     counter: "Yapılmış adımları geri aldıran bir saga orkestratörü.",
   },
   poison: {
@@ -418,7 +418,7 @@ export const LEVEL_EVENTS: Record<LevelEventId, GameEvent> = mAll<Record<LevelEv
   },
   trending: {
     id: "trending", icon: "⇗", title: "Yeni gündem", topic: "Güncellik",
-    effect: "Dün kimsenin aramadığı bir kelime bugün en çok aranan kelime.",
+    effect: "Dün kimsenin aramadığı bir kelime bugün en çok aranan kelime oldu.",
     counter: "Aramaları Kafka'ya kaydedin ve öneri listesini bunlardan düzenli olarak yenileyin.",
   },
   vulnDependency: {

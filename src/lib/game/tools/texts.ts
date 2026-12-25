@@ -67,12 +67,12 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
     stats: "hatalı mesajı kenara alır",
   },
   "idem-store": {
-    name: "İdempotency deposu", short: "İdempotency", roleLabel: "Tekrar önleyici",
+    name: "İdempotency deposu", short: "İdempotent", roleLabel: "Tekrar önleyici",
     summary: "Biten işlemlerin kimliğini hatırlar; aynı iş ikinci kez gelirse yeniden yapılmaz. Kaybolmuş bir işi geri getirmez.",
     stats: "500 anahtar/sn",
   },
   presigner: {
-    name: "Yükleme izni servisi", short: "İmzalı link", roleLabel: "Doğrudan yükleme",
+    name: "Yükleme izni servisi", short: "Yükleme", roleLabel: "Doğrudan yükleme",
     summary: "Kullanıcıya kısa süreli, yalnız yazmaya yarayan bir link verir; dosya sunuculara uğramadan depoya gider. Dosyanın içine bakmaz.",
     stats: "150 izin/sn",
   },
@@ -122,7 +122,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
     stats: "1000 kimlik/sn",
   },
   "geo-index": {
-    name: "Konum indeksi (geohash / H3)", short: "Geo indeks", roleLabel: "Bellek içi indeks",
+    name: "Konum indeksi (geohash / H3)", short: "Konumlar", roleLabel: "Bellek içi indeks",
     summary: "Haritayı hücrelere böler; “yakınımda” araması bütün tabloyu değil birkaç hücreyi okur. Kalıcı kayıtlar veritabanında durmaya devam eder.",
     stats: "250 işlem/sn",
   },
@@ -152,7 +152,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
     stats: "150 işlem/sn",
   },
   "zset-replica": {
-    name: "Sıralı küme yedeği", short: "Küme yedeği", roleLabel: "Arıza yedeği",
+    name: "Sıralı küme yedeği", short: "Yedek küme", roleLabel: "Arıza yedeği",
     summary: "Sıralı kümenin güncel bir kopyasını tutar, küme çökünce yerine geçer. O ana kadar sorgu almaz, kapasite de eklemez.",
     stats: "arızada devralır",
   },
@@ -192,7 +192,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
     stats: "1500 bekleyen cihaz",
   },
   frontier: {
-    name: "URL kuyruğu", short: "URL kuyruğu", roleLabel: "Tarama sırası",
+    name: "URL sırası (frontier)", short: "URL sırası", roleLabel: "Tarama sırası",
     summary: "Taranacak adresleri önem sırasına koyar ve siteleri yormamak için her birine ayrı bir sıra tutar. Bir sayfanın daha önce okunup okunmadığını bilmez.",
     stats: "250 URL/sn",
   },
@@ -203,7 +203,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   parser: {
     name: "Ayrıştırıcı", short: "Ayrıştırıcı", roleLabel: "Arka plan işçisi",
-    summary: "İndirilen sayfadaki metni ve linkleri çıkarır; yeni linkler URL kuyruğuna döner. Kendisi sayfa indirmez.",
+    summary: "İndirilen sayfadaki metni ve linkleri çıkarır; yeni linkler URL sırasına döner. Kendisi sayfa indirmez.",
     stats: "35 sayfa/sn",
   },
   "dns-cache": {
