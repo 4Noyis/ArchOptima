@@ -22,7 +22,7 @@ waves:
   - {requests: 300, seconds: 10, readShare: 0.95, spike: 1.1, reward: 40, event: coldCache, label: "Model update"}
   - {requests: 500, seconds: 10, readShare: 0.96, spike: 1.15, reward: 50, event: noisyNeighbor, label: "Storm warning"}
   - {requests: 700, seconds: 10, readShare: 0.96, spike: 1.25, reward: 60, event: bots, label: "Scraper apps"}
-  - {requests: 820, seconds: 10, readShare: 0.97, spike: 1.25, reward: 0, event: hotKey, label: "Hurricane tracking"}
+  - {requests: 820, seconds: 10, readShare: 0.97, spike: 1.25, reward: 0, event: hotKey, label: "Hurricane tracker"}
 referenceRun:
   - {go: 1, sqlite: 1}
   - {cdn: 1}
@@ -100,7 +100,7 @@ flowchart LR
 | 2 | Model update | 300 | 33 | 95% | $40 | `coldCache` Cold cache | cache hit rate −25 points | spare database capacity, or the warm-up card |
 | 3 | Storm warning | 500 | 57 | 96% | $50 | `noisyNeighbor` Noisy neighbour | application servers lose 15% capacity | one more server |
 | 4 | Scraper apps | 700 | 88 | 96% | $60 | `bots` Bot scan | +35% traffic from bots | a filter at the entrance: CDN 80%, HAProxy 70%, Envoy 50%, Nginx 40% |
-| 5 | Hurricane tracking | 820 | 102 | 97% | – | `hotKey` Hot key | hit rate +15 points with a cache; without one the database loses 15% of its reads | connect all servers to the cache |
+| 5 | Hurricane tracker | 820 | 102 | 97% | – | `hotKey` Hot key | hit rate +15 points with a cache; without one the database loses 15% of its reads | connect all servers to the cache |
 
 ## Load model
 

@@ -6,7 +6,7 @@
   "Model güncellemesi": "Model update",
   "Fırtına uyarısı": "Storm warning",
   "Kazıyıcı uygulamalar": "Scraper apps",
-  "Kasırga takibi": "Hurricane tracking",
+  "Kasırga takibi##dalga": "Hurricane tracker",
   "CDN'de saklama süresi": "Time to live on the CDN",
   "10 saniye": "10 seconds",
   "Hep taze. Ama CDN, saklanabilen okumaların yalnız %40'ını yanıtlar.": "Always fresh. But the CDN answers only 40% of cacheable reads.",

@@ -9,7 +9,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
   title: "Hava Durumu API'si",
   blurb: "Herkes aynı soruyu soruyor. Cevabı, soru sunucuna varmadan ver.",
   focus: "Kenar önbelleği ve saklama süresi (TTL)",
-  waves: ["Sabah işe gidiş", "Model güncellemesi", "Fırtına uyarısı", "Kazıyıcı uygulamalar", "Kasırga takibi"],
+  waves: ["Sabah işe gidiş", "Model güncellemesi", "Fırtına uyarısı", "Kazıyıcı uygulamalar", "Kasırga takibi##dalga"],
 
   dial: {
     on: "cdn",
