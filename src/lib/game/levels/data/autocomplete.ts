@@ -3,7 +3,7 @@ import type { LevelData } from "../types";
 
 export const data: LevelData = {
   number: 15, tier: "zor", stars: 2, track: "data",
-  budget: 185, latencyGoalMs: 150, cacheHit: 0.85, drainSeconds: 10, edgeShare: 0.6,
+  budget: 185, latencyGoalMs: 150, cacheHit: 0.85, drainSeconds: 0, edgeShare: 0.6,
   catalog: ["cdn", "haproxy", "node", "go", "redis", "kafka", "postgres", "trie-cache", "trie-builder", "mongodb", "elasticsearch"],
   traps: ["postgres", "elasticsearch"],
   dbKinds: ["mongodb", "postgres"],
