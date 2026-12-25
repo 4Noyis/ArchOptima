@@ -9,7 +9,7 @@
   "Kasırga takibi": "Hurricane tracking",
   "CDN'de saklama süresi": "Time to live on the CDN",
   "10 saniye": "10 seconds",
-  "Bilgi hep taze. Ama CDN, saklanabilen okumaların yalnız %40'ını yanıtlar.": "Always fresh. But the CDN answers only 40% of cacheable reads.",
+  "Hep taze. Ama CDN, saklanabilen okumaların yalnız %40'ını yanıtlar.": "Always fresh. But the CDN answers only 40% of cacheable reads.",
   "60 saniye": "60 seconds",
   "CDN, saklanabilen okumaların %90'ını yanıtlar. Bilgi en çok bir güncelleme eski kalır.": "The CDN answers 90% of cacheable reads. The data is at most one update old.",
   "1 saat": "1 hour",

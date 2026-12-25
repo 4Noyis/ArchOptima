@@ -18,7 +18,7 @@ import ScenarioSelect from "./ScenarioSelect";
 import { Coach, Narrator, NarratorNote, type NarratorChoice } from "./Narrator";
 import { IsoIcon } from "./IsoIcon";
 import { StatusIcon } from "./StatusIcon";
-import { markCleared, markStars, markTourSeen, starCount, tourSeen } from "./progress";
+import { markCleared, markStars, markTourSeen, tourSeen } from "./progress";
 import { starsOf } from "@/lib/game/levels/stars";
 import { cacheHitOf, edgeHitOf, type WaveResult } from "@/lib/game/simulation";
 import Board2D from "./Board2D";
@@ -27,7 +27,7 @@ import { BrokenRules, DAMAGE_WORD, DamageIcon } from "./Damage";
 import { DialSetting } from "./Dial";
 import { forecastFor } from "./forecast";
 import { isPrebuilt, PrebuiltMark } from "./Prebuilt";
-import { Goals } from "./Stars";
+import { Goals, StarRating } from "./Stars";
 import { HoverCard, type Rect } from "./HoverCard";
 import WaveBar from "./WaveBar";
 import { CATEGORY_COLOR, heat, heatLabel, LINK_KIND, linkKind, PACKET_PATH, toneOf, type LinkKind, type Tool, type ViewProps } from "./shared";
@@ -108,6 +108,7 @@ export default function Game() {
   const apiRef = useRef<ViewProps["apiRef"]["current"]>(null);
   const suppressClick = useRef(false);
   const firstCard = useRef<HTMLButtonElement>(null);
+  const debriefLink = useRef<HTMLButtonElement>(null);
 
   const editable = run.phase === "build" && !playing;
   const tool: Tool = editable ? rawTool : { type: "none" };
@@ -280,6 +281,8 @@ export default function Game() {
     setAnswer(null);
     if (checkpoint) return dispatch({ type: "continue" });
     if (scene === "welcome") markTourSeen();
+    // Cevap balonu yeniden kurar; odağın döneceği yeri burada söylemek gerekir.
+    if (scene === "debrief") setTimeout(() => debriefLink.current?.focus());
     setScene(null);
   };
   const tutorial = run.scenario === TUTORIAL.id;
@@ -370,10 +373,15 @@ export default function Game() {
     const part = run.board.nodes.find((n) => n.kind === sc.level?.dial?.on);
     if (!part) return;
     dispatch({ type: "select", id: part.id });
-    setTimeout(() => document.querySelector<HTMLInputElement>("[data-dial] input:checked")?.focus());
+    setTimeout(() => {
+      const dial = document.querySelector("[data-dial]");
+      dial?.scrollIntoView({ block: "nearest" });
+      dial?.querySelector<HTMLInputElement>("input:checked")?.focus({ preventScroll: true });
+    });
   };
 
-  const stars = starsOf(run);
+  /** Kazanılan koşunun yıldızları; yıldızsız bölümde ve kayıpta null. */
+  const won = run.phase === "won" ? starsOf(run) : null;
   const broken = last?.broken ?? [];
   const dialogOpen = run.phase === "cards" && !playing;
   const finished = (run.phase === "lost" || run.phase === "won") && !playing;
@@ -486,17 +494,13 @@ export default function Game() {
                   <NarratorNote line={run.phase === "won" ? storyOf(sc.id).won : storyOf(sc.id).lost} />
                   <h2 className={`${styles.statusLine} ${run.phase === "won" ? styles.good : styles.bad}`}>
                     <StatusIcon tone={run.phase === "won" ? "ok" : "bad"} size={22} />
-                    {run.phase === "won" ? t("Sefer kazanıldı!") : t("Bir daha dene")}</h2>
+                    {run.phase === "won" ? t("Sefer kazanıldı!") : t("Bir daha dene")}
+                    {won && <StarRating row={won} />}
+                  </h2>
                   {sc.level && <BrokenRules level={sc.level} broken={broken} text="why" label={t("Tutmayan kurallar")} />}
-                  {!broken.some((i) => t(sc.level!.rules[i].why) === last.why) && <p>{last.why}</p>}
-                  {sc.level && stars && run.phase === "won" && (
-                    <>
-                      <p className={styles.starLine}>{t("{n}/3 yıldız", { n: starCount(stars) })}</p>
-                      <Goals level={sc.level} earned={stars} className={styles.goalsList} />
-                    </>
-                  )}
+                  {won ? <Goals level={sc.level!} earned={won} className={styles.goalsList} /> : !broken.some((i) => t(sc.level!.rules[i].why) === last.why) && <p>{last.why}</p>}
                   {run.phase === "won" && sc.level?.debrief && (
-                    <button type="button" className={styles.backLink} onClick={() => setScene("debrief")}>
+                    <button ref={debriefLink} type="button" className={styles.backLink} onClick={() => setScene("debrief")}>
                       {t("Mimar'ın son bir sorusu var")}
                     </button>
                   )}

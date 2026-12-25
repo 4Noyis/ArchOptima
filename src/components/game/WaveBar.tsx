@@ -3,6 +3,7 @@
 import { useT } from "@/i18n/context";
 import { label, type Topology } from "@/lib/game/board";
 import { EVENTS } from "@/lib/game/events";
+import { starsOf } from "@/lib/game/levels/stars";
 import { scenarioOf, type Run } from "@/lib/game/run";
 import type { WaveResult } from "@/lib/game/simulation";
 import { BrokenRules, DAMAGE_WORD, DamageIcon } from "./Damage";
@@ -84,7 +85,7 @@ export default function WaveBar({ run, topo, forecast, playing, onStart, onShow,
       {level && (
         <div className={styles.levelRow}>
           {level.dial && <DialHint dial={level.dial} value={run.dial} placed={run.board.nodes.some((n) => n.kind === level.dial!.on)} editable={building} onOpen={onDial} />}
-          <Goals level={level} spent={run.spent} />
+          <Goals level={level} spent={run.spent} earned={run.phase === "won" && !playing ? (starsOf(run) ?? undefined) : undefined} />
         </div>
       )}
       {level && building && <BrokenRules level={level} broken={broken} text="hint" label={t("Bu dalga için eksikler")} />}

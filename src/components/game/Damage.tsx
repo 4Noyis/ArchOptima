@@ -11,7 +11,7 @@ export const DAMAGE_WORD: Record<Damage, string> = mAll<Record<Damage, string>>(
   lost: "kayıp##hasar",
   duplicate: "çift##hasar",
   wrong: "yanlış##hasar",
-  late: "geç##hasar",
+  late: "geç kalan##hasar",
   unsafe: "güvensiz##hasar",
   down: "kesinti##hasar",
 });

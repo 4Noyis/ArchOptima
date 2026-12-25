@@ -17,6 +17,18 @@ export function Star({ on, size = 16 }: { on: boolean; size?: number }) {
   );
 }
 
+/** Yan yana üç yıldız: bölüm sonunda başlığın yanında. */
+export function StarRating({ row }: { row: StarRow }) {
+  const t = useT();
+  return (
+    <span className={styles.starRow} role="img" aria-label={t("{n}/3 yıldız", { n: starCount(row) })}>
+      {row.map((on, i) => (
+        <Star key={i} on={on} size={24} />
+      ))}
+    </span>
+  );
+}
+
 /** Hedef listesi. `earned` verilirse kazanılan yıldızlar dolu görünür, `spent` verilirse harcama hedefin yanında yazar. */
 export function Goals({ level, earned, spent, className = "" }: { level: LevelDef; earned?: StarRow; spent?: number; className?: string }) {
   const t = useT();

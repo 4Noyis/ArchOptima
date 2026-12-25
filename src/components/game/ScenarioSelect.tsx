@@ -29,6 +29,8 @@ const TRACKS: { id: Track; label: string }[] = mAll<{ id: Track; label: string }
   { id: "infra", label: "Altyapı ve yayın" },
   { id: "location", label: "Konum" },
 ]);
+/** Henüz bölümü olmayan konu süzgeçte görünmez. */
+const SHOWN_TRACKS = TRACKS.filter((x) => SCENARIOS.some((s) => trackOf(s) === x.id));
 
 /** Senaryo seçimi: kademelere göre gruplanmış, kolaydan zora sıralı kartlar. */
 export default function ScenarioSelect({ current, onStart }: { current: string; onStart: (id: string) => void }) {
@@ -83,7 +85,7 @@ export default function ScenarioSelect({ current, onStart }: { current: string; 
         ))}
       </div>
       <div className={`${styles.tierTabs} ${styles.trackTabs}`} role="group" aria-label={t("Konuya göre süz")}>
-        {[{ id: "all" as const, label: m("Her konu") }, ...TRACKS].map((x) => (
+        {[{ id: "all" as const, label: m("Her konu") }, ...SHOWN_TRACKS].map((x) => (
           <button key={x.id} type="button" aria-pressed={track === x.id} className={track === x.id ? styles.tierOn : ""} onClick={() => setTrack(x.id)}>
             {t(x.label)}
             <small>{x.id === "all" ? inTier.length : inTier.filter((s) => trackOf(s) === x.id).length}</small>

@@ -16,7 +16,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
     title: "CDN'de saklama süresi",
     initial: "10s",
     options: [
-      { id: "10s", label: "10 saniye", effect: "Bilgi hep taze. Ama CDN, saklanabilen okumaların yalnız %40'ını yanıtlar." },
+      { id: "10s", label: "10 saniye", effect: "Hep taze. Ama CDN, saklanabilen okumaların yalnız %40'ını yanıtlar." },
       { id: "60s", label: "60 saniye", effect: "CDN, saklanabilen okumaların %90'ını yanıtlar. Bilgi en çok bir güncelleme eski kalır." },
       { id: "1h", label: "1 saat", effect: "CDN, saklanabilen okumaların hepsini yanıtlar. Ama yeni bir uyarı bir saat geç görünür." },
     ],
