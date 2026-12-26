@@ -15,21 +15,25 @@ export const data: LevelData = {
     { requests: 800, readShare: 0.6, spike: 1.25, reward: 0, event: "hotKey" },
   ],
   model: (s) => {
-    const z = s.n("zset") ? 1 : 0;
+    const sets = s.n("zset");
+    const askAll = s.dial === "hash" && sets > 1 ? 3 : 1; // karma ile bölünen tabloda ilk 10 bütün kümelerden toplanır
+    const top10 = s.card("top10") ? 0.6 : 1;
+    const ops = (s.P * s.w + s.P * s.r * askAll * top10) * (s.event === "hotKey" ? 1.5 : 1); // finalde herkes ilk 10'a bakar
+    const archive = s.card("archive") ? 0.8 : 1;
     return {
       app: s.P,
-      db: { reads: s.P * s.r * (1 - s.hit) + (z ? 0 : s.P * s.r * 5), writes: s.P * s.w * (s.n("kafka") ? 0.5 : 1) },
+      db: { reads: (s.P * s.r * (1 - s.hit) + (sets ? 0 : s.P * s.r * 5)) * archive, writes: s.P * s.w * (s.n("kafka") ? 0.5 : 1) },
       parts: {
         redis: s.P * s.r,
         haproxy: s.RAW,
         kafka: s.P * s.w,
-        zset: (s.P * s.w + s.P * s.r) * (s.event === "hotKey" ? 1.5 : 1),
+        zset: s.dial === "one" ? ops * sets : ops, // bölünmeyen tabloda her küme yükün tamamını görür
       },
       path: [["haproxy", 1], ["app", 1], ["zset", 1], ["db", s.r * (1 - s.hit) + s.w * 0.3]],
     };
   },
   rules: [
-    { wave: 3, ok: (s) => s.n("kafka") > 0 }, // a score log, so equal scores are ordered by time
-    { wave: 4, ok: (s) => s.n("zset-replica") > 0 && s.n("kafka") > 0 }, // a follower for the sorted set, and the log to repair it
+    { wave: 3, ok: (s) => s.n("kafka") > 0 }, // eşit puanlarda önce ulaşanı gösteren puan kaydı
+    { wave: 4, ok: (s) => s.n("zset-replica") > 0 && s.n("kafka") > 0 }, // sıralı kümenin yedeği ve tabloyu tamamlayan kayıt
   ],
 };

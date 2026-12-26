@@ -59,7 +59,7 @@ The season final is live. Every goal changes a score, and every player refreshes
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
 - ★★ Do it for $390 or less.
-- ★★★ No player ever sees a score go down.
+- ★★★ No sorted set is ever more than 40% full.
 
 ## Target architecture
 
@@ -113,15 +113,17 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 | Symbol | Value |
 |---|---|
 | `z` | `1 if n(zset) else 0` |
+| `ask` | `3 if dial="hash" and n(zset)>1 else 1` |
+| `top` | `.6 if card="top10" else 1` |
 
 | Part | Load |
 |---|---|
 | Application servers | `P` |
-| Database | reads `P·r·(1-hit)+(0 if z else P·r·5)`, writes `P·w·(.5 if n(kafka) else 1)` |
+| Database | reads `(P·r·(1-hit)+(0 if z else P·r·5))·(.8 if card="archive" else 1)`, writes `P·w·(.5 if n(kafka) else 1)` |
 | Redis | `P·r` |
 | HAProxy | `RAW` |
 | Apache Kafka | `P·w` |
-| Redis sorted set | `(P·w+P·r)·(1.5 if event="hotKey" else 1)` |
+| Redis sorted set | `(P·w+P·r·ask·top)·(1.5 if event="hotKey" else 1)·(n(zset) if dial="one" else 1)` |
 
 Without a sorted set each rank query costs 5 extra database reads. In the final everybody looks at the top 10, so the sorted set does 50% more work.
 
@@ -134,9 +136,9 @@ Without a sorted set each rank query costs 5 extra database reads. In the final 
 
 **How to split the sorted set.** One setting, three choices. It costs nothing.
 
-- **One set, no split**: easy, but a single set carries 150 operations per second.
-- **By user hash**: the load is even, but the top 10 must ask every shard: reads ×3.
-- ✔ **By score range**: the top 10 lives in one shard; ranks are the position plus the size of the higher shards.
+- **One set, no split**: easy, but the whole table stays in one set. A second set takes no load off it.
+- **By user hash**: the load is even, but the top 10 has to ask every set: with more than one set the reads triple.
+- ✔ **By score range**: the sets share the load and the top 10 stays in one of them. A rank is the position plus the size of the higher sets.
 
 ## Reference run
 
@@ -171,12 +173,12 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 ### Checkpoint after wave 2
 
-> One sorted set is not enough for the final. How do you split it?
+> In the final everybody looks at the top 10, and the sorted set gets 50% more work. One set is not enough. How do you split it?
 
 | Answer | Good | Reply |
 |---|---|---|
-| By score range | ✔ | Right. The best players share one shard, and that is the one people read. |
-| By user ID |  | Even load, but the top 10 is now in every shard. |
+| By score range | ✔ | Right. The best players share one set, and that is the one people read. |
+| By user ID |  | Even load, but the top 10 is now spread over every set. |
 | By country |  | Then you have many small tables and no champion. |
 
 ### Checkpoint after wave 3
@@ -187,14 +189,14 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 |---|---|---|
 | From zero |  | A very fair way to restart a season. Not a popular one. |
 | From a screenshot |  | We had one. It was from the quarter final. |
-| From the follower, and if needed from the score log | ✔ | Good. One is fast, the other one is complete. |
+| From the replica, and if needed from the score log | ✔ | Good. One is fast, the other one is complete. |
 
 ## Cards
 
 Level cards, offered next to the general ones:
 
 - **Top 10 in memory**: servers keep the top 10 for one second: sorted set reads −40%.
-- **Season archive**: old seasons move out: database +15 reads per second.
+- **Season archive**: old seasons move out: database reads −20%.
 
 ## Ending
 
@@ -203,7 +205,15 @@ Level cards, offered next to the general ones:
 
 ## Build notes
 
-`storeCrash` removes one sorted set for the whole wave. Needs a counter for wrong ranks.
+Built: numbers in `src/lib/game/levels/data/leaderboard.ts`, texts in `src/lib/game/levels/leaderboard.ts`, English in `src/i18n/en/levels/leaderboard.json`, tests in `tests/arena/leaderboard.test.ts`.
+
+- **Crash of the sorted set.** The replica takes the place of the first set, so capacity and load stay the same; the board shows the crash. Without a replica the pass rule of wave 4 loses the wave.
+- **Kinds of damage.** Two leaders without a score log: `wrong`. A crash without a replica or without the log: `down`.
+- **Final.** The general text of `hotKey` speaks about caches only. That the sorted set gets 50% more work is said in the question after wave 2.
+- **Dial.** The level starts with *One set, no split*. Up to wave 4 there is one set and the three choices are equal. In the final one set gets 100 × 1.5 = 150 operations per second: 100% full and 246 ms, so the wave is lost, also with a second set. By hash two sets get (40 + 60 × 3) × 1.5 ÷ 2 = 165 each: 110%, lost; three sets hold (73%). By score range two sets get 75 each: 50%.
+- **Cards.** *Top 10 in memory* multiplies the reads of the sorted set by 0.6; with it a single set passes the final at 76%. *Season archive* was "+15 reads per second" in the design. It is now −20% database reads (65 of 80 is 81%), because it then works the same way for every database.
+- **Third star.** The old text ("no player ever sees a score go down") had no number. The limit is 40% for the fullest sorted set in all waves. The reference run reaches 50% in waves 4 and 5; with *Top 10 in memory* before wave 4 it stays at 38%.
+- **Words.** The texts say "set" and "replica" like the part names, not "shard" and "follower".
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M5 Failure of any role, M6 Integrity counter, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 
