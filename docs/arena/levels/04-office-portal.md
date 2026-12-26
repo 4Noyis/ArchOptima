@@ -19,7 +19,7 @@ catalog:
   decoys: [replica, cdn]
 waves:
   - {requests: 150, seconds: 10, readShare: 0.75, spike: 1, reward: 30, event: campaign, label: "Monday logins"}
-  - {requests: 240, seconds: 10, readShare: 0.75, spike: 1.1, reward: 40, event: serverCrash, label: "Somebody trips on a cable"}
+  - {requests: 240, seconds: 10, readShare: 0.75, spike: 1.05, reward: 40, event: serverCrash, label: "Somebody trips on a cable"}
   - {requests: 320, seconds: 10, readShare: 0.75, spike: 1.15, reward: 50, event: configDrift, label: "The \"quick fix\" on server 1"}
   - {requests: 400, seconds: 10, readShare: 0.75, spike: 1.15, reward: 60, event: lbCrash, label: "Switch room drill"}
   - {requests: 480, seconds: 10, readShare: 0.75, spike: 1.2, reward: 0, event: dbFailover, label: "Payday, disk failure"}
@@ -59,7 +59,7 @@ A company runs its own HR portal in the basement. The auditors will pull one plu
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
 - ★★ Do it for $285 or less.
-- ★★★ Survive wave 5 with the database below 75% load.
+- ★★★ Survive wave 5 with the database below 60% load.
 
 ## Target architecture
 
@@ -104,10 +104,10 @@ flowchart LR
 | # | Name | Requests | Peak/s | Reads | Reward | Event | Effect | Answer |
 |---|---|---|---|---|---|---|---|---|
 | 1 | Monday logins | 150 | 15 | 75% | $30 | `campaign` Campaign links | write share +10 points | a database that takes writes; a cache does not help |
-| 2 | Somebody trips on a cable | 240 | 26 | 75% | $40 | `serverCrash` Server crash | the first application server is down | one more server than the load needs |
+| 2 | Somebody trips on a cable | 240 | 25 | 75% | $40 | `serverCrash` Server crash | the first application server is down; +30 ms to switch over | one more server than the load needs |
 | 3 | The "quick fix" on server 1 | 320 | 37 | 75% | $50 | `configDrift` Config drift | a hand-made change slows the servers: +60% work per request | Ansible sets every server back to the same state |
-| 4 | Switch room drill | 400 | 46 | 75% | $60 | `lbCrash` Load balancer crash | the active balancer is down | a second balancer and keepalived |
-| 5 | Payday, disk failure | 480 | 58 | 75% | – | `dbFailover` Primary database fails | the primary is lost for the whole wave | a standby that is promoted |
+| 4 | Switch room drill | 400 | 46 | 75% | $60 | `lbCrash` Load balancer crash | the active balancer is down; +30 ms to switch over | a second balancer and keepalived |
+| 5 | Payday, disk failure | 480 | 58 | 75% | – | `dbFailover` Primary database fails | the primary is lost for the whole wave; +30 ms to switch over | a standby that is promoted |
 
 ## Load model
 
@@ -119,6 +119,7 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 | Database | reads `P·r·(1-hit)`, writes `P·w` |
 | Redis | `P·r+P` |
 | HAProxy | `RAW` |
+| Latency | +30 ms in waves 2, 4 and 5: the switch to the part that is left |
 
 **Pass rules.** Besides capacity and latency the wave needs:
 
@@ -133,10 +134,10 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 | Wave | Buy | Spent / available | Fullest part | Latency | Why |
 |---|---|---|---|---|---|
 | 1 | Node.js + PostgreSQL | $90 / $130 | Servers 50% | 105 ms | One server, one database. Everything is a single point of failure. |
-| 2 | HAProxy + Node.js + Redis | $160 / $160 | Servers 88% | 361 ms | One server dies, the other carries on, and nobody is logged out. |
+| 2 | HAProxy + Node.js + Redis | $160 / $160 | Servers 84% | 307 ms | One server dies, the other carries on, and nobody is logged out. |
 | 3 | Ansible | $170 / $200 | Servers 61% | 136 ms | The hand-made change on server 1 is overwritten by the playbook. |
-| 4 | HAProxy + keepalived (virtual IP) | $195 / $250 | Servers 77% | 209 ms | The address moves to the second balancer. |
-| 5 | Standby database + Node.js | $270 / $310 | PostgreSQL 66% | 161 ms | The standby is promoted. The third server covers payday. |
+| 4 | HAProxy + keepalived (virtual IP) | $195 / $250 | Servers 77% | 239 ms | The address moves to the second balancer. |
+| 5 | Standby database + Node.js | $270 / $310 | PostgreSQL 66% | 191 ms | The standby is promoted. The third server covers payday. |
 
 **Builds that lose**
 
@@ -147,9 +148,9 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 ### Entry question
 
-> The HR portal gets 58 requests per second on payday. One part will fail every day.  
+> The HR portal gets 58 requests per second on payday. Something will break almost every day.  
 > You have $130, 5 waves, and a 450 ms limit.  
-> You own three healthy servers and one load balancer. What is your weakest point?
+> Say you own three healthy servers and one load balancer. What is your weakest point?
 
 | Answer | Good | Reply |
 |---|---|---|
@@ -163,7 +164,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 | Answer | Good | Reply |
 |---|---|---|
-| In the memory of each server |  | Then one third of the office logs in again at 9:05. |
+| In the memory of each server |  | Then everybody on that server logs in again at 9:05. |
 | Each user sticks to one server |  | And when that server dies, so does their session. |
 | In Redis, shared by all servers | ✔ | Good. Any server can pick up any user. |
 
@@ -181,17 +182,28 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 Level cards, offered next to the general ones:
 
-- **Fire drill**: next failure event costs no latency.
-- **Spare parts**: one free Node.js server, already set up by Ansible.
+- **Fire drill**: the switch to the healthy part costs no latency (0 instead of 30 ms in waves 2, 4 and 5).
+- **Spare parts**: one free Node.js server with a clean setup. The hand-made change of wave 3 does not slow it, even without Ansible.
 
 ## Ending
 
-- **Won:** Five plugs pulled, zero phone calls. The auditors look a little disappointed.
-- **Lost:** The portal went dark. Ask of each box: what happens when exactly this one dies?
+- **Won:** The auditors pulled their plugs and nobody called. They look a little disappointed.
+- **Lost:** The portal gave in. Ask of each box: what happens when this one dies or gets slower?
 
 ## Build notes
 
-New crash events for the load balancer and the database. Rule check: which role may fail and what replaces it. `configDrift` slows servers that are not managed by Ansible by 60%.
+Numbers in `src/lib/game/levels/data/office-portal.ts`, texts in `src/lib/game/levels/office-portal.ts`, English in `src/i18n/en/levels/office-portal.json`, tests in `tests/arena/office-portal.test.ts`.
+
+New crash events for the load balancer and the database. Rule check: which role may fail and what replaces it. `configDrift` makes every request 60% more work on servers that Ansible does not manage.
+
+Changed when the level was built:
+
+- **Switching over.** A crash now costs 30 ms until the traffic has moved to the part that is left. The card *Fire drill* takes these 30 ms away; before, a crash had no latency of its own and the card could do nothing.
+- **Wave 2.** The spike is 1.05 instead of 1.1 (25 requests per second instead of 26). With the 30 ms the reference run would have reached 443 of 450 ms with some seeds; now it stays at 335 ms or less.
+- **Third star.** Every build that wins has 66% database load in wave 5, so *below 75%* came for free. *Below 60%* takes *Index + query tuning* (54%), *Cache warm-up* (49%) or a read replica next to the standby (52%).
+- **Spare parts.** Without Ansible, only the other servers do the extra work of wave 3: with three servers that is +40% instead of +60%.
+- **Connections.** keepalived works only on HAProxy, Ansible only on a server, the standby only on PostgreSQL (`worksWith`).
+- **Texts.** *One part will fail every day* was not true for waves 1 and 3. The reply about sessions said *one third of the office*, but the player has two servers there.
 
 Mechanics: M1 Per-level catalog, M5 Failure of any role, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 
