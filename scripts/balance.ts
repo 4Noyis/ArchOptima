@@ -1,7 +1,7 @@
 /**
  * Mimari Arenası denge ölçümleri: docs/arena/balance-report.md içindeki sayıların kaynağı.
  *
- *   npx tsx scripts/balance.ts                  engine, cards, prices ve levels (4 süreçle bir buçuk dakika kadar)
+ *   npx tsx scripts/balance.ts                  engine, cards, prices ve levels (4 süreçle bir buçuk, iki dakika)
  *   npx tsx scripts/balance.ts ideas            önerilen kart kuralları (yaklaşık bir dakika)
  *   npx tsx scripts/balance.ts cards prices     yalnız istenenler
  *
@@ -571,12 +571,13 @@ export const newRules = (o: { funding?: number; match?: boolean }) => (r: Run, c
 
 export type Seat = { run: Run; offer: CardId[]; /** Uygun her kartın oyuncunun gözüyle değeri ($). */ values: Partial<Record<CardId, number>>; picked: CardId };
 export type Played = { won: boolean; run: Run; seats: Seat[] };
-export type Options = { style: Style; seed: number; /** Hiç kart alınmaz. */ noCards?: boolean };
+export type Options = { style: Style; seed: number; /** Hiç kart alınmaz. */ noCards?: boolean; /** Önerilen kart kuralları. */ rules?: { funding?: number; match?: boolean } };
 /** Bir koşuyu baştan sona oynar. Kart önünde bütün uygun kartların değerini de not eder. */
 export function play(sc: Scenario, o: Options): Played {
   const s = spaceOf(sc);
   let r = go(newRun(o.seed), { type: "start", scenario: sc.id });
   const seats: Seat[] = [];
+  const price = (run: Run, c: CardId) => (c === "funding" ? o.rules?.funding ?? FUNDING : worth(run, c, o.style, c === "freeServer" && o.rules?.match ? strongest(run) : "node"));
   while (r.phase !== "won" && r.phase !== "lost") {
     if (r.phase === "build") {
       const purse = tableOf(sc, r.mods, r.waveIndex, o.style);
@@ -594,11 +595,12 @@ export function play(sc: Scenario, o: Options): Played {
     } else if (r.phase === "question") r = go(r, { type: "continue" });
     else {
       if (o.noCards) { r = { ...r, phase: "build", waveIndex: r.waveIndex + 1, offer: [] }; continue; }
-      const values = Object.fromEntries(eligibleCards(r.board, r.picked).map((c) => [c, worth(r, c, o.style)])) as Seat["values"];
+      const values = Object.fromEntries(eligibleCards(r.board, r.picked).map((c) => [c, price(r, c)])) as Seat["values"];
       const order: readonly string[] = CARD_ORDER;
       const best = [...r.offer].sort((x, y) => values[y]! - values[x]! || order.indexOf(x) - order.indexOf(y))[0];
       seats.push({ run: r, offer: r.offer, values, picked: best });
       r = go(r, { type: "pick", card: best });
+      if (o.rules) r = newRules(o.rules)(r, best);
     }
   }
   return { won: r.phase === "won", run: r, seats };
@@ -1297,16 +1299,19 @@ const IDEAS: [name: string, o: { funding?: number; match?: boolean; ban?: CardId
   ["bugün", {}], ["B5: hibe sunucu en güçlü sunucunun türünde", { match: true }], ["yatırım $40", { funding: 40 }], ["yatırım $30", { funding: 30 }], ["açık bağlantılar sunulmaz", { ban: "lbTune" }],
   ["B5 + yatırım $40", { match: true, funding: 40 }], ["B5 + yatırım $30", { match: true, funding: 30 }], ["B5 + yatırım $30 + açık bağlantılar yok", { match: true, funding: 30, ban: "lbTune" }], ["soru ödülü +$10", { bonus: 10 }], ["soru ödülü +$20", { bonus: 20 }], ["soru ödülü +$30", { bonus: 30 }],
 ];
+const PLANNER_IDEAS = IDEAS.filter(([, o]) => !o.ban && !o.bonus);
 function ideasJob(sc: Scenario) {
   const seeds = range(30);
   const options = (o: (typeof IDEAS)[number][1]) => ({ ban: o.ban, bonus: (w: number) => (w === 0 || w === 2 ? o.bonus ?? 0 : 0), after: newRules(o) });
   const both = newRules({ match: true, funding: 30 });
-  const seats = range(24).flatMap((seed) => play(sc, { seed, style: "planner" }).seats);
+  const few = range(24);
+  const seats = few.flatMap((seed) => play(sc, { seed, style: "planner" }).seats);
   const offers = seats.filter((x) => x.offer.includes("funding")).map((x) => ({ x, rest: x.offer.flatMap((c) => (c === "funding" ? [] : [c === "freeServer" ? worth(x.run, c, "planner", strongest(x.run)) : x.values[c]!])) }));
   const lb = seats.filter((x) => "lbTune" in x.values);
   return {
     id: sc.id,
     wins: IDEAS.map(([, o]) => (["smart", "first"] as const).map((p) => wins(seeds.map((seed) => ordinary(sc, seed, p, options(o)))))),
+    planner: PLANNER_IDEAS.map(([, rules]) => few.map((seed) => play(sc, { seed, style: "planner", rules })).map((x) => ({ won: x.won, left: x.run.budget }))),
     always: (["funding", "freeServer"] as const).map((force) => wins(seeds.map((seed) => ordinary(sc, seed, "smart", { force, after: both })))),
     pairs: pairsOf(sc, seeds.map((seed) => ordinary(sc, seed, "smart", { after: both })), both),
     offers: offers.length, best: [50, 40, 30].map((money) => offers.filter(({ rest }) => rest.every((v) => v <= money + 1e-6)).length),
@@ -1372,10 +1377,13 @@ function levelsJob(id: string) {
   const cheap = cheapestPlan(id, { upTo: ref })!;
   /** Kart 1. dalgadan sonra gelecekse en ucuz plan kaç dolar ucuzlar? (chat: yük dengeleyicisiz tek sunucunun yanına gelen hibe sunucu işe yaramaz, $0'a satılır.) */
   const saves = (twist: Twist) => cheap.spent - (cheapestPlan(id, { twist, upTo: cheap.spent })?.spent ?? cheap.spent) + (twist.cash ?? 0);
-  const cards = LEVEL_CARDS[id].map(([title, twist]) => ({ title, guess: !twist, value: twist ? saves(twist) : 0, on: twist ? onReference(id, good, twist) : null }));
+  const cards = LEVEL_CARDS[id].map(([title, twist]) => {
+    const [value, on] = twist ? [saves(twist), onReference(id, good, twist)] : [0, null];
+    return { title, value, on, empty: !value && (!on || (!on.saves && [on.fullest, on.part, on.ms].every((x) => Math.abs(x.by) < 0.5))) };
+  });
   const seeds = range(8);
   const pay = (w: number) => (checkpointsOf(id).includes(w) ? 10 : 0);
-  const gift = (title: string) => (cards.find((c) => c.title === title)?.value ? 0 : 20);
+  const gift = (title: string) => (cards.find((c) => c.title === title)?.empty ? 20 : 0);
   const players = (o: Parameters<typeof levelPlayer>[3]) => ({ none: [levelPlayer(id, "none", 1, o)], first: seeds.map((s) => levelPlayer(id, "first", s, o)), smart: seeds.map((s) => levelPlayer(id, "smart", s, o)) });
   return {
     id, goal: d.latencyGoalMs, spent: exact.spent, available: exact.available, tightest: exact.tightest, load: Math.max(...exact.rows.map((x) => x.util)), late: Math.max(...exact.rows.map((x) => x.latency / d.latencyGoalMs)),
@@ -1455,6 +1463,7 @@ function printIdeas(rows: ReturnType<typeof ideasJob>[]) {
   const sum = (f: (r: (typeof rows)[number]) => number) => rows.reduce((a, r) => a + f(r), 0);
   console.log(`## Öneriler (klasik bölümler, sıradan oyuncu, ${rows.length * 30} koşu)\n`);
   table(["kural", "akıllı seçim", "ilk kart"], IDEAS.map(([name], i) => [name, sum((r) => r.wins[i][0]), sum((r) => r.wins[i][1])]));
+  table(["kural", `planner kazandı /${rows.length * 24}`, "kazanınca elinde kalan"], PLANNER_IDEAS.map(([name], i) => { const x = rows.flatMap((r) => r.planner[i]); return [name, wins(x), `$${mean(x.filter((y) => y.won).map((y) => y.left)).toFixed(0)}`]; }));
   console.log(`B5 + yatırım $30 iken her sunulduğunda alınırsa: funding ${sum((r) => r.always[0])}, freeServer ${sum((r) => r.always[1])}. Yalnız kart / yalnız yatırım kazandırdı:`);
   for (const c of CARD_ORDER.slice(1)) console.log(`- ${c}: ${pairText(rows, c)}`);
   console.log(`\nplanner, B5 ile: yatırım $50/40/30 iken en iyisi ya da ona eşit: ${[0, 1, 2].map((i) => share(sum((r) => r.best[i]), sum((r) => r.offers))).join(" / ")}`);
@@ -1478,7 +1487,7 @@ function printLevels(rows: ReturnType<typeof levelsJob>[]) {
   table(["bölüm", "kart", "en dolu parça (puan)", "tek parça (puan)", "gecikme", "örnek koşuda kazanç", "en ucuz planda kazanç"], rows.flatMap((r) => r.cards.map((c) => [r.id, c.title, ...(c.on ? [most(c.on.fullest, ""), most(c.on.part, ""), most(c.on.ms, " ms"), `$${c.on.saves}`] : ["etkisi yok", "-", "-", "$0"]), `$${c.value}`])));
   const own = rows.flatMap((r) => r.cards);
   const pays = own.filter((c) => c.value || c.on?.saves);
-  const idle = own.filter((c) => !pays.includes(c) && (!c.on || [c.on.fullest, c.on.part, c.on.ms].every((x) => Math.abs(x.by) < 0.5)));
+  const idle = own.filter((c) => c.empty);
   const names = (xs: typeof own) => xs.map((c) => c.title).join(", ");
   console.log(`${own.length} kart: ${own.filter((c) => c.value).length} tanesi en ucuz planda, ${own.filter((c) => c.on?.saves).length} tanesi örnek koşuda, ${pays.length} tanesi en az birinde para kazandırır.`);
   console.log(`Yalnız yükü ya da gecikmeyi düşüren ${own.length - pays.length - idle.length}: ${names(own.filter((c) => !pays.includes(c) && !idle.includes(c)))}`);
@@ -1492,7 +1501,7 @@ function printLevels(rows: ReturnType<typeof levelsJob>[]) {
   table(["bölüm", "örnek koşu → işi biten parçalar satılırsa", "en ucuz plan → satılırsa"], rows.map((r) => [r.id, `${r.ref} → ${r.sold[0]}`, `${r.cheap} → ${r.sold[1]}`]));
   const every = rows.flatMap((r) => (["tight", "roomy", "paid", "tight30", "roomy30", "tight20", "roomy20", "tight3020", "roomy3020"] as const).flatMap((m) => (["none", "first", "smart"] as const).flatMap((c) => r[m][c].map((x) => ({ key: `${m} ${c}`, ...x, r })))));
   const rules: [string, (r: (typeof rows)[number]) => number][] = [["bugün", (r) => r.limit], ["örnek", (r) => Math.ceil(r.ref / 5) * 5], ["en ucuz", (r) => r.cheap], ["örnek − 20", (r) => r.ref - 20], ["en ucuz − 20", (r) => r.cheap - 20]];
-  console.log("Kısa görüşlü oyuncu. tight: en ucuz alım; roomy: %25 pay bırakır; paid: soru ödülleriyle; …30: yatırım $30; …20: para kazandırmayan bölüm kartları +$20 verir. Sağdaki sütunlar: kazananların kaçı ★★ alırdı?\n");
+  console.log("Kısa görüşlü oyuncu. tight: en ucuz alım; roomy: %25 pay bırakır; paid: soru ödülleriyle; …30: yatırım $30; …20: hiçbir şey değiştirmeyen bölüm kartları +$20 verir. Sağdaki sütunlar: kazananların kaçı ★★ alırdı?\n");
   table(["oyuncu", "kazandı", ...rules.map(([n]) => n)], [...new Set(every.map((x) => x.key))].map((key) => { const mine = every.filter((x) => x.key === key); const won = mine.filter((x) => x.won); return [key, `${won.length}/${mine.length}`, ...rules.map(([, f]) => pct(won.filter((x) => x.spent <= f(x.r)).length / won.length))]; }));
   for (const [name, f] of rules) console.log(`${name}: hiçbir koşunun ulaşamadığı bölümler: ${rows.filter((r) => !every.some((x) => x.r === r && x.won && x.spent <= f(r))).map((r) => r.id).join(", ") || "yok"}`);
   console.log("\nKartsız kaybeden kısa görüşlü oyuncu:", rows.filter((r) => !r.tight.none[0].won).map((r) => `${r.id} (${r.tight.none[0].waves + 1}. dalga)`).join(", "));
