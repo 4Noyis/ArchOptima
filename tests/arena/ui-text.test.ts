@@ -1,0 +1,187 @@
+import fs from "node:fs";
+import { createElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { BrokenRules, DAMAGE_WORD } from "@/components/game/Damage";
+import { DialHint, DialSetting } from "@/components/game/Dial";
+import { focusSoon, INSPECTOR, NEXT_STEP, partButton } from "@/components/game/focus";
+import { forecastFor } from "@/components/game/forecast";
+import { Inspector } from "@/components/game/Game";
+import { shopStats } from "@/components/game/HoverCard";
+import { newTools, readsHit, shownHit, wholeRate } from "@/components/game/levelInfo";
+import { capacityText, passedText } from "@/components/game/partStats";
+import ScenarioSelect from "@/components/game/ScenarioSelect";
+import { Goals } from "@/components/game/Stars";
+import WaveBar from "@/components/game/WaveBar";
+import { I18nProvider } from "@/i18n/context";
+import { makeT, tTr } from "@/i18n/core";
+import { en } from "@/i18n/en";
+import { analyze, type Board, type GNode } from "@/lib/game/board";
+import { SPECS, type ComponentKind } from "@/lib/game/components";
+import { LEVELS } from "@/lib/game/levels";
+import { data as ledger } from "@/lib/game/levels/data/ledger";
+import { data as publicApi } from "@/lib/game/levels/data/public-api";
+import { data as webCrawler } from "@/lib/game/levels/data/web-crawler";
+import type { Damage, LevelDef } from "@/lib/game/levels/types";
+import { newRun, reduceRun, type Action, type Run } from "@/lib/game/run";
+import { SCENARIOS, TUTORIAL } from "@/lib/game/scenario";
+import { baseMods, type Mods, type NodeLoad, type WaveResult } from "@/lib/game/simulation";
+
+/** Ekranda okunanlar: parça paneli, dalga çubuğu, hedefler ve bölüm kartları doğru sayıyı ve sözü yazıyor mu? */
+
+/** Next resmin boyutunu derlerken okur; burada derleme yok. */
+vi.mock("@/components/game/assets/narrator.webp", () => ({ default: { src: "/narrator.webp", width: 10, height: 10 } }));
+afterEach(() => void vi.unstubAllGlobals());
+
+const tEn = makeT(en);
+const go = (run: Run, ...actions: Action[]) => actions.reduce((r, a) => reduceRun(r, a, tTr), run);
+const html = (view: ReactElement) => renderToStaticMarkup(createElement(I18nProvider, { lang: "tr", catalog: {} } as unknown as Parameters<typeof I18nProvider>[0], view));
+/** Etiketleri atılmış metin: ekranda okunan. */
+const text = (view: ReactElement) => html(view).replace(/<[^>]+>/g, " ").replace(/&lt;/g, "<").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ");
+const weather = LEVELS["weather-api"]!;
+/** Motorun bölüm dalı bu dalda henüz yoksa ayarın ve bölüm kartının etkisi ölçülemez. */
+const ENGINE = fs.existsSync("src/lib/game/levels/engine.ts");
+const nothing = () => {};
+
+describe("bölüm kartı", () => {
+  it("kendi kataloğu olan bölümde ilk kez satılan her araç yazar, daha önce satılan yazmaz", () => {
+    const own = [TUTORIAL, ...SCENARIOS].filter((s) => s.catalog);
+    expect(own.length).toBeGreaterThan(2);
+    for (const s of own.slice(1)) expect([...newTools(s)].sort(), s.id).toEqual(s.catalog!.filter((k) => own.find((x) => x.catalog!.includes(k)) === s).sort());
+  });
+  it("harcama tam sınırdayken hedef tutar, bir dolar fazlasında aşılır", () => {
+    const line = (spent: number) => text(createElement(Goals, { level: weather, spent }));
+    expect(line(weather.stars.spent)).toContain(`(şu an $${weather.stars.spent})`);
+    expect(line(weather.stars.spent + 1)).toContain(`($${weather.stars.spent + 1}, aşıldı)`);
+  });
+  it("kart, dalga çubuğu ve hikâye aynı tepe hızı yazar", () => {
+    expect([57.5, (500 / 10) * 1.15, 102.5, 87.5, 15].map(wholeRate)).toEqual([58, 58, 103, 88, 15]);
+    const page = text(createElement(ScenarioSelect, { current: "blog", onStart: nothing }));
+    const card = page.slice(page.indexOf(weather.title));
+    expect(card).toMatch(/^[^$]* 103 tepe istek\/sn/);
+    expect(page).not.toMatch(/üç kart/);
+    const run = { ...go(newRun(1), { type: "start", scenario: "weather-api" }), waveIndex: 2 };
+    const bar = (forecast: WaveResult | null) => text(createElement(WaveBar, { run, topo: analyze(run.board, tTr), forecast, playing: false, onStart: nothing, onShow: nothing, onDial: nothing }));
+    expect(bar(null)).toContain("Gelen 58 istek/sn");
+    expect(weather.story.intro[0].text).toContain("saniyede 103 istek");
+    expect(weather.story.checkpoints![0].answers[2].reply).toContain("saniyede 58 istek");
+  });
+  it("isabeti okumayan bölümde önbellek yüzdesi yazmaz", () => {
+    expect(readsHit(weather)).toBe(true);
+    for (const data of [ledger, publicApi, webCrawler]) {
+      expect(data.cacheHit).toBeGreaterThan(0);
+      expect(readsHit({ data })).toBe(false);
+    }
+    const scenario = SCENARIOS.find((s) => s.level === weather)!;
+    expect([shownHit(scenario), shownHit(scenario, 0.95)]).toEqual([0.8, 0.95]);
+    expect(shownHit({ ...scenario, level: { ...weather, data: publicApi } }, 0.5)).toBe(0);
+    for (const s of SCENARIOS) if (!s.level) expect(shownHit(s), s.id).toBe(s.cacheHit);
+    expect(shopStats("redis", 0, tTr).join()).not.toContain("%");
+  });
+});
+
+describe("CDN'in arkasına geçen istek", () => {
+  /** İstemci → CDN → Go → SQLite, 3. dalga: 57,5 istek, %96 okuma. */
+  const built = go(
+    { ...go(newRun(1), { type: "start", scenario: "weather-api" }), budget: 1000, waveIndex: 2 },
+    ...(["cdn", "go", "sqlite"] as const).map((kind): Action => ({ type: "place", kind })),
+    { type: "connect", from: "client", to: "cdn-1" }, { type: "connect", from: "cdn-1", to: "go-1" }, { type: "connect", from: "go-1", to: "sqlite-1" },
+  );
+  const panel = (run: Run, id: string, forecast = forecastFor(run, 2, tTr)) =>
+    text(createElement(Inspector, { run, id, editable: true, forecastLoads: forecast, tool: { type: "none" }, onConnect: nothing, onDisconnect: nothing, onMove: nothing, onSell: nothing, onStartConnect: nothing, onDial: nothing, onClose: nothing }));
+  /** Beklenen: 57,5 · (1 − 0,96 · 0,8 · pay); pay ayara göre 0,4 · 0,9 · 1, "stale" kartıyla kaçanın yarısı da CDN'de kalır. */
+  const passes: [string, number, number][] = [["10s", 39.8, 26.6], ["60s", 17.8, 15.5], ["1h", 13.3, 13.3]];
+
+  it.each(passes)("ayar %s: panel CDN için yüzde uydurmaz, sunucuya gerçekten ineni yazar", (option, plain, stale) => {
+    expect(weather.dial!.options.map((o) => o.id)).toEqual(passes.map((p) => p[0]));
+    for (const cards of [[], ["stale"]]) {
+      const set = go(built, { type: "dial", option });
+      const run: Run = { ...set, mods: { ...set.mods, cards } as Mods };
+      const forecast = forecastFor(run, 2, tTr)!;
+      const shown = panel(run, "cdn-1");
+      expect(shown).toMatch(/Kapasite: 5000 istek\/sn(?! · %)/);
+      expect(shown).not.toMatch(/okuma isabeti/);
+      expect(shown).toContain(`Sunuculara inen: ${ENGINE ? (cards.length ? stale : plain) : forecast.loads["go-1"].load} istek/sn`);
+    }
+  });
+  it("payı bilinmeyen parçanın kapasite satırında yüzde yoktur", () => {
+    for (const kind of (Object.keys(SPECS) as ComponentKind[]).filter((k) => SPECS[k].capacity !== undefined)) expect(capacityText(kind, baseMods(0.65), tTr, false), kind).not.toContain("%");
+  });
+  it("bölümde Redis ve Varnish de tahmin edilmiş yüzde yazmaz; klasik bölümde sonuç yokken taban isabet yazar", () => {
+    const more = go({ ...built, waveIndex: 1 }, { type: "place", kind: "redis" }, { type: "place", kind: "varnish" });
+    for (const id of ["redis-1", "varnish-1"]) expect(panel(more, id), id).not.toMatch(/Kapasite:[^%]*%/);
+    const classic = go({ ...go(newRun(1), { type: "start", scenario: "url-shortener" }), budget: 1000 }, { type: "place", kind: "redis" });
+    expect(panel(classic, "redis-1", null)).toContain("Kapasite: 600 işlem/sn · %65 isabet");
+    // Soğuk önbellek dalgasında tek yüzde vardır: motorun notundaki.
+    const cold = { loads: { "redis-1": { load: 40, capacity: 600, util: 0.07, unit: "işlem/sn", note: "%40 isabet" } } } as unknown as WaveResult;
+    expect(panel(classic, "redis-1", cold).match(/%\d+ isabet/g)).toEqual(["%40 isabet"]);
+  });
+  it("çalışan sunucuların yükü toplanır; sunucusu ya da sonucu olmayan tahtada satır yoktur", () => {
+    const load = (n: number, down?: boolean): NodeLoad => ({ load: n, capacity: 45, util: 0.5, unit: "istek/sn", note: "", down });
+    const board: Board = { nodes: ["go-1", "go-2", "go-3"].map((id): GNode => ({ id, kind: "go", at: [0, 0], boughtWave: 0, paid: 0 })), links: [] };
+    const result = (loads: Record<string, NodeLoad>) => ({ loads }) as unknown as WaveResult;
+    const all = result({ "go-1": load(10.1), "go-2": load(10.2), "go-3": load(0, true) });
+    expect(passedText("cdn", board, all, tTr)).toBe("Sunuculara inen: 20.3 istek/sn");
+    expect(passedText("varnish", board, all, tEn)).toBe("Reaching the servers: 20.3 req/s");
+    expect([passedText("nginx", board, all, tTr), passedText("cdn", board, null, tTr), passedText("cdn", board, result({}), tTr)]).toEqual([null, null, null]);
+  });
+});
+
+describe("tahmin ve kurallar", () => {
+  const start = () => go(newRun(1), { type: "start", scenario: "weather-api" });
+  it("tahmin istenen dalganındır", () => {
+    const run = go({ ...start(), budget: 1000 }, { type: "place", kind: "go" }, { type: "place", kind: "sqlite" }, { type: "connect", from: "client", to: "go-1" }, { type: "connect", from: "go-1", to: "sqlite-1" });
+    weather.data.waves.forEach((w, i) => expect(forecastFor(run, i, tTr), `dalga ${i + 1}`).toMatchObject({ requests: w.requests, event: w.event }));
+  });
+  const WORDS: Record<Damage, string> = { lost: "kayıp", duplicate: "çift", wrong: "yanlış", late: "geç kalan", unsafe: "güvensiz", down: "kesinti" };
+  it("her zararın kendi kelimesi var ve kuralın yanında o yazar", () => {
+    for (const [kind, word] of Object.entries(WORDS) as [Damage, string][]) {
+      expect(tTr(DAMAGE_WORD[kind])).toBe(word);
+      const level = { ...weather, rules: [{ damage: kind, hint: "ipucu", why: "neden" }] } as LevelDef;
+      expect(text(createElement(BrokenRules, { level, broken: [0], text: "why", label: "" })).trim()).toBe(`${word} neden`);
+      expect(text(createElement(BrokenRules, { level, broken: [0], text: "hint", label: "" })).trim()).toBe(`${word} ipucu`);
+    }
+    expect(new Set(Object.values(DAMAGE_WORD).map((w) => tEn(w))).size).toBe(6);
+  });
+  it("kurarken eksik (hint) yazar, kaybın nedeni (why) değil", () => {
+    const run = start();
+    const forecast = { loads: { client: { load: 57.5 } }, latencyMs: 20, errors: 0, broken: [0], down: [], botLoad: 0 } as unknown as WaveResult;
+    const bar = text(createElement(WaveBar, { run, topo: { ...analyze(run.board, tTr), issues: [], valid: true }, forecast, playing: false, onStart: nothing, onShow: nothing, onDial: nothing }));
+    expect(bar).toContain(`geç kalan ${weather.rules[0].hint}`);
+    expect(bar).not.toContain(weather.rules[0].why);
+    expect(bar).toContain("Hasar 1 geç kalan");
+  });
+});
+
+describe("ayarın görünüşü", () => {
+  const dial = weather.dial!;
+  it.each(dial.options.map((o) => [o.id, o.label]))("seçili seçenek işaretlidir ve çubukta yazar (%s)", (value, label) => {
+    const radios = html(createElement(DialSetting, { dial, value, editable: true, forecast: null, onChange: nothing })).match(/<input[^>]*>/g)!;
+    expect(radios).toHaveLength(3);
+    expect(radios.filter((r) => r.includes("checked")).map((r) => r.match(/value="([^"]*)"/)![1])).toEqual([value]);
+    const hint = (placed: boolean) => text(createElement(DialHint, { dial, value, placed, editable: true, onOpen: nothing }));
+    expect(hint(true)).toContain(`${dial.title}: ${label} değiştir`);
+    expect(hint(false)).toContain("önce Cloudflare CDN gerekir");
+  });
+});
+
+describe("klavye odağı", () => {
+  it("ekranda olan ilk yere, orada birkaç düğme varsa sonuncusuna geçer", () => {
+    vi.useFakeTimers();
+    try {
+      const got: string[] = [];
+      const button = (name: string) => ({ focus: () => got.push(name) });
+      const screen: Record<string, object[]> = { [NEXT_STEP]: [button("başlat"), button("sıradaki")], [partButton("go-1")]: [button("go")] };
+      vi.stubGlobal("document", { querySelectorAll: (s: string) => screen[s] ?? [] });
+      focusSoon(NEXT_STEP);
+      expect(got).toEqual([]); // ekran çizildikten sonra
+      vi.runAllTimers();
+      focusSoon(INSPECTOR, partButton("go-1"));
+      focusSoon(partButton("yok"));
+      vi.runAllTimers();
+      expect(got).toEqual(["sıradaki", "go"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

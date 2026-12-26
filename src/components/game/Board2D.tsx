@@ -8,8 +8,10 @@ import { SOURCE_ROLES } from "@/lib/game/board";
 import { canConnect, label, linkKey, shortLabel, type Board, type Cell, type Link } from "@/lib/game/board";
 import { useEffect, useRef } from "react";
 import { IsoIcon } from "./IsoIcon";
+import { PrebuiltMark, type BoardProps } from "./Prebuilt";
 import { StatusIcon } from "./StatusIcon";
-import { GAME_LOGOS, gameLogo, heat, heatLabel, LINK_KIND, linkKind, linkTraffic, packetCount, PACKET_PATH, TONE_COLOR, toneOf, type LinkKind, type StatusTone, type ViewProps } from "./shared";
+import { hasLimit } from "./partStats";
+import { GAME_LOGOS, gameLogo, heat, heatLabel, LINK_KIND, linkKind, linkTraffic, packetCount, PACKET_PATH, TONE_COLOR, toneOf, type LinkKind, type StatusTone } from "./shared";
 import styles from "./game.module.css";
 
 /** Altıgenin kenarı (çizim birimi). */
@@ -83,8 +85,8 @@ function Packets({ d, pts, len, count, kind, overload, playing, animated }: { d:
   );
 }
 
-export default function Board2D(props: ViewProps) {
-  const { board, topo, forecast, selection, tool, editable, hover, dragging, playing, reducedMotion, onNodeActivate, onNodePointerDown, onPortPointerDown, onNodeKey, onBackground, onDisconnect, onHover, resolverRef, apiRef } = props;
+export default function Board2D(props: BoardProps) {
+  const { board, topo, forecast, selection, tool, editable, hover, dragging, playing, reducedMotion, onNodeActivate, onNodePointerDown, onPortPointerDown, onNodeKey, onBackground, onDisconnect, onHover, resolverRef, apiRef, prebuilt } = props;
   const t = useT();
   const grid = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -192,15 +194,16 @@ export default function Board2D(props: ViewProps) {
           const { x, y } = center(n.at);
           const load = forecast?.loads[n.id];
           const down = !!load?.down;
-          const util = n.kind === "client" || down ? undefined : load?.util;
+          const free = !!load && !down && n.kind !== "client" && !hasLimit(load);
+          const util = n.kind === "client" || down || free ? undefined : load?.util;
           /** 3B görünümle aynı durum dili. */
-          const tone: StatusTone = down || errorNodes.has(n.id) ? "bad" : idle.has(n.id) || n.kind === "client" ? "off" : toneOf(util);
+          const tone: StatusTone = down || errorNodes.has(n.id) ? "bad" : idle.has(n.id) || n.kind === "client" ? "off" : free ? "ok" : toneOf(util);
           const isSel = sel === n.id;
           const connectSrc = tool.type === "connect" && tool.from === n.id;
           const target = tool.type === "connect" && tool.from !== n.id ? canConnect(board, tool.from, n.id, t) : null;
           const canStart = editable && SOURCE_ROLES.includes(spec.role);
           const name = label(board, n.id, t);
-          const status = down ? t("olay nedeniyle arızalı, trafik almıyor") : errorNodes.has(n.id) ? t("hata var") : idle.has(n.id) ? t("boşta, trafik yolunda değil") : util !== undefined ? t("tahmini doluluk %{pct} ({level})", { pct: Math.round(util * 100), level: heatLabel(util, t) }) : n.kind === "client" && load ? t("{n} istek/sn üretir", { n: load.load }) : "";
+          const status = down ? t("olay nedeniyle arızalı, trafik almıyor") : errorNodes.has(n.id) ? t("hata var") : idle.has(n.id) ? t("boşta, trafik yolunda değil") : free ? t("çalışıyor") : util !== undefined ? t("tahmini doluluk %{pct} ({level})", { pct: Math.round(util * 100), level: heatLabel(util, t) }) : n.kind === "client" && load ? t("{n} istek/sn üretir", { n: load.load }) : "";
           const where = t("{name}, {role}, sütun {col} satır {row}", { name, role: t(spec.roleLabel), col: n.at[0] + 1, row: n.at[1] + 1 });
           return (
             <div
@@ -216,9 +219,10 @@ export default function Board2D(props: ViewProps) {
               </svg>
               <button
                 type="button"
+                data-node={n.id}
                 className={styles.nodeBtn}
                 aria-pressed={isSel}
-                aria-label={`${where}${status ? `, ${status}` : ""}${target && !target.ok ? `. ${t("Bağlanamaz: {reason}", { reason: target.reason })}` : ""}`}
+                aria-label={`${where}${prebuilt.has(n.id) ? `, ${t("baştan beri burada")}` : ""}${status ? `, ${status}` : ""}${target && !target.ok ? `. ${t("Bağlanamaz: {reason}", { reason: target.reason })}` : ""}`}
                 onPointerEnter={(e) => onHover({ id: n.id, rect: e.currentTarget.getBoundingClientRect() })}
                 onPointerLeave={() => onHover(null)}
                 onFocus={(e) => e.currentTarget.matches(":focus-visible") && onHover({ id: n.id, rect: e.currentTarget.getBoundingClientRect() })}
@@ -240,14 +244,19 @@ export default function Board2D(props: ViewProps) {
                 <b>{shortLabel(board, n.id, t)}</b>
                 <small>
                   {(n.kind !== "client" || errorNodes.has(n.id)) && <StatusIcon tone={tone} size={13} />}
-                  {n.kind === "client" ? (load ? t("{n} istek/sn", { n: load.load }) : "") : down ? t("ARIZA") : idle.has(n.id) ? t("boşta") : util !== undefined ? t("%{n}", { n: Math.round(util * 100) }) : ""}
+                  {n.kind === "client" ? (load ? t("{n} istek/sn", { n: load.load }) : "") : down ? t("ARIZA") : idle.has(n.id) ? t("boşta") : free ? t("çalışıyor") : util !== undefined ? t("%{n}", { n: Math.round(util * 100) }) : ""}
                 </small>
-                {n.kind !== "client" && (
+                {n.kind !== "client" && !free && (
                   <span className={styles.meter} aria-hidden>
                     <i style={{ width: `${Math.min(100, (util ?? 0) * 100)}%`, background: heat(util) }} />
                   </span>
                 )}
               </button>
+              {prebuilt.has(n.id) && (
+                <span className={styles.nodeMark}>
+                  <PrebuiltMark />
+                </span>
+              )}
               {canStart && (
                 <span
                   className={styles.port}
