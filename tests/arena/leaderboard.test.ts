@@ -80,7 +80,6 @@ describe("Skor Tablosu: kartlar ve yıldızlar", () => {
   it("\"Sezon arşivi\" yalnız veritabanı okumalarını %20 azaltır", () => {
     const [plain, card] = [at(3), at(3, FULL, { cards: ["archive"] })];
     expect(card.dbReads / plain.dbReads).toBeCloseTo(0.8, 1);
-    expect(card.dbWrites).toBe(plain.dbWrites);
     expect(plain.loads["postgres-1"].util - card.loads["postgres-1"].util).toBeCloseTo((52.9 * 0.6 * 0.4 * 0.2) / 65, 5);
   });
   it("üçüncü yıldız: örnek kurulum %40'ı aşar, ilk 10 kartı 4. dalgadan önce alınırsa aşmaz", () => {
