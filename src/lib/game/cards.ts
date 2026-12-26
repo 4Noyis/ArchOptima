@@ -30,6 +30,7 @@ const levelCard = (id: CardId, level?: LevelDef): LevelCard | undefined => level
 export const cardOf = (id: CardId, level?: LevelDef): Omit<Card, "id" | "max"> => levelCard(id, level) ?? CARDS[id];
 export const FUNDING = 50;
 export const CARD_ORDER: GeneralCardId[] = ["funding", "freeServer", "appTune", "dbTune", "cacheWarm", "lbTune"];
+export const isCardId = (id: unknown, level?: LevelDef): id is CardId => typeof id === "string" && (CARD_ORDER.some((c) => c === id) || !!levelCard(id, level));
 /** Kartın hemen verdikleri: para ya da bedava parça. */
 export const grantOf = (id: CardId, level?: LevelDef): NonNullable<LevelCard["grant"]> => levelCard(id, level)?.grant ?? (id === "funding" ? { budget: FUNDING } : id === "freeServer" ? { part: "node" } : {});
 

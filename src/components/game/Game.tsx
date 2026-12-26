@@ -1,15 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { m, upper, type T } from "@/i18n/core";
 import { useI18n, useT } from "@/i18n/context";
-import { saveHandoffs, useHandoff } from "@/i18n/handoff";
 import { analyze, byId, canConnect, canOccupy, label, nodeAt, SOURCE_ROLES, type Cell } from "@/lib/game/board";
 import { cardOf } from "@/lib/game/cards";
 import { EVENTS, type EventId } from "@/lib/game/events";
 import { BOARD, SPECS, roleOf, type ComponentKind } from "@/lib/game/components";
-import { affordable, newRun, reduceRun, refundFor, scenarioOf, type Action, type Run } from "@/lib/game/run";
+import { affordable, reduceRun, refundFor, scenarioOf, type Run } from "@/lib/game/run";
 import { SCENARIOS, TUTORIAL } from "@/lib/game/scenario";
 import type { LevelDef } from "@/lib/game/levels/types";
 import { CHECKPOINT_REWARD, checkpointAfter, storyOf, WELCOME, type Quiz } from "@/lib/game/story";
@@ -18,8 +17,7 @@ import ScenarioSelect from "./ScenarioSelect";
 import { Coach, Narrator, NarratorNote, type NarratorChoice } from "./Narrator";
 import { IsoIcon } from "./IsoIcon";
 import { COLOR, StatusIcon } from "./StatusIcon";
-import { markCleared, markStars, markTourSeen, tourSeen } from "./progress";
-import { newSeed } from "./seed";
+import { markCleared, markStars, markTourSeen } from "./progress";
 import { starsOf } from "@/lib/game/levels/stars";
 import type { WaveResult } from "@/lib/game/simulation";
 import { billOf } from "./bill";
@@ -34,6 +32,7 @@ import { capacityText, loadState, passedText } from "./partStats";
 import { isPrebuilt, PrebuiltMark } from "./Prebuilt";
 import { Goals, StarRating } from "./Stars";
 import { HoverCard, shopSummary, type Rect } from "./HoverCard";
+import { useRun } from "./useRun";
 import WaveBar from "./WaveBar";
 import { CATEGORY_COLOR, heat, LINK_KIND, linkKind, PACKET_PATH, type LinkKind, type Tool, type ViewProps } from "./shared";
 import styles from "./game.module.css";
@@ -47,9 +46,6 @@ function Loading3D() {
   const t = useT();
   return <div className={styles.webglFallback}>{t("3D fabrika hazırlanıyor…")}</div>;
 }
-
-/** Açık anlatım: karşılama turu, etkin senaryonun hikâyesi ya da kazanınca sorulan kapanış sorusu. */
-type Scene = "welcome" | "story" | "debrief" | null;
 
 type DragPayload = { type: "place"; kind: ComponentKind } | { type: "move"; id: string } | { type: "link"; from: string };
 type DragState = { payload: DragPayload; x: number; y: number; cell: Cell | null; moved: boolean };
@@ -72,29 +68,7 @@ const pct = (u: number, t: T) => t("%{n}", { n: Math.round(u * 100) });
 
 export default function Game() {
   const { lang, t } = useI18n();
-  const reducer = useCallback((r: Run, a: Action) => reduceRun(r, a, t), [t]);
-  const [run, dispatch] = useReducer(reducer, undefined, () => newRun(1));
-  const [scene, setScene] = useState<Scene>(null);
-  /** Öğreticide "Anladım" denmiş adımlar. */
-  const [acked, setAcked] = useState<string[]>([]);
-  const resumed = useRef(false);
-  useHandoff("game", { run, scene, acked }, (saved) => {
-    dispatch({ type: "restore", run: saved.run });
-    setScene(saved.scene);
-    setAcked(saved.acked);
-    resumed.current = saved.run.phase !== "select";
-  });
-  // Sayfa yenilenince de koşu, tohumuyla birlikte kaldığı yerden sürer.
-  useEffect(() => {
-    window.addEventListener("pagehide", saveHandoffs);
-    return () => window.removeEventListener("pagehide", saveHandoffs);
-  }, []);
-  // İlk giriş: öğretici tahtası arkada açılır, anlatıcı neyin nerede olduğunu gösterir.
-  useEffect(() => {
-    if (resumed.current || tourSeen()) return;
-    dispatch({ type: "start", scenario: TUTORIAL.id, seed: newSeed(0) });
-    setScene("welcome");
-  }, []);
+  const { run, dispatch, start: startScenario, restart, scene, setScene, acked, setAcked } = useRun();
   const runRef = useRef(run);
   useLayoutEffect(() => {
     runRef.current = run;
@@ -144,7 +118,7 @@ export default function Game() {
     if (!run.notice) return;
     const timer = setTimeout(() => dispatch({ type: "dismiss" }), run.notice.tone === "error" ? 9000 : 4500);
     return () => clearTimeout(timer);
-  }, [run.notice]);
+  }, [run.notice, dispatch]);
 
   /* -------------------------- eylemler -------------------------- */
 
@@ -292,12 +266,6 @@ export default function Game() {
 
   /* -------------------------- anlatıcı -------------------------- */
 
-  const startScenario = (id: string) => {
-    dispatch({ type: "menu" });
-    dispatch({ type: "start", scenario: id, seed: newSeed(run.seed) });
-    setAcked([]);
-    setScene("story");
-  };
   /** Dalga arası soru; açık bir sahne varsa o kapanınca gelir. */
   const checkpoint = run.phase === "question" && !playing && !scene ? checkpointAfter(run.scenario, run.waveIndex) : undefined;
   const talking = scene !== null || !!checkpoint;
@@ -549,8 +517,7 @@ export default function Game() {
                       data-next={run.phase === "won" && nextScenario ? undefined : true}
                       onClick={() => {
                         focusSoon(NEXT_STEP);
-                        setAcked([]);
-                        dispatch({ type: "restart", seed: newSeed(run.seed) });
+                        restart();
                       }}
                     >
                       {t("Yeniden oyna")}

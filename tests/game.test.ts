@@ -343,10 +343,11 @@ describe("tohum", () => {
     expect(new Set(runs.map((r) => r.history[0].loads.client.load)).size).toBe(3);
     expect(played(5)).toEqual(played(5));
   });
-  it("kaydedilip geri yüklenen koşu aynı tohumu, kartları ve sonucu verir", () => {
-    const r = played(4321);
+  // Ardışık üç tohum üç ayrı yük sapması verir: sonucu başka bir tohumla hesaplayan geri yükleme en az ikisinde yakalanır.
+  it.each([4321, 4322, 4323])("kaydedilip geri yüklenen koşu aynı tohumu, kartları ve sonucu verir: %i", (seed) => {
+    const r = played(seed);
     const back = go(newRun(1), { type: "restore", run: JSON.parse(JSON.stringify(r)) });
-    expect([back.seed, back.offer, back.history]).toEqual([4321, r.offer, r.history]);
+    expect([back.seed, back.offer, back.history]).toEqual([seed, r.offer, r.history]);
     const next = (x: Run) => go(x, { type: "pick", card: r.offer[0] }, { type: "test" });
     expect(next(back).offer).toEqual(next(r).offer);
   });
