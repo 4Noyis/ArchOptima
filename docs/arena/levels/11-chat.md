@@ -59,7 +59,7 @@ Phones ask the server for new messages every second. Most of the time the answer
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
 - ★★ Do it for $365 or less.
-- ★★★ No message arrives out of order.
+- ★★★ No message arrives out of order: from the second gateway on, the ID generator runs in every wave.
 
 ## Target architecture
 
@@ -103,9 +103,9 @@ flowchart LR
 |---|---|---|---|---|---|---|---|---|
 | 1 | Friends abroad | 100 | 10 | 40% | $40 | `regionLag` Far away users | +60 ms for every request; 500 open connections | short queues; an edge in front |
 | 2 | Link previews | 200 | 22 | 40% | $50 | `gcPause` Garbage collection | Node.js and Java lose 25% capacity and add 40 ms; 900 open connections | Go or Python, or spare capacity |
-| 3 | Group chats | 300 | 34 | 42% | $60 | `splitRoom` Split room | people in one room are on different gateways; 1300 open connections | pub/sub between the gateways |
+| 3 | Group chats | 300 | 35 | 42% | $60 | `splitRoom` Split room | people in one room are on different gateways; 1300 open connections | pub/sub between the gateways |
 | 4 | Read receipts | 400 | 48 | 40% | $70 | `noisyNeighbor` Noisy neighbour | application servers lose 15% capacity; 1700 open connections | one more server |
-| 5 | Holiday greetings | 500 | 62 | 40% | – | `reconnectStorm` Reconnect storm | one gateway dies and its clients move to the others; 2000 open connections | free places on the other gateways |
+| 5 | Holiday greetings | 500 | 63 | 40% | – | `reconnectStorm` Reconnect storm | one gateway dies and its clients move to the others; 2000 open connections | free places on the other gateways |
 
 ## Load model
 
@@ -114,16 +114,18 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 | Symbol | Value |
 |---|---|
 | `poll` | `0 if n(ws-gateway) else 1` |
+| `msg` | `P·w·(.85 if card(typing) else 1)` |
+| `later` | `1/n(ws-gateway) if (event="reconnectStorm" and card(jitter) and n(ws-gateway)>1) else 0` |
 
 | Part | Load |
 |---|---|
-| Application servers | `P·r·(1+8·poll)+(P·w if poll else 0)` |
-| Database | reads `P·r·(1-hit)`, writes `P·w` |
+| Application servers | `P·r·(1+8·poll)+(msg if poll else 0)` |
+| Database | reads `P·r·(1-hit)`, writes `msg` |
 | Redis | `P·r` |
 | Envoy | `RAW` |
-| WebSocket gateway | `conn` |
-| NATS pub/sub | `P·w·(n(ws-gateway) or 1)` |
-| ID generator | `P·w` |
+| WebSocket gateway | `conn·(1-later)` |
+| NATS pub/sub | `msg·(n(ws-gateway) or 1)` |
+| ID generator | `msg` |
 
 Gateways are limited by open connections (`conn`), not by requests per second. In the last wave one gateway dies and its clients reconnect to the others.
 
@@ -131,6 +133,8 @@ Gateways are limited by open connections (`conn`), not by requests per second. I
 
 - Wave 3: pub/sub between the gateways. (`n(nats)`)
 - Wave 4: an ID generator, so messages sort by time. (`n(snowflake)`)
+
+The ID generator counts only with a link from a gateway or a server.
 
 ## Reference run
 
@@ -153,7 +157,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 ### Entry question
 
-> A chat app expects 62 requests per second, and six of ten are new messages.  
+> A chat app expects 63 requests per second, and six of ten are new messages.  
 > You have $180, 5 waves, and a 280 ms limit.  
 > How does a phone learn about a new message?
 
@@ -187,17 +191,24 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 Level cards, offered next to the general ones:
 
-- **Reconnect with jitter**: reconnect storms are spread over 5 seconds: one gateway fewer is needed.
-- **Typing indicators off**: −15% messages.
+- **Reconnect with jitter**: reconnect storms are spread over 5 seconds: one gateway fewer is needed. The users of the dead gateway come back after the peak, so the others carry only their own.
+- **Typing indicators off**: −15% messages, for NATS, the ID generator and the database writes.
 
 ## Ending
 
 - **Won:** All greetings arrived. For the pictures with roses, nobody can blame you.
-- **Lost:** Messages got stuck. Too late or not at all? Decide that first.
+- **Lost:** The chat fell apart. Were messages late, out of order or not there at all? Decide that first.
 
 ## Build notes
 
-New capacity type: open connections. New event: a gateway fails and its connections move.
+New capacity type: open connections. New event: a gateway fails and its connections move. Numbers in `src/lib/game/levels/data/chat.ts`, texts in `src/lib/game/levels/chat.ts`, English in `src/i18n/en/levels/chat.json`, tests in `tests/arena/chat.test.ts`.
+
+- **Peak numbers.** 34.5 and 62.5 requests per second round up in the game. The wave table and the entry question now say 35 and 63 (before: 34 and 62).
+- **Third star.** The clocks of two gateways are never exactly the same, so from the second gateway on only common IDs keep the order. The rule asks for the ID generator in wave 4, the star asks for it as soon as there are two gateways. Bought in wave 2 it uses the last dollar ($220 of $220). The total stays at $345.
+- **Reconnect with jitter** in numbers: three gateways carry the last wave at 83% (without the card 125%). One gateway alone still loses: nobody is left to connect to.
+- **Not checked.** NATS counts with any link that brings it work, also from a server. The level cannot ask for a link from a gateway, because the automatic wiring of the reference run does not draw that link. For the same reason Envoy is a good idea and not a duty: one server can also be the entrance.
+- **HAProxy** in place of Envoy works for the short requests. It does not replace a gateway, and an entrance without any load balancer is cheaper, so the trap never leads to a cheaper win.
+- **Lost text.** It names the wrong order too, because wave 4 can be lost that way.
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M5 Failure of any role, M8 Connection capacity, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 

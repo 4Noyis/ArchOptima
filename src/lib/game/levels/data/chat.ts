@@ -15,16 +15,20 @@ export const data: LevelData = {
     { requests: 500, readShare: 0.4, spike: 1.25, reward: 0, event: "reconnectStorm", x: { conn: 2000 }, down: { "ws-gateway": 1 } },
   ],
   model: (s) => {
-    const poll = s.n("ws-gateway") ? 0 : 1;
+    const gates = s.n("ws-gateway");
+    const poll = gates ? 0 : 1;
+    const msg = s.P * s.w * (s.card("typing") ? 0.85 : 1);
+    // "jitter" kartıyla fırtınada çöken geçidin kullanıcıları tepe geçtikten sonra döner. Tek geçit çökerse gidecek yer yoktur.
+    const later = s.event === "reconnectStorm" && s.card("jitter") && gates > 1 ? 1 / gates : 0;
     return {
-      app: s.P * s.r * (1 + 8 * poll) + (poll ? s.P * s.w : 0),
-      db: { reads: s.P * s.r * (1 - s.hit), writes: s.P * s.w },
+      app: s.P * s.r * (1 + 8 * poll) + (poll ? msg : 0),
+      db: { reads: s.P * s.r * (1 - s.hit), writes: msg },
       parts: {
         redis: s.P * s.r,
         envoy: s.RAW,
-        "ws-gateway": s.x("conn"),
-        nats: s.P * s.w * (s.n("ws-gateway") || 1),
-        snowflake: s.P * s.w,
+        "ws-gateway": s.x("conn") * (1 - later),
+        nats: msg * (gates || 1),
+        snowflake: msg,
       },
       path: [["envoy", 1], ["app", s.r], ["ws-gateway", s.w], ["nats", s.w], ["db", s.r * (1 - s.hit) + s.w]],
     };
