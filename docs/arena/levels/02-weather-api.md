@@ -59,7 +59,7 @@ A storm is coming. Thousands of phones ask for the same ten cities. The forecast
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
 - ★★ Do it for $195 or less.
-- ★★★ Finish with only one application server.
+- ★★★ Finish with only one application server. A server without a connection does not count.
 
 ## Target architecture
 
@@ -195,7 +195,7 @@ Level cards, offered next to the general ones:
 ## Ending
 
 - **Won:** The hurricane passed and the service stayed up. I am still not taking an umbrella.
-- **Lost:** The service got caught in the storm. See how many requests reached your server; most should not.
+- **Lost:** The service got caught in the storm. See how long the answer was kept: too short, and the requests pile up at your server; too long, and the warning comes late.
 
 ## Build notes
 

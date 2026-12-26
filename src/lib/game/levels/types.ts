@@ -131,7 +131,7 @@ export type RunFacts = {
   rightAnswers: number;
   cards: readonly string[];
   dial: string;
-  /** Son tahtadaki parça sayısı. */
+  /** Son tahtada çalışan parça sayısı. Bağlanmamış parça sayılmaz. */
   n: (kind: ComponentKind) => number;
 };
 /** Birinci yıldız: bölümü kazanmak. İkincisi: en çok `spent` harcamak. Üçüncüsü bölüme özel. */

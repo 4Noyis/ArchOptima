@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import { wholeRate } from "@/components/game/levelInfo";
 import { cardOffer, type CardId } from "@/lib/game/cards";
+import { analyze } from "@/lib/game/board";
 import { SPECS, type ComponentKind } from "@/lib/game/components";
 import { eventEffect } from "@/lib/game/events";
+import { starsOf } from "@/lib/game/levels/stars";
 import type { Build, Sym } from "@/lib/game/levels/types";
 import { level as built } from "@/lib/game/levels/weather-api";
-import { newRun, reduceRun } from "@/lib/game/run";
+import { newRun, reduceRun, type Action } from "@/lib/game/run";
 import { baseMods, simulate } from "@/lib/game/simulation";
 import { boardOf } from "./kit";
 
@@ -144,6 +146,21 @@ describe("Hava Durumu API'si: kart ve yıldız", () => {
     const cost = SPECS.go.cost + SPECS.sqlite.cost + SPECS.cdn.cost + SPECS.redis.cost;
     expect(cost).toBe(130);
     expect(level.stars.spent).toBe(195);
+  });
+});
+
+describe("Hava Durumu API'si: bağlanmamış parça", () => {
+  const start = { ...reduceRun(newRun(1), { type: "start", scenario: "weather-api" }), budget: 1000 };
+  const play = (...actions: Action[]) => ({ ...actions.reduce((r, a) => reduceRun(r, a), start), phase: "won" as const });
+  const go: Action[] = [{ type: "place", kind: "go" }, { type: "place", kind: "sqlite" }, { type: "connect", from: "client", to: "go-1" }, { type: "connect", from: "go-1", to: "sqlite-1" }];
+  const spare: Action = { type: "place", kind: "node" };
+  it("bağlanmamış Node.js üçüncü yıldızı götürmez, bağlı ikinci sunucu götürür", () => {
+    const idle = play(spare, ...go);
+    expect(analyze(idle.board).idle).toEqual(["node-1"]);
+    expect(starsOf(idle)?.[2]).toBe(true);
+    const both = play(spare, { type: "place", kind: "nginx" }, ...go.slice(0, 2), { type: "connect", from: "client", to: "nginx-1" }, { type: "connect", from: "nginx-1", to: "node-1" }, { type: "connect", from: "nginx-1", to: "go-1" }, { type: "connect", from: "node-1", to: "sqlite-1" }, { type: "connect", from: "go-1", to: "sqlite-1" });
+    expect(analyze(both.board).idle).toEqual([]);
+    expect(starsOf(both)?.[2]).toBe(false);
   });
 });
 

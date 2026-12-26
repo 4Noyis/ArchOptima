@@ -61,7 +61,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
       },
     ],
     won: { text: "Kasırga geçti, servis ayakta. Ben hâlâ yanıma şemsiye almıyorum.", mood: "happy" },
-    lost: { text: "Servis fırtınaya yakalandı. Sunucuna kaç istek vardığına bak; çoğu hiç varmamalıydı.", mood: "worried" },
+    lost: { text: "Servis fırtınaya yakalandı. Cevabın ne kadar saklandığına bak: az saklarsan istekler sunucuna yığılır, çok saklarsan uyarı geç kalır.", mood: "worried" },
   },
 
   debrief: {
