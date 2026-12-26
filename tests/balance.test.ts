@@ -15,7 +15,7 @@ import { newRun, reduceRun, refundFor, type Run } from "@/lib/game/run";
 import { SCENARIOS } from "@/lib/game/scenario";
 import { baseMods, peakRate, simulate, type Mods } from "@/lib/game/simulation";
 import { CHECKPOINT_REWARD } from "@/lib/game/story";
-import { boardOf, byHand, CLASSIC, dice, LEVEL_DATA, levelPasses, levelRun, levelWave, PROOF, randomCase, REPAIR, starLimit, type Parts } from "../scripts/balance";
+import { boardOf, byHand, cheapestPlan, CLASSIC, dice, LEVEL_DATA, levelPasses, levelRun, levelWave, PROOF, randomCase, REPAIR, starLimit, type Parts } from "../scripts/balance";
 
 const cases = (n: number, seed = 1) => {
   const rand = dice(seed);
@@ -253,5 +253,20 @@ describe("yeni 26 bölüm", () => {
 
   it("ikinci yıldızın para sınırına örnek koşu ulaşır", () => {
     for (const id of ids) expect(starLimit(id), id).toBeGreaterThanOrEqual(levelRun(id, REPAIR[id] ?? PROOF[id].run).spent);
+  });
+
+  // Tam arama büyük kataloglarda uzun sürer; burada yalnız hızlı bölümler, 26 bölümün hepsi scripts/balance.ts içinde.
+  it.each(["weather-api", "office-portal", "news-feed", "ticketing", "telemetry", "release-day", "ledger", "ad-clicks", "monolith-split"])("%s: en ucuz plan her sapmayla kazanır ve tuzak araç almaz", (id) => {
+    const most = levelRun(id, REPAIR[id] ?? PROOF[id].run).spent;
+    const { spent, plan } = cheapestPlan(id, { upTo: most })!;
+    expect(wins(id, plan)).toEqual([true, true, true]);
+    expect(levelRun(id, plan).spent).toBe(spent);
+    expect(spent).toBeLessThanOrEqual(most);
+    expect((LEVEL_DATA[id].traps ?? []).filter((k) => plan.some((step) => step[k]))).toEqual([]);
+  });
+  // P8: örnek koşudan $45 ucuz ve iki Java sunuculu; hiçbir dalga metindeki çöp toplama duraklamasını yaşatmaz.
+  it.fails("P8: global-launch: Java ile kurulan plan son dalgayı geçemez", () => {
+    const java: Parts[] = [{ java: 1, "region-b": 1, postgres: 1, redis: 1, haproxy: 1 }, { java: 1 }, { "geo-dns": 1 }, { cdn: 1 }, { "x-repl": 1 }, {}, {}];
+    expect(wins("global-launch", java)).toEqual([false, false, false]);
   });
 });
