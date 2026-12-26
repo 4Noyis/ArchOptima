@@ -137,8 +137,10 @@ export function simulateLevel(level: LevelDef, board: Board, topo: Topology, wav
   const weightOf = (part: string) => model.path.find(([kind]) => kind === part)?.[1];
   const path: (readonly [string, number])[] = [...model.path, ...[...partMs.keys()].filter((k) => roleOf(k) === "lb" && weightOf(k) === undefined).map((k) => [k, weightOf("app") ?? 1] as const)];
   const waiting = path.map(([part, weight]) => weight * (part === "app" ? appMs : part === "db" ? dbMs : (partMs.get(part as ComponentKind) ?? 0)));
+  // Bölge gecikmesini yalnız CDN'in yanıtlamadığı istekler görür (klasik motordaki kuralın aynısı). Varnish yolu kısaltmaz.
+  const inside = weightOf("cdn") !== undefined && live.some((n) => n.kind === "cdn") ? (weightOf("app") ?? 1) : 1;
   const paused = apps.filter((a) => SPECS[a.kind].gc).length / Math.max(apps.length, 1);
-  const latencyMs = dead.length ? 0 : Math.round(sum(waiting) + (model.extraMs ?? 0) + ev.extraMs + ev.nodeExtraMs * paused);
+  const latencyMs = dead.length ? 0 : Math.round(sum(waiting) + (model.extraMs ?? 0) + ev.extraMs * inside + ev.nodeExtraMs * paused);
 
   const broken = data.rules.flatMap((rule, i) => ((rule.wave === 0 || rule.wave === number) && !rule.ok(s) ? [i] : []));
   const bill = data.bill && of(data.bill.kind).length && number < data.waves.length ? (typeof data.bill.perWave === "number" ? data.bill.perWave : data.bill.perWave(s)) : 0;
@@ -149,10 +151,10 @@ export function simulateLevel(level: LevelDef, board: Board, topo: Topology, wav
   const errors = wave.requests - served;
   const survived = !errors && latencyMs < goal && !broken.length;
   // Yedeği devralan arıza (`struck`): model yedeği zaten hesaba katar, burada yalnız tahtada kimin çalıştığı düzeltilir.
-  for (const [kind, by] of Object.entries(wave.struck ?? {}) as [ComponentKind, ComponentKind][]) {
+  for (const [kind, by] of Object.entries(wave.struck ?? {}) as [ComponentKind, ComponentKind | null][]) {
     const hit = of(kind).find((n) => !down.has(n.id));
     if (!hit) continue;
-    const spare = broken.length ? undefined : of(by).find((n) => n.id !== hit.id); // kural tutmuyorsa yedek devralamamıştır
+    const spare = broken.length || !by ? undefined : of(by).find((n) => n.id !== hit.id); // kural tutmuyorsa yedek devralamamıştır
     const work = loads[hit.id];
     const own = by === kind && spare ? loads[spare.id] : { load: 0, util: 0 };
     if (spare) loads[spare.id] = { ...work, load: r1(work.load + own.load), util: work.util + own.util, note: [t("{name} arızalı, işini bu parça yapıyor", { name: label(board, hit.id, t) }), work.note].filter(Boolean).join(" · ") };
@@ -174,7 +176,7 @@ export function simulateLevel(level: LevelDef, board: Board, topo: Topology, wav
           ? t("Tüm istekler işlendi ama {name} %{pct} dolulukta kuyruk biriktirdi; tahmini gecikme {latency} ms ≥ {goal} ms.", { name, pct, latency: latencyMs, goal })
           : t("Kapasite ve gecikme hedefi karşılandı. En yoğun bileşen: {name} (%{pct}).", { name, pct });
   return {
-    requests: wave.requests, peakRate: r1(s.P), served, errors, latencyMs, readDemand: r1(s.P * r), dbReads: r1(demand.reads), writeDemand: r1(s.P * s.w),
+    requests: wave.requests, peakRate: r1(s.P), served, errors, latencyMs, readDemand: r1(s.P * r), dbReads: r1(demand.reads), writeDemand: r1(s.P * s.w), dbWrites: r1(demand.writes),
     bottleneck: { id: topId, label: name, util: topLoad.util }, loads, survived, why, event: wave.event, botLoad: r1(B), down: [...down], broken, ...(bill ? { bill } : {}),
   };
 }

@@ -24,17 +24,19 @@ export const data: LevelData = {
     const fr = s.n("cdn") ? (s.edge / EDGE["60s"]) * share : s.n("varnish") ? 0.5 : 0;
     // Soğuk önbellek isabeti 25 puan düşürür; kart bunun yarısını geri verir.
     const hit = stale && s.event === "coldCache" && s.hit ? s.hit + 0.125 : s.hit;
-    const O = s.U * (1 - s.r * fr) + s.B;
+    // CDN ve Varnish yalnız okumaları yanıtlar: yazmaların hepsi sunucuya ve veritabanına iner.
+    const R = (s.U * (1 - fr) + s.B) * s.r;
+    const W = (s.U + s.B) * s.w;
     return {
-      app: O,
-      db: { reads: O * s.r * (1 - hit), writes: O * s.w },
+      app: R + W,
+      db: { reads: R * (1 - hit), writes: W },
       parts: {
-        redis: O * s.r,
+        redis: R,
         cdn: s.RAW,
         nginx: s.RAW,
         varnish: s.RAW,
       },
-      path: [["cdn", 1], ["varnish", 1], ["nginx", 1 - s.r * fr], ["app", 1 - s.r * fr], ["db", (1 - s.r * fr) * (1 - hit)]],
+      path: [["cdn", 1], ["varnish", 1], ["nginx", 1 - s.r * fr], ["app", 1 - s.r * fr], ["db", s.r * (1 - fr) * (1 - hit) + s.w]],
     };
   },
   rules: [

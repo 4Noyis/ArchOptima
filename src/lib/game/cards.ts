@@ -20,7 +20,7 @@ const GENERAL: Record<GeneralCardId, Card> = mAll<Record<GeneralCardId, Card>>({
   freeServer: { id: "freeServer", category: "Kapasite", icon: "▣", title: "Hibe sunucu", benefit: "Ücretsiz bir Node.js sunucu tahtaya eklenir (30 istek/sn).", tradeoff: "Bağlanmazsa boşta kalır; birden fazla sunucu için yük dengeleyici gerekir. Satılırsa para getirmez.", prerequisite: "Tahtada boş hücre", max: 9 },
   appTune: { id: "appTune", category: "Kapasite", icon: "⚙", title: "Uygulama profili", benefit: "Her sunucu +8 istek/sn kapasite kazanır.", tradeoff: "Veritabanı yükünü azaltmaz; darboğaz veri katmanındaysa işe yaramaz.", prerequisite: "En az bir sunucu", max: 2 },
   dbTune: { id: "dbTune", category: "Veri", icon: "◫", title: "İndeks + sorgu optimizasyonu", benefit: "Veritabanı +15 okuma, +8 yazma /sn.", tradeoff: "Uygulama kapasitesi değişmez.", prerequisite: "Tahtada veritabanı", max: 2 },
-  cacheWarm: { id: "cacheWarm", category: "Önbellek", icon: "ϟ", title: "Önbellek ısıtma", benefit: "Önbellek isabeti +15 puan (Redis'te en az %80); soğuk önbellek olayından etkilenmez.", tradeoff: "Yazmalara faydası yok; sunucular önbelleğe bağlı değilse etkisiz.", prerequisite: "Tahtada önbellek", max: 1 },
+  cacheWarm: { id: "cacheWarm", category: "Önbellek", icon: "ϟ", title: "Önbellek ısıtma", benefit: "Önbellek isabeti +15 puan (Redis'te en az %80, en çok %95), CDN'in payı da artar; soğuk önbellek olayından etkilenmez.", tradeoff: "Yazmalara faydası yok; sunucular önbelleğe bağlı değilse etkisiz.", prerequisite: "Tahtada önbellek", max: 1 },
   lbTune: { id: "lbTune", category: "Ağ", icon: "⇄", title: "Açık tutulan bağlantılar", benefit: "Yük dengeleyicinin gecikmesi 4 ms azalır, kapasitesi +150 istek/sn olur.", tradeoff: "Yalnız yük dengeleyici trafik yolundaysa fark yaratır.", prerequisite: "Tahtada yük dengeleyici", max: 1 },
 });
 /** Genel kartlar. Bölüm kartı da gelebilecek yerde `cardOf` kullanın. */
@@ -30,6 +30,7 @@ const levelCard = (id: CardId, level?: LevelDef): LevelCard | undefined => level
 export const cardOf = (id: CardId, level?: LevelDef): Omit<Card, "id" | "max"> => levelCard(id, level) ?? CARDS[id];
 export const FUNDING = 50;
 export const CARD_ORDER: GeneralCardId[] = ["funding", "freeServer", "appTune", "dbTune", "cacheWarm", "lbTune"];
+export const isCardId = (id: unknown, level?: LevelDef): id is CardId => typeof id === "string" && (CARD_ORDER.some((c) => c === id) || !!levelCard(id, level));
 /** Kartın hemen verdikleri: para ya da bedava parça. */
 export const grantOf = (id: CardId, level?: LevelDef): NonNullable<LevelCard["grant"]> => levelCard(id, level)?.grant ?? (id === "funding" ? { budget: FUNDING } : id === "freeServer" ? { part: "node" } : {});
 

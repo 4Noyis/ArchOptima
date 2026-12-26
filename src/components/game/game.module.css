@@ -1,6 +1,6 @@
 /*
  * Mimari Arenası: soğuk mavi teknik arayüz. Yüzeyler, sahnedeki plakalar gibi alttan ince bir kalınlık gösterir.
- * Yeşil / sarı / kırmızı yalnız durum içindir ve hep StatusIcon ile birlikte kullanılır.
+ * Yeşil / sarı / turuncu / kırmızı yalnız durum içindir ve hep StatusIcon ile birlikte kullanılır.
  */
 .game {
   --page: #e4ebf4;
@@ -16,6 +16,7 @@
   --ok: #0b6b40;
   --warn: #7a5200;
   --bad: #b42318;
+  --close: #a84300;
   --mono: var(--font-geist-mono), ui-monospace, monospace;
   --slab: 0 3px 0 var(--edge);
   position: relative;
@@ -43,6 +44,9 @@
 .bad, .is_bad { color: var(--bad); }
 .is_warn { color: var(--warn); }
 .is_off { color: var(--muted); }
+/* Kıl payı: tahmin tutuyor, ama yük biraz fazla gelirse tutmayacak. */
+.close, .is_close, .closeNote { color: var(--close); }
+.closeNote::first-letter { text-transform: uppercase; }
 .statusLine { display: flex; align-items: center; gap: 6px; }
 
 /* ------------------------------ HUD ------------------------------ */
@@ -134,6 +138,7 @@
 /* Üzerine gelince açılan ayrıntı */
 .tip { position: fixed; z-index: 45; translate: -50% 0; padding: 12px 14px 13px; border: 1px solid var(--edge); border-radius: 10px; background: #fff; box-shadow: 0 3px 0 var(--edge), 0 12px 28px #0f1f3829; pointer-events: none; animation: tipIn .12s ease-out; }
 .tip p { margin: 7px 0 0; font-size: 14px; line-height: 1.45; }
+.tip .statusLine > svg { align-self: flex-start; margin-top: 3px; }
 .tip .tipHead { display: flex; align-items: center; gap: 10px; margin: 0; }
 .tipHead b { display: block; font-size: 16px; line-height: 1.25; }
 .tipHead small { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; }
@@ -209,6 +214,11 @@
 .nodeTarget .nodeBtn { cursor: copy; }
 .nodeNoTarget { opacity: .5; }
 .nodeOver, .nodeDown { --top: #fdeeec; }
+.nodeClose { --top: #fff2e6; }
+.closeWord { color: var(--close); font-weight: 600; }
+/* Kıl payı etiketi halkaya değmesin: plaka genişse yüzde ile söz birlikte, orta boyda yalnız söz, darda yalnız yüzde yazar. ± işareti hep durur. */
+@container (max-width: 149px) { .closePct { display: none; } }
+@container (max-width: 103px) { .closePct { display: inline; color: var(--close); font-weight: 600; } .closeWord { display: none; } }
 .nodeOver .hexStatus { animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
 .nodeMark { position: absolute; z-index: 3; left: 8%; top: 14%; display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--edge); border-radius: 6px; background: #fff; color: var(--ink); pointer-events: none; }

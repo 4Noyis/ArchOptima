@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import { wholeRate } from "@/components/game/levelInfo";
 import { cardOffer, type CardId } from "@/lib/game/cards";
+import { analyze } from "@/lib/game/board";
 import { SPECS, type ComponentKind } from "@/lib/game/components";
 import { eventEffect } from "@/lib/game/events";
+import { starsOf } from "@/lib/game/levels/stars";
 import type { Build, Sym } from "@/lib/game/levels/types";
 import { level as built } from "@/lib/game/levels/weather-api";
-import { newRun, reduceRun } from "@/lib/game/run";
+import { newRun, reduceRun, type Action } from "@/lib/game/run";
+import { baseMods, simulate } from "@/lib/game/simulation";
+import { boardOf } from "./kit";
 
 /** Beklenen sayılar elle hesaplandı: docs/arena/README.md → "How the numbers work". */
 const level = built!;
@@ -45,9 +49,27 @@ describe("Hava Durumu API'si: yük", () => {
     expect(model(3, { go: 1, mysql: 1, replica: 1 }).app).toBeCloseTo(57.5, 2);
   });
   it("Redis yalnız veritabanı okumalarını azaltır", () => {
-    expect(model(3, EDGE).db!.reads).toBeCloseTo(17.76 * 0.96, 1);
-    expect(model(3, FULL).db!.reads).toBeCloseTo(17.76 * 0.96 * 0.2, 1);
-    expect(model(3, FULL).db!.writes).toBeCloseTo(model(3, EDGE).db!.writes, 5);
+    // 3. dalga: saniyede 57,5 × 0,96 = 55,2 okuma; CDN'den %28'i, Redis'ten onun %20'si geçer
+    expect(model(3, EDGE).db!.reads).toBeCloseTo(15.456, 3);
+    expect(model(3, FULL).db!.reads).toBeCloseTo(3.0912, 3);
+    expect(model(3, FULL).db!.writes).toBeCloseTo(2.3, 5);
+  });
+  it("CDN ve Varnish yazmaları azaltmaz: hepsi veritabanına iner", () => {
+    // 3. dalga: saniyede 57,5 × 0,04 = 2,3 yazma
+    for (const build of [START, EDGE, FULL, { ...START, varnish: 1 }]) expect(model(3, build).db!.writes).toBeCloseTo(2.3, 5);
+  });
+});
+
+describe("Hava Durumu API'si: uzak bölge (1. dalga)", () => {
+  it("+60 ms yalnız CDN'in yanıtlamadığı isteklere eklenir; Varnish yolu kısaltmaz", () => {
+    const wave = { ...data.waves[0], label: "", seconds: 10 };
+    const added = (build: Build) => {
+      const at = (event: typeof wave.event | undefined) => simulate(boardOf("weather-api", build), { ...wave, event: event! }, 1, { ...baseMods(data.cacheHit), edgeShare: data.edgeShare, dial: "60s" }, { exact: true }).latencyMs;
+      return at("regionLag") - at(undefined);
+    };
+    expect(Math.abs(added(START) - 60)).toBeLessThanOrEqual(1);
+    expect(Math.abs(added({ ...START, varnish: 1 }) - 60)).toBeLessThanOrEqual(1);
+    expect(Math.abs(added(EDGE) - 60 * (1 - 0.95 * 0.72))).toBeLessThanOrEqual(1); // 19 ms
   });
 });
 
@@ -100,7 +122,7 @@ describe("Hava Durumu API'si: kart ve yıldız", () => {
   it("kart soğuk önbelleğin 25 puanlık kaybının yarısını geri verir, başka dalgada vermez", () => {
     const miss = (wave: number, c: string[]) => {
       const m = model(wave, FULL, { cards: c });
-      return m.db!.reads / (m.app! * data.waves[wave - 1].readShare);
+      return m.db!.reads / m.parts!.redis!;
     };
     expect(miss(2, [])).toBeCloseTo(0.45, 5);
     expect(miss(2, cards)).toBeCloseTo(0.325, 5);
@@ -124,6 +146,21 @@ describe("Hava Durumu API'si: kart ve yıldız", () => {
     const cost = SPECS.go.cost + SPECS.sqlite.cost + SPECS.cdn.cost + SPECS.redis.cost;
     expect(cost).toBe(130);
     expect(level.stars.spent).toBe(195);
+  });
+});
+
+describe("Hava Durumu API'si: bağlanmamış parça", () => {
+  const start = { ...reduceRun(newRun(1), { type: "start", scenario: "weather-api" }), budget: 1000 };
+  const play = (...actions: Action[]) => ({ ...actions.reduce((r, a) => reduceRun(r, a), start), phase: "won" as const });
+  const go: Action[] = [{ type: "place", kind: "go" }, { type: "place", kind: "sqlite" }, { type: "connect", from: "client", to: "go-1" }, { type: "connect", from: "go-1", to: "sqlite-1" }];
+  const spare: Action = { type: "place", kind: "node" };
+  it("bağlanmamış Node.js üçüncü yıldızı götürmez, bağlı ikinci sunucu götürür", () => {
+    const idle = play(spare, ...go);
+    expect(analyze(idle.board).idle).toEqual(["node-1"]);
+    expect(starsOf(idle)?.[2]).toBe(true);
+    const both = play(spare, { type: "place", kind: "nginx" }, ...go.slice(0, 2), { type: "connect", from: "client", to: "nginx-1" }, { type: "connect", from: "nginx-1", to: "node-1" }, { type: "connect", from: "nginx-1", to: "go-1" }, { type: "connect", from: "node-1", to: "sqlite-1" }, { type: "connect", from: "go-1", to: "sqlite-1" });
+    expect(analyze(both.board).idle).toEqual([]);
+    expect(starsOf(both)?.[2]).toBe(false);
   });
 });
 
