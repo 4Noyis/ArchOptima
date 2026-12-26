@@ -59,7 +59,7 @@ Drivers report their position every few seconds. Riders ask for the closest car.
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
 - ★★ Do it for $290 or less.
-- ★★★ Keep the geo index below 90% load in the last wave.
+- ★★★ Keep half of the geo index free in the last wave: 50% load or less.
 
 ## Target architecture
 
@@ -111,17 +111,19 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 |---|---|
 | `geo` | `1 if n(geo-index) else 0` |
 | `s` | `P·(1-up)` |
-| `u` | `P·up` |
-| `hot` | `2 if event="hotCell" else 1` |
+| `u` | `P·up·(.7 if card(moving) else 1)` |
+| `hot` | `2 if (event="hotCell" and not card(split)) else 1` |
+| `cells` | `1 if dial="district" else 5.2 if dial="building" else 1.3` |
+| `cars` | `3 if (geo and dial="district") else 1` |
 
 | Part | Load |
 |---|---|
 | Application servers | `s` |
-| Database | reads `s·(1-hit)+(0 if geo else s·4)`, writes `s·.12+(0 if geo and n(kafka) else u)` |
-| Redis | `s` |
-| Envoy | `RAW` |
+| Database | reads `s·cars·(1-hit)+(0 if geo else s·4)`, writes `s·.12+(0 if geo and n(kafka) else u)` |
+| Redis | `s·cars` |
+| Envoy | `RAW-P·up+u` |
 | Apache Kafka | `u` |
-| Geo index (geohash / H3) | `(u+s·1.3)·hot` |
+| Geo index (geohash / H3) | `(u+s·cells)·hot` |
 
 `up` is the share of position updates. They pass Envoy and Kafka and never reach a search server. In the last wave everybody is in the same cell, so the geo index does twice the work.
 
@@ -129,9 +131,9 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 
 **Cell size.** One setting, three choices. It costs nothing.
 
-- **City district**: few lookups, but 3× too many cars per answer.
+- **City district**: few lookups, but 3× too many cars per answer. The details of each car are read too, from Redis or the database.
 - ✔ **A few blocks**: one cell and its neighbours are enough.
-- **One building**: cars are precise, but a search needs 4× as many lookups.
+- **One building**: cars are precise, but a search needs 4× as many lookups. The game starts with this one.
 
 ## Reference run
 
@@ -147,7 +149,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 **Builds that lose**
 
-- **Positions in the database** (Envoy + Go + Redis + PostgreSQL + Read replica): fails in wave 3. 19 position updates per second, and a distance calculation for each car.
+- **Positions in the database** (Envoy + Go + Redis + PostgreSQL + Read replica): fails in wave 3. 20 position updates per second, and a distance calculation for each car.
 - **Index without a stream** (Envoy + Go + Redis + PostgreSQL + Geo index (geohash / H3)): fails in wave 4. Each position is still written to the database first.
 
 ## Questions
@@ -188,17 +190,24 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 Level cards, offered next to the general ones:
 
-- **Split the hot cell**: a crowded cell is divided into seven smaller ones: hot cell has no effect.
-- **Update only when moving**: cars that stand still are silent: position updates −30%.
+- **Split the hot cell**: a crowded cell is divided into seven smaller ones: hot cell has no effect. The index stays at 42% in wave 5.
+- **Update only when moving**: cars that stand still are silent: position updates −30%, for Envoy, Kafka and the index.
 
 ## Ending
 
 - **Won:** Everyone got home. One rider rated the algorithm five stars. I feel seen.
-- **Lost:** The rider is still waiting in the rain. Check where the positions pile up.
+- **Lost:** The rider is still waiting in the rain. Look at the fullest part: did searches fill it, or positions?
 
 ## Build notes
 
-Two different clients on the left side: drivers and riders. The position path ends in the index, not in a server.
+Two different clients on the left side: drivers and riders. The position path ends in the index, not in a server. Numbers in `src/lib/game/levels/data/nearby.ts`, texts in `src/lib/game/levels/nearby.ts`, English in `src/i18n/en/levels/nearby.json`, tests in `tests/arena/nearby.test.ts`.
+
+- **Envoy → Kafka.** The usual rules let a load balancer send requests to servers only. `wires` opens the arrow of the diagram for this level. On the board one client stands for drivers and riders.
+- **The dial.** *One building* is comfortable until wave 4 (index 89%) and breaks in the hot cell of wave 5 (261%). *City district* breaks in wave 4 at the database (106% with Redis), without Redis in wave 3 (149%). Three indexes can also carry *One building* (87%), for $60 more.
+- **Third star.** The design asked for less than 90%. The reference run has 84%, so nearly every win would have earned it. Now half of the index must be free: a second index (42%) or the card *Split the hot cell*. With PostgreSQL the second index costs $295 in total and breaks ★★; with MySQL it is $275, so all three stars are possible without a card.
+- **Positions in the database.** Wave 3 has 20 position updates per second (50.6 × 40%), not 19. Without the replica the build is affordable in wave 2 and loses there as well.
+- **Not checked.** Kafka also counts when it is linked to the database and not to the index. A level can only say who must send work to a part, not where the part must send it.
+- **Lost text.** The level has no pass rule, so every loss is a full part. The text points at that part and asks which of the two streams filled it.
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 
