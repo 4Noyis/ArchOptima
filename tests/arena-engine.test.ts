@@ -14,7 +14,7 @@ import type { Build, LevelCard, LevelDef } from "../src/lib/game/levels/types";
 import { newRun, reduceRun, refundFor, scenarioOf, type Action, type Run } from "../src/lib/game/run";
 import { scenarioById } from "../src/lib/game/scenario";
 import { baseMods, forecast, outlookOf, simulate } from "../src/lib/game/simulation";
-import { boardOf, designOf, expectWorksWith, finalBuild, forecastOf, playRun, simulateOf } from "./arena/kit";
+import { boardOf, designOf, expectFeeds, expectWorksWith, finalBuild, forecastOf, playRun, simulateOf } from "./arena/kit";
 
 /** Metni yazılmamış bölümler + ayarı, kartları ve ek bağlantısı olan bir video bölümü. */
 vi.mock("../src/lib/game/levels", async (original) => {
@@ -280,6 +280,73 @@ describe("yalnız belli bir parçaya bağlıyken çalışanlar (worksWith)", () 
     const wrong = bare("supply-chain", build, ["client>secret-scan-1", "secret-scan-1>signer-1", "signer-1>sast-1", "sast-1>admission-1"]);
     expect(analyze(wrong).idle).toEqual(["sast-1", "admission-1"]);
     expect(issuesOf(wrong, "sast-1")[0][1]).toMatch(/işe yaramıyor: ona Sır tarayıcı parçasından bağlantı çizin/);
+  });
+});
+
+it("hazır dizilen tahtada bölümün kendi açtığı bağlantılar da vardır (wires)", () => {
+  const has = (from: string, to: string) => boardOf("public-api", { kong: 1, go: 1, redis: 1, postgres: 1 }).links.some((l) => l.from === from && l.to === to);
+  const { wires } = LEVELS["public-api"];
+  try {
+    LEVELS["public-api"].wires = undefined;
+    expect(has("kong-1", "redis-1")).toBe(false);
+    LEVELS["public-api"].wires = [["kong", "redis"]];
+    expect([has("kong-1", "redis-1"), has("go-1", "redis-1")]).toEqual([true, true]);
+  } finally {
+    LEVELS["public-api"].wires = wires;
+  }
+});
+
+describe("yalnız işini belli bir parçaya verebilirken çalışanlar (feeds)", () => {
+  /** Alanı bölüme geçici olarak yazar. */
+  const feeding = (id: string, feeds: LevelDef["feeds"], play: () => void) => {
+    const { feeds: before } = LEVELS[id];
+    LEVELS[id].feeds = feeds;
+    try {
+      play();
+    } finally {
+      LEVELS[id].feeds = before;
+    }
+  };
+  const issuesOf = (b: Board, id: string, t = tTr) => analyze(b, t).issues.filter((i) => i.nodes.includes(id)).map((i) => [i.level, i.text]);
+  const messages: LevelDef["feeds"] = { rabbitmq: ["worker-push", "worker-mail"] };
+  const samples: LevelDef["feeds"] = { collector: ["kafka", "influxdb"], kafka: ["influxdb"] };
+
+  it("sınama takımı alanı doğrular; bölümde olmayan parçayı kabul etmez", () => {
+    feeding("notification", messages, () => expectFeeds(LEVELS.notification));
+    feeding("telemetry", samples, () => expectFeeds(LEVELS.telemetry));
+    feeding("notification", { rabbitmq: ["order-worker"] }, () => expect(() => expectFeeds(LEVELS.notification)).toThrow());
+  });
+  it("yalnız veritabanına boşalan ikinci kuyruk kurulumu durdurur, ne bağlanacağı söylenir", () => {
+    const build: Build = { node: 1, mysql: 1, rabbitmq: 2, "worker-mail": 1, "worker-push": 1 };
+    const links = ["client>node-1", "node-1>mysql-1", "node-1>rabbitmq-1", "node-1>rabbitmq-2", "rabbitmq-1>worker-mail-1", "rabbitmq-1>worker-push-1"];
+    const dummy = bare("notification", build, [...links, "rabbitmq-2>mysql-1"]);
+    feeding("notification", undefined, () => expect(analyze(dummy).valid).toBe(true));
+    feeding("notification", messages, () => {
+      expect(analyze(dummy).valid).toBe(false);
+      expect(issuesOf(dummy, "rabbitmq-2")).toEqual([["error", "RabbitMQ #2 işe yaramıyor: ondan Push işçisi ya da E-posta işçisi parçasına bağlantı çizin."]]);
+      expect(issuesOf(dummy, "rabbitmq-2", makeT(en))).toEqual([["error", "RabbitMQ #2 does nothing yet: draw a connection from it to Push worker or Mail worker."]]);
+      expect(issuesOf(bare("notification", build, links), "rabbitmq-2")[0][1]).toMatch(/kuyruğunu boşaltan parça yok/);
+      expect(analyze(bare("notification", build, [...links, "rabbitmq-2>worker-push-1"])).issues).toEqual([]);
+    });
+  });
+  it("arkası boş kuyruk için de bölümün istediği parçalar önerilir", () => {
+    const board = bare("telemetry", { collector: 1, kafka: 1, influxdb: 1, downsampler: 1 }, ["client>collector-1", "collector-1>influxdb-1", "collector-1>kafka-1"]);
+    feeding("telemetry", samples, () => expect(issuesOf(board, "kafka-1")).toEqual([["error", "Apache Kafka kuyruğunu boşaltan parça yok: mesajlar birikir, kimse işlemez. Arkasına şunlardan birini bağlayın: InfluxDB."]]));
+  });
+  it("hiçbir yere yazmayan toplayıcı boşta kalır; işini, kendisi de veremeyen bir parçaya vermek yetmez", () => {
+    feeding("telemetry", samples, () => {
+      const two: Build = { collector: 2, influxdb: 1 };
+      const path = ["client>collector-1", "client>collector-2", "collector-1>influxdb-1"];
+      const lazy = bare("telemetry", two, path);
+      expect(analyze(lazy).idle).toEqual(["collector-2"]);
+      expect(issuesOf(lazy, "collector-2")).toEqual([["warn", "Metrik toplayıcı #2 işe yaramıyor: ondan InfluxDB parçasına bağlantı çizin."]]);
+      expect(analyze(bare("telemetry", two, [...path, "collector-2>influxdb-1"])).issues).toEqual([]);
+
+      const chain: Build = { collector: 1, kafka: 1, influxdb: 1, downsampler: 1 };
+      const links = ["client>collector-1", "collector-1>kafka-1", "kafka-1>downsampler-1", "downsampler-1>influxdb-1"];
+      expect(analyze(bare("telemetry", chain, links)).idle).toContain("collector-1");
+      expect(analyze(bare("telemetry", chain, [...links, "kafka-1>influxdb-1"])).idle).toEqual([]);
+    });
   });
 });
 
