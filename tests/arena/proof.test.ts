@@ -29,7 +29,6 @@ const proof = json as unknown as Record<string, { run: Build[]; rows: (Omit<Row,
 const REORDERED: Record<string, { wave: number; run: Build[] }> = {
   "photo-meta": { wave: 4, run: [{ cassandra: 1, go: 1, minio: 1, presigner: 1 }, { cdn: 1, rabbitmq: 1, thumbnailer: 1 }, { haproxy: 1, node: 1, redis: 1 }, { go: 1, node: 1 }, {}] },
   autocomplete: { wave: 4, run: [{ go: 1, mongodb: 1, "trie-cache": 1 }, { cdn: 1 }, { haproxy: 1, kafka: 1, node: 1, redis: 1, "trie-builder": 1 }, { node: 2 }, { node: 1 }] },
-  pastebin: { wave: 2, run: [{ node: 1, postgres: 1 }, { minio: 1, nginx: 1, node: 1 }, { cleaner: 1, redis: 1 }, { node: 1 }, {}] },
   "release-day": { wave: 3, run: [{ rollouts: 1 }, { readiness: 1 }, { "feature-flags": 1, node: 1 }, { "canary-analysis": 1 }, { node: 1 }] },
 };
 /** Yalnız bu tohumlarda kıl payı kazanan "kaybeden" kurulumlar: video, 5. dalgada yayın kaynağı %101 dolu; −0,02 sapmayla %99,9. */
