@@ -162,7 +162,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 | Answer | Good | Reply |
 |---|---|---|
-| Take a ready key from a pool | ✔ | Good. The pool made sure of it before the request arrived. |
+| Take a ready key from a pool | ✔ | Good. The key generation service sets the code aside in advance, so nobody asks the database whether it is free. |
 | Let only one server create links |  | It works until that server is the one that crashes. |
 | Pick a random code and hope |  | Hope is not a constraint. You need at least a check. |
 

@@ -23,7 +23,7 @@
   "İstekler veritabanına varmadan sunucuda takılır.": "Requests get stuck at the server before they reach it.",
   "Pazarlama toplu link üretecek. İki linkin aynı kodu almasını nasıl önlersin?": "Marketing creates links in bulk. How do you avoid two links with the same code?",
   "Havuzdan hazır bir anahtar alırım": "Take a ready key from a pool",
-  "Güzel. Havuz, istek gelmeden önce kodun boşta olduğunu garantiledi.": "Good. The pool made sure of it before the request arrived.",
+  "Güzel. Anahtar üretim servisi kodu önceden ayırır, veritabanına “bu kod boşta mı” diye sorulmaz.": "Good. The key generation service sets the code aside in advance, so nobody asks the database whether it is free.",
   "Linkleri tek bir sunucu üretir": "Let only one server create links",
   "İyi fikir. Ta ki çöken sunucu o olana kadar.": "It works until that server is the one that crashes.",
   "Rastgele bir kod seçip umut ederim": "Pick a random code and hope",

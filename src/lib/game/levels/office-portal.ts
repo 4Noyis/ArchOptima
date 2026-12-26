@@ -18,9 +18,9 @@ export const level: LevelDef | null = mAll<LevelDef>({
   worksWith: { keepalived: ["haproxy"], ansible: ["node", "java"], standby: ["postgres"] },
 
   rules: [
-    { damage: "lost", hint: "Oturumlar sunucuların belleğinde duruyor. Redis yoksa çöken sunucu, oturumları da götürür.", why: "Sunucu çökünce belleğindeki oturumlar da gitti. O sunucudaki herkes yeniden giriş yaptı." },
-    { damage: "down", hint: "Yük dengeleyici çökecek: ikinci bir HAProxy ve adresi ona geçiren keepalived gerekli.", why: "Girişteki kutu çöktü ve adresini devralan olmadı. Sunucular sağlamdı, onlara giden yol yoktu." },
-    { damage: "lost", hint: "Birincil veritabanı çökecek: yerine geçecek bir yedek veritabanı gerekli.", why: "Birincil veritabanı çöktü ve yerine geçecek bir yedek yoktu. Yazmaların gidecek yeri kalmadı." },
+    { damage: "lost", hint: "Oturumlar sunucuların belleğinde duruyor: bütün sunucuların bağlı olduğu bir Redis gerekir. Yoksa çöken sunucu oturumları da götürür.", why: "Sunucu çökünce belleğindeki oturumlar da gitti. O sunucudaki herkes yeniden giriş yaptı." },
+    { damage: "down", hint: "Yük dengeleyici çökecek: sunuculara bağlı ikinci bir HAProxy ve HAProxy'ye bağlı bir keepalived gerekir.", why: "Girişteki kutu çöktü ve adresini devralan olmadı. Sunucular sağlamdı, onlara giden yol yoktu." },
+    { damage: "lost", hint: "Birincil veritabanı çökecek: PostgreSQL'e bağlı bir yedek veritabanı gerekir.", why: "Birincil veritabanı çöktü ve yerine geçecek bir yedek yoktu. Yazmaların gidecek yeri kalmadı." },
   ],
 
   cards: [

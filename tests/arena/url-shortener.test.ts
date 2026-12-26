@@ -45,7 +45,7 @@ describe("URL Kısaltıcı: yük", () => {
     // 1. dalga: 10 istek, kampanya okumayı %70'e indirir; kuyruk = süre × doluluk ÷ (1 − doluluk)
     const queue = (util: number, ms: number) => (ms * util) / (1 - util);
     const toDb = 0.7 * 0.35 + 0.3;
-    const db = (10 * (0.7 * 0.35 + 0.3)) / 40 + 3 / 110;
+    const db = (10 * toDb) / 40 + 3 / 110;
     const expected = 4 + queue(10 / 170, 5) + 55 + queue(10 / 30, 40) + toDb * queue(db, SPECS.cassandra.serviceMs!);
     expect(at(1, { nginx: 1, node: 1, redis: 1, cassandra: 1 }).latencyMs).toBe(Math.round(expected));
   });

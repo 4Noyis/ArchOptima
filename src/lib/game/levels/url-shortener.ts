@@ -49,7 +49,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
         after: 3,
         intro: [{ text: "Pazarlama toplu link üretecek. İki linkin aynı kodu almasını nasıl önlersin?", mood: "idea" }],
         answers: [
-          { text: "Havuzdan hazır bir anahtar alırım", reply: "Güzel. Havuz, istek gelmeden önce kodun boşta olduğunu garantiledi.", good: true },
+          { text: "Havuzdan hazır bir anahtar alırım", reply: "Güzel. Anahtar üretim servisi kodu önceden ayırır, veritabanına “bu kod boşta mı” diye sorulmaz.", good: true },
           { text: "Linkleri tek bir sunucu üretir", reply: "İyi fikir. Ta ki çöken sunucu o olana kadar." },
           { text: "Rastgele bir kod seçip umut ederim", reply: "Umut bir veritabanı kısıtı değildir. En azından bir kontrol gerekir." },
         ],
