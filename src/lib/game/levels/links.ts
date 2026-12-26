@@ -82,6 +82,8 @@ function takersOf(level: LevelDef, a: ComponentKind): ComponentKind[] {
   const sold = kindsOf(level).filter((k) => k !== a && !level.data.traps.includes(k) && (level.worksWith?.[k]?.includes(a) ?? true));
   const of = (...roles: Role[]) => sold.filter((k) => roles.includes(roleOf(k)) && flowsOf(level, a).includes(roleOf(k)));
   if (role === "queue") {
+    const fed = level.feeds?.[a]?.filter((k) => !level.data.traps.includes(k));
+    if (fed?.length) return fed;
     const workers = of("worker");
     return workers.length ? workers : [...of("service"), ...of("db")].filter((k) => !isHelper(k));
   }
@@ -186,10 +188,21 @@ function refusal(level: LevelDef, a: GNode, z: GNode, A: string, Z: string, t: T
   return t("{a} isteğin arkasında çalışır; {z} ondan iş almaz. Ondan şunlara bağlantı çıkabilir: {names}.", { a: A, z: Z, names: takers });
 }
 
-/** İstemciden okların yönünde ulaşılan parçalar; yardımcılar bağlı oldukları parça trafikteyse sayılır. Bölümün `worksWith` koşulu burada uygulanır. */
+/** Parça işini bölümün istediği türden (`feeds`) bir parçaya verebiliyor mu? Alan parça da kendi işini verebilmelidir. */
+function gives(level: LevelDef, b: Board, n: GNode, seen: readonly string[] = []): boolean {
+  const wanted = level.feeds?.[n.kind];
+  if (!wanted) return true;
+  const back = isHelper(n.kind) ? b.links.filter((l) => l.to === n.id).map((l) => byId(b, l.from)!) : [];
+  return [...out(b, n.id), ...back].some((z) => wanted.includes(z.kind) && !seen.includes(z.id) && gives(level, b, z, [...seen, n.id]));
+}
+
+/**
+ * İstemciden okların yönünde ulaşılan parçalar; yardımcılar bağlı oldukları parça trafikteyse sayılır.
+ * Bölümün `worksWith` ve `feeds` koşulları burada uygulanır; işini veremeyen kuyruk ise boşta sayılmaz, analyzeLevel onu hata olarak bildirir.
+ */
 function reach(level: LevelDef, b: Board): Set<string> {
   const active = new Set([CLIENT_ID]);
-  const fits = (n: GNode, other: string) => level.worksWith?.[n.kind]?.includes(byId(b, other)!.kind) ?? true;
+  const fits = (n: GNode, other: string) => (level.worksWith?.[n.kind]?.includes(byId(b, other)!.kind) ?? true) && (roleOf(n.kind) === "queue" || gives(level, b, n));
   const follow = (id: string) => {
     for (const n of out(b, id)) if (!active.has(n.id) && fits(n, id)) enter(n);
   };
@@ -255,8 +268,13 @@ export function analyzeLevel(level: LevelDef, b: Board, t: T): Topology {
   }
   if (needs.hit && cacheOf.size && cacheOf.size < apps.length) warn(t("Önbellek yalnız {n}/{total} sunucuya bağlı: önbellek etkisi kısmi kalır.", { n: cacheOf.size, total: apps.length }), [...new Set([...cacheOf.values()].map((c) => c.id))]);
   for (const q of ofRole("queue")) {
+    const lost = !gives(level, b, q);
+    if (lost && out(b, q.id).length) {
+      err(missingLink(level, b, q, t)!, [q.id]);
+      continue;
+    }
     // Servisler aynı kuyruğa hem yazar hem ondan dinler (yayın/abonelik); ölü mektup kuyruğu ise bekleyen yerdir.
-    const drained = out(b, q.id).some((n) => active.has(n.id) && (SPECS[n.kind].capacity || SPECS[n.kind].writeCapacity || isHelper(n.kind))) || b.links.some((l) => l.to === q.id && roleOf(byId(b, l.from)!.kind) === "service");
+    const drained = !lost && (out(b, q.id).some((n) => active.has(n.id) && (SPECS[n.kind].capacity || SPECS[n.kind].writeCapacity || isHelper(n.kind))) || b.links.some((l) => l.to === q.id && roleOf(byId(b, l.from)!.kind) === "service"));
     if (SPECS[q.kind].capacity && !drained) err(t("{name} kuyruğunu boşaltan parça yok: mesajlar birikir, kimse işlemez. Arkasına şunlardan birini bağlayın: {names}.", { name: label(b, q.id, t), names: names(takersOf(level, q.kind), t) }), [q.id]);
   }
 
@@ -272,17 +290,20 @@ export function analyzeLevel(level: LevelDef, b: Board, t: T): Topology {
   };
 }
 
-/** Parça, bölümün istediği türden (`worksWith`) hiçbir parçaya bağlı değilse ne bağlanacağını söyler. */
+/** Parça, bölümün istediği türden hiçbir parçadan iş almıyor (`worksWith`) ya da işini hiçbirine veremiyorsa (`feeds`) ne bağlanacağını söyler. */
 function missingLink(level: LevelDef, b: Board, n: GNode, t: T): string | null {
-  const wanted = level.worksWith?.[n.kind];
   const helper = isHelper(n.kind);
   const kindAt = (id: string) => byId(b, id)!.kind;
-  if (!wanted || b.links.some((l) => (l.to === n.id && wanted.includes(kindAt(l.from))) || (helper && l.from === n.id && wanted.includes(kindAt(l.to))))) return null;
+  const sources = level.worksWith?.[n.kind];
+  const lost = !!sources && !b.links.some((l) => (l.to === n.id && sources.includes(kindAt(l.from))) || (helper && l.from === n.id && sources.includes(kindAt(l.to))));
+  const wanted = lost ? sources : gives(level, b, n) ? null : level.feeds![n.kind]!;
+  if (!wanted) return null;
   const present = wanted.filter((k) => b.nodes.some((x) => x.kind === k));
   const parts = present.filter((k) => k !== "client"); // istemcinin tek çıkışı çoğunlukla doludur: önce tahtadaki parçalar
   const here = parts.length ? parts : present;
   const words = { name: label(b, n.id, t), names: (here.length ? here : wanted).slice(-3).map((k) => t(SPECS[k].name)).join(t(" ya da ")) };
-  return helper ? t("{name} işe yaramıyor: onu {names} parçasına bağlayın.", words) : t("{name} işe yaramıyor: ona {names} parçasından bağlantı çizin.", words);
+  if (helper) return t("{name} işe yaramıyor: onu {names} parçasına bağlayın.", words);
+  return lost ? t("{name} işe yaramıyor: ona {names} parçasından bağlantı çizin.", words) : t("{name} işe yaramıyor: ondan {names} parçasına bağlantı çizin.", words);
 }
 
 /** Birincil veritabanlarının hepsi eşitleyicilerle birbirine bağlı mı? */
