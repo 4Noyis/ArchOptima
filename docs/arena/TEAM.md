@@ -63,6 +63,8 @@ Starts when `engine`, `tools` and `ui` are merged. `weather-api` is the example 
   - video: the losing build "No CDN at all" survives with three of eight seeds.
   - photo-meta: a losing build uses Nginx, which the level does not sell. news-feed: the text of the dial says +20%, the model uses 1.1.
 - The diagram of a level must be playable. The general connection rules refuse some of its links; open them with `wires` in the level file: Kong to Redis (public-api), Envoy to Kafka (nearby), client and CDN to MinIO and MinIO to RabbitMQ (photo-meta), client and CDN to stream-origin (video), client to block-server (file-sync), HAProxy to waiting room (ticketing), seen-set to frontier (web-crawler), stock-counter to RabbitMQ (flash-sale).
+- Say with `worksWith` in the level file which parts work only next to a certain other part, for example the workers and the dead-letter queue on RabbitMQ, keepalived on HAProxy, and the order of the release gates. Without it a level can be won with parts that do nothing.
+- When an event breaks a part and a stand-in takes over, mark it with `struck` in the wave, so that the board shows it.
 - After the correction, delete the row of the level in `tests/arena/proof.test.ts`. That row is the only edit allowed outside the level's own files.
 
 ## Review: ten criteria
