@@ -2,7 +2,7 @@
 id: telemetry
 number: 13
 title: "Device Telemetry"
-titleTr: "Analitik Toplama"
+titleTr: "Cihaz Telemetrisi"
 tier: medium
 stars: 7
 track: data
@@ -35,7 +35,7 @@ sources: [influxdb-v2-docs, influxdb-line-protocol, kafka-intro, bytebytego-sdi-
 
 # 13. Device Telemetry
 
-> Thousands of small numbers per second, and one of them is important.
+> Machines send small numbers all the time. One of them is important.
 
 **Medium · ★★★★★★★** · Data & search · existing level, redesigned · difficulty 9/18
 
@@ -59,7 +59,7 @@ Machines in forty factories report temperature, speed and errors. Almost nobody 
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
 - ★★ Do it for $175 or less.
-- ★★★ No alert is late, even when the store is slow.
+- ★★★ No query above 130 ms in any wave, not even while the store is slow.
 
 ## Target architecture
 
@@ -149,7 +149,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 ### Entry question
 
-> Machines send 174 requests per second, and 95 of 100 are writes. Dashboards read a few.  
+> Machines in forty factories send 174 requests per second, and 95 of 100 are writes. Dashboards read a few.  
 > You have $80, 5 waves, and a 500 ms limit for queries.  
 > Which store do you choose?
 
@@ -193,7 +193,15 @@ Level cards, offered next to the general ones:
 
 ## Build notes
 
-No classic servers. Collectors take their place at the entrance; latency is measured for queries, not for writes.
+Built: numbers in `src/lib/game/levels/data/telemetry.ts`, texts in `src/lib/game/levels/telemetry.ts`, English in `src/i18n/en/levels/telemetry.json`, tests in `tests/arena/telemetry.test.ts`.
+
+- **No classic servers.** Collectors take their place at the entrance; latency is measured for queries, not for writes.
+- **Alert storm.** Of the 5 queries per second 3 come from dashboards and 2 from alert rules. The storm doubles the 2, so the store gets 7: 40% more in total. The texts name both numbers the same way.
+- **Kinds of damage.** No collector and no buffer: `lost`. No alert engine: `late`.
+- **Parts that need a partner.** The alert engine and the downsampling task read stored points. They only count when they are connected to a database, not to Kafka or a collector (`worksWith`).
+- **Cards.** *Drop unused labels* takes the 60% of the label explosion away. *Batch size 500* multiplies the writes to the store by 0.8, on top of Kafka.
+- **Third star.** The old text ("no alert is late") had no number. The reference run reaches 152 and 154 ms in waves 4 and 5, so the star needs one good card: with *Batch size 500* or the general card for query tuning it is 105 to 112 ms.
+- **Changed texts.** The first question now says "forty factories", because one reply counts on it. The Turkish title is new: the old one ("Analitik Toplama") described another job. The warning in wave 2 says that nobody gets *called*: noticing the silence is already part of the collector's description.
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M5 Failure of any role, M6 Integrity counter, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 
