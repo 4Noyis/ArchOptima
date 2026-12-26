@@ -28,7 +28,7 @@ referenceRun:
   - {kong: 1, redis: 1}
   - {go: 1, etcd: 1}
   - {}
-  - {node: 1}
+  - {go: 1}
 mechanics: [M1, M2, M9, M11]
 sources: [stripe-rate-limiters-2017, azure-pattern-rate-limiting, bytebytego-sdi-course]
 ---
@@ -41,7 +41,7 @@ sources: [stripe-rate-limiters-2017, azure-pattern-rate-limiting, bytebytego-sdi
 
 | Budget | Waves | Latency goal | Money in total | Reference run spends |
 |---|---|---|---|---|
-| $155 | 5 | 420 ms | $335 | $255 |
+| $155 | 5 | 420 ms | $335 | $270 |
 
 ## Story
 
@@ -59,7 +59,7 @@ You opened your API to the public. Most clients are polite. One of them wrote a 
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
 - ★★ Do it for $285 or less.
-- ★★★ No polite client gets a 429 in any wave.
+- ★★★ Ride out the storm of wave 5 in under 200 ms.
 
 ## Target architecture
 
@@ -109,7 +109,7 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 
 | Symbol | Value |
 |---|---|
-| `pas` | `(1 if event="counterOutage" else .1) if (n(kong) and n(redis)) else (.6 if n(nginx) or n(kong) else 1)` |
+| `pas` | `(.5 if not n(redis) or dial="local" else 1 if event="counterOutage" else .1) if n(kong) else (.6 if n(nginx) else 1)` |
 | `L` | `U·(1+ab·pas)` |
 
 | Part | Load |
@@ -120,19 +120,20 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 | Redis | `U·(1+ab)` |
 | Nginx | `U·(1+ab)` |
 
-`ab` is abusive traffic relative to polite traffic. With shared counters 10% of it gets through, with a single Nginx filter 60%, without a limiter all of it. Requests are light: each one costs 0.45 database operations.
+`ab` is abusive traffic relative to polite traffic. With shared counters 10% of it gets through. A gateway that counts alone lets half of it through, a single Nginx filter 60%. Without a limiter all of it arrives. With the card *Retry-After header* `ab` is half as large in wave 5, as long as there is a gateway to send the header. Requests are light: each one costs 0.45 database operations.
 
 **Pass rules.** Besides capacity and latency the wave needs:
 
 - Wave 3: rules must change while the system runs (etcd). (`n(etcd)`)
+- Wave 4: a gateway whose counters are gone must not reject everybody. (`dial != "closed" or not n(kong) or not n(redis)`)
 
 ## Dial
 
 **When the counter store is down.** One setting, three choices. It costs nothing.
 
-- **Fail closed**: every request is rejected: wave 4 is lost.
+- **Fail closed**: what cannot be counted is rejected. If the store goes down, nobody gets in: wave 4 is lost.
 - ✔ **Fail open**: requests pass without a limit; the servers need some spare room.
-- **Local counters**: each gateway counts alone; half of the flood gets through.
+- **Local counters**: each gateway counts alone and never asks the store. Half of the flood gets through, in every wave: wave 5 is lost.
 
 ## Reference run
 
@@ -144,11 +145,12 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 | 2 | Kong API gateway + Redis | $165 / $185 | Servers 67% | 113 ms | The loop hits its own limit. The others do not notice. |
 | 3 | Go + etcd | $225 / $225 | Servers 49% | 88 ms | The new plan is live within a second, without a restart. |
 | 4 | nothing | $225 / $275 | Servers 76% | 174 ms | The counters are gone for a moment. The spare server capacity carries the rest. |
-| 5 | Node.js | $255 / $335 | Kong API gateway 84% | 293 ms | Retries pile up at the gateway, not at the servers. |
+| 5 | Go | $270 / $335 | Kong API gateway 84% | 139 ms | Retries pile up at the gateway, not at the servers. The third server is for the polite clients: they wait less. |
 
 **Builds that lose**
 
-- **More servers instead of a limiter** (Nginx + 2× Go + Node.js + PostgreSQL): fails in wave 5. The loop grows with your capacity.
+- **More servers instead of a limiter** (Nginx + 2× Go + Node.js + PostgreSQL): fails in wave 3. No gateway, so nobody can raise the limit of the partner. In wave 5 the flood would fill the database too (111%).
+- **Every gateway counts alone** (Kong API gateway + 3× Go + PostgreSQL + etcd): fails in wave 5. Half of the flood gets through, and the database is at 101%.
 - **Rules in a config file** (Kong API gateway + Redis + 2× Go + PostgreSQL): fails in wave 3. The partner paid for a bigger plan and still gets 429.
 
 ## Questions
@@ -189,17 +191,27 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 Level cards, offered next to the general ones:
 
-- **Dark launch**: see for one wave what the limiter would have blocked, without blocking it.
-- **Retry-After header**: retry storms are half as strong.
+- **Dark launch**: see for one wave what the limiter would have blocked, without blocking it. It only watches: load and latency stay the same.
+- **Retry-After header**: retry storms are half as strong. Needs a gateway.
 
 ## Ending
 
-- **Won:** The loop is still running, somewhere. It gets a 429 every time. It seems content.
-- **Lost:** One client ate the whole table. Look at where the flood was stopped, and where it should have been.
+- **Won:** The loop is still running, somewhere. It is turned away every time. It seems content.
+- **Lost:** The polite clients paid for it. Look at who got in, and who was turned away.
 
 ## Build notes
 
+Numbers in `src/lib/game/levels/data/public-api.ts`, texts in `src/lib/game/levels/public-api.ts`, English in `src/i18n/en/levels/public-api.json`, tests in `tests/arena/public-api.test.ts`.
+
 New class `abuse` with its own share per wave. The gateway decides how much of it passes, depending on whether it has shared counters.
+
+Changed when the level was built:
+
+- **Dial.** *Fail closed* loses wave 4 through a pass rule. *Local counters* was as good as the marked answer when half of the flood passed only during the outage. Now half passes in every wave, and wave 5 fails (with the reference build the servers are at 91% and the database at 101%). A gateway without Redis counts alone too, so both cases use the same number.
+- **Third star.** *No polite client gets a 429* could not fail: a build that turns polite clients away already loses waves 3 or 4. Wave 5 in under 200 ms asks for one more decision: a third Go server, two Java servers, or a card.
+- **Reference run.** A Node.js server in wave 5 made the answer slower (293 ms, 241 ms without it), because equal shares fill the smallest server first. A third Go server brings it to 139 ms.
+- **Losing builds.** *More servers* already fails in wave 3. *Every gateway counts alone* is new.
+- **Connections.** Kong may connect to Redis, as in the diagram (`wires`). The counters are shared only when Kong asks them, so a Redis that is linked to the servers alone stays idle, and etcd works only on Kong (`worksWith`).
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 
