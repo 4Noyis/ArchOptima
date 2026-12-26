@@ -63,7 +63,7 @@ const CORE_EVENTS: Record<CoreEventId, GameEvent> = mAll<Record<CoreEventId, Gam
   },
   regionLag: {
     id: "regionLag", icon: "◎", title: "Bölgeler arası ağ gecikmesi", topic: "Ağ",
-    effect: "Kullanıcıların bir kısmı uzak bölgeden geliyor: her isteğe sabit +60 ms eklenir.",
+    effect: "Kullanıcıların bir kısmı uzak bölgeden geliyor: sunuculara inen her isteğe +60 ms eklenir.",
     counter: "Parçaları fazla doldurmayın; Go sunucular ve açık tutulan bağlantılar kartı da süreyi kısaltır.",
   },
 });

@@ -31,7 +31,7 @@ import { closeParts, forecastFor } from "./forecast";
 import { capacityText, loadState } from "./partStats";
 import { isPrebuilt, PrebuiltMark } from "./Prebuilt";
 import { Goals, StarRating } from "./Stars";
-import { HoverCard, type Rect } from "./HoverCard";
+import { HoverCard, shopSummary, type Rect } from "./HoverCard";
 import WaveBar from "./WaveBar";
 import { CATEGORY_COLOR, heat, LINK_KIND, linkKind, PACKET_PATH, type LinkKind, type Tool, type ViewProps } from "./shared";
 import styles from "./game.module.css";
@@ -537,7 +537,7 @@ export default function Game() {
           </div>
           <Catalog
             run={run}
-            hit={sc.cacheHit}
+            hit={run.mods.cacheHit}
             open={drawer}
             onToggle={() => {
               setDrawer(!drawer);
@@ -576,7 +576,7 @@ export default function Game() {
       </div>
 
       {tip && !drag?.moved && !dialogOpen && !talking && !(tip.id && tip.id === run.selection) && (!tip.id || byId(run.board, tip.id)) && (
-        <HoverCard kind={tip.kind} rect={tip.rect} hit={sc.cacheHit} load={tip.id ? shownLoads?.loads[tip.id] : undefined} near={tip.id && !topo.idle.includes(tip.id) ? closeParts(shownLoads, t).get(tip.id) : undefined} missing={!tip.id && run.phase === "build" ? SPECS[tip.kind].cost - run.budget : undefined} />
+        <HoverCard kind={tip.kind} rect={tip.rect} hit={run.mods.cacheHit} load={tip.id ? shownLoads?.loads[tip.id] : undefined} near={tip.id && !topo.idle.includes(tip.id) ? closeParts(shownLoads, t).get(tip.id) : undefined} missing={!tip.id && run.phase === "build" ? SPECS[tip.kind].cost - run.budget : undefined} />
       )}
 
       {/* Sürüklenen hayalet */}
@@ -761,7 +761,7 @@ function PlaybackCounter({ result, level, ms }: { result: WaveResult; level: Lev
           <span className={styles.bad}>{damage.filter((x) => x === d).length}</span> {t(DAMAGE_WORD[d])}
         </span>
       ))}
-      <small> {t("/ {requests} istek · tepe {peak}/sn", { requests: result.requests, peak: result.peakRate })}</small>
+      <small> {t("/ {requests} istek · tepe {peak}/sn", { requests: result.requests, peak: result.loads.client.load })}</small>
     </b>
   );
 }
@@ -876,7 +876,7 @@ function Inspector({
       )}
       <details className={styles.why}>
         <summary>{t("Ayrıntı")}</summary>
-        <p>{t(s.summary)}</p>
+        <p>{shopSummary(n.kind, run.mods.cacheHit, t)}</p>
         {n.kind !== "client" && <p>{capacityText(n.kind, run.mods, t)}</p>}
         {load?.note && <p>{load.note}</p>}
         {editable && canStart && invalid.length > 0 && (

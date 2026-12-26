@@ -778,7 +778,9 @@ export function levelWave(id: string, have: Parts, i: number, o: { variation?: n
     if (up <= 0 && load > 0) return never;
     utils[k] = load / (SPECS[k].capacity! * up);
   }
-  let ms = (m.extraMs ?? 0) + e.extraMs + e.nodeExtraMs * paused;
+  // Bölge gecikmesini yalnız CDN'in yanıtlamadığı istekler görür.
+  const inside = n("cdn") && m.path.some(([p]) => p === "cdn") ? (m.path.find(([p]) => p === "app")?.[1] ?? 1) : 1;
+  let ms = (m.extraMs ?? 0) + e.extraMs * inside + e.nodeExtraMs * paused;
   const inFront = kinds.filter((k) => SPECS[k].role === "lb" && !m.path.some(([p]) => p === k)).map((k) => [k, m.path.find(([p]) => p === "app")?.[1] ?? 1] as const);
   for (const [k, weight] of [...m.path, ...inFront]) {
     if (k === "app") ms += weight * appMs;

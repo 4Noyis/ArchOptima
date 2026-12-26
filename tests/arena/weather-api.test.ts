@@ -3,6 +3,8 @@ import { SPECS } from "@/lib/game/components";
 import { eventEffect } from "@/lib/game/events";
 import type { Build, Sym } from "@/lib/game/levels/types";
 import { level as built } from "@/lib/game/levels/weather-api";
+import { baseMods, simulate } from "@/lib/game/simulation";
+import { boardOf } from "./kit";
 
 /** Beklenen sayılar elle hesaplandı: docs/arena/README.md → "How the numbers work". */
 const level = built!;
@@ -49,6 +51,19 @@ describe("Hava Durumu API'si: yük", () => {
   it("CDN ve Varnish yazmaları azaltmaz: hepsi veritabanına iner", () => {
     // 3. dalga: saniyede 57,5 × 0,04 = 2,3 yazma
     for (const build of [START, EDGE, FULL, { ...START, varnish: 1 }]) expect(model(3, build).db!.writes).toBeCloseTo(2.3, 5);
+  });
+});
+
+describe("Hava Durumu API'si: uzak bölge (1. dalga)", () => {
+  it("+60 ms yalnız CDN'in yanıtlamadığı isteklere eklenir; Varnish yolu kısaltmaz", () => {
+    const wave = { ...data.waves[0], label: "", seconds: 10 };
+    const added = (build: Build) => {
+      const at = (event: typeof wave.event | undefined) => simulate(boardOf("weather-api", build), { ...wave, event: event! }, 1, { ...baseMods(data.cacheHit), edgeShare: data.edgeShare, dial: "60s" }, { exact: true }).latencyMs;
+      return at("regionLag") - at(undefined);
+    };
+    expect(Math.abs(added(START) - 60)).toBeLessThanOrEqual(1);
+    expect(Math.abs(added({ ...START, varnish: 1 }) - 60)).toBeLessThanOrEqual(1);
+    expect(Math.abs(added(EDGE) - 60 * (1 - 0.95 * 0.72))).toBeLessThanOrEqual(1); // 19 ms
   });
 });
 

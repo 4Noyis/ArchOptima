@@ -261,6 +261,26 @@ describe("kıl payı tahmin", () => {
   });
 });
 
+describe("dalga panelinin ayrıntısı", () => {
+  const nothing = () => {};
+  it("veritabanına yapılan yazmayı yazar, kullanıcıların yazmasını değil", () => {
+    const run = go(newRun(1), { type: "start", scenario: "blog" }, { type: "place", kind: "python" }, { type: "place", kind: "sqlite" }, { type: "connect", from: "client", to: "python-1" }, { type: "connect", from: "python-1", to: "sqlite-1" });
+    const sc = SCENARIOS.find((s) => s.id === "blog")!;
+    const f = { ...forecast(run.board, sc.waves[0], run.mods, sc.latencyGoalMs)!, writeDemand: 7, dbWrites: 3.5 };
+    const view = createElement(WaveBar, { run, topo: analyze(run.board, tTr), forecast: f, playing: false, onStart: nothing, onShow: nothing, onDial: nothing });
+    expect(renderToStaticMarkup(createElement(I18nProvider, { lang: "tr", catalog: {} } as unknown as Parameters<typeof I18nProvider>[0], view))).toContain(`Veritabanı: ${f.dbReads} okuma, 3.5 yazma /sn`);
+  });
+  it("okuma payını motorun kullandığı gibi yazar: klasik bölümde en çok %95, yük modeli olanda olduğu gibi", () => {
+    for (const s of SCENARIOS) {
+      const run = go(newRun(1), { type: "start", scenario: s.id });
+      s.waves.forEach((w, waveIndex) => {
+        const html = renderToStaticMarkup(createElement(I18nProvider, { lang: "tr", catalog: {} } as unknown as Parameters<typeof I18nProvider>[0], createElement(WaveBar, { run: { ...run, waveIndex }, topo: analyze(run.board, tTr), forecast: null, playing: false, onStart: nothing, onShow: nothing, onDial: nothing })));
+        expect(html, `${s.id} ${waveIndex + 1}`).toContain(`%${Math.round((s.level ? w.readShare : Math.min(0.95, w.readShare)) * 100)} okuma`);
+      });
+    }
+  });
+});
+
 describe("3B paketler", () => {
   it("her trafik türünün biçimi 2B'deki yoldan çizilir", () => {
     const drawn: string[] = [];

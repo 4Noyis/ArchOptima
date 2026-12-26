@@ -7,7 +7,7 @@ import { useI18n, useT } from "@/i18n/context";
 import { SPECS } from "@/lib/game/components";
 import { EVENTS } from "@/lib/game/events";
 import type { Track } from "@/lib/game/levels/types";
-import { peakRate } from "@/lib/game/simulation";
+import { classicReads, peakRate } from "@/lib/game/simulation";
 import { SCENARIOS, TIERS, TUTORIAL, type Scenario, type Tier } from "@/lib/game/scenario";
 import avatar from "./assets/narrator.webp";
 import styles from "./game.module.css";
@@ -142,7 +142,7 @@ function ScenarioCard({ s, done, recommended, last, tierSize, best, onStart }: {
   const fresh = newTools(s).map((k) => t(SPECS[k].short));
   const num = SCENARIOS.indexOf(s) + 1;
   const peak = Math.round(Math.max(...s.waves.map((w) => peakRate(w, 1, true))));
-  const write = Math.round((1 - Math.min(...s.waves.map((w) => w.readShare))) * 100);
+  const write = Math.round((1 - Math.min(...s.waves.map((w) => (s.level ? w.readShare : classicReads(w.readShare))))) * 100);
   const difficulty = t("{tier}, kademe içinde {stars}/{size}", { tier: t(tierLabel(s.tier)), stars: s.stars, size: tierSize });
   const summary = t("{num}. {title}. Zorluk: {difficulty}. {waves} dalga, başlangıç bütçesi {budget} dolar, gecikme hedefi {ms} ms.", { num: pad(num), title: t(s.title), difficulty, waves: s.waves.length, budget: s.budget, ms: s.latencyGoalMs });
   return (

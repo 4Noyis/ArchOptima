@@ -137,8 +137,11 @@ export function simulateLevel(level: LevelDef, board: Board, topo: Topology, wav
   const weightOf = (part: string) => model.path.find(([kind]) => kind === part)?.[1];
   const path: (readonly [string, number])[] = [...model.path, ...[...partMs.keys()].filter((k) => roleOf(k) === "lb" && weightOf(k) === undefined).map((k) => [k, weightOf("app") ?? 1] as const)];
   const waiting = path.map(([part, weight]) => weight * (part === "app" ? appMs : part === "db" ? dbMs : (partMs.get(part as ComponentKind) ?? 0)));
+  // Bölge gecikmesini yalnız CDN'in yanıtlamadığı istekler görür. Varnish kendi veri merkezinde durur: yolu kısaltmaz.
+  const near = live.some((n) => roleOf(n.kind) === "edge" && SPECS[n.kind].capacity && SPECS[n.kind].pageHit === undefined && weightOf(n.kind) !== undefined);
+  const inside = near ? (weightOf("app") ?? 1) : 1;
   const paused = apps.filter((a) => SPECS[a.kind].gc).length / Math.max(apps.length, 1);
-  const latencyMs = dead.length ? 0 : Math.round(sum(waiting) + (model.extraMs ?? 0) + ev.extraMs + ev.nodeExtraMs * paused);
+  const latencyMs = dead.length ? 0 : Math.round(sum(waiting) + (model.extraMs ?? 0) + ev.extraMs * inside + ev.nodeExtraMs * paused);
 
   const broken = data.rules.flatMap((rule, i) => ((rule.wave === 0 || rule.wave === number) && !rule.ok(s) ? [i] : []));
   const bill = data.bill && of(data.bill.kind).length && number < data.waves.length ? (typeof data.bill.perWave === "number" ? data.bill.perWave : data.bill.perWave(s)) : 0;
@@ -174,7 +177,7 @@ export function simulateLevel(level: LevelDef, board: Board, topo: Topology, wav
           ? t("Tüm istekler işlendi ama {name} %{pct} dolulukta kuyruk biriktirdi; tahmini gecikme {latency} ms ≥ {goal} ms.", { name, pct, latency: latencyMs, goal })
           : t("Kapasite ve gecikme hedefi karşılandı. En yoğun bileşen: {name} (%{pct}).", { name, pct });
   return {
-    requests: wave.requests, peakRate: r1(s.P), served, errors, latencyMs, readDemand: r1(s.P * r), dbReads: r1(demand.reads), writeDemand: r1(s.P * s.w),
+    requests: wave.requests, peakRate: r1(s.P), served, errors, latencyMs, readDemand: r1(s.P * r), dbReads: r1(demand.reads), writeDemand: r1(s.P * s.w), dbWrites: r1(demand.writes),
     bottleneck: { id: topId, label: name, util: topLoad.util }, loads, survived, why, event: wave.event, botLoad: r1(B), down: [...down], broken, ...(bill ? { bill } : {}),
   };
 }

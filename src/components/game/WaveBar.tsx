@@ -5,7 +5,7 @@ import { label, type Topology } from "@/lib/game/board";
 import { EVENTS } from "@/lib/game/events";
 import { starsOf } from "@/lib/game/levels/stars";
 import { scenarioOf, type Run } from "@/lib/game/run";
-import { outlookOf, type WaveResult } from "@/lib/game/simulation";
+import { classicReads, outlookOf, type WaveResult } from "@/lib/game/simulation";
 import { billOf, billText } from "./bill";
 import { BrokenRules, DAMAGE_WORD, DamageIcon } from "./Damage";
 import { DialHint } from "./Dial";
@@ -141,10 +141,10 @@ export default function WaveBar({ run, topo, forecast, playing, onStart, onShow,
               <b>{t("Karşı önlem:")}</b> {t(event.counter)}
             </p>
           )}
-          <p>{t("{n} istek · {seconds} sn · %{read} okuma · ödül {reward}", { n: wave.requests, seconds: wave.seconds, read: Math.round(wave.readShare * 100), reward: `$${wave.reward}` })}</p>
+          <p>{t("{n} istek · {seconds} sn · %{read} okuma · ödül {reward}", { n: wave.requests, seconds: wave.seconds, read: Math.round((level ? wave.readShare : classicReads(wave.readShare)) * 100), reward: `$${wave.reward}` })}</p>
           {building && forecast && (
             <p>
-              {t("Veritabanı: {reads} okuma, {writes} yazma /sn", { reads: forecast.dbReads, writes: forecast.writeDemand })}
+              {t("Veritabanı: {reads} okuma, {writes} yazma /sn", { reads: forecast.dbReads, writes: forecast.dbWrites })}
               {forecast.botLoad > 0 && ` · ${t("Süzülmeyen bot: {n}/sn", { n: forecast.botLoad })}`}
               {forecast.down.length > 0 && ` · ${t("Arızalı")}: ${forecast.down.map((id) => label(run.board, id, t)).join(", ")}`}
             </p>

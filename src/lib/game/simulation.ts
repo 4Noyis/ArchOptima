@@ -24,6 +24,8 @@ export type WaveResult = {
   readDemand: number;
   dbReads: number;
   writeDemand: number;
+  /** Veritabanına gerçekten yapılan yazma: kuyruk toplu yazdırınca kullanıcı yazmalarından azdır. */
+  dbWrites: number;
   bottleneck: { id: string; label: string; util: number };
   loads: Record<string, NodeLoad>;
   survived: boolean;
@@ -59,6 +61,9 @@ export const edgeHitOf = (kind: ComponentKind, mods: Mods, cold = 0) => {
 /** Gerçek dalganın tepe çarpanı, tohuma göre tahmindekinden en çok bu kadar sapar. */
 export const SPIKE_SPREAD = 0.02;
 
+/** Klasik bölümlerde okuma payının sınırları. Yük modeli olan bölümde sınır yok. */
+export const classicReads = (share: number) => Math.min(0.95, Math.max(0.05, share));
+
 export function peakRate(wave: Wave, seed: number, exact = false) {
   const variation = exact ? 0 : (((seed * 17 + wave.requests) % 3) - 1) * SPIKE_SPREAD;
   return (wave.requests / wave.seconds) * (wave.spike + variation);
@@ -72,7 +77,7 @@ export function simulate(board: Board, wave: Wave, seed = 1, mods: Mods = baseMo
   const goal = opts.latencyGoalMs ?? URL_SHORTENER.latencyGoalMs;
   const ev = eventEffect(wave.event);
   const userRate = peakRate(wave, seed, opts.exact);
-  const readShare = Math.min(0.95, Math.max(0.05, wave.readShare + ev.readShareDelta));
+  const readShare = classicReads(wave.readShare + ev.readShareDelta);
   const loads: Record<string, NodeLoad> = {};
   const lat: number[] = [];
 
@@ -116,7 +121,7 @@ export function simulate(board: Board, wave: Wave, seed = 1, mods: Mods = baseMo
   if (n === 0) {
     const name = label(board, crashed!.id, t);
     return {
-      requests: wave.requests, peakRate: r1(P), served: 0, errors: wave.requests, latencyMs: 0, readDemand: r1(R), dbReads: 0, writeDemand: r1(W),
+      requests: wave.requests, peakRate: r1(P), served: 0, errors: wave.requests, latencyMs: 0, readDemand: r1(R), dbReads: 0, writeDemand: r1(W), dbWrites: 0,
       bottleneck: { id: crashed!.id, label: name, util: 0 }, loads, survived: false, event: wave.event, botLoad: r1(botLoad), down,
       why: t("{name} çöktü ve yerine geçecek başka sunucu yok: tüm istekler düştü. Yük dengeleyici arkasında en az iki sunucu tek arıza noktasını kaldırır.", { name }),
     };
@@ -208,7 +213,7 @@ export function simulate(board: Board, wave: Wave, seed = 1, mods: Mods = baseMo
       : !survived
         ? t("Tüm istekler işlendi ama {name} %{pct} dolulukta kuyruk biriktirdi; tahmini gecikme {latency} ms ≥ {goal} ms.", { name: bLabel, pct: Math.round(pressure * 100), latency: latencyMs, goal })
         : t("Kapasite ve gecikme hedefi karşılandı. En yoğun bileşen: {name} (%{pct}).", { name: bLabel, pct: Math.round(pressure * 100) });
-  return { requests: wave.requests, peakRate: r1(P), served, errors, latencyMs, readDemand: r1(R), dbReads: r1(dbReads), writeDemand: r1(W), bottleneck: { id: bId, label: bLabel, util: pressure }, loads, survived, why, event: wave.event, botLoad: r1(botLoad), down };
+  return { requests: wave.requests, peakRate: r1(P), served, errors, latencyMs, readDemand: r1(R), dbReads: r1(dbReads), writeDemand: r1(W), dbWrites: r1(dbWrites), bottleneck: { id: bId, label: bLabel, util: pressure }, loads, survived, why, event: wave.event, botLoad: r1(botLoad), down };
 }
 
 /** Sunucu arızası olayı: tahtaya ilk kurulan (en eski) uygulama sunucusu dalga boyunca devre dışı. */
