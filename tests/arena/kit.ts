@@ -358,6 +358,31 @@ export function expectWorksWith(level: LevelDef) {
   }
 }
 
+/** `feeds`: istenen türler bölümde var; parça son tahtada işini verebiliyor, o bağlantılar sökülünce boşta kalıyor ya da kurulum geçersiz oluyor ve oyuncuya ne bağlayacağı söyleniyor. */
+export function expectFeeds(level: LevelDef) {
+  const { id, data } = level;
+  const known = new Set<ComponentKind>([...data.catalog, ...(Object.keys(data.prebuilt ?? {}) as ComponentKind[])]);
+  const base = finalBuild(id, designOf(id).run);
+  for (const [kind, wanted] of Object.entries(level.feeds ?? {}) as [ComponentKind, readonly ComponentKind[]][]) {
+    for (const k of [kind, ...wanted]) expect([...known], `${id} feeds.${kind}`).toContain(k);
+    const board = boardOf(id, { ...base, [kind]: base[kind] || 1 });
+    const parts = board.nodes.filter((n) => n.kind === kind);
+    const kindAt = (node: string) => byId(board, node)!.kind;
+    const whole = analyze(board);
+    expect([whole.idle.filter((n) => kindAt(n) === kind), whole.issues.filter((i) => i.level === "error")], `${id}: ${kind} son tahtada`).toEqual([[], []]);
+    const cut = { ...board, links: board.links.filter((l) => !((kindAt(l.from) === kind && wanted.includes(kindAt(l.to))) || (kindAt(l.to) === kind && wanted.includes(kindAt(l.from))))) };
+    for (const t of [makeT(), makeT(en)]) {
+      const { idle, issues } = analyze(cut, t);
+      for (const n of parts) {
+        const about = issues.filter((i) => i.nodes.includes(n.id));
+        expect(idle.includes(n.id) || about.some((i) => i.level === "error"), `${id}: ${n.id} işini veremeyince`).toBe(true);
+        const said = about.map((i) => i.text).join(" ");
+        expect(wanted.some((k) => said.includes(t(SPECS[k].name))), `${id}: ${said}`).toBe(true);
+      }
+    }
+  }
+}
+
 /** Bir bölümün bütün ortak sınamaları. `level` null ise anlaşılır bir hata verir. */
 export function checkLevel(level: LevelDef | null) {
   if (!level) throw new Error("Bölüm henüz yazılmamış: levels/<id>.ts içinde `level` null");
@@ -371,6 +396,7 @@ export function checkLevel(level: LevelDef | null) {
     });
     it("geçme kuralları: aynı dalga, aynı formül; parça eksilince dalga kaybedilir", () => expectRules(level));
     it("yalnız belli bir parçaya bağlıyken çalışanlar (worksWith)", () => expectWorksWith(level));
+    it("yalnız işini belli bir parçaya verebilirken çalışanlar (feeds)", () => expectFeeds(level));
     it("dalga adları, kural metinleri, yıldız sınırı ve ayar", () => {
       expect(level.waves.map((x) => dict[x])).toEqual(doc.waves.map((w) => w.label));
       expect(level.rules.length).toBe(data.rules.length);
