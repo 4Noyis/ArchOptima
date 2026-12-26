@@ -154,7 +154,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 **Builds that lose**
 
-- **Count in Redis** (Metrics collector + Redis + Idempotency store + ClickHouse): fails in wave 3. Late clicks are added to the wrong minute, and yesterday's invoice changes.
+- **Count in Redis** (Metrics collector + Redis + Idempotency store + ClickHouse): fails in wave 2. The chart still counts raw clicks in ClickHouse, and the counter takes no work from it.
 - **Keep only the sums** (2× Metrics collector + Apache Kafka + 2× Stream aggregator + Idempotency store + ClickHouse): fails in wave 4. The formula was wrong for a week. The clicks are gone, only the wrong sums are left.
 
 ## Questions
@@ -201,7 +201,7 @@ Level cards, offered next to the general ones:
 ## Ending
 
 - **Won:** Live number and invoice agree. The advertisers complain about the price now. That is a good sign.
-- **Lost:** The sum is wrong. Too many, too few, or in the wrong minute? Each has its own cure.
+- **Lost:** The total is wrong, or it is late. Follow one click from the phone to the invoice, and you see where it gets lost or where it waits.
 
 ## Build notes
 
@@ -209,9 +209,11 @@ Built: numbers in `src/lib/game/levels/data/ad-clicks.ts`, texts in `src/lib/gam
 
 - **Dial.** The level starts at 0 seconds. That is fast and passes every wave but the third: there the clicks from the tunnel are missing (`lost`). The design had this sentence in the dial only; it is now a pass rule of its own. 15 seconds add 60 ms, which is the number of the reference run. 5 minutes add 400 ms, above the 320 ms goal with any build. A second new rule (`late`) gives the reason, because the general message would blame the fullest part.
 - **Kinds of damage.** No collector: `lost`. A click counted twice: `duplicate`. A click in the wrong minute, or wrong sums that cannot be counted again: `wrong`.
-- **Parts that need a partner** (`worksWith`). The aggregator reads from Kafka. Object storage only holds raw clicks when they come from Kafka or a collector, not from the aggregator, which only sends sums. The recalculation job needs the object storage.
+- **Parts that need a partner** (`worksWith`, `feeds`). The collector gets the clicks from the clients. The aggregator reads from Kafka. Object storage only holds raw clicks when they come from Kafka or a collector, not from the aggregator, which only sends sums. The recalculation job needs the object storage. The idempotency store is asked by the collector or the aggregator. Collector, Kafka, aggregator and recalculation job must pass their data on, in the end to a database; before, an aggregator that wrote nowhere won the level.
 - **Cards.** *Checkpoints every second*: with three aggregators the two that are left carry 59 clicks per second each instead of 88. With the card two aggregators are enough for the last wave (74% instead of 147%). A single aggregator still takes the level down when it crashes. *Split the hot ad* has no effect on the numbers.
 - **Third star.** The old text ("never more than 1% away from the final number") had no number in the game. The reference run is 88% full in waves 3 and 5. For the star, buy the second aggregator in wave 3 (one right answer pays for it) and a third collector in wave 5. Together with ★★ this needs *Checkpoints every second*: $280.
+- **One final build.** Without cards only ClickHouse wins. Cassandra ($75) would need a higher budget (wave 2 costs $175 of $165) and loses one of the three traffic variations in wave 4 (92%). A second way would take two numbers, one of them in the shared text of the event, so it stays like this.
+- **Losing builds.** *Count in Redis* already loses wave 2 (106%).
 - **Not built.** Tokens with a small clock, and a counter for the difference between the live sum and the true sum.
 
 Mechanics: M1 Per-level catalog, M3 Asynchronous path, M5 Failure of any role, M6 Integrity counter, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).

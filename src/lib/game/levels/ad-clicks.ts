@@ -23,16 +23,23 @@ export const level: LevelDef | null = mAll<LevelDef>({
   },
 
   rules: [
-    { damage: "lost", hint: "Tıklamaları karşılayacak bir metrik toplayıcı yok.", why: "Tıklamaları karşılayan yoktu. İnsanlar tıkladı, sayaç sıfırda kaldı." },
-    { damage: "duplicate", hint: "İki kez gelen tıklamayı tanıyacak bir idempotency deposu yok.", why: "Aynı tıklama iki kez geldi, iki kez sayıldı. Reklamveren ikisi için de fatura aldı." },
-    { damage: "wrong", hint: "Tıklamayı yapıldığı dakikaya yazmak için Kafka ve ona bağlı bir akış sayacı gerek.", why: "Geç gelen tıklamalar, ulaştıkları dakikaya yazıldı. Dünün faturası bu sabah değişti." },
+    { damage: "lost", hint: "Tıklamaları alıp Kafka'ya ya da veritabanına yazacak bir metrik toplayıcı gerek.", why: "Tıklamaları karşılayan yoktu. İnsanlar tıkladı, sayaç sıfırda kaldı." },
+    { damage: "duplicate", hint: "İki kez gelen tıklamayı tanımak için toplayıcıya ya da akış sayacına bağlı bir idempotency deposu gerek.", why: "Aynı tıklama iki kez geldi, iki kez sayıldı. Reklamveren ikisi için de fatura aldı." },
+    { damage: "wrong", hint: "Tıklamayı yapıldığı dakikaya yazmak için Kafka'dan okuyup veritabanına yazan bir akış sayacı gerek.", why: "Geç gelen tıklamalar, ulaştıkları dakikaya yazıldı. Dünün faturası bu sabah değişti." },
     { damage: "lost", hint: "Akış sayacı hiç beklemiyor: geç gelen tıklamalar sayılmayacak.", why: "Tren tünelden çıktı, tıklamalar geldi, ama o dakika çoktan kapanmıştı. Tıklamaların %4'ü hiçbir yerde yok." },
-    { damage: "wrong", hint: "Baştan saymak için ham tıklamaları tutan MinIO ve ona bağlı bir yeniden hesaplama işi gerek.", why: "Formül bir hafta yanlıştı. Ham tıklamalar ya da onları yeniden sayacak iş yoktu, elde yalnız yanlış toplamlar kaldı." },
+    { damage: "wrong", hint: "Baştan saymak için ham tıklamaları tutan MinIO ile ondan okuyup veritabanına yazan bir yeniden hesaplama işi gerek.", why: "Formül bir hafta yanlıştı. Ham tıklamalar ya da onları yeniden sayacak iş yoktu, elde yalnız yanlış toplamlar kaldı." },
     { damage: "late", hint: "Akış sayacı beş dakika bekliyor: canlı grafik geçmişi gösterir.", why: "Canlı grafik beş dakika geriden geldi. Reklamveren kampanyayı durdurduğunda parası çoktan bitmişti." },
   ],
 
   // Sayaç tıklamaları Kafka'dan okur. Ham tıklama toplayıcıdan ya da Kafka'dan gelir; sayacın çıkışı artık yalnız toplamdır.
-  worksWith: { aggregator: ["kafka"], minio: ["kafka", "collector"], recompute: ["minio"] },
+  worksWith: { collector: ["client"], kafka: ["client", "collector"], aggregator: ["kafka"], minio: ["kafka", "collector"], recompute: ["minio"], "idem-store": ["collector", "aggregator"] },
+  // Her tıklama ve her toplam sonunda bir veritabanına yazılmalı.
+  feeds: {
+    collector: ["postgres", "cassandra", "kafka", "clickhouse"],
+    kafka: ["postgres", "cassandra", "aggregator", "clickhouse"],
+    aggregator: ["postgres", "cassandra", "clickhouse"],
+    recompute: ["postgres", "cassandra", "clickhouse"],
+  },
 
   cards: [
     {
@@ -85,6 +92,6 @@ export const level: LevelDef | null = mAll<LevelDef>({
       },
     ],
     won: { text: "Canlı sayı ile fatura aynı. Reklamverenler artık fiyattan şikâyet ediyor. Bu iyiye işaret.", mood: "happy" },
-    lost: { text: "Toplam yanlış. Fazla mı, eksik mi, yanlış dakikada mı? Her birinin çaresi ayrı.", mood: "worried" },
+    lost: { text: "Toplam ya yanlış ya da geç. Tek bir tıklamayı telefondan faturaya kadar izle: nerede kaybolduğunu ya da beklediğini görürsün.", mood: "worried" },
   },
 });

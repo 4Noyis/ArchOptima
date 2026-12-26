@@ -14,15 +14,15 @@
   "Tıklamaların neredeyse hepsi sayılır. Sayılar biraz geriden gelir.": "Nearly all clicks are counted. The numbers are a moment old.",
   "5 dakika": "5 minutes",
   "Hiç eksik kalmaz. Ama reklamveren geçmişi görür: canlı grafik gecikme sınırını aşar.": "Complete. But advertisers see the past: the live chart misses the latency limit.",
-  "Tıklamaları karşılayacak bir metrik toplayıcı yok.": "There is no metrics collector to receive the clicks.",
+  "Tıklamaları alıp Kafka'ya ya da veritabanına yazacak bir metrik toplayıcı gerek.": "You need a metrics collector that takes the clicks and writes them to Kafka or to the database.",
   "Tıklamaları karşılayan yoktu. İnsanlar tıkladı, sayaç sıfırda kaldı.": "Nothing received the clicks. People clicked, and the counter stayed at zero.",
-  "İki kez gelen tıklamayı tanıyacak bir idempotency deposu yok.": "There is no idempotency store to recognize a click that arrives twice.",
+  "İki kez gelen tıklamayı tanımak için toplayıcıya ya da akış sayacına bağlı bir idempotency deposu gerek.": "To recognize a click that arrives twice, you need an idempotency store connected to the collector or to the stream aggregator.",
   "Aynı tıklama iki kez geldi, iki kez sayıldı. Reklamveren ikisi için de fatura aldı.": "The same click arrived twice and was counted twice. The advertiser got a bill for both.",
-  "Tıklamayı yapıldığı dakikaya yazmak için Kafka ve ona bağlı bir akış sayacı gerek.": "To count a click in the minute it happened you need Kafka and a stream aggregator behind it.",
+  "Tıklamayı yapıldığı dakikaya yazmak için Kafka'dan okuyup veritabanına yazan bir akış sayacı gerek.": "To write a click into the minute it was made, you need a stream aggregator that reads from Kafka and writes to the database.",
   "Geç gelen tıklamalar, ulaştıkları dakikaya yazıldı. Dünün faturası bu sabah değişti.": "Late clicks were counted in the minute they arrived. Yesterday's invoice changed this morning.",
   "Akış sayacı hiç beklemiyor: geç gelen tıklamalar sayılmayacak.": "The stream aggregator does not wait: late clicks will not be counted.",
   "Tren tünelden çıktı, tıklamalar geldi, ama o dakika çoktan kapanmıştı. Tıklamaların %4'ü hiçbir yerde yok.": "The train left the tunnel and the clicks arrived, but their minute was already closed. 4% of the clicks are nowhere.",
-  "Baştan saymak için ham tıklamaları tutan MinIO ve ona bağlı bir yeniden hesaplama işi gerek.": "To count again you need MinIO with the raw clicks and a recalculation job connected to it.",
+  "Baştan saymak için ham tıklamaları tutan MinIO ile ondan okuyup veritabanına yazan bir yeniden hesaplama işi gerek.": "To count again, you need MinIO with the raw clicks, and a recalculation job that reads from it and writes to the database.",
   "Formül bir hafta yanlıştı. Ham tıklamalar ya da onları yeniden sayacak iş yoktu, elde yalnız yanlış toplamlar kaldı.": "The formula was wrong for a week. The raw clicks or the job to count them again were missing. Only the wrong sums are left.",
   "Akış sayacı beş dakika bekliyor: canlı grafik geçmişi gösterir.": "The stream aggregator waits five minutes: the live chart shows the past.",
   "Canlı grafik beş dakika geriden geldi. Reklamveren kampanyayı durdurduğunda parası çoktan bitmişti.": "The live chart was five minutes behind. When the advertiser stopped the campaign, the money was long gone.",
@@ -58,5 +58,5 @@
   "Bir özür": "An apology",
   "O da gerekiyor. Ama önce ham tıklamalar.": "Also yes. But first the raw clicks.",
   "Canlı sayı ile fatura aynı. Reklamverenler artık fiyattan şikâyet ediyor. Bu iyiye işaret.": "Live number and invoice agree. The advertisers complain about the price now. That is a good sign.",
-  "Toplam yanlış. Fazla mı, eksik mi, yanlış dakikada mı? Her birinin çaresi ayrı.": "The sum is wrong. Too many, too few, or in the wrong minute? Each has its own cure."
+  "Toplam ya yanlış ya da geç. Tek bir tıklamayı telefondan faturaya kadar izle: nerede kaybolduğunu ya da beklediğini görürsün.": "The total is wrong, or it is late. Follow one click from the phone to the invoice, and you see where it gets lost or where it waits."
 }

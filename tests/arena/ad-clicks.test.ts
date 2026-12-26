@@ -79,11 +79,14 @@ describe("Reklam Tıklama Sayacı: kurallar", () => {
     const board = boardOf(id, FULL);
     return { ...board, links: [...board.links.filter((l) => l.from !== part && l.to !== part), { from, to }] };
   };
-  it("yeniden hesaplama işi yalnız MinIO'ya bağlıyken sayılır", () => {
+  it("yeniden hesaplama işi MinIO'dan okuyup veritabanına yazınca sayılır", () => {
     const wrong = moved("recompute-1", "recompute-1", "clickhouse-1");
     expect(forecastOf(id, wrong, 4).broken).toEqual([4]);
     expect(analyze(wrong).issues.map((i) => i.text).join(" ")).toContain("MinIO");
-    expect(forecastOf(id, moved("recompute-1", "recompute-1", "minio-1"), 4).broken).toEqual([]);
+    const unsaved = moved("recompute-1", "recompute-1", "minio-1");
+    expect(forecastOf(id, unsaved, 4).broken).toEqual([4]);
+    expect(analyze(unsaved).issues.map((i) => i.text).join(" ")).toContain("ClickHouse");
+    expect(forecastOf(id, { ...unsaved, links: [...unsaved.links, { from: "recompute-1", to: "clickhouse-1" }] }, 4).broken).toEqual([]);
   });
   it("MinIO'ya yalnız sayacın toplamları gidiyorsa ham tıklama yoktur", () => {
     const board = moved("minio-1", "aggregator-1", "minio-1");
@@ -91,6 +94,23 @@ describe("Reklam Tıklama Sayacı: kurallar", () => {
     expect(forecastOf(id, sums, 4).broken).toEqual([4]);
     const raw = moved("minio-1", "kafka-1", "minio-1");
     expect(forecastOf(id, { ...raw, links: [...raw.links, { from: "recompute-1", to: "minio-1" }] }, 4).broken).toEqual([]);
+  });
+  /** Bir türden çıkan (ya da ona gelen) bağlantıların yerine yalnız verileni koyar. */
+  const rewired = (kind: ComponentKind, side: "from" | "to", other: string): Board => {
+    const board = boardOf(id, FULL);
+    const parts = board.nodes.filter((n) => n.kind === kind).map((n) => n.id);
+    return { ...board, links: [...board.links.filter((l) => !parts.includes(l[side])), ...parts.map((p) => (side === "from" ? { from: p, to: other } : { from: other, to: p }))] };
+  };
+  it("toplamları hiçbir yere yazmayan parça çalışmış sayılmaz ve ne bağlanacağı söylenir", () => {
+    const sums = rewired("aggregator", "from", "recompute-1");
+    expect(analyze(sums).idle).toEqual(expect.arrayContaining(["aggregator-1", "aggregator-2", "aggregator-3"]));
+    expect(forecastOf(id, rewired("recompute", "from", "kafka-1"), 4).broken).toEqual([4]);
+    const lost = analyze(rewired("kafka", "from", "minio-1"));
+    expect([lost.valid, lost.issues.map((i) => i.text).join(" ")]).toEqual([false, expect.stringContaining("Akış sayacı")]);
+  });
+  it("yalnız yeniden hesaplama işine bağlı depo, iki kez gelen tıklamayı tanımaz", () => {
+    expect(forecastOf(id, rewired("idem-store", "to", "recompute-1"), 2).broken).toEqual([1]);
+    for (const from of ["collector-1", "aggregator-1"]) expect(forecastOf(id, rewired("idem-store", "to", from), 2).broken, from).toEqual([]);
   });
   it("akış sayacı tıklamaları Kafka'dan alır", () => {
     const board = boardOf(id, { ...FULL, aggregator: 1 });
