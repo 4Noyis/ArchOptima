@@ -32,6 +32,7 @@
   "{name} çalışan bir parçaya bağlı değil: para harcandı ama işe yaramıyor.": "{name} is not connected to a working part: the money is spent, but it does nothing.",
   "{name} işe yaramıyor: onu {names} parçasına bağlayın.": "{name} does nothing yet: connect it to {names}.",
   "{name} işe yaramıyor: ona {names} parçasından bağlantı çizin.": "{name} does nothing yet: draw a connection to it from {names}.",
+  "{name} işe yaramıyor: ondan {names} parçasına bağlantı çizin.": "{name} does nothing yet: draw a connection from it to {names}.",
   "iş/sn": "jobs/s",
   "Yük taşımaz; görevi başka": "Carries no load; it has another job",
   "{name} arızalı, işini bu parça yapıyor": "{name} is down, this part does its work",
