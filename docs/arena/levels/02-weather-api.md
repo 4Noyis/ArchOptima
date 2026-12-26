@@ -98,9 +98,9 @@ flowchart LR
 |---|---|---|---|---|---|---|---|---|
 | 1 | Morning commute | 150 | 15 | 95% | $30 | `regionLag` Far away users | +60 ms for every request that reaches the servers | short queues; an edge in front |
 | 2 | Model update | 300 | 33 | 95% | $40 | `coldCache` Cold cache | cache hit rate −25 points | spare database capacity, or the warm-up card |
-| 3 | Storm warning | 500 | 57 | 96% | $50 | `noisyNeighbor` Noisy neighbour | application servers lose 15% capacity | one more server |
+| 3 | Storm warning | 500 | 58 | 96% | $50 | `noisyNeighbor` Noisy neighbour | application servers lose 15% capacity | one more server |
 | 4 | Scraper apps | 700 | 88 | 96% | $60 | `bots` Bot scan | +35% traffic from bots | a filter at the entrance: CDN 80%, HAProxy 70%, Envoy 50%, Nginx 40% |
-| 5 | Hurricane tracker | 820 | 102 | 97% | – | `hotKey` Hot key | hit rate +15 points with a cache; without one the database loses 15% of its reads | connect all servers to the cache |
+| 5 | Hurricane tracker | 820 | 103 | 97% | – | `hotKey` Hot key | hit rate +15 points with a cache; without one the database loses 15% of its reads | connect all servers to the cache |
 
 ## Load model
 
@@ -156,7 +156,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 ### Entry question
 
-> Storm day: the weather service gets 102 requests per second, almost all of them reads.  
+> Storm day: the weather service gets 103 requests per second, almost all of them reads.  
 > You have $110, 5 waves, and a 400 ms limit.  
 > Thousands of people ask about the same city. Where does the answer come from?
 
@@ -174,7 +174,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 |---|---|---|
 | About one minute | ✔ | Good. Never older than one update, and still very few origin requests. |
 | One hour |  | Then the storm warning reaches people after the storm. |
-| No caching, to be safe |  | Safe data, dead server. Wave 3 has 57 requests per second. |
+| No caching, to be safe |  | Safe data, dead server. Wave 3 has 58 requests per second. |
 
 ### Debrief
 
@@ -204,6 +204,7 @@ Built as the pilot of the level contract: numbers in `src/lib/game/levels/data/w
 - **Edge share.** `edgeShare` is 0.9 because the answer is public. It is the share of cacheable reads that the edge answers at 60 seconds; the dial scales it.
 - **Dial.** 10 seconds = 40%, 60 seconds = 90%, 1 hour = 100% of the cacheable reads. The level starts at 10 seconds, and that is not enough: in wave 3 one Go server gets 57.5 × (1 − 0.96 × 0.8 × 0.4) = 39.8 requests per second and can carry 38.3 (noisy neighbour). At 60 seconds it gets 17.8. The reference run is played at 60 seconds.
 - **Pass rule.** Wave 3 is lost with the 1 hour setting while a CDN is on the board. The kind of damage is `late`.
+- **Peaks.** 57.5 and 102.5 requests per second are written as 58 and 103, in the texts and on the screen (`wholeRate`).
 - **Card.** *Stale while refresh* halves what the edge misses (40% becomes 70%, 90% becomes 95%) and gives back half of the 25 points that a cold cache takes from Redis. It needs a CDN on the board.
 
 Mechanics: M1 Per-level catalog, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
