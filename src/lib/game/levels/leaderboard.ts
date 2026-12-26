@@ -23,9 +23,13 @@ export const level: LevelDef | null = mAll<LevelDef>({
   },
 
   rules: [
-    { damage: "wrong", hint: "Puanlar eşitse kimin önde olduğu belli değil. Puanları saatleriyle Kafka'ya yaz.", why: "İki oyuncunun puanı eşitti, kimin önce ulaştığı hiçbir yerde yazmıyordu. Tablo her yenilemede başka bir lider gösterdi." },
-    { damage: "down", hint: "Sıralı küme çökecek: yerine geçecek bir yedek ve tabloyu tamamlayacak puan kaydı (Kafka) gerek.", why: "Sıralı küme çöktü. Yerine geçecek yedek ya da tabloyu tamamlayacak puan kaydı yoktu. Yarı final tablosuz oynandı." },
+    { damage: "wrong", hint: "Puanlar eşitse kimin önde olduğu belli değil: sunuculara bağlı, puanları saatleriyle yazan bir Kafka gerek.", why: "İki oyuncunun puanı eşitti, kimin önce ulaştığı hiçbir yerde yazmıyordu. Tablo her yenilemede başka bir lider gösterdi." },
+    { damage: "down", hint: "Sıralı küme çökecek: ona bağlı bir yedek ve tabloyu tamamlayacak puan kaydı (Kafka) gerek.", why: "Sıralı küme çöktü. Yerine geçecek yedek ya da tabloyu tamamlayacak puan kaydı yoktu. Yarı final tablosuz oynandı." },
   ],
+
+  // Sırayı sunucular sorar; yalnız Kafka'dan beslenen küme kimseye yanıt vermez. Kafka da puanları veritabanına toplu yazar.
+  worksWith: { zset: ["node", "go", "java"] },
+  feeds: { kafka: ["cassandra", "postgres"] },
 
   cards: [
     {
@@ -47,12 +51,12 @@ export const level: LevelDef | null = mAll<LevelDef>({
   stars: {
     spent: 390,
     // Yarı finalde yükü yedek taşır, o da sayılır.
-    third: { text: "Hiçbir sıralı küme %40'tan fazla dolmasın", ok: (f) => f.history.every((h) => Object.entries(h.loads).every(([part, l]) => !part.startsWith("zset") || l.util <= 0.4)) },
+    third: { text: "Hiçbir sıralı küme %45'ten fazla dolmasın", ok: (f) => f.history.every((h) => Object.entries(h.loads).every(([part, l]) => !part.startsWith("zset") || l.util <= 0.45)) },
   },
 
   story: {
     intro: [
-      { text: "Soru: sezon finalinde saniyede 100 istek geliyor. On istekten dördü yeni puan, gerisi sırasını soruyor." },
+      { text: "Soru: sezon finalinde saniyede 105 istek geliyor. On istekten dördü yeni puan, gerisi sırasını soruyor." },
       { text: "Bütçen $155. 5 dalga gelecek, sınır 220 ms." },
       { text: "Yüz bin oyuncu arasında birinin sırasını nasıl bulursun?", mood: "idea" },
     ],
@@ -82,6 +86,6 @@ export const level: LevelDef | null = mAll<LevelDef>({
       },
     ],
     won: { text: "Final bitti, tablo doğru. İkinci olan yeniden sayım istiyor. Kayıtlar izin vermiyor.", mood: "happy" },
-    lost: { text: "Top dönerken tablo durdu. Tek bir sırayı bulmanın ne kadar iş çıkardığına bak.", mood: "worried" },
+    lost: { text: "Top dönerken tablo durdu ya da yanlış lideri gösterdi. Tek bir puanı sahadan ekrana kadar izle.", mood: "worried" },
   },
 });

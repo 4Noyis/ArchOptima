@@ -14,9 +14,9 @@
   "Yük eşit dağılır. Ama ilk 10 için bütün kümelere sorulur: birden çok küme varsa okumalar üç katına çıkar.": "The load is even. But the top 10 has to ask every set: with more than one set the reads triple.",
   "Puan aralığına göre": "By score range",
   "Kümeler yükü paylaşır, ilk 10 tek kümede kalır. Sıra, kümedeki yer artı üstteki kümelerin oyuncu sayısıdır.": "The sets share the load and the top 10 stays in one of them. A rank is the position plus the size of the higher sets.",
-  "Puanlar eşitse kimin önde olduğu belli değil. Puanları saatleriyle Kafka'ya yaz.": "With equal scores nobody knows who is ahead. Write the scores to Kafka with their times.",
+  "Puanlar eşitse kimin önde olduğu belli değil: sunuculara bağlı, puanları saatleriyle yazan bir Kafka gerek.": "Equal scores have no order: you need Kafka, connected to the servers, that writes each score with its time.",
   "İki oyuncunun puanı eşitti, kimin önce ulaştığı hiçbir yerde yazmıyordu. Tablo her yenilemede başka bir lider gösterdi.": "Two players had the same score, and nothing recorded who got there first. The table showed another leader on every refresh.",
-  "Sıralı küme çökecek: yerine geçecek bir yedek ve tabloyu tamamlayacak puan kaydı (Kafka) gerek.": "The sorted set will crash: you need a replica to take over and a score log (Kafka) to complete the table.",
+  "Sıralı küme çökecek: ona bağlı bir yedek ve tabloyu tamamlayacak puan kaydı (Kafka) gerek.": "The sorted set will crash: you need a replica connected to it, and the score log (Kafka) to complete the table.",
   "Sıralı küme çöktü. Yerine geçecek yedek ya da tabloyu tamamlayacak puan kaydı yoktu. Yarı final tablosuz oynandı.": "The sorted set crashed. The replica to take over or the score log to complete the table was missing. The semi final had no table.",
   "İlk 10 bellekte": "Top 10 in memory",
   "Sunucular ilk 10'u bir saniye saklar: sıralı kümeden okumalar %40 azalır.": "Servers keep the top 10 for one second: sorted set reads −40%.",
@@ -26,8 +26,8 @@
   "Eski sezonlar arşive taşınır: veritabanı okumaları %20 azalır.": "Old seasons move out: database reads −20%.",
   "Geçen sezonun tablosu daha geç açılır.": "Last season's table opens more slowly.",
   "Tahtada veritabanı": "A database on the board",
-  "Hiçbir sıralı küme %40'tan fazla dolmasın": "No sorted set is ever more than 40% full",
-  "Soru: sezon finalinde saniyede 100 istek geliyor. On istekten dördü yeni puan, gerisi sırasını soruyor.": "Season final: 100 requests per second. Four of ten are new scores, the rest want their rank.",
+  "Hiçbir sıralı küme %45'ten fazla dolmasın": "No sorted set is ever more than 45% full",
+  "Soru: sezon finalinde saniyede 105 istek geliyor. On istekten dördü yeni puan, gerisi sırasını soruyor.": "Season final: 105 requests per second. Four of ten are new scores, the rest want their rank.",
   "Bütçen $155. 5 dalga gelecek, sınır 220 ms.": "You have $155, 5 waves, and a 220 ms limit.",
   "Yüz bin oyuncu arasında birinin sırasını nasıl bulursun?": "How do you find the rank of one player among a hundred thousand?",
   "Tabloyu saatte bir sıralarım": "Sort the table once per hour",
@@ -50,5 +50,5 @@
   "Yedekten, gerekirse puan kaydından": "From the replica, and if needed from the score log",
   "Güzel. Biri hızlıdır, öteki eksiksiz.": "Good. One is fast, the other one is complete.",
   "Final bitti, tablo doğru. İkinci olan yeniden sayım istiyor. Kayıtlar izin vermiyor.": "The final is over and the table is right. The runner-up asks for a recount. The log says no.",
-  "Top dönerken tablo durdu. Tek bir sırayı bulmanın ne kadar iş çıkardığına bak.": "The table stood still while the ball rolled. Find out how much work one rank costs you."
+  "Top dönerken tablo durdu ya da yanlış lideri gösterdi. Tek bir puanı sahadan ekrana kadar izle.": "The table stood still while the ball rolled, or it showed the wrong leader. Follow one score from the field to the screen."
 }

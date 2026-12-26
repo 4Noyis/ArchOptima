@@ -19,10 +19,10 @@ catalog:
   decoys: [cassandra, replica]
 waves:
   - {requests: 150, seconds: 10, readShare: 0.55, spike: 1, reward: 65, event: campaign, label: "First matches"}
-  - {requests: 300, seconds: 10, readShare: 0.55, spike: 1.1, reward: 65, event: gcPause, label: "Quarter final"}
-  - {requests: 460, seconds: 10, readShare: 0.6, spike: 1.15, reward: 65, event: tieBreak, label: "Two leaders"}
-  - {requests: 620, seconds: 10, readShare: 0.6, spike: 1.2, reward: 65, event: storeCrash, label: "Semi final"}
-  - {requests: 800, seconds: 10, readShare: 0.6, spike: 1.25, reward: 0, event: hotKey, label: "Season final"}
+  - {requests: 310, seconds: 10, readShare: 0.55, spike: 1.1, reward: 65, event: gcPause, label: "Quarter final"}
+  - {requests: 480, seconds: 10, readShare: 0.6, spike: 1.15, reward: 65, event: tieBreak, label: "Two leaders"}
+  - {requests: 640, seconds: 10, readShare: 0.6, spike: 1.2, reward: 65, event: storeCrash, label: "Semi final"}
+  - {requests: 840, seconds: 10, readShare: 0.6, spike: 1.25, reward: 0, event: hotKey, label: "Season final"}
 referenceRun:
   - {go: 1, postgres: 1}
   - {zset: 1}
@@ -59,7 +59,7 @@ The season final is live. Every goal changes a score, and every player refreshes
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
 - ★★ Do it for $390 or less.
-- ★★★ No sorted set is ever more than 40% full.
+- ★★★ No sorted set is ever more than 45% full.
 
 ## Target architecture
 
@@ -93,7 +93,7 @@ flowchart LR
 
 **Traps.** They are in the shop, they look useful, and they do not solve this level:
 
-- **Apache Cassandra** ($75, 40 reads/s · 110 writes/s): It swallows every score. Then somebody asks for rank 4,217, and it has to read all of them.
+- **Apache Cassandra** ($75, 40 reads/s · 110 writes/s): It swallows every score. Then somebody asks for rank 4,217, and it has to read all of them. Next to a sorted set it works, for $15 more than PostgreSQL.
 - **Read replica** ($45, +90% reads · 0 writes): Ten slow rank queries on two databases are still ten slow rank queries.
 
 ## Waves
@@ -101,10 +101,10 @@ flowchart LR
 | # | Name | Requests | Peak/s | Reads | Reward | Event | Effect | Answer |
 |---|---|---|---|---|---|---|---|---|
 | 1 | First matches | 150 | 15 | 55% | $65 | `campaign` Campaign links | write share +10 points | a database that takes writes; a cache does not help |
-| 2 | Quarter final | 300 | 33 | 55% | $65 | `gcPause` Garbage collection | Node.js and Java lose 25% capacity and add 40 ms | Go or Python, or spare capacity |
-| 3 | Two leaders | 460 | 53 | 60% | $65 | `tieBreak` Two leaders | equal scores need an order | a score log with times |
-| 4 | Semi final | 620 | 74 | 60% | $65 | `storeCrash` Sorted set crash | the main sorted set is lost | a follower, and a log to rebuild from |
-| 5 | Season final | 800 | 100 | 60% | – | `hotKey` Hot key | hit rate +15 points with a cache; without one the database loses 15% of its reads | connect all servers to the cache |
+| 2 | Quarter final | 310 | 34 | 55% | $65 | `gcPause` Garbage collection | Node.js and Java lose 25% capacity and add 40 ms | Go or Python, or spare capacity |
+| 3 | Two leaders | 480 | 55 | 60% | $65 | `tieBreak` Two leaders | equal scores need an order | a score log with times |
+| 4 | Semi final | 640 | 77 | 60% | $65 | `storeCrash` Sorted set crash | the main sorted set is lost | a follower, and a log to rebuild from |
+| 5 | Season final | 840 | 105 | 60% | – | `hotKey` Hot key | hit rate +15 points with a cache; without one the database loses 15% of its reads | connect all servers to the cache |
 
 ## Load model
 
@@ -147,21 +147,21 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 | Wave | Buy | Spent / available | Fullest part | Latency | Why |
 |---|---|---|---|---|---|
 | 1 | Go + PostgreSQL | $105 / $155 | PostgreSQL 83% | 125 ms | A fast server without garbage collection, and a database for names and accounts. |
-| 2 | Redis sorted set | $140 / $220 | Servers 73% | 151 ms | The sorted set replaces the rank query. The database can breathe. |
-| 3 | Go + HAProxy + Apache Kafka | $235 / $285 | PostgreSQL 75% | 142 ms | Two players have the same score. The log knows who was first. |
-| 4 | Go + Redis + Sorted set replica | $335 / $350 | PostgreSQL 65% | 100 ms | The sorted set crashes and the follower takes its place. Names come from Redis. |
-| 5 | Redis sorted set | $370 / $415 | Servers 74% | 152 ms | Everybody looks at the top 10. A second shard takes the other half of the work. |
+| 2 | Redis sorted set | $140 / $220 | Servers 76% | 166 ms | The sorted set replaces the rank query. The database can breathe. |
+| 3 | Go + HAProxy + Apache Kafka | $235 / $285 | PostgreSQL 79% | 158 ms | Two players have the same score. The log knows who was first. |
+| 4 | Go + Redis + Sorted set replica | $335 / $350 | PostgreSQL 67% | 105 ms | The sorted set crashes and the follower takes its place. Names come from Redis. |
+| 5 | Redis sorted set | $370 / $415 | Servers 78% | 175 ms | Everybody looks at the top 10. A second shard takes the other half of the work. |
 
 **Builds that lose**
 
-- **Rank with SQL** (HAProxy + 2× Go + Redis + PostgreSQL + Read replica): fails in wave 3. Each rank query counts all better players again.
+- **Rank with SQL** (Go + Redis + PostgreSQL + Read replica): fails in wave 2. Each rank query counts all better players again.
 - **Sorted set without a follower** (HAProxy + 3× Go + Redis + PostgreSQL + Redis sorted set + Apache Kafka): fails in wave 4. The set is gone in the semi final, and with it the table.
 
 ## Questions
 
 ### Entry question
 
-> Season final: 100 requests per second. Four of ten are new scores, the rest want their rank.  
+> Season final: 105 requests per second. Four of ten are new scores, the rest want their rank.  
 > You have $155, 5 waves, and a 220 ms limit.  
 > How do you find the rank of one player among a hundred thousand?
 
@@ -201,18 +201,21 @@ Level cards, offered next to the general ones:
 ## Ending
 
 - **Won:** The final is over and the table is right. The runner-up asks for a recount. The log says no.
-- **Lost:** The table stood still while the ball rolled. Find out how much work one rank costs you.
+- **Lost:** The table stood still while the ball rolled, or it showed the wrong leader. Follow one score from the field to the screen.
 
 ## Build notes
 
 Built: numbers in `src/lib/game/levels/data/leaderboard.ts`, texts in `src/lib/game/levels/leaderboard.ts`, English in `src/i18n/en/levels/leaderboard.json`, tests in `tests/arena/leaderboard.test.ts`.
 
-- **Crash of the sorted set.** The replica takes the place of the first set, so capacity and load stay the same; the board shows the crash. Without a replica the pass rule of wave 4 loses the wave.
+- **Crash of the sorted set.** The replica takes the place of the first set, so capacity and load stay the same; the board shows the crash. With two sets the crash hits the one that the replica follows. Without a replica the pass rule of wave 4 loses the wave.
 - **Kinds of damage.** Two leaders without a score log: `wrong`. A crash without a replica or without the log: `down`.
 - **Final.** The general text of `hotKey` speaks about caches only. That the sorted set gets 50% more work is said in the question after wave 2.
-- **Dial.** The level starts with *One set, no split*. Up to wave 4 there is one set and the three choices are equal. In the final one set gets 100 × 1.5 = 150 operations per second: 100% full and 246 ms, so the wave is lost, also with a second set. By hash two sets get (40 + 60 × 3) × 1.5 ÷ 2 = 165 each: 110%, lost; three sets hold (73%). By score range two sets get 75 each: 50%.
-- **Cards.** *Top 10 in memory* multiplies the reads of the sorted set by 0.6; with it a single set passes the final at 76%. *Season archive* was "+15 reads per second" in the design. It is now −20% database reads (65 of 80 is 81%), because it then works the same way for every database.
-- **Third star.** The old text ("no player ever sees a score go down") had no number. The limit is 40% for the fullest sorted set in all waves. The reference run reaches 50% in waves 4 and 5; with *Top 10 in memory* before wave 4 it stays at 38%.
+- **Dial.** The level starts with *One set, no split*. Up to wave 4 there is one set and the three choices are equal. In the final one set gets 105 × 1.5 = 157.5 operations per second: 105% full and 269 ms, so the wave is lost, also with a second set. By hash two sets get (42 + 63 × 3) × 1.5 ÷ 2 = 173.3 each: 116%, lost; three sets hold (77%). By score range two sets get 78.8 each: 53%.
+- **More requests in waves 2 to 5** (310, 480, 640, 840 instead of 300, 460, 620, 800). With the old numbers some builds looked ready and lost one of the three traffic variations: two servers in wave 4 (206 of 220 ms), HAProxy and Node.js in wave 2 (215 ms), and in the final one sorted set at exactly 100%, although the question says that one is not enough. Now the forecast shows them in red.
+- **Links.** The servers must ask the sorted set; a set that only Kafka fills does nothing (`worksWith`). Kafka must write to the database (`feeds`).
+- **Losing builds.** *Rank with SQL* already loses wave 2 (120%), and the build is now one the player can pay for in that wave.
+- **Cards.** *Top 10 in memory* multiplies the reads of the sorted set by 0.6; with it a single set passes the final at 80%. *Season archive* was "+15 reads per second" in the design. It is now −20% database reads (65 of 80 is 81%), because it then works the same way for every database.
+- **Third star.** The old text ("no player ever sees a score go down") had no number. The limit is 45% for the fullest sorted set in all waves. The reference run reaches 51% in wave 4 and 53% in wave 5; with *Top 10 in memory* before wave 4 it stays at 39 and 40%.
 - **Words.** The texts say "set" and "replica" like the part names, not "shard" and "follower".
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M5 Failure of any role, M6 Integrity counter, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
