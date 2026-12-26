@@ -3,13 +3,14 @@
  * Bu bir OYUN FORMÜLÜDÜR; ölçülmüş p95, gerçek benchmark ya da üretim tavsiyesi değildir.
  */
 import { tTr, type T } from "@/i18n/core";
-import { analyze, byId, label, type Board, type GNode, type Topology } from "./board";
+import { analyze, byId, label, levelOf, type Board, type GNode, type Topology } from "./board";
 import { EDGE_SHARE, QUEUE_BATCH, REPLICA_SHARE, SPECS, type ComponentKind } from "./components";
 import { eventEffect, type EventId } from "./events";
+import { simulateLevel } from "./levels/engine";
 import { URL_SHORTENER, type Wave } from "./scenario";
 
 /** Kartların biriktirdiği kalıcı etkiler. */
-export type Mods = { appBonus: number; dbRead: number; dbWrite: number; cacheHit: number; lbMsCut: number; lbBonus: number; /** Önbellek ısıtma kartı alındı: soğuk başlangıç etkilemez. */ warm?: boolean };
+export type Mods = { appBonus: number; dbRead: number; dbWrite: number; cacheHit: number; lbMsCut: number; lbBonus: number; /** Önbellek ısıtma kartı alındı: soğuk başlangıç etkilemez. */ warm?: boolean; /** Bölümün kenar payı; yoksa EDGE_SHARE. */ edgeShare?: number; /** Bölüm ayarının seçili seçeneği. */ dial?: string; /** Alınan bölüm kartları. */ cards?: readonly string[] };
 /** Senaryonun temel Redis isabeti (varsayılan %65) ile başlangıç değiştiricileri. */
 export const baseMods = (cacheHit = 0.65): Mods => ({ appBonus: 0, dbRead: 0, dbWrite: 0, cacheHit, lbMsCut: 0, lbBonus: 0 });
 
@@ -32,13 +33,16 @@ export type WaveResult = {
   botLoad: number;
   /** Olay nedeniyle devre dışı kalan bileşenler. */
   down: string[];
-  /** Bu dalgada sağlanmayan geçme kuralları: level.rules içindeki sıraları. Kuralı olmayan bölümde yok. */
+  /** Bu dalgada sağlanmayan geçme kuralları: level.rules içindeki sıraları. Klasik bölümde yok. */
   broken?: readonly number[];
+  /** Dalga geçilince kesilecek fatura (level.data.bill); fatura yoksa alan da yok. */
+  bill?: number;
 };
+export type SimOptions = { exact?: boolean; topology?: Topology; latencyGoalMs?: number };
 
-const r1 = (x: number) => Math.round(x * 10) / 10;
+export const r1 = (x: number) => Math.round(x * 10) / 10;
 /** Kuyruk gecikmesi: kullanım %100'e yaklaştıkça hızla büyür (M/M/1 benzeri oyun eğrisi). */
-const queue = (util: number, serviceMs: number) => (serviceMs * Math.min(util, 0.97)) / (1 - Math.min(util, 0.97));
+export const queue = (util: number, serviceMs: number) => (serviceMs * Math.min(util, 0.97)) / (1 - Math.min(util, 0.97));
 
 export const appCapacity = (kind: ComponentKind, mods: Mods) => SPECS[kind].capacity! + mods.appBonus;
 /** Önbelleğin bu koşudaki temel isabeti (senaryo + kart + bileşen farkı). */
@@ -47,7 +51,7 @@ export const cacheHitOf = (kind: ComponentKind, mods: Mods) => Math.min(0.95, Ma
 /** Öndeki önbelleğin yanıtladığı okuma payı. CDN'inki senaryonun isabetinden gelir; `pageHit` sabittir ama yeni sürümle (`cold`) düşer. */
 export const edgeHitOf = (kind: ComponentKind, mods: Mods, cold = 0) => {
   const { pageHit } = SPECS[kind];
-  return pageHit === undefined ? Math.min(0.9, EDGE_SHARE * mods.cacheHit) : Math.max(0, pageHit + cold);
+  return pageHit === undefined ? Math.min(0.9, (mods.edgeShare ?? EDGE_SHARE) * mods.cacheHit) : Math.max(0, pageHit + cold);
 };
 
 export function peakRate(wave: Wave, seed: number, exact = false) {
@@ -55,9 +59,11 @@ export function peakRate(wave: Wave, seed: number, exact = false) {
   return (wave.requests / wave.seconds) * (wave.spike + variation);
 }
 
-export function simulate(board: Board, wave: Wave, seed = 1, mods: Mods = baseMods(), opts: { exact?: boolean; topology?: Topology; latencyGoalMs?: number } = {}, t: T = tTr): WaveResult {
+export function simulate(board: Board, wave: Wave, seed = 1, mods: Mods = baseMods(), opts: SimOptions = {}, t: T = tTr): WaveResult {
   const topo = opts.topology ?? analyze(board, t);
   if (!topo.valid) throw new Error(topo.issues.filter((i) => i.level === "error").map((i) => i.text).join(" "));
+  const level = levelOf(board);
+  if (level) return simulateLevel(level, board, topo, wave, seed, mods, opts, t);
   const goal = opts.latencyGoalMs ?? URL_SHORTENER.latencyGoalMs;
   const ev = eventEffect(wave.event);
   const userRate = peakRate(wave, seed, opts.exact);
@@ -193,7 +199,7 @@ export function simulate(board: Board, wave: Wave, seed = 1, mods: Mods = baseMo
   const bLabel = label(board, bId, t);
   const why =
     errors > 0
-      ? t("{name} kapasitesinin %{pct}'i kadar yük aldı; kapasiteyi aşan {errors} istek düştü.", { name: bLabel, pct: Math.round(pressure * 100), errors })
+      ? t("{name} taşıyabileceğinden fazla yük aldı (%{pct}); kapasiteyi aşan {errors} istek düştü.", { name: bLabel, pct: Math.round(pressure * 100), errors })
       : !survived
         ? t("Tüm istekler işlendi ama {name} %{pct} dolulukta kuyruk biriktirdi; tahmini gecikme {latency} ms ≥ {goal} ms.", { name: bLabel, pct: Math.round(pressure * 100), latency: latencyMs, goal })
         : t("Kapasite ve gecikme hedefi karşılandı. En yoğun bileşen: {name} (%{pct}).", { name: bLabel, pct: Math.round(pressure * 100) });

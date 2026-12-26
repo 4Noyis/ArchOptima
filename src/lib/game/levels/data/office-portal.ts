@@ -11,8 +11,8 @@ export const data: LevelData = {
     { requests: 150, readShare: 0.75, spike: 1, reward: 30, event: "campaign" },
     { requests: 240, readShare: 0.75, spike: 1.1, reward: 40, event: "serverCrash" },
     { requests: 320, readShare: 0.75, spike: 1.15, reward: 50, event: "configDrift" },
-    { requests: 400, readShare: 0.75, spike: 1.15, reward: 60, event: "lbCrash" },
-    { requests: 480, readShare: 0.75, spike: 1.2, reward: 0, event: "dbFailover" },
+    { requests: 400, readShare: 0.75, spike: 1.15, reward: 60, event: "lbCrash", struck: { haproxy: "haproxy" } },
+    { requests: 480, readShare: 0.75, spike: 1.2, reward: 0, event: "dbFailover", struck: { postgres: "standby" } },
   ],
   model: (s) => {
     return {

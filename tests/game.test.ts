@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { analyze, canConnect, initialBoard, type Board } from "../src/lib/game/board";
 import { CARDS, cardOffer, eligibleCards, type CardId } from "../src/lib/game/cards";
 import { EVENTS } from "../src/lib/game/events";
@@ -6,6 +6,9 @@ import { SPECS, type ComponentKind } from "../src/lib/game/components";
 import { newRun, reduceRun, type Action, type Run } from "../src/lib/game/run";
 import { URL_SHORTENER } from "../src/lib/game/scenario";
 import { baseMods, forecast, simulate } from "../src/lib/game/simulation";
+
+/** Klasik motorun sınamaları: yeni sözleşmeyle yazılan bölümler devre dışı bırakılır, böylece hangi bölümün dönüştürüldüğü sonucu değiştirmez. */
+vi.mock("../src/lib/game/levels", async (original) => ({ ...(await original<object>()), LEVELS: {} }));
 
 const go = (r: Run, ...a: Action[]) => a.reduce(reduceRun, r);
 const started = (seed = 1) => go(newRun(seed), { type: "start" });

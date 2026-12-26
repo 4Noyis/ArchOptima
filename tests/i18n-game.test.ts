@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { en } from "../src/i18n/en";
 import { makeT } from "../src/i18n/core";
 import { analyze, canConnect, canOccupy, label, shortLabel } from "../src/lib/game/board";
@@ -8,6 +8,9 @@ import { EVENTS } from "../src/lib/game/events";
 import { affordable, newRun, reduceRun, type Action, type Run } from "../src/lib/game/run";
 import { catalogOf, SCENARIOS, TIERS } from "../src/lib/game/scenario";
 import { forecast } from "../src/lib/game/simulation";
+
+/** Klasik motorun sınamaları: yeni sözleşmeyle yazılan bölümler devre dışı bırakılır; onların metinlerini tests/arena/kit.ts sınar. */
+vi.mock("../src/lib/game/levels", async (original) => ({ ...(await original<object>()), LEVELS: {} }));
 
 const t = makeT(en);
 const TR = /[çğışÇĞİŞ]/;

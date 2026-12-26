@@ -10,7 +10,7 @@ import type { EventId } from "./events";
 import { LEVEL_ORDER, LEVELS } from "./levels";
 import type { LevelDef } from "./levels/types";
 
-export type Wave = { requests: number; seconds: number; readShare: number; spike: number; label: string; /** Başarıyla geçilince kazanılan bütçe. */ reward: number; /** Bu aşamanın istek dışındaki konusu. */ event?: EventId; /** Bölümün yük modeline ek değerler. */ x?: Readonly<Record<string, number>>; /** Bu dalgada çalışmayan parça sayısı. */ down?: Readonly<Partial<Record<ComponentKind, number>>>; /** Bu dalgada çalışmayan veritabanı düğümü sayısı. */ dbDown?: number };
+export type Wave = { requests: number; seconds: number; readShare: number; spike: number; label: string; /** Başarıyla geçilince kazanılan bütçe. */ reward: number; /** Bu aşamanın istek dışındaki konusu. */ event?: EventId; /** Bölümün yük modeline ek değerler. */ x?: Readonly<Record<string, number>>; /** Bu dalgada çalışmayan parça sayısı. */ down?: Readonly<Partial<Record<ComponentKind, number>>>; /** Bu dalgada çalışmayan veritabanı düğümü sayısı. */ dbDown?: number; /** Yalnız gösterim: olayın düşürdüğü tür → işini devralan tür. Hesap değişmez; ilk parça tahtada arızalı görünür, yükü yedeğinde yazar. */ struck?: Readonly<Partial<Record<ComponentKind, ComponentKind>>> };
 export type Tier = "kolay" | "orta" | "zor" | "uzman";
 export type Scenario = {
   id: string;

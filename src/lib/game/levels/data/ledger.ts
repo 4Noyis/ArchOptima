@@ -12,7 +12,7 @@ export const data: LevelData = {
     { requests: 200, readShare: 0.75, spike: 1.1, reward: 55, event: "pspTimeout" },
     { requests: 290, readShare: 0.75, spike: 1.15, reward: 60, event: "lostWebhook" },
     { requests: 380, readShare: 0.75, spike: 1.2, reward: 65, event: "pspOutage" },
-    { requests: 440, readShare: 0.75, spike: 1.2, reward: 0, event: "dbFailover" },
+    { requests: 440, readShare: 0.75, spike: 1.2, reward: 0, event: "dbFailover", struck: { postgres: "standby" } },
   ],
   model: (s) => {
     const rt = s.event === "pspTimeout" || s.event === "pspOutage" ? 1.4 : 1;

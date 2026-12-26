@@ -179,12 +179,13 @@ The formulas are the ones in `src/lib/game/simulation.ts`, with more parts.
 | `job(x)` | x × 10 ÷ (10 + drainSeconds): work that may finish after the wave |
 
 - **Load** of a part = what it carries ÷ (capacity × number of copies). Over 100% means lost requests.
+- **Servers share the load equally**, also when their types differ. The weakest server decides: Go next to Node.js carries no more than Node.js.
 - **Database load** = reads ÷ read capacity + writes ÷ write capacity.
 - **Waiting time** = service time × load ÷ (1 − load), with the load capped at 97%.
 - **Latency** = the sum of base time and waiting time along the path of a request.
 - **A wave is won** if no part is over 100%, the latency is under the goal and all pass rules are met.
 
-**What was checked.** A small script with these formulas ran every level. The reference run stays at or below 92% load and 92% of the latency goal in each wave and never spends more than it has. Every losing build is affordable at that point, and it does fail. The script is not the game engine. When a level is converted, `tests/arena-levels.test.ts` reads the data block and the questions of the file, plays the reference run in the real engine and checks that both agree. Add the level to `BUILT` there.
+**What was checked.** A small script with these formulas ran every level. The reference run stays at or below 92% load and 92% of the latency goal in each wave and never spends more than it has. Every losing build is affordable at that point, and it does fail. The script is not the game engine. The game has its own proof: `tests/arena/proof.test.ts` plays all of these designs in the real engine. A converted level also gets its own test, which calls `checkLevel` from `tests/arena/kit.ts`.
 
 Costs, capacities and event effects are game values, chosen for balance. They are not benchmarks.
 

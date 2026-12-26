@@ -11,7 +11,7 @@ export const data: LevelData = {
     { requests: 150, readShare: 0.55, spike: 1, reward: 65, event: "campaign" },
     { requests: 300, readShare: 0.55, spike: 1.1, reward: 65, event: "gcPause" },
     { requests: 460, readShare: 0.6, spike: 1.15, reward: 65, event: "tieBreak" },
-    { requests: 620, readShare: 0.6, spike: 1.2, reward: 65, event: "storeCrash" },
+    { requests: 620, readShare: 0.6, spike: 1.2, reward: 65, event: "storeCrash", struck: { zset: "zset-replica" } },
     { requests: 800, readShare: 0.6, spike: 1.25, reward: 0, event: "hotKey" },
   ],
   model: (s) => {

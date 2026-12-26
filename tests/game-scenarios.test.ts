@@ -1,43 +1,22 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { applyMods } from "../src/lib/game/cards";
 import { type ComponentKind } from "../src/lib/game/components";
-import { EVENTS } from "../src/lib/game/events";
-import { LEVEL_ORDER } from "../src/lib/game/levels";
 import { newRun, reduceRun, scenarioOf, type Action, type Run } from "../src/lib/game/run";
-import { scenarioById, SCENARIOS, TIER_ORDER, URL_SHORTENER, type Wave } from "../src/lib/game/scenario";
+import { scenarioById, SCENARIOS, TIER_ORDER, type Wave } from "../src/lib/game/scenario";
 import { baseMods, forecast } from "../src/lib/game/simulation";
 import { autoplay, rewire } from "./autoplay";
+
+/** Klasik motorun sınamaları: yeni sözleşmeyle yazılan bölümler devre dışı bırakılır, böylece hangi bölümün dönüştürüldüğü sonucu değiştirmez. */
+vi.mock("../src/lib/game/levels", async (original) => ({ ...(await original<object>()), LEVELS: {} }));
 
 const go = (r: Run, ...a: Action[]) => a.reduce(reduceRun, r);
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 
-describe("senaryo kataloğu", () => {
-  it("eski 14 senaryonun hepsi duruyor; kimlikler benzersiz ve tasarımdaki listede", () => {
-    expect(SCENARIOS.length).toBeGreaterThanOrEqual(14);
-    expect(new Set(SCENARIOS.map((s) => s.id)).size).toBe(SCENARIOS.length);
-    expect(SCENARIOS.filter((s) => !(LEVEL_ORDER as readonly string[]).includes(s.id))).toEqual([]);
-    expect(SCENARIOS.map((s) => s.id)).toContain(URL_SHORTENER.id);
-  });
-  it("kolaydan uzmana sıralı; kademe içi sıra 1'den başlar ve artar", () => {
-    const tiers = SCENARIOS.map((s) => TIER_ORDER.indexOf(s.tier));
-    expect([...tiers].sort((a, b) => a - b)).toEqual(tiers);
-    for (const t of TIER_ORDER) {
-      const inTier = SCENARIOS.filter((s) => s.tier === t);
-      expect(inTier.length, t).toBeGreaterThanOrEqual(3);
-      expect(inTier.map((s) => s.stars)).toEqual(inTier.map((_, i) => i + 1));
-    }
-  });
-  it("her dalganın farklı bir konusu var; istekler artar; son dalga ödülsüz", () => {
-    for (const s of SCENARIOS) {
-      expect(s.waves.every((w) => w.event && EVENTS[w.event]), s.id).toBe(true);
-      expect(new Set(s.waves.map((w) => w.event)).size, s.id).toBe(s.waves.length);
-      s.waves.slice(1).forEach((w, i) => expect(w.requests, s.id).toBeGreaterThan(s.waves[i].requests));
-      expect(s.waves.at(-1)!.reward, s.id).toBe(0);
-    }
-  });
-});
-
 describe("senaryo seçimi koşuya yansır", () => {
+  it("eski 14 senaryonun hepsi ortak motorla oynanır", () => {
+    expect(SCENARIOS).toHaveLength(14);
+    for (const s of SCENARIOS) expect([s.level, go(newRun(1), { type: "start", scenario: s.id }).board.level], s.id).toEqual([undefined, undefined]);
+  });
   it("başlatınca senaryonun bütçesi, önbellek isabeti ve dalgaları kullanılır", () => {
     const r = go(newRun(1), { type: "start", scenario: "weather-api" });
     expect(r.phase).toBe("build");

@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { en } from "../src/i18n/en";
 import { SCENARIOS, TUTORIAL } from "../src/lib/game/scenario";
 import { checkpointAfter, NARRATOR_NAME, STORIES, storyOf, WELCOME, type Line, type Quiz, type TourTarget } from "../src/lib/game/story";
+
+/** story.ts içindeki hikâyeler: öğretici, blog ve eski bölümler. Yeni sözleşmeyle yazılan bölümün hikâyesini tests/arena/kit.ts sınar. */
+vi.mock("../src/lib/game/levels", async (original) => ({ ...(await original<object>()), LEVELS: {} }));
 
 const dict: Record<string, string> = en;
 const all = [TUTORIAL, ...SCENARIOS];

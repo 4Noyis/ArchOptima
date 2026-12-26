@@ -66,10 +66,10 @@ A shoe shop on your platform starts its sale at noon. Five hundred pairs, ten th
 ```mermaid
 flowchart LR
   C[Buyers] --> E[CDN] --> PR[Pod router]
-  PR --> A1[Servers, pod 1] --> D1[(MySQL 1)]
-  PR --> A2[Servers, pod 2] --> D2[(MySQL 2)]
+  PR --> A1[Servers, pod 1] --> D[(MySQL)]
+  PR --> A2[Servers, pod 2] --> D
   A1 & A2 --> SC[(Stock counter)]
-  SC -->|got one| Q>RabbitMQ] --> OW[Order workers] --> D1 & D2
+  SC -->|got one| Q>RabbitMQ] --> OW[Order workers] --> D
 ```
 
 - **Pods, not only shards.** After sharding, one broken shard still hurt every shop at Shopify. Pods isolate all data stores of a group of shops. ([A Pods Architecture To Allow Shopify To Scale](https://shopify.engineering/a-pods-architecture-to-allow-shopify-to-scale))
