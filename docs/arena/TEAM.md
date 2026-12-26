@@ -67,6 +67,20 @@ Starts when `engine`, `tools` and `ui` are merged. `weather-api` is the example 
 - When an event breaks a part and a stand-in takes over, mark it with `struck` in the wave, so that the board shows it.
 - After the correction, delete the row of the level in `tests/arena/proof.test.ts`. That row is the only edit allowed outside the level's own files.
 
+### How to write a level
+
+1. Read the design file, `levels/weather-api.ts` with its English file and its test (the example), `types.ts` and the head of `tests/arena/kit.ts`.
+2. Correct the design first where the list above names a fault. If the design changes, change `data/<id>.ts` in the same way: `checkLevel` compares the two.
+3. Write `levels/<id>.ts` in Turkish. Translate the meaning, not the words. The Architect speaks in short, dry sentences with a little humour, as in `weather-api`. One idea per line, at most 190 characters, no dashes as punctuation, no text that recommends a tool the level does not sell.
+4. Every wrong answer gets a reply that says why it is wrong, without mocking the player.
+5. The peak rate in a text is rounded like the wave bar does it (`wholeRate`, .5 goes up). The designs of autocomplete, chat, global-launch, url-shortener and video round .5 down: correct them.
+6. Write `src/i18n/en/levels/<id>.json`. The English must say the same as the Turkish, in the plain style of the design file.
+7. Write `tests/arena/<id>.test.ts`: `checkLevel(level)`, two or three loads computed by hand, and every rule, card and dial option that only this level has. Break a number and see the test fail.
+8. Play the level in the browser from the first wave to a win, and once to a loss through a pass rule. Look at the English page, and at 375 px once per package.
+9. Commit and push the level. Then start the next one.
+
+The limit of the second star (`stars.spent`) and level cards without an effect stay as designed for now. The owner decides about them; the manager changes them afterwards in all levels at once.
+
 ## Review: ten criteria
 
 One point each. The tester writes one line of evidence for every point.
