@@ -31,5 +31,6 @@
 .close { color: #a84300; }
 .selected .close { color: #fff; }
 .down { padding: 0 5px; border-radius: 4px; background: #b42318; color: #fff; font-size: 12px; }
-@media (max-width: 600px) { .label { gap: 3px; padding: 1px 5px; font-size: 12px; } }
+/* Telefonda etiket komşusunu örtmesin: kıl payını işaret (±) ve renk söyler, sözü dalga panelinde yazar. */
+@media (max-width: 600px) { .label { gap: 3px; padding: 1px 5px; font-size: 12px; } .close { display: none; } }
 .fallback { display: grid; place-items: center; height: 100%; color: #0f1f38; font-size: 15px; }

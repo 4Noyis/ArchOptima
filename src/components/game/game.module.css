@@ -138,6 +138,7 @@
 /* Üzerine gelince açılan ayrıntı */
 .tip { position: fixed; z-index: 45; translate: -50% 0; padding: 12px 14px 13px; border: 1px solid var(--edge); border-radius: 10px; background: #fff; box-shadow: 0 3px 0 var(--edge), 0 12px 28px #0f1f3829; pointer-events: none; animation: tipIn .12s ease-out; }
 .tip p { margin: 7px 0 0; font-size: 14px; line-height: 1.45; }
+.tip .statusLine > svg { align-self: flex-start; margin-top: 3px; }
 .tip .tipHead { display: flex; align-items: center; gap: 10px; margin: 0; }
 .tipHead b { display: block; font-size: 16px; line-height: 1.25; }
 .tipHead small { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; }
