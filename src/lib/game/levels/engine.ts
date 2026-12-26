@@ -137,9 +137,8 @@ export function simulateLevel(level: LevelDef, board: Board, topo: Topology, wav
   const weightOf = (part: string) => model.path.find(([kind]) => kind === part)?.[1];
   const path: (readonly [string, number])[] = [...model.path, ...[...partMs.keys()].filter((k) => roleOf(k) === "lb" && weightOf(k) === undefined).map((k) => [k, weightOf("app") ?? 1] as const)];
   const waiting = path.map(([part, weight]) => weight * (part === "app" ? appMs : part === "db" ? dbMs : (partMs.get(part as ComponentKind) ?? 0)));
-  // Bölge gecikmesini yalnız CDN'in yanıtlamadığı istekler görür. Varnish kendi veri merkezinde durur: yolu kısaltmaz.
-  const near = live.some((n) => roleOf(n.kind) === "edge" && SPECS[n.kind].capacity && SPECS[n.kind].pageHit === undefined && weightOf(n.kind) !== undefined);
-  const inside = near ? (weightOf("app") ?? 1) : 1;
+  // Bölge gecikmesini yalnız CDN'in yanıtlamadığı istekler görür (klasik motordaki kuralın aynısı). Varnish yolu kısaltmaz.
+  const inside = weightOf("cdn") !== undefined && live.some((n) => n.kind === "cdn") ? (weightOf("app") ?? 1) : 1;
   const paused = apps.filter((a) => SPECS[a.kind].gc).length / Math.max(apps.length, 1);
   const latencyMs = dead.length ? 0 : Math.round(sum(waiting) + (model.extraMs ?? 0) + ev.extraMs * inside + ev.nodeExtraMs * paused);
 

@@ -283,7 +283,7 @@
   "Paylaşımlı donanımdaki başka bir iş CPU'yu tüketiyor: tüm uygulama sunucularının kapasitesi %15 düşer.": "Another job on shared hardware is eating CPU: all application servers lose 15% capacity.",
   "Sunucu sayısını artırın ya da uygulama profili kartıyla kapasite kazanın.": "Add servers, or gain capacity with the application profiling card.",
   "Bölgeler arası ağ gecikmesi": "Cross-region network latency",
-  "Kullanıcıların bir kısmı uzak bölgeden geliyor: sunuculara inen her isteğe +60 ms eklenir.": "Some users come from a distant region: +60 ms is added to every request that reaches the servers.",
+  "Kullanıcıların bir kısmı uzak bölgeden geliyor: CDN'in yanıtlamadığı her isteğe +60 ms eklenir.": "Some users come from a distant region: +60 ms is added to every request that a CDN does not answer.",
   "Bütçe yetersiz: {name} ${cost}, kalan ${budget}. ${missing} eksik.": "Not enough budget: {name} costs ${cost}, ${budget} left. ${missing} short.",
   "Bileşenler yalnız kurulum aşamasında yerleştirilir.": "Components can be placed only during the build phase.",
   "Bu bileşen katalogda yok.": "This component isn't in the catalog.",

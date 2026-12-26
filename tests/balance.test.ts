@@ -195,17 +195,18 @@ describe("metin ve davranış", () => {
     expect(EDGE_SHARE).toBe(0.5);
   });
 
-  // B7: CDN'in yanıtladığı istekler bu gecikmeyi görmez.
-  it("B7: bölge gecikmesi metindeki gibi yalnız sunuculara inen isteklere eklenir", () => {
-    expect(EVENTS.regionLag.effect).toContain("sunuculara inen her isteğe");
+  // B7: CDN'in yanıtladığı istekler bu gecikmeyi görmez; Varnish sunucuların yanındadır, yolu kısaltmaz.
+  it("B7: bölge gecikmesi metindeki gibi yalnız CDN'in yanıtlamadığı isteklere eklenir", () => {
+    expect(EVENTS.regionLag.effect).toContain("CDN'in yanıtlamadığı her isteğe");
     const wave = { ...CLASSIC[0].waves[0], requests: 100, spike: 1, readShare: 0.9 };
-    const added = (edge?: "cdn") => {
+    const added = (edge?: "cdn" | "varnish") => {
       const board = boardOf({ edge, lb: "haproxy", apps: ["go", "go"], db: "postgres" });
       const at = (event?: "regionLag") => simulate(board, { ...wave, event }, 1, baseMods(0.8), exact).latencyMs;
       return at("regionLag") - at();
     };
     const ms = eventEffect("regionLag").extraMs;
     expect(Math.abs(added() - ms)).toBeLessThanOrEqual(1);
+    expect(Math.abs(added("varnish") - ms)).toBeLessThanOrEqual(1);
     expect(Math.abs(added("cdn") - ms * (1 - 0.9 * 0.8 * EDGE_SHARE))).toBeLessThanOrEqual(1);
   });
 

@@ -1138,7 +1138,7 @@
    {
     "util": 0.64,
     "top": "servers",
-    "latency": 128,
+    "latency": 99,
     "spent": 360,
     "available": 405
    }

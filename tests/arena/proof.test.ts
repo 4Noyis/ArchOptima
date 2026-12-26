@@ -3,13 +3,14 @@
  * hesaplanırken kullanılan bağımsız betiğin sonuçlarıyla (proof.json) karşılaştırılır.
  * Yazılmış bölüm kendi tanımıyla ve kendi tasarım dosyasıyla, yazılmamış olan yer tutucu metinlerle sınanır; bölüm ajanı bu dosyaya dokunmaz.
  */
+import fs from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { BOARD } from "../../src/lib/game/components";
 import { analyze } from "../../src/lib/game/board";
 import { LEVEL_ORDER, LEVELS } from "../../src/lib/game/levels";
 import type { Build } from "../../src/lib/game/levels/types";
 import { SCENARIOS } from "../../src/lib/game/scenario";
-import { boardOf, designOf, expectIntro, expectLoses, expectNumbers, expectRows, expectRules, expectWins, finalBuild, forecastOf, playRun, SEEDS, simulateOf, type Losing, type Row } from "./kit";
+import { boardOf, designOf, expectIntro, expectLoses, expectNumbers, expectRows, expectRules, expectWins, finalBuild, forecastOf, playRun, SEEDS, simulateOf, TOLERANCE, type Losing, type Row } from "./kit";
 import { STAND_IN } from "./proof-levels";
 import json from "./proof.json";
 
@@ -26,11 +27,12 @@ const proof = json as unknown as Record<string, { run: Build[]; rows: (Omit<Row,
  *  - photo-meta, autocomplete: arıza, tahtaya İLK KURULAN sunucuyu düşürür (oyunun kuralı ve olay metni); tasarım betiği Node.js'i düşürmüştü.
  *  - pastebin, release-day: tohum sapması (ani yükselme ±0,02) gecikmeyi hedefin üstüne çıkarır.
  */
-const REORDERED: Record<string, { wave: number; run: Build[] }> = {
-  "photo-meta": { wave: 4, run: [{ cassandra: 1, go: 1, minio: 1, presigner: 1 }, { cdn: 1, rabbitmq: 1, thumbnailer: 1 }, { haproxy: 1, node: 1, redis: 1 }, { go: 1, node: 1 }, {}] },
-  autocomplete: { wave: 4, run: [{ go: 1, mongodb: 1, "trie-cache": 1 }, { cdn: 1 }, { haproxy: 1, kafka: 1, node: 1, redis: 1, "trie-builder": 1 }, { node: 2 }, { node: 1 }] },
-  pastebin: { wave: 2, run: [{ node: 1, postgres: 1 }, { minio: 1, nginx: 1, node: 1 }, { cleaner: 1, redis: 1 }, { node: 1 }, {}] },
-  "release-day": { wave: 3, run: [{ rollouts: 1 }, { readiness: 1 }, { "feature-flags": 1, node: 1 }, { "canary-analysis": 1 }, { node: 1 }] },
+/** `rows`: düzeltilmiş kurulumun `wave` dalgasından sonrası (doluluk, en dolu parça, gecikme, harcama); scripts/balance.ts içindeki ikinci hesaptan. */
+const REORDERED: Record<string, { wave: number; run: Build[]; rows: [util: number, top: Row["top"], latency: number, spent: number][] }> = {
+  "photo-meta": { wave: 4, run: [{ cassandra: 1, go: 1, minio: 1, presigner: 1 }, { cdn: 1, rabbitmq: 1, thumbnailer: 1 }, { haproxy: 1, node: 1, redis: 1 }, { go: 1, node: 1 }, {}], rows: [[0.684, "app", 158, 400], [0.698, "app", 154, 400]] },
+  autocomplete: { wave: 4, run: [{ go: 1, mongodb: 1, "trie-cache": 1 }, { cdn: 1 }, { haproxy: 1, kafka: 1, node: 1, redis: 1, "trie-builder": 1 }, { node: 2 }, { node: 1 }], rows: [[0.653, "app", 76, 345], [0.51, "app", 87, 375]] },
+  pastebin: { wave: 2, run: [{ node: 1, postgres: 1 }, { minio: 1, nginx: 1, node: 1 }, { cleaner: 1, redis: 1 }, { node: 1 }, {}], rows: [[0.443, "app", 165, 150], [0.71, "app", 182, 185], [0.815, "postgres", 188, 215], [0.747, "app", 209, 215]] },
+  "release-day": { wave: 3, run: [{ rollouts: 1 }, { readiness: 1 }, { "feature-flags": 1, node: 1 }, { "canary-analysis": 1 }, { node: 1 }], rows: [[0.587, "app", 133, 80], [0.754, "app", 212, 100], [0.822, "postgres", 212, 130]] },
 };
 /** Yalnız bu tohumlarda kıl payı kazanan "kaybeden" kurulumlar: video, 5. dalgada yayın kaynağı %101 dolu; −0,02 sapmayla %99,9. */
 const NARROW: Record<string, { id: string; name: string; seeds: number[] }> = { "video/No CDN at all": { id: "video", name: "No CDN at all", seeds: [1, 4, 7] } };
@@ -65,14 +67,17 @@ describe.each(ids)("%s", (id) => {
 
   it("doluluk, gecikme ve para tasarımdaki tabloyla aynı", () => {
     if (!fix) return expectRows(id, doc.run, doc.rows);
-    // Uyuşmayan dalgaya kadar satır satır aynı; sonrası düzeltilmiş kurulumla oynanır.
-    const steps = playRun(id, doc.run, 1);
-    steps.slice(0, fix.wave - 1).forEach(({ forecast: f }, i) => {
-      expect(Math.abs(f.bottleneck.util - doc.rows[i].util)).toBeLessThanOrEqual(0.0051);
-      expect(Math.abs(f.latencyMs - doc.rows[i].latency)).toBeLessThanOrEqual(1);
+    // Tasarımın kurulumu yalnız kaybettiği dalgada tablodan ayrılabilir; ondan sonraki dalgalar da satır satır aynı.
+    doc.rows.forEach((row, i) => {
+      if (i + 1 === fix.wave) return;
+      const f = forecastOf(id, boardOf(id, finalBuild(id, doc.run.slice(0, i + 1))), i + 1);
+      expect(Math.abs(f.bottleneck.util - row.util), `${id} dalga ${i + 1} doluluk: motor ${f.bottleneck.util.toFixed(3)}, belge ${row.util}`).toBeLessThanOrEqual(TOLERANCE.util);
+      expect(Math.abs(f.latencyMs - row.latency), `${id} dalga ${i + 1} gecikme: motor ${f.latencyMs}, belge ${row.latency}`).toBeLessThanOrEqual(TOLERANCE.latency);
     });
-    const spent = playRun(id, fix.run, 1).at(-1)!.run.spent;
-    expect(spent).toBe(doc.rows.at(-1)!.spent + (id === "autocomplete" ? 15 : 0)); // Go yerine iki Node.js
+    // Düzeltilmiş kurulum baştan sona.
+    expect(fix.rows).toHaveLength(doc.rows.length - fix.wave + 1);
+    const later = fix.rows.map(([util, top, latency, spent], i) => ({ util, top, latency, spent, available: doc.rows[fix.wave - 1 + i].available }));
+    expectRows(id, fix.run, [...doc.rows.slice(0, fix.wave - 1), ...later]);
   });
 
   it.each(doc.loses.map((l) => [l.name, l] as const))("kaybeden kurulum: %s", (name, lose) => {
@@ -94,6 +99,19 @@ describe("istisnalar yalnız gerektiği sürece durur", () => {
     const wins = lose ? SEEDS.filter((seed) => simulateOf(id, boardOf(id, lose.build), lose.wave, seed).survived) : [];
     expect(wins, `${id} “${name}” artık başka tohumlarda kazanıyor ya da hiç kazanmıyor: NARROW içindeki satırı düzeltin ya da silin`).toEqual(seeds);
   });
+});
+
+it("autocomplete: üçüncü yıldızın sınırı örnek kurulumdan fazlasını ister, ama kartsız ulaşılır", () => {
+  const limit = Number(/^- ★★★ Stay under (\d+) ms/m.exec(fs.readFileSync("docs/arena/levels/15-autocomplete.md", "utf8"))![1]);
+  const slowest = (run: Build[]) => {
+    expectWins("autocomplete", run);
+    return Math.max(...SEEDS.map((seed) => playRun("autocomplete", run, seed).at(-1)!.run.history.at(-1)!.latencyMs));
+  };
+  // Üç Go (CDN 4. dalgada) ya da altı Node.js.
+  expect(slowest([{ go: 1, mongodb: 1, "trie-cache": 1 }, { go: 1, haproxy: 1, redis: 1 }, { go: 1, kafka: 1, "trie-builder": 1 }, { cdn: 1 }, {}])).toBeLessThan(limit);
+  expect(slowest([{ cdn: 1, mongodb: 1, node: 1, "trie-cache": 1 }, { haproxy: 1, node: 1 }, { kafka: 1, redis: 1, "trie-builder": 1 }, { node: 2 }, { node: 2 }])).toBeLessThan(limit);
+  const row = designOf("autocomplete").rows.at(-1)!;
+  expect(Math.min(row.latency, ...REORDERED.autocomplete.rows.slice(-1).map((r) => r[2]))).toBeGreaterThanOrEqual(limit);
 });
 
 it("sınama takımı, gevşetilen ya da başka dalgaya taşınan her kuralı yakalar", () => {

@@ -137,7 +137,9 @@ export function simulate(board: Board, wave: Wave, seed = 1, mods: Mods = baseMo
     loads[a.id] = { load: r1(P / n), capacity: cap, util: u, unit: t("istek/sn"), note: via };
     appQueue = Math.max(appQueue, queue(u, SPECS[a.kind].serviceMs!));
   }
-  lat.push((apps.reduce((s, a) => s + SPECS[a.kind].baseMs! + (SPECS[a.kind].gc ? ev.nodeExtraMs : 0), 0) / n + appQueue + ev.extraMs) * originShare);
+  lat.push((apps.reduce((s, a) => s + SPECS[a.kind].baseMs! + (SPECS[a.kind].gc ? ev.nodeExtraMs : 0), 0) / n + appQueue) * originShare);
+  // CDN kullanıcının yakınındadır: yanıtladığı istek uzak bölgeyi beklemez. Varnish sunucuların yanında durur, yolu kısaltmaz.
+  lat.push(ev.extraMs * (topo.edge?.kind === "cdn" ? originShare : 1));
 
   // Önbellek: her sunucu kendi bağlı önbelleğine sorar; isabet edenler veritabanına gitmez.
   const hitOf = (kind: ComponentKind) => Math.min(0.95, Math.max(0, cacheHitOf(kind, mods) + cold + (ev.hotKey ? 0.15 : 0)));
@@ -233,7 +235,10 @@ export function forecast(board: Board, wave: Wave, mods: Mods, latencyGoalMs?: n
   return expected.survived && !worst.survived ? { ...expected, close: worst } : expected;
 }
 
-/** Tahminin sözü. `wins`: her tohumda geçer · `close`: kıl payı, yük biraz fazla gelirse kaybedilir · `loses`: beklenen yükte kaybedilir. */
+/**
+ * Tahminin sözü. `wins`: her tohumda geçer · `close`: kıl payı, yük biraz fazla gelirse kaybedilir · `loses`: beklenen yükte kaybedilir.
+ * `loses` olan kurulum, yükü hafif gelen bir tohumda yine de geçebilir. Bu bilerek böyledir: panel beklenen yükü söyler, şansa güvenmeyi önermez.
+ */
 export type Outlook = "wins" | "close" | "loses";
 export const outlookOf = (f: WaveResult): Outlook => (!f.survived ? "loses" : f.close ? "close" : "wins");
 

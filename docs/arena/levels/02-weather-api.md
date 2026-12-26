@@ -96,7 +96,7 @@ flowchart LR
 
 | # | Name | Requests | Peak/s | Reads | Reward | Event | Effect | Answer |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Morning commute | 150 | 15 | 95% | $30 | `regionLag` Far away users | +60 ms for every request that reaches the servers | short queues; an edge in front |
+| 1 | Morning commute | 150 | 15 | 95% | $30 | `regionLag` Far away users | +60 ms for every request that a CDN does not answer | short queues; a CDN in front |
 | 2 | Model update | 300 | 33 | 95% | $40 | `coldCache` Cold cache | cache hit rate −25 points | spare database capacity, or the warm-up card |
 | 3 | Storm warning | 500 | 58 | 96% | $50 | `noisyNeighbor` Noisy neighbour | application servers lose 15% capacity | one more server |
 | 4 | Scraper apps | 700 | 88 | 96% | $60 | `bots` Bot scan | +35% traffic from bots | a filter at the entrance: CDN 80%, HAProxy 70%, Envoy 50%, Nginx 40% |
@@ -195,7 +195,7 @@ Level cards, offered next to the general ones:
 ## Ending
 
 - **Won:** The hurricane passed and the service stayed up. I am still not taking an umbrella.
-- **Lost:** The service got caught in the storm. See how long the answer was kept: too short, and the requests pile up at your server; too long, and the warning comes late.
+- **Lost:** The service got caught in the storm. Did your server prepare the same answer again and again, or did the stored answer get old? The cure depends on it.
 
 ## Build notes
 

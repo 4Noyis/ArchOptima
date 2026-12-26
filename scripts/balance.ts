@@ -98,7 +98,8 @@ export function byHand(b: Build, wave: Wave, mods: Mods, variation = 0): { fulle
   const appUtil = apps.map(({ s }) => each / ((s.capacity! + mods.appBonus) * e.appCapMult * (s.gc ? e.nodeCapMult : 1)));
   util.app = Math.max(...appUtil);
   const base = apps.reduce((sum, { s }) => sum + s.baseMs! + (s.gc ? e.nodeExtraMs : 0), 0) / apps.length;
-  ms += (inside / all) * (base + Math.max(...apps.map(({ s }, i) => wait(appUtil[i], s.serviceMs!))) + e.extraMs);
+  ms += (inside / all) * (base + Math.max(...apps.map(({ s }, i) => wait(appUtil[i], s.serviceMs!))));
+  ms += e.extraMs * (b.edge === "cdn" ? inside / all : 1); // Varnish uzak bölgenin yolunu kısaltmaz
 
   // Önbellek
   const share = apps.filter((a) => a.cached).length / apps.length;
