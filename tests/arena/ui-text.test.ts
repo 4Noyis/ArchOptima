@@ -110,8 +110,8 @@ describe("CDN'in arkasına geçen istek", () => {
   it("bölümde Redis ve Varnish de tahmin edilmiş yüzde yazmaz; klasik bölümde sonuç yokken taban isabet yazar", () => {
     const more = go({ ...built, waveIndex: 1 }, { type: "place", kind: "redis" }, { type: "place", kind: "varnish" });
     for (const id of ["redis-1", "varnish-1"]) expect(panel(more, id), id).not.toMatch(/Kapasite:[^%]*%/);
-    const classic = go({ ...go(newRun(1), { type: "start", scenario: "url-shortener" }), budget: 1000 }, { type: "place", kind: "redis" });
-    expect(panel(classic, "redis-1", null)).toContain("Kapasite: 600 işlem/sn · %65 isabet");
+    const classic = go({ ...go(newRun(1), { type: "start", scenario: "blog" }), budget: 1000 }, { type: "place", kind: "redis" });
+    expect(panel(classic, "redis-1", null)).toContain("Kapasite: 600 işlem/sn · %75 isabet");
     // Soğuk önbellek dalgasında tek yüzde vardır: motorun notundaki.
     const cold = { loads: { "redis-1": { load: 40, capacity: 600, util: 0.07, unit: "işlem/sn", note: "%40 isabet" } } } as unknown as WaveResult;
     expect(panel(classic, "redis-1", cold).match(/%\d+ isabet/g)).toEqual(["%40 isabet"]);

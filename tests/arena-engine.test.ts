@@ -175,10 +175,10 @@ describe("arızalar", () => {
     const build: Build = { envoy: 1, go: 1, node: 1, "data-service": 1, scylla: 4 };
     const board = boardOf("message-archive", build);
     // 3. dalga: 360/10·1,1 = 39,6/sn, yarısı okuma: 39,6 okuma ve 59,4 yazma, üç düğüme bölünür (35 okuma, 70 yazma)
-    const f = forecastOf("message-archive", board, 3);
+    const f = forecastOf("message-archive", board, 3, { dial: "w2r2" }); // okuma iki kopyaya gider
     expect(f.down).toEqual(["scylla-1"]);
     expect(f.loads["scylla-2"].util).toBeCloseTo((39.6 / 35 + 59.4 / 70) / 3, 10);
-    expect(forecastOf("message-archive", board, 3, { dbRead: 15, dbWrite: 8 }).loads["scylla-2"].util).toBeCloseTo(39.6 / 120 + 59.4 / 218, 10);
+    expect(forecastOf("message-archive", board, 3, { dial: "w2r2", dbRead: 15, dbWrite: 8 }).loads["scylla-2"].util).toBeCloseTo(39.6 / 120 + 59.4 / 218, 10);
   });
   it("eski sistem kapanınca hazır duran sunucu ve veritabanı türü gider", () => {
     const board = boardOf("monolith-split", { java: 1, mysql: 1, facade: 2, redis: 1, "module-svc": 2, acl: 1, "cdc-sync": 1, postgres: 1, keepalived: 1 });
