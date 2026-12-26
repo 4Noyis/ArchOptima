@@ -59,7 +59,7 @@ Advertisers pay per click and look at live numbers. Clicks arrive late, twice, o
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
 - ★★ Do it for $310 or less.
-- ★★★ The live number is never more than 1% away from the final number.
+- ★★★ No part is above 80% in any wave.
 
 ## Target architecture
 
@@ -116,27 +116,29 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 |---|---|
 | Metrics collector | `P·.96` |
 | Apache Kafka | `P·.96` |
-| Stream aggregator | `P·.96` |
+| Stream aggregator | `P·.96·((n(aggregator)-1)/n(aggregator) if card="checkpoints" and event="aggregatorCrash" and n(aggregator)>1 else 1)` |
 | Object storage (MinIO / S3) | `P·.2` |
 | Idempotency store | `P·.96` |
 | Database | reads `P·.04·(2.2 if ag else 12)·(1.5 if event="badFormula" else 1)`, writes `P·.96·(.12 if ag else 1)·(3 if event="badFormula" else 1)` |
 
-With windows only the sums are written (12% of the rows). During `badFormula` the recompute job writes the past again, next to the live numbers.
+With windows the live chart is as old as the dial says: +0, +60 or +400 ms. Only the sums are written (12% of the rows). During `badFormula` the recompute job writes the past again, next to the live numbers.
 
 **Pass rules.** Besides capacity and latency the wave needs:
 
 - Always: collectors at the entrance. (`n(collector)`)
 - Wave 2: a memory of click IDs, so a double click counts once. (`n(idem-store)`)
 - Wave 3: windows by event time, with some patience for late clicks. (`n(aggregator) and n(kafka)`)
+- Wave 3: a window that stays open for late clicks. (`not n(aggregator) or dial != "0s"`)
 - Wave 4: raw clicks and a job that counts them again. (`n(minio) and n(recompute)`)
+- Always: a live chart that is not five minutes old. (`not n(aggregator) or dial != "5m"`)
 
 ## Dial
 
 **How long to wait for late clicks (watermark).** One setting, three choices. It costs nothing.
 
-- **0 seconds**: instant numbers, 4% of the clicks are missing: wave 3 is lost.
+- **0 seconds**: instant numbers, but clicks that arrive late are never counted: wave 3 is lost.
 - ✔ **15 seconds**: nearly all clicks, numbers are a moment old.
-- **5 minutes**: complete, but advertisers see the past: latency goal is missed.
+- **5 minutes**: complete, but advertisers see the past: the live chart misses the latency limit.
 
 ## Reference run
 
@@ -193,7 +195,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 Level cards, offered next to the general ones:
 
-- **Checkpoints every second**: aggregator crash has no effect.
+- **Checkpoints every second**: the work of a crashed aggregator continues where it stopped; the others get no extra load.
 - **Split the hot ad**: one very popular ad is counted by several workers.
 
 ## Ending
@@ -203,7 +205,14 @@ Level cards, offered next to the general ones:
 
 ## Build notes
 
-Tokens carry an event time, shown as a small clock. The integrity counter shows the difference between the live sum and the true sum.
+Built: numbers in `src/lib/game/levels/data/ad-clicks.ts`, texts in `src/lib/game/levels/ad-clicks.ts`, English in `src/i18n/en/levels/ad-clicks.json`, tests in `tests/arena/ad-clicks.test.ts`.
+
+- **Dial.** The level starts at 0 seconds. That is fast and passes every wave but the third: there the clicks from the tunnel are missing (`lost`). The design had this sentence in the dial only; it is now a pass rule of its own. 15 seconds add 60 ms, which is the number of the reference run. 5 minutes add 400 ms, above the 320 ms goal with any build. A second new rule (`late`) gives the reason, because the general message would blame the fullest part.
+- **Kinds of damage.** No collector: `lost`. A click counted twice: `duplicate`. A click in the wrong minute, or wrong sums that cannot be counted again: `wrong`.
+- **Parts that need a partner** (`worksWith`). The aggregator reads from Kafka. Object storage only holds raw clicks when they come from Kafka or a collector, not from the aggregator, which only sends sums. The recalculation job needs the object storage.
+- **Cards.** *Checkpoints every second*: with three aggregators the two that are left carry 59 clicks per second each instead of 88. With the card two aggregators are enough for the last wave (74% instead of 147%). A single aggregator still takes the level down when it crashes. *Split the hot ad* has no effect on the numbers.
+- **Third star.** The old text ("never more than 1% away from the final number") had no number in the game. The reference run is 88% full in waves 3 and 5. For the star, buy the second aggregator in wave 3 (one right answer pays for it) and a third collector in wave 5. Together with ★★ this needs *Checkpoints every second*: $280.
+- **Not built.** Tokens with a small clock, and a counter for the difference between the live sum and the true sum.
 
 Mechanics: M1 Per-level catalog, M3 Asynchronous path, M5 Failure of any role, M6 Integrity counter, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 
