@@ -216,6 +216,9 @@
 .nodeOver, .nodeDown { --top: #fdeeec; }
 .nodeClose { --top: #fff2e6; }
 .closeWord { color: var(--close); font-weight: 600; }
+/* Kıl payı etiketi halkaya değmesin: plaka genişse yüzde ile söz birlikte, orta boyda yalnız söz, darda yalnız yüzde yazar. ± işareti hep durur. */
+@container (max-width: 149px) { .closePct { display: none; } }
+@container (max-width: 103px) { .closePct { display: inline; color: var(--close); font-weight: 600; } .closeWord { display: none; } }
 .nodeOver .hexStatus { animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
 .nodeMark { position: absolute; z-index: 3; left: 8%; top: 14%; display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--edge); border-radius: 6px; background: #fff; color: var(--ink); pointer-events: none; }
@@ -229,7 +232,6 @@
   .nodeBtn .logoChip { bottom: 2px; width: 15px; height: 15px; border-radius: 4px; }
   .nodeBtn .logoChip > * { transform: scale(.75); }
   .nodeBtn small { gap: 3px; font-size: clamp(11px, 13cqw, 12px); min-height: 14px; line-height: 14px; }
-  .closePct { display: none; }
   .meter { display: none; }
   .nodeBtn b { max-width: 88%; font-size: clamp(10px, 14cqw, 12px); letter-spacing: -.02em; line-height: 1.1; }
   .hexStatus { stroke-width: 2.5px; }
