@@ -12,7 +12,7 @@ export const data: LevelData = {
     { requests: 140, readShare: 0.5, spike: 1, reward: 60, event: "campaign" },
     { requests: 250, readShare: 0.55, spike: 1.05, reward: 75, event: "hotPartition" },
     { requests: 360, readShare: 0.5, spike: 1.1, reward: 90, event: "nodeDown", dbDown: 1 },
-    { requests: 470, readShare: 0.55, spike: 1.15, reward: 100, event: "tombstones" },
+    { requests: 460, readShare: 0.55, spike: 1.15, reward: 100, event: "tombstones" },
     { requests: 600, readShare: 0.5, spike: 1.2, reward: 0, event: "netSplit", dbDown: 1 },
   ],
   model: (s) => {

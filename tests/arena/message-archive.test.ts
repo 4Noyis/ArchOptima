@@ -28,10 +28,10 @@ describe("Mesaj Arşivi: yük", () => {
     const [reads, writes] = [26.25 * 0.55 * 2, 26.25 * 0.45 * 3];
     expect(util(2)).toBeCloseTo(ring(reads, writes, 5), 5);
     expect(util(2, { ...FULL, "data-service": 0 })).toBeCloseTo(ring(reads * 3, writes, 5), 5);
-    expect(util(4, { ...FULL, "data-service": 0 })).toBeCloseTo(ring(54.05 * 0.55 * 2 * 1.5 * 1.5, 54.05 * 0.45 * 3, 5), 5);
+    expect(util(4, { ...FULL, "data-service": 0 })).toBeCloseTo(ring(52.9 * 0.55 * 2 * 1.5 * 1.5, 52.9 * 0.45 * 3, 5), 5);
   });
-  it("silinmiş satırlar okumayı yarı yarıya artırır: 4. dalga 4 düğümle %90", () => {
-    expect(util(4, { ...FULL, scylla: 4 })).toBeCloseTo(ring(54.05 * 0.55 * 2 * 1.5, 54.05 * 0.45 * 3, 4), 5);
+  it("silinmiş satırlar okumayı yarı yarıya artırır: 4. dalga 4 düğümle %88", () => {
+    expect(util(4, { ...FULL, scylla: 4 })).toBeCloseTo(ring(52.9 * 0.55 * 2 * 1.5, 52.9 * 0.45 * 3, 4), 5);
   });
   it("3. ve 5. dalgada bir düğüm eksiktir, kalanlar onun işini de taşır", () => {
     expect(util(3, { ...FULL, scylla: 4 })).toBeCloseTo(ring(39.6 * 0.5 * 2, 39.6 * 0.5 * 3, 3), 5);
@@ -41,6 +41,8 @@ describe("Mesaj Arşivi: yük", () => {
   it("bütün istekler sunuculardan, veri servisinden ve Envoy'dan geçer", () => {
     const { loads } = at(5);
     expect([loads["data-service-1"].load, loads["envoy-1"].load]).toEqual([72, 72]);
+    // Beş sunucu 72 isteği eşit paylaşır: Go 45, Node.js 30 istek/sn taşır
+    expect(["go-1", "node-1", "node-4"].map((n) => [loads[n].load, loads[n].util])).toEqual([14.4 / 45, 14.4 / 30, 14.4 / 30].map((u) => [14.4, expect.closeTo(u, 5)]));
   });
 });
 
@@ -62,6 +64,17 @@ describe("Mesaj Arşivi: kurallar", () => {
   it("üç düğüm her dalgada, veri servisi 2. dalgada aranır", () => {
     expect([1, 2, 4].map((w) => at(w, { ...FULL, scylla: 2 }).broken)).toEqual([[0], [0], [0]]);
     expect([1, 2, 3, 4, 5].map((w) => at(w, { ...FULL, "data-service": 0 }).broken)).toEqual([[], [1], [], [], []]);
+  });
+  it("halkaya sormayan veri servisi okumaları birleştirmez; 4. dalgada bir sunucu eksiği hazır görünürse kazanır", () => {
+    const board = boardOf(id, FULL);
+    const apps = board.nodes.filter((n) => n.kind === "go" || n.kind === "node");
+    const nodes = board.nodes.filter((n) => n.kind === "scylla");
+    const past = { ...board, links: [...board.links.filter((l) => l.from !== "data-service-1"), ...apps.flatMap((a) => nodes.map((z) => ({ from: a.id, to: z.id })))] };
+    expect(analyze(past).idle).toEqual(["data-service-1"]);
+    expect(forecastOf(id, past, 2).broken).toEqual([1]);
+    const lean = { ...finalBuild(id, run.slice(0, 3)), node: 2 };
+    expect(at(4, lean).survived).toBe(true);
+    for (const seed of SEEDS) expect(simulateOf(id, boardOf(id, lean), 4, seed).survived, `tohum ${seed}`).toBe(true);
   });
   it("yalnız Envoy'a bağlı veri servisi okumaları birleştirmez", () => {
     const board = boardOf(id, FULL);

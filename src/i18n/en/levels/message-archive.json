@@ -16,7 +16,7 @@
   "Okumalar hızlı. Ama tek bir düğüm bozulursa bütün yazmalar durur.": "Fast reads. But one broken node stops all writes.",
   "Üç kopya için birbirine ya da sunucuya bağlı en az üç ScyllaDB düğümü gerek.": "Three copies need at least three ScyllaDB nodes, connected to each other or to a server.",
   "Üç kopya, üç ayrı düğüm ister. Olmayan düğümün kopyası hiç yazılmadı.": "Three copies need three different nodes. The copy for the missing node was never written.",
-  "Binlerce kişi aynı kanalı açacak. Aynı okumaları birleştirecek bir veri servisi yok.": "Thousands will open the same channel. There is no data service to merge the equal reads.",
+  "Binlerce kişi aynı kanalı açacak: sunucularla halka arasında, aynı okumaları birleştiren bir veri servisi gerek.": "Thousands will open the same channel: you need a data service between the servers and the ring that merges equal reads.",
   "Aynı kanal bin kez soruldu, aynı üç düğüm bin kez yanıtladı. Sonra yanıt vermeyi bıraktılar.": "The same channel was asked for a thousand times, and the same three nodes answered a thousand times. Then they stopped answering.",
   "Bir düğüm kapalı, ama her yazma üç kopyayı da bekliyor.": "One node is down, but every write waits for all three copies.",
   "Yazmalar üç kopyayı da bekledi, biri kapalıydı. Dalga boyunca tek bir mesaj kaydedilmedi.": "Writes waited for all three copies, and one was down. Not one message was saved during the wave.",
@@ -55,6 +55,6 @@
   "Çok düzenli bir 40 GB.": "It is a very orderly 40 GB.",
   "Var, eski mesajları silerim": "Yes, so delete old messages",
   "Sildiklerin arasından önemli olanı mutlaka sorarlar.": "They will find the one that mattered.",
-  "Bir düğüm yandı, biri ağdan koptu. Kimsenin \"günaydın\" mesajı kaybolmadı.": "One node burned, one was cut off, and nobody lost a \"good morning\".",
-  "Halka koptu. Önce ayakta kalan kopyaları say, sonra beklediklerini.": "The ring is broken. Count the copies that were still alive, and then the ones you were waiting for."
+  "Bir düğüm yandı, biri ağdan koptu. Kimsenin “günaydın” mesajı kaybolmadı.": "One node burned, one was cut off, and nobody lost a \"good morning\".",
+  "Arşiv ya sustu ya da yanlış hatırladı. Bir mesajı sunucudan halkaya kadar izle, sonra beklediğin kopyaları say.": "The archive went silent, or it remembered wrong. Follow one message from the server to the ring, then count the copies you wait for."
 }

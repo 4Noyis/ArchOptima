@@ -24,7 +24,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
 
   rules: [
     { damage: "lost", hint: "Üç kopya için birbirine ya da sunucuya bağlı en az üç ScyllaDB düğümü gerek.", why: "Üç kopya, üç ayrı düğüm ister. Olmayan düğümün kopyası hiç yazılmadı." },
-    { damage: "down", hint: "Binlerce kişi aynı kanalı açacak. Aynı okumaları birleştirecek bir veri servisi yok.", why: "Aynı kanal bin kez soruldu, aynı üç düğüm bin kez yanıtladı. Sonra yanıt vermeyi bıraktılar." },
+    { damage: "down", hint: "Binlerce kişi aynı kanalı açacak: sunucularla halka arasında, aynı okumaları birleştiren bir veri servisi gerek.", why: "Aynı kanal bin kez soruldu, aynı üç düğüm bin kez yanıtladı. Sonra yanıt vermeyi bıraktılar." },
     { damage: "down", hint: "Bir düğüm kapalı, ama her yazma üç kopyayı da bekliyor.", why: "Yazmalar üç kopyayı da bekledi, biri kapalıydı. Dalga boyunca tek bir mesaj kaydedilmedi." },
     { damage: "wrong", hint: "Ağdan kopan düğüm yeni mesajları görmüyor. Tek kopyaya soran okuma ona denk gelebilir.", why: "Okumalar, ağdan kopan düğüme de sordu. Silinmiş mesajlar geri geldi, yeniler görünmedi." },
     { damage: "down", hint: "Bir düğüm ağdan koptu, ama her yazma üç kopyayı da bekliyor.", why: "Yazmalar, ağdan kopan düğümün yanıtını bekledi. Kimse mesaj gönderemedi." },
@@ -32,6 +32,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
 
   // Veri servisi okumaları sunuculardan alıp birleştirir; yük dengeleyiciye bağlıyken önünden geçen okuma yoktur.
   worksWith: { "data-service": ["node", "go"] },
+  feeds: { "data-service": ["scylla"] },
 
   cards: [
     {
@@ -83,7 +84,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
         ],
       },
     ],
-    won: { text: "Bir düğüm yandı, biri ağdan koptu. Kimsenin \"günaydın\" mesajı kaybolmadı.", mood: "happy" },
-    lost: { text: "Halka koptu. Önce ayakta kalan kopyaları say, sonra beklediklerini.", mood: "worried" },
+    won: { text: "Bir düğüm yandı, biri ağdan koptu. Kimsenin “günaydın” mesajı kaybolmadı.", mood: "happy" },
+    lost: { text: "Arşiv ya sustu ya da yanlış hatırladı. Bir mesajı sunucudan halkaya kadar izle, sonra beklediğin kopyaları say.", mood: "worried" },
   },
 });
