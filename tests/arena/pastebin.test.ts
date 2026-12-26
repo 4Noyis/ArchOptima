@@ -5,7 +5,8 @@ import { applyMods } from "@/lib/game/cards";
 import { SPECS, type ComponentKind } from "@/lib/game/components";
 import { level as built } from "@/lib/game/levels/pastebin";
 import type { Build } from "@/lib/game/levels/types";
-import { baseMods } from "@/lib/game/simulation";
+import { scenarioById } from "@/lib/game/scenario";
+import { baseMods, simulate } from "@/lib/game/simulation";
 import { boardOf, checkLevel, forecastOf } from "./kit";
 
 checkLevel(built);
@@ -70,6 +71,18 @@ describe("Pastebin: kart ve yıldız", () => {
     expect(at(4, MYSQL).survived).toBe(false);
     for (const card of ["dbTune", "cacheWarm"]) expect(at(4, MYSQL, applyMods(baseMods(data.cacheHit), card)).survived, card).toBe(true);
     expect(at(4, { ...MYSQL, replica: 1 }).survived).toBe(true);
+  });
+  it("kapanış sorusu: replika okumaları paylaşır, yazmalara yer açmaz; nesne deposu ve güçlü birincil açar", () => {
+    // Yalnız yazma gelen bir dalgada veritabanının yükü
+    const writes = (build: Build) => {
+      const wave = { ...scenarioById("pastebin").waves[3], readShare: 0 };
+      const { loads } = simulate(boardOf("pastebin", build), wave, 1, { ...baseMods(data.cacheHit), edgeShare: data.edgeShare }, { latencyGoalMs: data.latencyGoalMs, exact: true });
+      return Object.entries(loads).find(([id]) => /^(mysql|postgres)-/.test(id))![1].util;
+    };
+    const MYSQL: Build = { ...FULL, postgres: 0, mysql: 1 };
+    expect(writes({ ...MYSQL, replica: 1 })).toBeCloseTo(writes(MYSQL), 5);
+    expect(writes({ ...MYSQL, minio: 0 })).toBeCloseTo(2 * writes(MYSQL), 5);
+    expect(writes(FULL)).toBeLessThan(writes(MYSQL));
   });
   it("ikinci yıldızın sınırı örnek kurulumun üstündedir", () => {
     const cost = (Object.entries(FULL) as [ComponentKind, number][]).reduce((sum, [k, n]) => sum + SPECS[k].cost * n, 0);

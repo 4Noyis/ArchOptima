@@ -166,11 +166,11 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 ### Debrief
 
-> Writes hurt more than reads. Which tool would not have helped?
+> Writes hurt more than reads. Which tool makes no room for them?
 
 | Answer | Good | Reply |
 |---|---|---|
-| A read replica | ✔ | Correct. Every write still goes to the one primary. |
+| A read replica | ✔ | Correct. It only shares the reads. Every write still goes to the one primary. |
 | Object storage |  | That was the biggest win. |
 | A stronger primary |  | It helps, at a price. |
 
@@ -199,6 +199,7 @@ Changed when the level was built:
 - **Third star.** MySQL alone loses the backup (108%). It holds with *Index + query tuning* (84%), with *Cache warm-up* (88%) or with a read replica (89%, $25 more than the reference run).
 - **Cards.** *Index + query tuning* was a level card with the name and the numbers of the general card. The general card is enough.
 - **Connections.** The expiry job works only when it is connected to the database (`worksWith`).
+- **Debrief.** The question was *Which tool would not have helped?*, but a read replica does help MySQL through the backup (89% instead of 108%). Now it asks about writes only: the replica takes reads, never writes.
 - **Name.** *Night backup* is now *Nightly backup*, because the game already translates it like that.
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).

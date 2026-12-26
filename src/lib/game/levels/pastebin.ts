@@ -9,7 +9,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
   title: "Pastebin",
   blurb: "Uzun metin veritabanında durunca her sorgu ağırlaşır. Metni başka yere koy.",
   focus: "Metni kaydından ayırmak, süresi dolanı silmek",
-  waves: ["İlk kullanıcılar", "Büyük yapıştırmalar", "Spam botları", "Gece yedeği", "Sızan log dosyası"],
+  waves: ["İlk kullanıcılar", "Uzun metinler", "Spam botları", "Gece yedeği", "Sızan log dosyası"],
   // Temizlik işi yalnız veritabanındaki kayıtları siler; başka parçaya bağlanınca boşta kalır.
   worksWith: { cleaner: ["sqlite", "mysql", "postgres"] },
 
@@ -54,11 +54,11 @@ export const level: LevelDef | null = mAll<LevelDef>({
   },
 
   debrief: {
-    intro: [{ text: "Bu bölümde yazmalar okumalardan çok can yaktı. Hangisinin faydası olmazdı?", mood: "idea" }],
+    intro: [{ text: "Bu bölümde yazmalar okumalardan çok can yaktı. Hangisi yazmalara hiç yer açmazdı?", mood: "idea" }],
     answers: [
-      { text: "Okuma replikasının", reply: "Doğru. Her yazma yine tek birincile gider.", good: true },
-      { text: "Nesne deposunun", reply: "En büyük kazanç oydu." },
-      { text: "Daha güçlü bir birincilin", reply: "Faydası olur, ama parasıyla." },
+      { text: "Bir okuma replikası", reply: "Doğru. O yalnız okumaları paylaşır. Her yazma yine tek birincile gider.", good: true },
+      { text: "Nesne deposu", reply: "En büyük kazanç oydu." },
+      { text: "Daha güçlü bir birincil", reply: "Faydası olur, ama parasıyla." },
     ],
   },
 });
