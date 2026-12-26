@@ -59,7 +59,7 @@ Order, stock, payment and shipping are separate services now. When one of them s
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
 - ★★ Do it for $370 or less.
-- ★★★ Every order ends as "shipped" or "refunded" before the wave ends.
+- ★★★ Every order ends as "shipped" or "refunded" before the wave ends: order workers at 50% load or less in every wave.
 
 ## Target architecture
 
@@ -116,6 +116,7 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 | Symbol | Value |
 |---|---|
 | `sy` | `0 if (n(kafka) and n(order-worker)) else 1` |
+| `again` | `(1.3 if card(compact) else 1.6) if event="replay" else 1` |
 
 | Part | Load |
 |---|---|
@@ -126,7 +127,7 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 | Apache Kafka | `P·w·4` |
 | Outbox relay (CDC) | `P·w` |
 | Saga orchestrator | `P·w` |
-| Order worker | `job(P·w·2·(1.6 if event="replay" else 1))` |
+| Order worker | `job(P·w·2·again)` |
 | Idempotency store | `P·w·3` |
 
 In a synchronous chain the order service waits for three others: more load, and their waiting times add up. With events it only writes one row and one outbox line (40% more write work).
@@ -137,6 +138,8 @@ In a synchronous chain the order service waits for three others: more load, and 
 - Wave 3: a status view that works while a service is down. (`n(kafka) and n(redis)`)
 - Wave 4: a saga that gives the stock back when the card is refused. (`n(saga)`)
 - Wave 5: a memory of processed events, so a replay changes nothing. (`n(idem-store)`)
+
+A part counts only when its work reaches it: the outbox relay from PostgreSQL, Kafka from the outbox relay, the order worker from Kafka, the idempotency store from the order worker, the saga from a server, Kafka or the order worker.
 
 ## Reference run
 
@@ -152,7 +155,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 **Builds that lose**
 
-- **Call everybody in a row** (Envoy + 2× Go + PostgreSQL + Redis + Saga orchestrator): fails in wave 3. Shipping sleeps, so the order waits. So do all the others.
+- **Call everybody in a row** (Envoy + 2× Go + PostgreSQL + Redis + Saga orchestrator): fails in wave 2. Nothing keeps the events while the bus restarts. One wave later shipping sleeps, so the order waits. So do all the others.
 - **Send the event after the commit** (Envoy + Go + Node.js + PostgreSQL + Apache Kafka + Order worker): fails in wave 2. The bus was gone for a second. 40 orders exist that nobody else has heard of.
 
 ## Questions
@@ -193,17 +196,24 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 Level cards, offered next to the general ones:
 
-- **Schema registry**: a changed event cannot break its readers: next bad release has no effect.
-- **Compacted topic**: a replay reads only the last state of each order: replay load −50%.
+- **Schema registry**: a changed event cannot break its readers: next bad release has no effect. No wave of this level has a bad release, and the card says so.
+- **Compacted topic**: a replay reads only the last state of each order: replay load −50%. The replay adds 30% more jobs and not 60%.
 
 ## Ending
 
 - **Won:** Every order has an end, and it is the same one in all four services. That is rarer than you think.
-- **Lost:** Somewhere an order is paid and not shipped. Look for the step that forgot to tell the others.
+- **Lost:** Somewhere an order is paid and not shipped. Or it was shipped twice. Follow the steps one by one: which one was left unfinished?
 
 ## Build notes
 
-Events are tokens with a colour per order. The integrity counter shows orders whose state differs between two services.
+Events are tokens with a colour per order. The integrity counter shows orders whose state differs between two services. Numbers in `src/lib/game/levels/data/order-events.ts`, texts in `src/lib/game/levels/order-events.ts`, English in `src/i18n/en/levels/order-events.json`, tests in `tests/arena/order-events.test.ts`.
+
+- **Links that count.** The path database → relay → Kafka → order worker is the lesson, so every part on it needs the link from the part before. Kafka fed by the servers alone stays idle: that is the event after the commit, which gets lost in wave 2. With RabbitMQ or Cassandra the path is broken too.
+- **Call everybody in a row** already loses wave 2 through the outbox rule, and $225 is less than the $245 of that wave. The design said wave 3.
+- **Third star.** A wave lasts 10 seconds, so order workers at 50% finish the last order when the wave ends. The reference run reaches 79% in wave 4. A second worker in wave 3 and a third one in wave 5 keep it at 49% for $370, the exact limit of ★★. The state of a single order is not on the board, so the old wording could not be measured.
+- **Compacted topic.** Only the extra jobs of the replay are halved. New orders still have to be processed.
+- **Not checked.** Who writes the status view: Redis counts when a server reads it, also without a link from Kafka.
+- **Lost text.** It fits the lost event, the missing undo step and the repeated one.
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M3 Asynchronous path, M5 Failure of any role, M6 Integrity counter, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 
