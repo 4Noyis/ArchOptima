@@ -115,6 +115,21 @@ describe("bozuk kayıt", () => {
     for (const f of ["scenario", "phase", "seed", "waveIndex", "budget", "spent", "earned", "board", "tested", "picked"]) expect(run(old.lost, f), f).toBeUndefined();
     const { waves } = scenarioOf(newRun(1, "2d", "blog"));
     for (const waveIndex of [waves.length, waves.length + 5]) expect(openSave({ ...old.build, run: { ...old.build.run, waveIndex } }, tTr)).toBeNull();
+    const second = old.second.run;
+    const { nodes, links } = second.board;
+    const bad = {
+      "tanınmayan aşama": { phase: "?" },
+      "tanınmayan kart": { picked: ["yok"] },
+      "eksik dalga kaydı": { tested: [] },
+      "fazla dalga kaydı": { tested: [...second.tested, ...second.tested] },
+      "istemcisiz tahta": { board: { nodes: nodes.filter((n) => n.kind !== "client"), links: [] } },
+      "tanınmayan parça": { board: { nodes: [...nodes, { ...nodes[1], id: "yok-1", kind: "yok", at: [6, 0] }], links } },
+      "olmayan parçaya bağlantı": { board: { nodes, links: [...links, { from: "client", to: "yok-1" }] } },
+    };
+    expect(openSave(old.second, tTr)).not.toBeNull();
+    for (const [name, x] of Object.entries(bad)) expect(openSave({ ...old.second, run: { ...second, ...x } }, tTr), name).toBeNull();
+    // İlk dalgada karşılaştırılacak sonuç yoktur; istemcisiz tahta orada da açılmaz.
+    expect(openSave({ ...old.build, run: { ...old.build.run, board: { nodes: [], links: [] } } }, tTr)).toBeNull();
     for (const raw of [null, undefined, 1, "x", [], {}, { run: null }, { run: [] }]) expect(openSave(raw, tTr)).toBeNull();
   });
   it("sonucu bugünkü kurallarla tutmayan koşu açılmaz", () => {
@@ -125,7 +140,7 @@ describe("bozuk kayıt", () => {
     const now = today.build as Record<string, unknown>;
     expect(now.v).toBe(SAVE_VERSION);
     expect(openSave(now, tTr)).not.toBeNull();
-    for (const v of [SAVE_VERSION + 1, OLDEST_SAVE - 1, "1", null].filter((v) => v !== null)) expect(openSave({ ...now, v }, tTr), String(v)).toBeNull();
+    for (const v of [SAVE_VERSION + 1, OLDEST_SAVE - 1, "1"]) expect(openSave({ ...now, v }, tTr), String(v)).toBeNull();
   });
   it("kayıt bozulmadıysa hiçbir şey değişmez", () => {
     for (const [name, raw] of Object.entries(today)) {

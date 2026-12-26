@@ -118,7 +118,9 @@ describe("sayfa yenilenince", () => {
     leave();
     expect(JSON.parse(session.getItem(KEY)!)).toMatchObject({ v: 1, run: { scenario: "blog", seed: now.run.seed } });
     session.clear();
+    const off = vi.spyOn(win, "removeEventListener");
     act(() => root!.unmount());
+    expect(off.mock.calls.map(([name]) => name)).toContain("pagehide");
     leave();
     expect(session.getItem(KEY)).toBeNull();
   });
