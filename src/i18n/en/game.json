@@ -232,7 +232,7 @@
   "Sunucu başına en yüksek kapasite; pahalı ve JVM çöp toplama duraklamalarından etkilenir.": "Highest capacity per server; expensive and affected by JVM garbage collection pauses.",
   "65 istek/sn · 45 ms taban": "65 req/s · 45 ms base",
   "Okuma önbelleği": "Read cache",
-  "Cache-aside: bağlı sunucu önce Redis'e bakar; okumaların %65'i veritabanına hiç gitmez. Yazmalara faydası yok.": "Cache-aside: a connected server checks Redis first; 65% of reads never reach the database. No help for writes.",
+  "Cache-aside: bağlı sunucu önce Redis'e bakar. Okuma isabeti %65; orada bulunan cevap için veritabanına gidilmez. Yazmalara faydası yok.": "Cache-aside: a connected server checks Redis first. Read hit rate 65%; an answer found there never needs the database. No help for writes.",
   "%65 okuma isabeti · 600 işlem/sn": "65% read hit rate · 600 ops/s",
   "Ucuz ve hızlı anahtar-değer önbelleği; veri yapısı ve kalıcılık yok, bu yüzden isabeti Redis'ten 10 puan düşüktür.": "Cheap, fast key-value cache; no data structures or persistence, so its hit rate is 10 points below Redis.",
   "%55 okuma isabeti · 900 işlem/sn": "55% read hit rate · 900 ops/s",

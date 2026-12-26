@@ -206,6 +206,14 @@ describe("ayrıntı kartı", () => {
           expect([...chips, shopSummary(k, s.hit, t)].filter((x) => !x.trim() || /undefined|NaN|Infinity|null|%0\b|\b0%/.test(x)), `${s.id} ${k} ${l}`).toEqual([]);
         }
   });
+  // Türkçede ek sayının okunuşuna uyar (%65'i, %60'ı); bölüme göre değişen sayı bu yüzden eksiz yazılır.
+  it("isabeti bölüme göre değişen önbellek metninde sayıdan sonra ek yok", () => {
+    for (let pct = 1; pct <= 95; pct++) {
+      const text = [shopSummary("redis", pct / 100, tTr), ...shopStats("redis", pct / 100, tTr), ...shopStats("memcached", pct / 100, tTr)].join(" ");
+      expect(text).toContain(`Okuma isabeti %${pct};`);
+      expect(text).not.toMatch(/%\d+['’]/);
+    }
+  });
   it("kapasitesi olmayan araç bunu söyler; yedek ve ikinci ortam söylemez", () => {
     const says = TOOLS.filter((k) => shopStats(k, 0.6, tTr).includes("kapasite sınırı yok"));
     expect(says.sort()).toEqual(TOOLS.filter((k) => !hasCapacity(k) && SPECS[k].role !== "replica" && k !== "green-env" && k !== "region-b").sort());
