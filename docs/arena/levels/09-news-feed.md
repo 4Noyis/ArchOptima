@@ -59,7 +59,7 @@ Every user sees a different front page. A star with millions of followers just j
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
 - ★★ Do it for $340 or less.
-- ★★★ The celebrity post reaches all feeds in the wave it was posted in.
+- ★★★ In the wave the star joins, get every post into the feeds before the wave ends: fan-out workers at 50% load or less.
 
 ## Target architecture
 
@@ -112,30 +112,34 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 
 | Symbol | Value |
 |---|---|
-| `pull` | `0 if (n(fanout) and n(rabbitmq) and n(neo4j)) else 1` |
-| `rd` | `P·r·(5·pull+(1-pull)·(1-hit)·1.1)` |
+| `pull` | `0 if (n(fanout) and n(rabbitmq) and n(neo4j) and dial!="pull") else 1` |
+| `rd` | `P·r·(5·pull+(1-pull)·(1-hit)·(1.2 if dial="hybrid" else 1))` |
+| `star` | `8 if (dial="push" and wave>=4) else 1` |
+| `copies` | `0 if pull else P·w·10·star·(.6 if card(active) else 1)` |
 
 | Part | Load |
 |---|---|
 | Application servers | `P` |
 | Database | reads `rd`, writes `P·w` |
-| Redis | `P·r+(0 if pull else P·w·10)` |
+| Redis | `P·r+copies` |
 | HAProxy | `RAW` |
 | RabbitMQ | `P·w` |
-| Fan-out worker | `job(P·w·10)` |
+| Fan-out worker | `job(copies)` |
 | Neo4j | `P·w` |
 
-A post is delivered to 10 followers on average, the same assumption the reference solution uses.
+A post is delivered to 10 followers on average, the same assumption the reference solution uses. The star joins in wave 4 and stays. Until the pipeline is complete, the feeds are pulled, whatever the dial says.
 
 **Pass rules.** Besides capacity and latency the wave needs:
 
 - Wave 2: a queue, fan-out workers and the follower graph. (`n(rabbitmq) and n(fanout) and n(neo4j)`)
 
+A fan-out worker counts only with a link from RabbitMQ, Neo4j only with a link from a fan-out worker.
+
 ## Dial
 
 **How a new post reaches the feeds.** One setting, three choices. It costs nothing.
 
-- **Push to everyone**: reads cost 1 lookup, but a star multiplies deliveries by 8.
+- **Push to everyone**: reads cost 1 lookup, but a star multiplies deliveries by 8. The game starts with this one.
 - **Pull when opened**: no deliveries, but each feed view costs 5 database reads.
 - ✔ **Hybrid**: push for normal users; star posts are merged on read (+20% reads).
 
@@ -147,14 +151,14 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 |---|---|---|---|---|---|
 | 1 | Node.js + PostgreSQL | $90 / $220 | PostgreSQL 77% | 164 ms | With a dozen readers per second it is fine to collect the posts on demand. |
 | 2 | Fan-out worker + HAProxy + Neo4j + Node.js + RabbitMQ + Redis | $250 / $260 | Servers 57% | 119 ms | Now it is not. The real pipeline: queue, follower graph, workers. HAProxy keeps the aggregators out. |
-| 3 | nothing | $250 / $300 | Servers 79% | 232 ms | The feeds are cold for a moment. The database covers for them, because each view needs one read and not five. |
-| 4 | Node.js | $280 / $340 | Fan-out worker 76% | 179 ms | The star is not copied into every feed. Her posts are merged when a fan looks. |
-| 5 | Node.js | $310 / $380 | PostgreSQL 88% | 218 ms | The backup slows the database. Feeds were written before anyone asked. |
+| 3 | nothing | $250 / $300 | Servers 79% | 236 ms | The feeds are cold for a moment. The database covers for them, because each view needs one read and not five. |
+| 4 | Node.js | $280 / $340 | Fan-out worker 76% | 181 ms | The star is not copied into every feed. Her posts are merged when a fan looks. |
+| 5 | Node.js | $310 / $380 | PostgreSQL 93% | 278 ms | The backup slows the database. Feeds were written before anyone asked. |
 
 **Builds that lose**
 
 - **Collect posts when the feed opens** (HAProxy + 2× Go + Redis + PostgreSQL): fails in wave 2. Five reads per page view. The database gives up first.
-- **CDN in front** (Cloudflare CDN + Go + Redis + PostgreSQL): fails in wave 3. Personal pages pass right through the edge.
+- **CDN in front** (Cloudflare CDN + Go + Redis + PostgreSQL): fails in wave 2. Personal pages pass right through the edge, and each one still costs five reads.
 
 ## Questions
 
@@ -194,17 +198,25 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 Level cards, offered next to the general ones:
 
-- **Active users only**: fan-out skips people who were away for 30 days: deliveries −40%.
-- **Feed length 200**: Redis needs less memory; reads cost the same.
+- **Active users only**: fan-out skips people who were away for 30 days: deliveries −40%, for the workers and for Redis.
+- **Feed length 200**: Redis needs less memory; reads cost the same. No effect on the load of a wave.
 
 ## Ending
 
 - **Won:** The headline exploded, the page did not. The editor hides the exclamation marks now.
-- **Lost:** The news was old before the page loaded. Count how many reads one page view costs.
+- **Lost:** The news was old before anyone saw it. Count two things: the reads one feed view costs, and the copies one post needs.
 
 ## Build notes
 
-Needs a multiplier on the async path (deliveries per post) and `edgeShare = 0`, so the CDN is a real trap.
+Needs a multiplier on the async path (deliveries per post) and `edgeShare = 0`, so the CDN is a real trap. Numbers in `src/lib/game/levels/data/news-feed.ts`, texts in `src/lib/game/levels/news-feed.ts`, English in `src/i18n/en/levels/news-feed.json`, tests in `tests/arena/news-feed.test.ts`.
+
+- **+20% reads.** The model used a factor of 1.1 while the dial said +20%. Now both say 1.2. The reference run still wins: PostgreSQL 93% in wave 5 (before: 88%), 278 ms (before: 218 ms), at most 319 ms with the spike of the worst seed.
+- **The dial.** *Push* is free until wave 4 and even saves reads; then the same worker would need 605%. *Pull* loses in wave 2 at the latest. So the dial is a decision about the star, and the question after wave 3 prepares it.
+- **Links that count.** The queue, the worker and the graph make one pipeline. Without `worksWith` they could stand on the board side by side.
+- **Third star.** A wave lasts 10 seconds, so a worker at 50% finishes its last copy when the wave ends. The reference run has 76% in wave 4. A second fan-out worker ($335 in total, still ★★) or the card *Active users only* (45%) wins the star. Star posts are not copied in the hybrid mode, so the old wording could not be measured.
+- **CDN in front** already loses wave 2: PostgreSQL needs 228%, and the pipeline is missing. The design said wave 3.
+- **Lost text.** It names both ways to lose: too many reads (pull) and too many copies (push).
+- **Feed length 200** has no effect on the numbers, as designed. The card says so.
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M3 Asynchronous path, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 
