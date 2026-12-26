@@ -275,6 +275,19 @@ describe("yalnız belli bir parçaya bağlıyken çalışanlar (worksWith)", () 
   });
 });
 
+it("hazır dizilen tahtada bölümün kendi açtığı bağlantılar da vardır (wires)", () => {
+  const has = (from: string, to: string) => boardOf("public-api", { kong: 1, go: 1, redis: 1, postgres: 1 }).links.some((l) => l.from === from && l.to === to);
+  const { wires } = LEVELS["public-api"];
+  try {
+    LEVELS["public-api"].wires = undefined;
+    expect(has("kong-1", "redis-1")).toBe(false);
+    LEVELS["public-api"].wires = [["kong", "redis"]];
+    expect([has("kong-1", "redis-1"), has("go-1", "redis-1")]).toEqual([true, true]);
+  } finally {
+    LEVELS["public-api"].wires = wires;
+  }
+});
+
 describe("yalnız işini belli bir parçaya verebilirken çalışanlar (feeds)", () => {
   /** Alanı bölüme geçici olarak yazar. */
   const feeding = (id: string, feeds: LevelDef["feeds"], play: () => void) => {
