@@ -8,7 +8,7 @@ export const data: LevelData = {
   traps: ["haproxy", "rabbitmq"],
   dbKinds: ["postgres", "cassandra"],
   waves: [
-    { requests: 100, readShare: 0.4, spike: 1, reward: 40, event: "regionLag", x: { conn: 500 } },
+    { requests: 90, readShare: 0.4, spike: 1, reward: 40, event: "regionLag", x: { conn: 500 } },
     { requests: 200, readShare: 0.4, spike: 1.1, reward: 50, event: "gcPause", x: { conn: 900 } },
     { requests: 300, readShare: 0.42, spike: 1.15, reward: 60, event: "splitRoom", x: { conn: 1300 } },
     { requests: 400, readShare: 0.4, spike: 1.2, reward: 70, event: "noisyNeighbor", x: { conn: 1700 } },

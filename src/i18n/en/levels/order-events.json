@@ -9,7 +9,7 @@
   "Hepsini baştan oku": "Read everything again",
   "Kuyruk kapanınca olaylar kaybolur: PostgreSQL'deki olayları Kafka'ya gönderen bir outbox aktarıcı ve onları Kafka'dan alan bir sipariş işçisi gerekir.": "When the bus is down, events get lost: you need an outbox relay that sends the events from PostgreSQL to Kafka, and an order worker that takes them from Kafka.",
   "Kuyruk yeniden başlarken olayları saklayan yoktu: öteki servisler bazı siparişleri hiç duymadı.": "Nothing kept the events while the bus restarted: the other services never heard of some orders.",
-  "Kargo kapalıyken siparişin durumunu gösterecek yer yok: olayları tutan Kafka ve durumu gösteren Redis birlikte gerekir.": "While shipping is down, nothing can show the status of an order: you need Kafka to keep the events and Redis to show the status.",
+  "Kargo kapalıyken siparişin durumunu gösterecek yer yok: olayları tutan bir Kafka ve sunuculara bağlı bir Redis gerekir.": "While shipping is down, nothing can show the status of an order: you need Kafka to keep the events, and Redis linked to the servers.",
   "Kargo servisi uyudu, siparişin durumunu ondan başka bilen yoktu. Alıcılar hata sayfasına baktı.": "Shipping was asleep, and nobody else knew the status of an order. The buyers looked at an error page.",
   "Ödeme reddedilince ayrılan stoğu geri verecek kimse yok: sunucuya ya da Kafka'ya bağlı bir saga orkestratörü gerekir.": "Nobody gives the reserved stock back when a payment is refused: you need a saga orchestrator, linked to a server or to Kafka.",
   "Ödeme reddedildi, ayrılan stok geri verilmedi. Depo, kimsenin alamadığı mallarla doldu.": "The payment was refused, and the reserved stock was not given back. The warehouse filled up with things that nobody may buy.",
@@ -47,5 +47,5 @@
   "İkinci bir adım onu geri verir": "A second step gives it back",
   "Güzel. Saga, yapılanı ters adımlarla geri alır.": "Good. A saga undoes with opposite steps.",
   "Her siparişin bir sonu var, dört serviste de aynısı. Bu, sandığından daha az görülür.": "Every order has an end, and it is the same one in all four services. That is rarer than you think.",
-  "Bir yerde ödenmiş ama yola çıkmamış bir sipariş var. Ya da iki kez çıkmış. Adımları sırayla izle: hangisi yarım kaldı?": "Somewhere an order is paid and not shipped. Or it was shipped twice. Follow the steps one by one: which one was left unfinished?"
+  "Bir yerde ödenmiş ama yola çıkmamış bir sipariş var. Ya da iki kez çıkmış. Adımları sırayla izle: hangi parça yetişemedi, hangisi hiç yoktu?": "Somewhere an order is paid and not shipped. Or it was shipped twice. Follow the steps one by one: which part was too slow, and which one was missing?"
 }

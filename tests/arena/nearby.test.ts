@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { wholeRate } from "@/components/game/levelInfo";
-import { canConnect, type Board } from "@/lib/game/board";
+import { analyze, canConnect, type Board } from "@/lib/game/board";
 import { eligibleCards } from "@/lib/game/cards";
-import type { ComponentKind } from "@/lib/game/components";
+import { SPECS, type ComponentKind } from "@/lib/game/components";
 import { level as built } from "@/lib/game/levels/nearby";
 import { starsOf } from "@/lib/game/levels/stars";
 import type { Build } from "@/lib/game/levels/types";
@@ -26,6 +26,18 @@ describe("Yakındaki Araçlar: yük", () => {
     expect(util(LAST, 5, "node")).toBeCloseTo(56.875 / 3 / 30, 5);
     expect(util(LAST, 5, "kafka")).toBeCloseTo(30.625 / 400, 5);
     expect(util(LAST, 5, "envoy")).toBeCloseTo(87.5 / 300, 5);
+  });
+  it("Redis yalnız aramaları taşır, PostgreSQL Redis'in kaçırdığını okur", () => {
+    expect(util(LAST, 5, "redis")).toBeCloseTo(56.875 / 600, 5);
+    expect(util(LAST, 5, "postgres")).toBeCloseTo((56.875 * 0.4) / 65 + (56.875 * 0.12) / 40, 5);
+  });
+  it("Kafka, indeks yokken konum yazmalarını mağazada yazdığı gibi yarıya indirir", () => {
+    const writes = (build: Build) => (util(build, 2, "postgres")! - (37.4 * 0.25 * 4.4) / 65) * 40 - 37.4 * 0.25 * 0.12;
+    const plain = { ...LAST, "geo-index": 0 };
+    expect(writes({ ...plain, kafka: 0 })).toBeCloseTo(37.4 * 0.75, 5);
+    expect(writes(plain)).toBeCloseTo((37.4 * 0.75) / 2, 5);
+    expect(SPECS.kafka.stats).toContain("−%50");
+    for (const seed of SEEDS) expect(simulateOf(id, boardOf(id, plain), 2, seed).survived, `tohum ${seed}`).toBe(false);
   });
   it("kalabalık hücre yalnız son dalgada konum indeksinin işini ikiye katlar", () => {
     expect(util(LAST, 5, "geo-index")).toBeCloseTo(((30.625 + 56.875 * 1.3) * 2) / 250, 5);
@@ -64,6 +76,13 @@ describe("Yakındaki Araçlar: hücre boyu", () => {
 describe("Yakındaki Araçlar: bağlantılar", () => {
   const whole = boardOf(id, LAST);
   const without: Board = { ...whole, links: whole.links.filter((l) => l.to !== "kafka-1") };
+  it("yalnız Kafka'ya bağlı konum indeksi sayılmaz: aramaları sunucular yapar", () => {
+    const board: Board = { ...whole, links: [...whole.links.filter((l) => l.to !== "geo-index-1"), { from: "kafka-1", to: "geo-index-1" }] };
+    expect(analyze(board).idle).toEqual(["geo-index-1"]);
+    for (const seed of SEEDS) expect(simulateOf(id, board, 2, seed).survived, `tohum ${seed}`).toBe(false);
+    const read: Board = { ...board, links: [...board.links, { from: "node-1", to: "geo-index-1" }] };
+    expect(analyze(read).idle).toEqual([]);
+  });
   it("Envoy konumları doğrudan Kafka'ya verir, ama başka veri parçasına bağlanmaz", () => {
     expect(canConnect(without, "envoy-1", "kafka-1").ok).toBe(true);
     for (const to of ["postgres-1", "redis-1", "geo-index-1"]) expect(canConnect(without, "envoy-1", to).ok, to).toBe(false);
@@ -99,6 +118,18 @@ describe("Yakındaki Araçlar: kart ve yıldız", () => {
     }
     expect([end(run, 1).spent, end(half, 1).spent]).toEqual([265, 275]);
     expect(level.stars.third.text).toContain("%50");
+  });
+});
+
+describe("Yakındaki Araçlar: ilk kaybedilen dalga", () => {
+  it("belgedeki kaybeden kurulumlar, yazan dalgadan önceki dalgaları geçer", () => {
+    for (const { name, build, wave } of designOf(id).loses)
+      for (let w = 1; w < wave; w++) expect(forecastOf(id, boardOf(id, build), w).survived, `${name}, dalga ${w}`).toBe(true);
+  });
+  it("1. dalgada oyunun hazır dediği en ucuz kurulum (konum indeksi olmayan tek sunucu) her tohumda kazanır", () => {
+    const board = boardOf(id, { postgres: 1, node: 1 });
+    expect(forecastOf(id, board, 1).survived).toBe(true);
+    for (const seed of SEEDS) expect(simulateOf(id, board, 1, seed).survived, `tohum ${seed}`).toBe(true);
   });
 });
 

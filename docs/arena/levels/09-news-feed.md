@@ -112,7 +112,7 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 
 | Symbol | Value |
 |---|---|
-| `pull` | `0 if (n(fanout) and n(rabbitmq) and n(neo4j) and dial!="pull") else 1` |
+| `pull` | `0 if (n(fanout) and n(rabbitmq) and n(neo4j) and n(redis) and dial!="pull") else 1` |
 | `rd` | `P·r·(5·pull+(1-pull)·(1-hit)·(1.2 if dial="hybrid" else 1))` |
 | `star` | `8 if (dial="push" and wave>=4) else 1` |
 | `copies` | `0 if pull else P·w·10·star·(.6 if card(active) else 1)` |
@@ -131,9 +131,9 @@ A post is delivered to 10 followers on average, the same assumption the referenc
 
 **Pass rules.** Besides capacity and latency the wave needs:
 
-- Wave 2: a queue, fan-out workers and the follower graph. (`n(rabbitmq) and n(fanout) and n(neo4j)`)
+- Wave 2: a queue, fan-out workers, the follower graph and Redis for the feeds. (`n(rabbitmq) and n(fanout) and n(neo4j) and n(redis)`)
 
-A fan-out worker counts only with a link from RabbitMQ, Neo4j only with a link from a fan-out worker.
+A fan-out worker counts only with a link from RabbitMQ. Neo4j and Redis count only with a link from a fan-out worker: it asks the one and writes the feeds into the other. A RabbitMQ without a link to a fan-out worker stops the wave.
 
 ## Dial
 
@@ -204,7 +204,7 @@ Level cards, offered next to the general ones:
 ## Ending
 
 - **Won:** The headline exploded, the page did not. The editor hides the exclamation marks now.
-- **Lost:** The news was old before anyone saw it. Count two things: the reads one feed view costs, and the copies one post needs.
+- **Lost:** The news was old before anyone saw it. Look at the fullest part, then count: the reads one feed view costs, and the copies one post needs.
 
 ## Build notes
 
@@ -212,10 +212,12 @@ Needs a multiplier on the async path (deliveries per post) and `edgeShare = 0`, 
 
 - **+20% reads.** The model used a factor of 1.1 while the dial said +20%. Now both say 1.2. The reference run still wins: PostgreSQL 93% in wave 5 (before: 88%), 278 ms (before: 218 ms), at most 319 ms with the spike of the worst seed.
 - **The dial.** *Push* is free until wave 4 and even saves reads; then the same worker would need 605%. *Pull* loses in wave 2 at the latest. So the dial is a decision about the star, and the question after wave 3 prepares it.
-- **Links that count.** The queue, the worker and the graph make one pipeline. Without `worksWith` they could stand on the board side by side.
+- **Links that count.** The queue, the worker, the graph and Redis make one pipeline. Without `worksWith` and `feeds` they could stand on the board side by side, and a worker that wrote its copies nowhere won the level. Redis is now part of the rule of wave 2, so the cold cache of wave 3 always hits a part that is there.
 - **Third star.** A wave lasts 10 seconds, so a worker at 50% finishes its last copy when the wave ends. The reference run has 76% in wave 4. A second fan-out worker ($335 in total, still ★★) or the card *Active users only* (45%) wins the star. Star posts are not copied in the hybrid mode, so the old wording could not be measured.
 - **CDN in front** already loses wave 2: PostgreSQL needs 228%, and the pipeline is missing. The design said wave 3.
-- **Lost text.** It names both ways to lose: too many reads (pull) and too many copies (push).
+- **Cassandra first** is a dead end: its 40 reads per second need the whole pipeline in wave 1 ($220 of $220), and then $40 are left for the $45 of wave 2. In wave 1 a swap for PostgreSQL still costs nothing, because parts of the same wave are sold at the full price.
+- **Read replica.** It does help PostgreSQL in the last wave (93% to 80% for the fullest part). It does not save the pull build: 235% becomes 130% in wave 2, and the pipeline is still missing.
+- **Lost text.** It starts with the fullest part, which can also be a server, and names the two numbers behind it: reads (pull) and copies (push).
 - **Feed length 200** has no effect on the numbers, as designed. The card says so.
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M3 Asynchronous path, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).

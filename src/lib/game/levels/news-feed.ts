@@ -27,11 +27,13 @@ export const level: LevelDef | null = mAll<LevelDef>({
   },
 
   rules: [
-    { damage: "late", hint: "Akışları önceden hazırlayan yok: RabbitMQ'ya bağlı bir yayma işçisi ve o işçiye bağlı bir Neo4j gerekir.", why: "Akışlar önceden hazırlanmadı: her açılışta gönderiler tek tek arandı, haber okura geç ulaştı." },
+    { damage: "late", hint: "Akışları önceden hazırlayan yok: RabbitMQ'dan iş alan bir yayma işçisi, ona bağlı bir Neo4j ve akışları yazacağı bir Redis gerekir.", why: "Akışlar önceden hazırlanmadı: her açılışta gönderiler tek tek arandı, haber okura geç ulaştı." },
   ],
 
   // Yayma işçisi işini RabbitMQ'dan alır; takipçileri Neo4j'ye soran da odur.
-  worksWith: { fanout: ["rabbitmq"], neo4j: ["fanout"] },
+  // Hazırlanan akışlar Redis'te durur: oraya işçi yazmıyorsa okunacak bir şey de yoktur.
+  worksWith: { fanout: ["rabbitmq"], neo4j: ["fanout"], redis: ["fanout"] },
+  feeds: { rabbitmq: ["fanout"] },
 
   cards: [
     {
@@ -75,7 +77,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
       },
     ],
     won: { text: "Manşet patladı, sayfa patlamadı. Editör artık ünlem işaretlerini saklıyor.", mood: "happy" },
-    lost: { text: "Haber, kimse görmeden eskidi. İki şeyi say: bir akış kaç okumayla açılıyor, bir gönderi kaç akışa kopyalanıyor?", mood: "worried" },
+    lost: { text: "Haber, kimse görmeden eskidi. En dolu parçaya bak, sonra say: bir akış kaç okumayla açılıyor, bir gönderi kaç akışa kopyalanıyor?", mood: "worried" },
   },
 
   debrief: {

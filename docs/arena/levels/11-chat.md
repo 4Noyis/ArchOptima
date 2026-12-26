@@ -18,7 +18,7 @@ catalog:
   known: [node, go, redis, postgres, cassandra, haproxy, rabbitmq]
   decoys: [haproxy, rabbitmq]
 waves:
-  - {requests: 100, seconds: 10, readShare: 0.4, spike: 1, reward: 40, event: regionLag, label: "Friends abroad", conn: 500}
+  - {requests: 90, seconds: 10, readShare: 0.4, spike: 1, reward: 40, event: regionLag, label: "Friends abroad", conn: 500}
   - {requests: 200, seconds: 10, readShare: 0.4, spike: 1.1, reward: 50, event: gcPause, label: "Link previews", conn: 900}
   - {requests: 300, seconds: 10, readShare: 0.42, spike: 1.15, reward: 60, event: splitRoom, label: "Group chats", conn: 1300}
   - {requests: 400, seconds: 10, readShare: 0.4, spike: 1.2, reward: 70, event: noisyNeighbor, label: "Read receipts", conn: 1700}
@@ -94,14 +94,14 @@ flowchart LR
 
 **Traps.** They are in the shop, they look useful, and they do not solve this level:
 
-- **HAProxy** ($15, 250 req/s · +6 ms · bots −70%): Spreads short requests well, but the phones would still have to ask again and again.
+- **HAProxy** ($15, 250 req/s · +6 ms · bots −70%): Spreads the requests as well as Envoy. But without a gateway behind it the phones still have to ask again and again.
 - **RabbitMQ** ($25, 200 msg/s): A work queue gives each message to one reader. Here every gateway must hear it.
 
 ## Waves
 
 | # | Name | Requests | Peak/s | Reads | Reward | Event | Effect | Answer |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Friends abroad | 100 | 10 | 40% | $40 | `regionLag` Far away users | +60 ms for every request; 500 open connections | short queues; an edge in front |
+| 1 | Friends abroad | 90 | 9 | 40% | $40 | `regionLag` Far away users | +60 ms for every request; 500 open connections | short queues; an edge in front |
 | 2 | Link previews | 200 | 22 | 40% | $50 | `gcPause` Garbage collection | Node.js and Java lose 25% capacity and add 40 ms; 900 open connections | Go or Python, or spare capacity |
 | 3 | Group chats | 300 | 35 | 42% | $60 | `splitRoom` Split room | people in one room are on different gateways; 1300 open connections | pub/sub between the gateways |
 | 4 | Read receipts | 400 | 48 | 40% | $70 | `noisyNeighbor` Noisy neighbour | application servers lose 15% capacity; 1700 open connections | one more server |
@@ -134,7 +134,7 @@ Gateways are limited by open connections (`conn`), not by requests per second. I
 - Wave 3: pub/sub between the gateways. (`n(nats)`)
 - Wave 4: an ID generator, so messages sort by time. (`n(snowflake)`)
 
-The ID generator counts only with a link from a gateway or a server.
+The ID generator counts only with a link from a gateway or a server. A NATS without a link to a gateway stops the wave.
 
 ## Reference run
 
@@ -150,7 +150,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 **Builds that lose**
 
-- **Polling with more servers** (Envoy + 3× Go + Redis + Apache Cassandra): fails in wave 3. Four of five requests ask "anything new?" and hear "no".
+- **Polling with more servers** (Envoy + 3× Go + Redis + Apache Cassandra): fails in wave 3. Three of four requests ask "anything new?" and hear "no".
 - **Gateways without pub/sub** (Envoy + 2× WebSocket gateway + Go + Redis + Apache Cassandra): fails in wave 3. Half the room is on the other gateway and hears nothing.
 
 ## Questions
@@ -179,7 +179,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 ### Checkpoint after wave 4
 
-> A gateway with 700 users will crash. What do you prepare?
+> A gateway with hundreds of users will crash. What do you prepare?
 
 | Answer | Good | Reply |
 |---|---|---|
@@ -206,8 +206,10 @@ New capacity type: open connections. New event: a gateway fails and its connecti
 - **Peak numbers.** 34.5 and 62.5 requests per second round up in the game. The wave table and the entry question now say 35 and 63 (before: 34 and 62).
 - **Third star.** The clocks of two gateways are never exactly the same, so from the second gateway on only common IDs keep the order. The rule asks for the ID generator in wave 4, the star asks for it as soon as there are two gateways. Bought in wave 2 it uses the last dollar ($220 of $220). The total stays at $345.
 - **Reconnect with jitter** in numbers: three gateways carry the last wave at 83% (without the card 125%). One gateway alone still loses: nobody is left to connect to.
-- **Not checked.** NATS counts with any link that brings it work, also from a server. The level cannot ask for a link from a gateway, because the automatic wiring of the reference run does not draw that link. For the same reason Envoy is a good idea and not a duty: one server can also be the entrance.
-- **HAProxy** in place of Envoy works for the short requests. It does not replace a gateway, and an entrance without any load balancer is cheaper, so the trap never leads to a cheaper win.
+- **Links that count.** NATS works only when it passes the messages on to a gateway (`feeds`). Before, a NATS that only wrote to Cassandra met the rule of wave 3. One link between two parts has one direction: one gateway or a server publishes to NATS, NATS delivers to the other gateways.
+- **Not checked.** One gateway behind NATS is enough for the rule; the level does not ask for all of them. Envoy is a good idea and not a duty: one server can also be the entrance. The automatic wiring of the reference run does not link Envoy to the gateways, so the level cannot ask for it.
+- **First wave.** It had 100 requests. The cheapest build that the game calls ready, one Go server that answers all the polling, then stood at 93% and lost with three of eight seeds. With 90 requests it stands at 84% and wins with all of them.
+- **HAProxy** in place of Envoy wins too and is $10 cheaper: the game does not count open lines at the entrance. What it cannot do is replace a gateway, and that is all the trap says.
 - **Lost text.** It names the wrong order too, because wave 4 can be lost that way.
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M5 Failure of any role, M8 Connection capacity, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).

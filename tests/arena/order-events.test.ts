@@ -74,6 +74,11 @@ describe("Sipariş Olayları: kurallar ve bağlantılar", () => {
       if (to !== "order-worker") for (const seed of SEEDS) expect(simulateOf(id, board, 2, seed).survived, `${from} → ${to}, tohum ${seed}`).toBe(false);
     });
   });
+  it("yalnız Kafka'ya bağlı Redis işe yaramaz: siparişin durumunu sunucular sorar", () => {
+    const board = rewire(rewire(boardOf(id, LAST), "go", "redis"), "node", "redis", [["kafka-1", "redis-1"]]);
+    expect(analyze(board).idle).toEqual(["redis-1"]);
+    expect(forecastOf(id, board, 3).broken).toEqual([1]);
+  });
   it("Cassandra, siparişi ve olayı aynı işlemde yazamaz: aktarıcı durur, kural bozulur", () => {
     expect(broken({ ...LAST, postgres: 0, cassandra: 1 }).slice(1, 3)).toEqual([[0], [1]]);
   });
@@ -103,6 +108,13 @@ describe("Sipariş Olayları: kart ve yıldız", () => {
     }
     expect([end(run, 1).spent, end(early, 1).spent]).toEqual([350, level.stars.spent]);
     expect(level.stars.third.text).toContain("%50");
+  });
+});
+
+describe("Sipariş Olayları: ilk kaybedilen dalga", () => {
+  it("belgedeki kaybeden kurulumlar, yazan dalgadan önceki dalgaları geçer", () => {
+    for (const { name, build, wave } of designOf(id).loses)
+      for (let w = 1; w < wave; w++) expect(forecastOf(id, boardOf(id, build), w).survived, `${name}, dalga ${w}`).toBe(true);
   });
 });
 

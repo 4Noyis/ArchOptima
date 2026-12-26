@@ -139,7 +139,7 @@ Jobs may finish after the wave: workers get 10 extra seconds to empty the queue.
 - Wave 3: a dead-letter queue for the broken template. (`n(dlq)`)
 - Wave 4: an idempotency store, so a repeated job sends nothing. (`n(idem-store)`)
 
-A worker counts only with a link from RabbitMQ, the dead-letter queue as well. The idempotency store needs a link from a worker.
+A worker counts only with a link from RabbitMQ, the dead-letter queue as well. The idempotency store needs a link from a worker. A RabbitMQ without a link to a worker stops the wave.
 
 ## Reference run
 
@@ -155,7 +155,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 **Builds that lose**
 
-- **Servers send directly** (Nginx + 3× Node.js + MySQL + Push worker + Mail worker): fails in wave 2. Without queues each request waits for the provider.
+- **Servers send directly** (Nginx + Node.js + MySQL + Push worker + Mail worker): fails in wave 1. The workers get no jobs, because there is no queue between them and the servers.
 - **One shared queue** (Nginx + 2× Node.js + Redis + MySQL + RabbitMQ + Push worker + Mail worker): fails in wave 2. Slow mail jobs fill the line, and push messages wait behind them.
 
 ## Questions
@@ -202,17 +202,19 @@ Level cards, offered next to the general ones:
 ## Ending
 
 - **Won:** Everybody got their message, exactly once. Marketing asks if twice is possible.
-- **Lost:** Messages got stuck, or went out twice. Find the part that should do the job, then look at its links.
+- **Lost:** Messages got stuck, or went out twice. Look at the fullest part first. Then check: does each job have a part, and each part the right link?
 
 ## Build notes
 
 First level with an asynchronous path: jobs, workers, backlog, drain window. Numbers in `src/lib/game/levels/data/notification.ts`, texts in `src/lib/game/levels/notification.ts`, English in `src/i18n/en/levels/notification.json`, tests in `tests/arena/notification.test.ts`.
 
-- **Links that count.** Without `worksWith` the level could be won with both workers linked to MySQL and the dead-letter queue linked to a server. Now the workers and the dead-letter queue work only with a link from RabbitMQ, and the idempotency store only with a link from a worker. An idle part does not meet a pass rule.
-- **Not checked.** The rule of wave 2 counts queues. It does not see whether each channel has its own: two queues that both feed both workers pass as well. The engine has no rule for that.
+- **Links that count.** Without `worksWith` the level could be won with both workers linked to MySQL and the dead-letter queue linked to a server. Now the workers and the dead-letter queue work only with a link from RabbitMQ, and the idempotency store only with a link from a worker. An idle part does not meet a pass rule. With `feeds` a RabbitMQ works only when it passes its jobs on to a worker: before, a second queue that wrote to MySQL and fed no worker met the rule of wave 2.
+- **Not checked.** The rule of wave 2 counts queues. It does not see whether each channel has its own: two queues that both feed both workers pass as well, and so do two queues that feed only push workers while a third one feeds the mail workers. The engine has no rule for that. The hint says what is meant: one RabbitMQ per channel, linked to its own worker.
 - **Third star.** A wave lasts 10 seconds and the queue drains for 10 more. A worker at load `u` finishes its last job 10·(2u − 1) seconds after the wave, so 75% means 5 seconds. One push worker reaches 77% in wave 3. The star asks for the second push worker one wave earlier than the reference run buys it; the total stays at $350.
 - **Cards.** The design had no numbers for the two cards. *Priority lane* saves the second mail worker of wave 5 (131% → 76% with one). *Prefetch = 1* takes 20% off the mail workers in all waves; the number is ours.
-- **Lost text.** It names both kinds of damage, because the wave can also be lost through a message that went out twice.
+- **Servers send directly** already loses wave 1: the first rule holds in every wave. The design said wave 2.
+- **Java.** It does the work of two Node.js servers, so it is a real server here and not a useless one. What it cannot do is replace the queue.
+- **Lost text.** It names both kinds of damage and starts with the fullest part, because a wave can be lost through a rule or through a server that is too full.
 - **Providers.** They are not on the board. The two channels are the push and the mail worker.
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M3 Asynchronous path, M4 External nodes, M6 Integrity counter, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).

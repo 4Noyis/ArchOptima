@@ -17,7 +17,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
 
   rules: [
     { damage: "lost", hint: "Kuyruk kapanınca olaylar kaybolur: PostgreSQL'deki olayları Kafka'ya gönderen bir outbox aktarıcı ve onları Kafka'dan alan bir sipariş işçisi gerekir.", why: "Kuyruk yeniden başlarken olayları saklayan yoktu: öteki servisler bazı siparişleri hiç duymadı." },
-    { damage: "down", hint: "Kargo kapalıyken siparişin durumunu gösterecek yer yok: olayları tutan Kafka ve durumu gösteren Redis birlikte gerekir.", why: "Kargo servisi uyudu, siparişin durumunu ondan başka bilen yoktu. Alıcılar hata sayfasına baktı." },
+    { damage: "down", hint: "Kargo kapalıyken siparişin durumunu gösterecek yer yok: olayları tutan bir Kafka ve sunuculara bağlı bir Redis gerekir.", why: "Kargo servisi uyudu, siparişin durumunu ondan başka bilen yoktu. Alıcılar hata sayfasına baktı." },
     { damage: "wrong", hint: "Ödeme reddedilince ayrılan stoğu geri verecek kimse yok: sunucuya ya da Kafka'ya bağlı bir saga orkestratörü gerekir.", why: "Ödeme reddedildi, ayrılan stok geri verilmedi. Depo, kimsenin alamadığı mallarla doldu." },
     { damage: "duplicate", hint: "İşlenmiş olayları hatırlayan yok: sipariş işçisine bağlı bir idempotency deposu gerekir.", why: "Olaylar baştan okundu, bitmiş siparişler bir daha işlendi. Bazı paketler iki kez yola çıktı." },
   ],
@@ -29,7 +29,9 @@ export const level: LevelDef | null = mAll<LevelDef>({
     "order-worker": ["kafka"],
     saga: ["node", "go", "kafka", "order-worker"],
     "idem-store": ["order-worker"],
+    redis: ["node", "go"],
   },
+  feeds: { kafka: ["order-worker"] },
 
   cards: [
     {
@@ -82,6 +84,6 @@ export const level: LevelDef | null = mAll<LevelDef>({
       },
     ],
     won: { text: "Her siparişin bir sonu var, dört serviste de aynısı. Bu, sandığından daha az görülür.", mood: "happy" },
-    lost: { text: "Bir yerde ödenmiş ama yola çıkmamış bir sipariş var. Ya da iki kez çıkmış. Adımları sırayla izle: hangisi yarım kaldı?", mood: "worried" },
+    lost: { text: "Bir yerde ödenmiş ama yola çıkmamış bir sipariş var. Ya da iki kez çıkmış. Adımları sırayla izle: hangi parça yetişemedi, hangisi hiç yoktu?", mood: "worried" },
   },
 });

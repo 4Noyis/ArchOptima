@@ -6,7 +6,7 @@ import { SPECS, type ComponentKind } from "@/lib/game/components";
 import { level as built } from "@/lib/game/levels/notification";
 import { starsOf } from "@/lib/game/levels/stars";
 import type { Build } from "@/lib/game/levels/types";
-import { boardOf, checkLevel, forecastOf, playRun, simulateOf, SEEDS } from "./kit";
+import { boardOf, checkLevel, designOf, forecastOf, playRun, simulateOf, SEEDS } from "./kit";
 
 checkLevel(built);
 
@@ -50,6 +50,18 @@ describe("Bildirim Merkezi: yük", () => {
   });
 });
 
+describe("Bildirim Merkezi: hiç dolmayan parçaların yükü", () => {
+  it("sunucu, Nginx, Redis, RabbitMQ ve idempotency deposu her isteği taşır; MySQL yalnız Redis'in kaçırdığını okur", () => {
+    // 5. dalga: 87,4 istek
+    expect(util(W5, 5, "node")).toBeCloseTo(87.4 / 4 / 30, 5);
+    expect(util(W5, 5, "nginx")).toBeCloseTo(87.4 / 170, 5);
+    expect(util(W5, 5, "redis")).toBeCloseTo(87.4 / 600, 5);
+    expect(util(W5, 5, "rabbitmq")).toBeCloseTo(87.4 / 2 / 200, 5);
+    expect(util(W5, 5, "idem-store")).toBeCloseTo(87.4 / 500, 5);
+    expect(util(W5, 5, "mysql")).toBeCloseTo((87.4 * 0.2) / 50, 5);
+  });
+});
+
 describe("Bildirim Merkezi: kurallar ve bağlantılar", () => {
   const broken = (build: Build, wave: number) => forecastOf(id, boardOf(id, build), wave).broken;
   it("her kural kendi dalgasında, kendi zararıyla bozulur", () => {
@@ -57,17 +69,29 @@ describe("Bildirim Merkezi: kurallar ve bağlantılar", () => {
     expect(broken({ ...W1, "worker-mail": 0 }, 1)).toEqual([0]);
     expect(level.rules.map((r) => r.damage)).toEqual(["lost", "late", "down", "duplicate"]);
   });
-  it("işçiler yalnız MySQL'e, ölü mektup kuyruğu yalnız sunucuya bağlıyken bölüm kazanılamaz", () => {
+  it("işçisi olmayan ikinci kuyruk sayılmaz: dalga başlamaz, eksik bağlantı söylenir", () => {
+    const dummy = rewire(boardOf(id, W5), (from) => from === "rabbitmq-2", [["rabbitmq-2", "mysql-1"]]);
+    const { valid, issues } = analyze(dummy);
+    expect(valid).toBe(false);
+    const said = issues.find((i) => i.level === "error")!;
+    expect(said.nodes).toEqual(["rabbitmq-2"]);
+    for (const kind of ["worker-push", "worker-mail"] as const) expect(said.text).toContain(SPECS[kind].name);
+    expect(level.rules[1].hint).toContain("kendi işçisine bağlı ayrı bir RabbitMQ");
+  });
+  it("işçiler yalnız MySQL'e, ölü mektup kuyruğu yalnız sunucuya bağlıyken bölüm başlatılamaz", () => {
     const loose = rewire(boardOf(id, W5), (from, to) => (/^worker/.test(to) && /^rabbitmq/.test(from)) || to === "dlq-1", [
       ["mysql-1", "worker-push-1"], ["mysql-1", "worker-push-2"], ["mysql-1", "worker-mail-1"], ["mysql-1", "worker-mail-2"], ["node-1", "dlq-1"], ["rabbitmq-1", "mysql-1"], ["rabbitmq-2", "mysql-1"],
     ]);
     const { idle, valid, issues } = analyze(loose);
-    expect(valid).toBe(true);
+    expect(valid).toBe(false);
     expect(idle).toEqual(expect.arrayContaining(["worker-push-1", "worker-push-2", "worker-mail-1", "worker-mail-2", "dlq-1", "idem-store-1"]));
+    expect(issues.filter((i) => i.level === "error").flatMap((i) => i.nodes)).toEqual(["rabbitmq-1", "rabbitmq-2"]);
     expect(issues.find((i) => i.nodes.includes("dlq-1"))!.text).toContain("RabbitMQ");
-    data.waves.forEach((_, i) => {
-      for (const seed of SEEDS) expect(simulateOf(id, loose, i + 1, seed).survived, `dalga ${i + 1} tohum ${seed}`).toBe(false);
-    });
+  });
+  it("yalnız sunucuya bağlı ölü mektup kuyruğu işe yaramaz: 3. dalga kaybedilir", () => {
+    const board = rewire(boardOf(id, W3), (_, to) => to === "dlq-1", [["node-1", "dlq-1"]]);
+    expect(analyze(board).idle).toEqual(["dlq-1"]);
+    for (const seed of SEEDS) expect(simulateOf(id, board, 3, seed).broken, `tohum ${seed}`).toEqual([2]);
   });
   it("yalnız sunucuya bağlı idempotency deposu işe yaramaz: 4. dalga kaybedilir", () => {
     const board = rewire(boardOf(id, W4), (from, to) => to === "idem-store-1" && /^worker/.test(from));
@@ -107,6 +131,13 @@ describe("Bildirim Merkezi: kart ve yıldız", () => {
     }
     expect([end(REF, 1).spent, end(EARLY, 1).spent]).toEqual([350, 350]);
     expect(level.stars.third.text).toContain("%75");
+  });
+});
+
+describe("Bildirim Merkezi: ilk kaybedilen dalga", () => {
+  it("belgedeki kaybeden kurulumlar, yazan dalgadan önceki dalgaları geçer", () => {
+    for (const { name, build, wave } of designOf(id).loses)
+      for (let w = 1; w < wave; w++) expect(forecastOf(id, boardOf(id, build), w).survived, `${name}, dalga ${w}`).toBe(true);
   });
 });
 

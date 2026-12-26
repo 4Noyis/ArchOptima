@@ -139,7 +139,7 @@ In a synchronous chain the order service waits for three others: more load, and 
 - Wave 4: a saga that gives the stock back when the card is refused. (`n(saga)`)
 - Wave 5: a memory of processed events, so a replay changes nothing. (`n(idem-store)`)
 
-A part counts only when its work reaches it: the outbox relay from PostgreSQL, Kafka from the outbox relay, the order worker from Kafka, the idempotency store from the order worker, the saga from a server, Kafka or the order worker.
+A part counts only when its work reaches it: the outbox relay from PostgreSQL, Kafka from the outbox relay, the order worker from Kafka, the idempotency store from the order worker, the saga from a server, Kafka or the order worker, Redis from a server. A Kafka without a link to an order worker stops the wave.
 
 ## Reference run
 
@@ -202,7 +202,7 @@ Level cards, offered next to the general ones:
 ## Ending
 
 - **Won:** Every order has an end, and it is the same one in all four services. That is rarer than you think.
-- **Lost:** Somewhere an order is paid and not shipped. Or it was shipped twice. Follow the steps one by one: which one was left unfinished?
+- **Lost:** Somewhere an order is paid and not shipped. Or it was shipped twice. Follow the steps one by one: which part was too slow, and which one was missing?
 
 ## Build notes
 
@@ -212,8 +212,9 @@ Events are tokens with a colour per order. The integrity counter shows orders wh
 - **Call everybody in a row** already loses wave 2 through the outbox rule, and $225 is less than the $245 of that wave. The design said wave 3.
 - **Third star.** A wave lasts 10 seconds, so order workers at 50% finish the last order when the wave ends. The reference run reaches 79% in wave 4. A second worker in wave 3 and a third one in wave 5 keep it at 49% for $370, the exact limit of ★★. The state of a single order is not on the board, so the old wording could not be measured.
 - **Compacted topic.** Only the extra jobs of the replay are halved. New orders still have to be processed.
-- **Not checked.** Who writes the status view: Redis counts when a server reads it, also without a link from Kafka.
-- **Lost text.** It fits the lost event, the missing undo step and the repeated one.
+- **Kafka and the database.** The shop says that Kafka halves the writes. That holds for writes that go through Kafka. Here the order and its event are in PostgreSQL before Kafka sees them, so nothing is saved, and the outbox row adds 40%.
+- **Not checked.** Who writes the status view: Redis counts when a server reads it, also without a link from the order worker.
+- **Lost text.** It fits the lost event, the missing undo step, the repeated one and a part that was too full.
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M3 Asynchronous path, M5 Failure of any role, M6 Integrity counter, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 

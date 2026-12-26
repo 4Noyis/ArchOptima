@@ -16,7 +16,7 @@ export const data: LevelData = {
   ],
   model: (s) => {
     // Hat kurulana kadar her akış, açılınca toplanır; ayar da bunu seçebilir.
-    const pull = !s.n("fanout") || !s.n("rabbitmq") || !s.n("neo4j") || s.dial === "pull";
+    const pull = !s.n("fanout") || !s.n("rabbitmq") || !s.n("neo4j") || !s.n("redis") || s.dial === "pull";
     const rd = s.P * s.r * (pull ? 5 : (1 - s.hit) * (s.dial === "hybrid" ? 1.2 : 1));
     // Ünlü 4. dalgada gelir ve kalır: gönderileri herkese kopyalanırsa iş 8 katına çıkar.
     const star = s.dial === "push" && s.wave >= 4 ? 8 : 1;
@@ -35,6 +35,6 @@ export const data: LevelData = {
     };
   },
   rules: [
-    { wave: 2, ok: (s) => s.n("rabbitmq") > 0 && s.n("fanout") > 0 && s.n("neo4j") > 0 }, // a queue, fan-out workers and the follower graph
+    { wave: 2, ok: (s) => s.n("rabbitmq") > 0 && s.n("fanout") > 0 && s.n("neo4j") > 0 && s.n("redis") > 0 }, // a queue, fan-out workers, the follower graph and Redis for the feeds
   ],
 };

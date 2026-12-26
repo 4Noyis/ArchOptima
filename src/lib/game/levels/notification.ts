@@ -17,13 +17,15 @@ export const level: LevelDef | null = mAll<LevelDef>({
 
   rules: [
     { damage: "lost", hint: "Bildirimleri gönderecek kimse yok: RabbitMQ'ya bağlı bir push işçisi ve bir e-posta işçisi gerekir.", why: "Kuyruktan iş alan push ya da e-posta işçisi eksikti: bildirimlerin bir kısmı hiç gönderilmedi." },
-    { damage: "late", hint: "Tek kuyruk var: yavaş e-postalar push bildirimlerini bekletir. İkinci bir RabbitMQ gerekir.", why: "Yavaş e-postalar tek kuyruğun önünü tıkadı, push bildirimleri arkalarında bekledi." },
+    { damage: "late", hint: "Tek kuyrukta yavaş e-postalar push bildirimlerini bekletir: her kanala, kendi işçisine bağlı ayrı bir RabbitMQ gerekir.", why: "Yavaş e-postalar tek kuyruğun önünü tıkadı, push bildirimleri arkalarında bekledi." },
     { damage: "down", hint: "Bozuk mesajı kenara alacak yer yok: RabbitMQ'ya bağlı bir ölü mektup kuyruğu gerekir.", why: "Bozuk mesaj, onu alan her işçiyi çökertti. Kenara alan olmadığı için de hep geri döndü." },
-    { damage: "duplicate", hint: "Biten işleri hatırlayan parça yok: çöken işçinin işi ikinci kez yapılır. İşçilere bağlı bir idempotency deposu gerekir.", why: "Bir işçi bildirimi gönderdi, haber veremeden çöktü. Kuyruk işi yeniden verdi, aynı bildirim iki kez gitti." },
+    { damage: "duplicate", hint: "Biten işleri hatırlayan parça yok: çöken işçinin işi ikinci kez yapılır. İşçilere bağlı bir idempotency deposu gerekir.", why: "İşçi, bildirimi gönderdi ama haber veremeden çöktü. Kuyruk işi yeniden verdi, aynı bildirim iki kez gitti." },
   ],
 
   // İşçiler işini, ölü mektup kuyruğu hatalı mesajı RabbitMQ'dan alır; idempotency deposuna işçiler sorar.
   worksWith: { "worker-push": ["rabbitmq"], "worker-mail": ["rabbitmq"], dlq: ["rabbitmq"], "idem-store": ["worker-push", "worker-mail"] },
+  // İşçisi olmayan kuyruk iş görmez: ikinci kuyruk yalnız sayıyı doldurmak için konamaz.
+  feeds: { rabbitmq: ["worker-push", "worker-mail"] },
 
   cards: [
     {
@@ -76,6 +78,6 @@ export const level: LevelDef | null = mAll<LevelDef>({
       },
     ],
     won: { text: "Herkes bildirimini aldı, tam bir kez. Pazarlama, iki kez olur mu diye soruyor.", mood: "happy" },
-    lost: { text: "Bildirimler ya yolda kaldı ya da iki kez gitti. Hangi işi kimin yapması gerektiğine bak, sonra o parçanın bağlantısına.", mood: "worried" },
+    lost: { text: "Bildirimler ya yolda kaldı ya da iki kez gitti. Önce en dolu parçaya bak. Sonra say: her işin bir parçası, her parçanın doğru bağlantısı var mı?", mood: "worried" },
   },
 });

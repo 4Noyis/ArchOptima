@@ -50,6 +50,17 @@ describe("Haber Akışı: yük", () => {
   });
 });
 
+describe("Haber Akışı: hiç dolmayan parçaların yükü", () => {
+  it("sunucu ve HAProxy her isteği, RabbitMQ ve Neo4j yalnız gönderileri taşır", () => {
+    expect(util(W5, 5, "node")).toBeCloseTo(80 / 4 / 30, 5);
+    expect(util(W5, 5, "haproxy")).toBeCloseTo(80 / 250, 5);
+    expect(util(W5, 5, "rabbitmq")).toBeCloseTo((80 * 0.12) / 200, 5);
+    expect(util(W5, 5, "neo4j")).toBeCloseTo((80 * 0.12) / 80, 5);
+    // PostgreSQL, yedek sırasında kapasitesinin dörtte üçüyle çalışır.
+    expect(util(W5, 5, "postgres", { dial: "hybrid" })).toBeCloseTo((80 * 0.88 * 0.35 * 1.2) / (65 * 0.75) + (80 * 0.12) / (40 * 0.75), 5);
+  });
+});
+
 describe("Haber Akışı: ayar ve kural", () => {
   const survives = (setup: Partial<Mods>) => data.waves.map((_, i) => SEEDS.every((seed) => simulateOf(id, boardOf(id, W5), i + 1, seed, setup).survived));
   it("yalnız karma yol beş dalgayı da geçer; herkese kopyalama ünlüye, açılınca toplama 2. dalgaya kadar yeter", () => {
@@ -57,16 +68,19 @@ describe("Haber Akışı: ayar ve kural", () => {
     expect(survives({ dial: "push" })).toEqual([true, true, true, false, false]);
     expect(survives({ dial: "pull" })).toEqual([true, false, false, false, false]);
   });
-  it("hattın üç parçasından biri eksikse 2. dalganın kuralı bozulur, akışlar açılınca toplanır", () => {
-    for (const kind of ["rabbitmq", "fanout", "neo4j"] as const) {
+  it("hattın parçalarından biri eksikse 2. dalganın kuralı bozulur, akışlar açılınca toplanır", () => {
+    for (const kind of ["rabbitmq", "neo4j", "redis"] as const) {
       const f = at({ ...BASE, ...PIPE, [kind]: 0 }, 2);
       expect([f.broken, f.survived], kind).toEqual([[0], false]);
       expect(f.dbReads, kind).toBeCloseTo(at(BASE, 2).dbReads, 1);
     }
+    // Yayma işçisi yoksa kuyruğu boşaltan da yoktur: dalga başlamaz.
+    const noWorker = analyze(boardOf(id, { ...BASE, ...PIPE, fanout: 0 }));
+    expect([noWorker.valid, noWorker.issues[0].text.includes("Yayma işçisi")]).toEqual([false, true]);
     expect(at({ ...BASE, ...PIPE }, 2).broken).toEqual([]);
     expect(level.rules[0].damage).toBe("late");
   });
-  it("yan yana duran parçalar hat sayılmaz: işçi RabbitMQ'dan, Neo4j işçiden bağlantı ister", () => {
+  it("yan yana duran parçalar hat sayılmaz: işçi RabbitMQ'dan, Neo4j işçiden bağlantı ister, akışlar Redis'e yazılır", () => {
     const whole = boardOf(id, { ...BASE, ...PIPE });
     const noGraph = cut(whole, /^fanout/, /^neo4j/);
     expect(analyze(noGraph).idle).toEqual(["neo4j-1"]);
@@ -74,7 +88,11 @@ describe("Haber Akışı: ayar ve kural", () => {
     const noJobs = cut(whole, /^rabbitmq/, /^fanout/);
     const board = { ...noJobs, links: [...noJobs.links, { from: "rabbitmq-1", to: "postgres-1" }] };
     expect(analyze(board).idle).toEqual(expect.arrayContaining(["fanout-1", "neo4j-1"]));
-    expect(forecastOf(id, board, 2).broken).toEqual([0]);
+    expect(analyze(board).valid).toBe(false);
+    const nowhere = cut(whole, /^fanout/, /^redis/);
+    expect(analyze(nowhere)).toMatchObject({ valid: true, idle: ["redis-1"] });
+    expect(analyze(nowhere).issues[0].text).toMatch(/Redis.*Yayma işçisi/);
+    for (const seed of SEEDS) expect(simulateOf(id, nowhere, 2, seed).broken, `tohum ${seed}`).toEqual([0]);
   });
 });
 
@@ -105,6 +123,13 @@ describe("Haber Akışı: kart ve yıldız", () => {
     expect([end(run, 1).spent, end(two, 1).spent]).toEqual([310, 335]);
     expect(util(W5, 4, "fanout", { cards: ["active"] })).toBeLessThan(0.5);
     expect(level.stars.third.text).toContain("%50");
+  });
+});
+
+describe("Haber Akışı: ilk kaybedilen dalga", () => {
+  it("belgedeki kaybeden kurulumlar, yazan dalgadan önceki dalgaları geçer", () => {
+    for (const { name, build, wave } of designOf(id).loses)
+      for (let w = 1; w < wave; w++) expect(forecastOf(id, boardOf(id, build), w).survived, `${name}, dalga ${w}`).toBe(true);
   });
 });
 

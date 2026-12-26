@@ -19,12 +19,14 @@ export const level: LevelDef | null = mAll<LevelDef>({
   waves: ["Yurt dışındaki arkadaşlar", "Bağlantı önizlemeleri", "Grup sohbetleri", "Okundu bilgileri", "Bayram kutlamaları"],
 
   rules: [
-    { damage: "lost", hint: "Aynı odadakiler farklı ağ geçitlerinde, mesajı hepsine birden ileten yok. Geçitlere bağlı bir NATS gerekir.", why: "Mesajı bütün odaya birden ileten parça yoktu: odanın bir kısmı hiçbir şey duymadı." },
+    { damage: "lost", hint: "Aynı odadakiler farklı ağ geçitlerinde, mesajı hepsine ileten yok: bir NATS ve ondan ağ geçitlerine bağlantı gerekir.", why: "Mesajı bütün odaya birden ileten parça yoktu: odanın bir kısmı hiçbir şey duymadı." },
     { damage: "wrong", hint: "Mesajların ortak bir sırası yok: ağ geçidine ya da sunucuya bağlı bir kimlik üretici gerekir.", why: "Her geçit kendi saatine baktı. Cevaplar, sorulardan önce göründü." },
   ],
 
   // Kimliği mesajı yazan ister: ağ geçidi ya da sunucu.
   worksWith: { snowflake: ["ws-gateway", "node", "go"] },
+  // NATS mesajı ağ geçitlerine iletmiyorsa odanın yarısı yine bir şey duymaz.
+  feeds: { nats: ["ws-gateway"] },
 
   cards: [
     {
@@ -68,7 +70,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
       },
       {
         after: 4,
-        intro: [{ text: "700 kullanıcılı bir ağ geçidi çökecek. Neyi hazırlarsın?", mood: "idea" }],
+        intro: [{ text: "Yüzlerce kullanıcılı bir ağ geçidi çökecek. Neyi hazırlarsın?", mood: "idea" }],
         answers: [
           { text: "Hiçbir şeyi, kendileri yeniden bağlanır", reply: "Bağlanırlar. Hepsi birden, ayakta kalan geçitlere. Orada yer var mı?" },
           { text: "Daha hızlı bir veritabanını", reply: "Veritabanının ruhu duymaz. Yığılma kapıda olur." },

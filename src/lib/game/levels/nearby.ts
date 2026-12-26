@@ -33,6 +33,8 @@ export const level: LevelDef | null = mAll<LevelDef>({
 
   // Konumlar arama sunucularına uğramaz: yük dengeleyiciden doğrudan akışa gider.
   wires: [["envoy", "kafka"]],
+  // İndeksi arama sunucuları okur; yalnız konum yazılan bir indeks kimseye araç bulmaz.
+  worksWith: { "geo-index": ["node", "go"] },
 
   cards: [
     {
@@ -75,7 +77,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
         ],
       },
       {
-        after: 3,
+        after: 4,
         intro: [{ text: "Bir stadyumdan elli bin kişi çıkıyor. İlk ne bozulur?", mood: "idea" }],
         answers: [
           { text: "Stadyumun bulunduğu hücre", reply: "Doğru. Yük eşit dağılmaz, insanlar da dağılmaz.", good: true },

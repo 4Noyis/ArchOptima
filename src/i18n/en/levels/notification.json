@@ -9,12 +9,12 @@
   "Büyük bülten##dalga": "The big newsletter",
   "Bildirimleri gönderecek kimse yok: RabbitMQ'ya bağlı bir push işçisi ve bir e-posta işçisi gerekir.": "Nobody can deliver the messages: you need a push worker and a mail worker, both linked to RabbitMQ.",
   "Kuyruktan iş alan push ya da e-posta işçisi eksikti: bildirimlerin bir kısmı hiç gönderilmedi.": "A push or mail worker that takes jobs from the queue was missing: some messages were never sent.",
-  "Tek kuyruk var: yavaş e-postalar push bildirimlerini bekletir. İkinci bir RabbitMQ gerekir.": "There is only one queue: slow mail makes push messages wait. You need a second RabbitMQ.",
+  "Tek kuyrukta yavaş e-postalar push bildirimlerini bekletir: her kanala, kendi işçisine bağlı ayrı bir RabbitMQ gerekir.": "In one queue, slow mail makes push messages wait: each channel needs its own RabbitMQ, linked to its own worker.",
   "Yavaş e-postalar tek kuyruğun önünü tıkadı, push bildirimleri arkalarında bekledi.": "Slow mail blocked the front of the only queue, and push messages waited behind it.",
   "Bozuk mesajı kenara alacak yer yok: RabbitMQ'ya bağlı bir ölü mektup kuyruğu gerekir.": "A broken message has nowhere to go: you need a dead-letter queue linked to RabbitMQ.",
   "Bozuk mesaj, onu alan her işçiyi çökertti. Kenara alan olmadığı için de hep geri döndü.": "The broken message crashed each worker that took it. Nobody moved it aside, so it kept coming back.",
   "Biten işleri hatırlayan parça yok: çöken işçinin işi ikinci kez yapılır. İşçilere bağlı bir idempotency deposu gerekir.": "Nothing remembers finished jobs: the job of a crashed worker is done twice. You need an idempotency store linked to the workers.",
-  "Bir işçi bildirimi gönderdi, haber veremeden çöktü. Kuyruk işi yeniden verdi, aynı bildirim iki kez gitti.": "A worker sent a message and crashed before it could say so. The queue handed out the job again, and the message went out twice.",
+  "İşçi, bildirimi gönderdi ama haber veremeden çöktü. Kuyruk işi yeniden verdi, aynı bildirim iki kez gitti.": "A worker sent the message but crashed before it could say so. The queue handed out the job again, and the same message went out twice.",
   "Öncelik şeridi": "Priority lane",
   "Şifre sıfırlama postaları bülteni sollar: büyük bülten dalga bitince gönderilir, e-posta işçilerine fazladan iş düşmez.": "Password resets overtake newsletters: the big newsletter goes out after the wave, so the mail workers get no extra work.",
   "Bülten okurlara geç ulaşır.": "The newsletter reaches its readers late.",
@@ -47,5 +47,5 @@
   "Mesaj kaybolur": "The message is lost",
   "Tam tersi: geri gelir.": "The opposite: it comes back.",
   "Herkes bildirimini aldı, tam bir kez. Pazarlama, iki kez olur mu diye soruyor.": "Everybody got their message, exactly once. Marketing asks if twice is possible.",
-  "Bildirimler ya yolda kaldı ya da iki kez gitti. Hangi işi kimin yapması gerektiğine bak, sonra o parçanın bağlantısına.": "Messages got stuck, or went out twice. Find the part that should do the job, then look at its links."
+  "Bildirimler ya yolda kaldı ya da iki kez gitti. Önce en dolu parçaya bak. Sonra say: her işin bir parçası, her parçanın doğru bağlantısı var mı?": "Messages got stuck, or went out twice. Look at the fullest part first. Then check: does each job have a part, and each part the right link?"
 }

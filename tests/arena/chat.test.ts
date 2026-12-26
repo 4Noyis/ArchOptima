@@ -41,6 +41,11 @@ describe("Sohbet Uygulaması: yük", () => {
     expect(util(LAST, 5, "nats")).toBeCloseTo((62.5 * 0.6 * 4) / 500, 5);
     expect(util(LAST, 5, "snowflake")).toBeCloseTo((62.5 * 0.6) / 1000, 5);
   });
+  it("Envoy her isteği, sunucu ve Redis yalnız okumaları taşır", () => {
+    expect(util(LAST, 5, "envoy")).toBeCloseTo(62.5 / 300, 5);
+    expect(util(LAST, 5, "node")).toBeCloseTo(25 / 30, 5);
+    expect(util(LAST, 5, "redis")).toBeCloseTo(25 / 600, 5);
+  });
 });
 
 describe("Sohbet Uygulaması: kurallar", () => {
@@ -50,6 +55,17 @@ describe("Sohbet Uygulaması: kurallar", () => {
     expect(broken({ ...LAST, nats: 0, rabbitmq: 1 })).toEqual([[], [], [0], [], []]);
     expect(broken(LAST).flat()).toEqual([]);
     expect(level.rules.map((r) => r.damage)).toEqual(["lost", "wrong"]);
+  });
+  it("yalnız Cassandra'ya yazan NATS işe yaramaz: mesajı ağ geçitlerine iletmesi gerekir", () => {
+    const whole = boardOf(id, LAST);
+    const board: Board = { ...whole, links: whole.links.filter((l) => !(l.from === "nats-1" && l.to.startsWith("ws-gateway"))) };
+    const { valid, issues } = analyze(board);
+    expect(valid).toBe(false);
+    expect(issues.find((i) => i.level === "error")).toMatchObject({ nodes: ["nats-1"], text: expect.stringContaining(SPECS["ws-gateway"].name) });
+    // Bir geçit yayınlar, ötekiler dinler: tasarımdaki yol.
+    const first: Board = { ...board, links: [...board.links.filter((l) => l.to !== "nats-1"), { from: "ws-gateway-1", to: "nats-1" }, ...[2, 3, 4].map((n) => ({ from: "nats-1", to: `ws-gateway-${n}` }))] };
+    expect(analyze(first)).toMatchObject({ valid: true, idle: [] });
+    expect(forecastOf(id, first, 3).broken).toEqual([]);
   });
   it("yalnız Envoy'a bağlı kimlik üretici işe yaramaz: kimliği mesajı yazan ister", () => {
     const whole = boardOf(id, LAST);
@@ -95,6 +111,18 @@ describe("Sohbet Uygulaması: kart ve yıldız", () => {
     expect([end(run, 1).spent, end(early, 1).spent]).toEqual([345, 345]);
     // İlk iki dalganın parası son dolarına kadar yeter.
     expect(playRun(id, early)[1].run.spent).toBe(data.budget + data.waves[0].reward);
+  });
+});
+
+describe("Sohbet Uygulaması: ilk kaybedilen dalga", () => {
+  it("belgedeki kaybeden kurulumlar, yazan dalgadan önceki dalgaları geçer", () => {
+    for (const { name, build, wave } of designOf(id).loses)
+      for (let w = 1; w < wave; w++) expect(forecastOf(id, boardOf(id, build), w).survived, `${name}, dalga ${w}`).toBe(true);
+  });
+  it("1. dalgada oyunun hazır dediği en ucuz kurulum (ağ geçidi olmayan tek Go sunucu) her tohumda kazanır", () => {
+    const board = boardOf(id, { cassandra: 1, go: 1 });
+    expect(forecastOf(id, board, 1).survived).toBe(true);
+    for (const seed of SEEDS) expect(simulateOf(id, board, 1, seed).survived, `tohum ${seed}`).toBe(true);
   });
 });
 
