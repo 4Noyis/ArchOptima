@@ -4,14 +4,19 @@
  */
 import { tTr, type T } from "@/i18n/core";
 import { BOARD, SPECS, roleOf, type ComponentKind, type Role } from "./components";
+import { LEVELS } from "./levels";
+import { analyzeLevel, canConnectLevel } from "./levels/links";
+import type { LevelDef } from "./levels/types";
 
 export type Cell = [number, number];
 export type GNode = { id: string; kind: ComponentKind; at: Cell; /** Satın alındığı dalga (0 tabanlı); bedava ise paid=0. */ boughtWave: number; paid: number };
 export type Link = { from: string; to: string };
-export type Board = { nodes: GNode[]; links: Link[] };
+export type Board = { nodes: GNode[]; links: Link[]; /** Yük modeli olan bölümün kimliği: bağlantı kuralları ve simülasyon ondan okunur. Klasik bölümlerde yok. */ level?: string };
 
 export const CLIENT_ID = "client";
-export const initialBoard = (): Board => ({ nodes: [{ id: CLIENT_ID, kind: "client", at: [...SPECS.client.home] as Cell, boughtWave: 0, paid: 0 }], links: [] });
+export const initialBoard = (level?: string): Board => ({ nodes: [{ id: CLIENT_ID, kind: "client", at: [...SPECS.client.home] as Cell, boughtWave: 0, paid: 0 }], links: [], ...(level ? { level } : {}) });
+/** Tahtanın bölüm tanımı; klasik bölümde undefined. */
+export const levelOf = (b: Board): LevelDef | undefined => (b.level ? LEVELS[b.level] : undefined);
 
 export const linkKey = (l: Link) => `${l.from}->${l.to}`;
 export const inBounds = ([c, r]: Cell) => Number.isInteger(c) && Number.isInteger(r) && c >= 0 && r >= 0 && c < BOARD.cols && r < BOARD.rows;
@@ -54,7 +59,7 @@ export function nextId(b: Board, kind: ComponentKind): string {
 }
 
 export type Check = { ok: true } | { ok: false; reason: string };
-const fail = (reason: string): Check => ({ ok: false, reason });
+export const fail = (reason: string): Check => ({ ok: false, reason });
 
 /** Hücreye yerleştirme/taşıma geçerli mi? */
 export function canOccupy(b: Board, at: Cell, movingId?: string, t: T = tTr): Check {
@@ -65,7 +70,7 @@ export function canOccupy(b: Board, at: Cell, movingId?: string, t: T = tTr): Ch
 }
 
 /** Bağlantı başlatabilen roller (sürükle-bağla portu bunlarda görünür). */
-export const SOURCE_ROLES: Role[] = ["client", "edge", "lb", "app", "queue", "db"];
+export const SOURCE_ROLES: Role[] = ["client", "edge", "lb", "app", "queue", "db", "store", "worker", "service", "control", "gate"];
 
 /** Bağlantı kurulabilir mi? Kurulamıyorsa oyuncuya gösterilecek neden. */
 export function canConnect(b: Board, from: string, to: string, t: T = tTr): Check {
@@ -75,6 +80,8 @@ export function canConnect(b: Board, from: string, to: string, t: T = tTr): Chec
   if (from === to) return fail(t("Bir bileşen kendisine bağlanamaz."));
   if (b.links.some((l) => l.from === from && l.to === to)) return fail(t("Bu bağlantı zaten var."));
   if (b.links.some((l) => l.from === to && l.to === from)) return fail(t("Ters yönde bağlantı zaten var; trafik tek yönde akar."));
+  const level = levelOf(b);
+  if (level) return canConnectLevel(level, b, a, z, t);
   const ra = roleOf(a.kind);
   const rz = roleOf(z.kind);
   const A = label(b, from, t);
@@ -115,7 +122,7 @@ export function canConnect(b: Board, from: string, to: string, t: T = tTr): Chec
   }
   // ra === "app"
   if (rz === "app") return fail(t("Sunucular birbirine istek zinciri kurmaz; aynı veritabanını paylaşarak birlikte çalışırlar."));
-  if (rz === "lb" || rz === "edge") return fail(t("Ters yön: trafik {z} üzerinden sunucuya akar. Bağlantıyı {z}'den başlatın.", { z: Z }));
+  if (rz === "lb" || rz === "edge") return fail(t("Ters yön: trafik {z} üzerinden sunucuya akar. Bağlantıyı oradan sunucuya çizin.", { z: Z }));
   if (rz === "db" && hasOut("db")) return fail(t("{a} zaten bir veritabanına bağlı. Her sunucu tek birincil veritabanı kullanır; iki ayrı veritabanı veriyi böler.", { a: A }));
   if (rz === "cache" && hasOut("cache")) return fail(t("{a} zaten bir önbelleğe bağlı.", { a: A }));
   if (rz === "queue" && hasOut("queue")) return fail(t("{a} zaten bir kuyruğa yazıyor.", { a: A }));
@@ -148,11 +155,15 @@ export type Topology = {
   replicas: GNode[];
   /** Yük taşımayan (boşta) bileşenler. */
   idle: string[];
+  /** Trafiğe bağlı parçaların kimlikleri (istemci dahil). */
+  active: ReadonlySet<string>;
 };
 
-const out = (b: Board, id: string, role?: Role) => b.links.filter((l) => l.from === id).map((l) => byId(b, l.to)!).filter((n) => n && (!role || roleOf(n.kind) === role));
+export const out = (b: Board, id: string, role?: Role) => b.links.filter((l) => l.from === id).map((l) => byId(b, l.to)!).filter((n) => n && (!role || roleOf(n.kind) === role));
 
 export function analyze(b: Board, t: T = tTr): Topology {
+  const level = levelOf(b);
+  if (level) return analyzeLevel(level, b, t);
   const issues: Issue[] = [];
   const err = (text: string, nodes: string[] = []) => issues.push({ level: "error", text, nodes });
   const warn = (text: string, nodes: string[] = []) => issues.push({ level: "warn", text, nodes });
@@ -206,5 +217,5 @@ export function analyze(b: Board, t: T = tTr): Topology {
   if (!lb && front) active.add(front.id);
   const idle = b.nodes.filter((n) => !active.has(n.id)).map((n) => n.id);
   for (const id of idle) warn(t("{name} trafik yolunda değil: bütçe harcandı ama yük taşımıyor.", { name: label(b, id, t) }), [id]);
-  return { issues, valid: !issues.some((i) => i.level === "error"), entry, edge, lb, apps, db, cacheOf, queueOf, replicas, idle };
+  return { issues, valid: !issues.some((i) => i.level === "error"), entry, edge, lb, apps, db, cacheOf, queueOf, replicas, idle, active };
 }
