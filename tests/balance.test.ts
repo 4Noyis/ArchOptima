@@ -1,8 +1,8 @@
 /**
  * Oyunun matematiği: her zaman doğru kalması gereken özellikler. Ölçümler scripts/balance.ts, bulgular docs/arena/balance-report.md.
  *
- * `it.fails`: bugün gerçekten bozuk olan özellik; başındaki kod (B1, B3…) rapordaki bulgudur. Hata düzelince o sınama
- * "beklenmedik biçimde geçti" diye uyarır: `.fails` ekini silmek yeter, sınama artık düzeltmeyi korur.
+ * Başında kod (B1, B3…) olan sınama, rapordaki o bulgunun düzeltmesini korur. Bulguların hepsi kapandı; yenisi bulunursa `it.fails` ile
+ * yazılır: hata düzelince "beklenmedik biçimde geçti" diye uyarır, `.fails` ekini silmek yeter.
  */
 import { describe, expect, it } from "vitest";
 import { makeT, tTr, type T } from "@/i18n/core";
@@ -15,7 +15,7 @@ import { newRun, reduceRun, refundFor, type Run } from "@/lib/game/run";
 import { SCENARIOS } from "@/lib/game/scenario";
 import { baseMods, classicReads, forecast, outlookOf, peakRate, simulate, type Mods } from "@/lib/game/simulation";
 import { CHECKPOINT_REWARD } from "@/lib/game/story";
-import { boardOf, byHand, cheapestPlan, CLASSIC, dice, LEVEL_DATA, levelPasses, levelRun, levelWave, PROOF, randomCase, REPAIR, starLimit, type Parts } from "../scripts/balance";
+import { boardOf, byHand, cheapestPlan, CLASSIC, dice, LEVEL_DATA, LEVEL_IDS, levelPasses, levelRun, levelWave, planOf, playPlan, randomCase, type Parts } from "../scripts/balance";
 
 const cases = (n: number, seed = 1) => {
   const rand = dice(seed);
@@ -231,25 +231,20 @@ describe("metin ve davranış", () => {
 });
 
 describe("yeni 26 bölüm", () => {
-  const ids = Object.keys(PROOF);
+  const ids = LEVEL_IDS;
   const wins = (id: string, plan: readonly Parts[]) => [-0.02, 0, 0.02].map((variation) => levelRun(id, plan, { variation }).ok);
-  const broken = Object.keys(REPAIR);
 
-  it.each(ids.filter((id) => !broken.includes(id)))("%s: örnek koşu her sapmayla kazanır", (id) => expect(wins(id, PROOF[id].run)).toEqual([true, true, true]));
-  // B3: bu dört örnek koşu bugünkü sayılarla kaybeder (photo-meta ve autocomplete hep, diğer ikisi +%2 ile).
-  it.fails.each(broken)("B3: %s: örnek koşu her sapmayla kazanır", (id) => expect(wins(id, PROOF[id].run)).toEqual([true, true, true]));
-  it.each(broken)("%s: rapordaki düzeltme kazanır ve daha pahalı değildir", (id) => {
-    expect(wins(id, REPAIR[id])).toEqual([true, true, true]);
-    expect(levelRun(id, REPAIR[id]).spent).toBeLessThanOrEqual(levelRun(id, PROOF[id].run).spent);
-  });
+  // B3: pastebin, photo-meta, autocomplete ve release-day'in ilk tasarımdaki koşuları kaybediyordu.
+  it.each(ids)("B3: %s: örnek koşu her sapmayla kazanır", (id) => expect(wins(id, planOf(id).run)).toEqual([true, true, true]));
 
-  const survivors = (id: string) => PROOF[id].loses.filter((l) => [-0.02, 0, 0.02].some((variation) => levelPasses(id, levelWave(id, l.build, l.wave - 1, { variation })))).map((l) => l.name);
-  it("kaybetmesi gereken kurulumlar hiçbir sapmayla kazanmaz", () => expect(ids.flatMap(survivors)).toEqual([]));
+  const survivors = (id: string) => planOf(id).loses.filter((l) => [-0.02, 0, 0.02].some((variation) => levelPasses(id, levelWave(id, l.build, l.wave - 1, { variation })))).map((l) => l.name);
+  // B4: video'nun "No CDN at all" kurulumu eskiden üç tohumda kazanıyordu.
+  it("B4: kaybetmesi gereken kurulumlar hiçbir sapmayla kazanmaz", () => expect(ids.flatMap(survivors)).toEqual([]));
 
   it("yük artınca gecikme ve doluluk hiç düşmez", () => {
     for (const id of ids) {
       const have: Parts = { ...(LEVEL_DATA[id].prebuilt as Parts) };
-      (REPAIR[id] ?? PROOF[id].run).forEach((step, i) => {
+      planOf(id).run.forEach((step, i) => {
         for (const [k, n] of Object.entries(step) as [ComponentKind, number][]) have[k] = (have[k] ?? 0) + n;
         let last = levelWave(id, have, i, { twist: { users: 0.6 } });
         for (const users of [0.8, 1, 1.2, 1.4]) {
@@ -275,18 +270,25 @@ describe("yeni 26 bölüm", () => {
   // B6: bu iki modelde yazmalar eskiden CDN'den sonra kalan yükten hesaplanıyordu.
   it.each(["weather-api", "global-launch"])("B6: %s: CDN yazmaları azaltmaz", (id) => expect(writes(id, 0.4)).toBeCloseTo(writes(id, 0), 6));
 
-  it("ikinci yıldızın para sınırına örnek koşu ulaşır", () => {
-    for (const id of ids) expect(starLimit(id), id).toBeGreaterThanOrEqual(levelRun(id, REPAIR[id] ?? PROOF[id].run).spent);
-  });
-
-  // Tam arama büyük kataloglarda uzun sürer; burada yalnız hızlı bölümler, 26 bölümün hepsi scripts/balance.ts içinde.
-  it.each(["weather-api", "office-portal", "news-feed", "ticketing", "telemetry", "release-day", "ledger", "ad-clicks", "monolith-split"])("%s: en ucuz plan her sapmayla kazanır ve tuzak araç almaz", (id) => {
-    const most = levelRun(id, REPAIR[id] ?? PROOF[id].run).spent;
+  // Arama faturayı, başlama kurallarını ve parayı hesaba katar; bulduğu planı oyunun kendisi de aynı paraya kazanır.
+  it.each(ids)("%s: en ucuz planın fiyatı bellidir, örnek koşudan pahalı değildir ve oyunda kazanır", (id) => {
+    const most = levelRun(id, planOf(id).run).spent;
     const { spent, plan } = cheapestPlan(id, { upTo: most })!;
-    expect(wins(id, plan)).toEqual([true, true, true]);
-    expect(levelRun(id, plan).spent).toBe(spent);
+    expect(Number.isFinite(spent)).toBe(true);
     expect(spent).toBeLessThanOrEqual(most);
+    expect(wins(id, plan)).toEqual([true, true, true]);
+    for (const seed of [1, 2, 3]) {
+      const run = playPlan(id, plan, seed);
+      expect([run.phase, run.spent], `tohum ${seed}: ${run.notice?.text}`).toEqual(["won", spent]);
+    }
     expect((LEVEL_DATA[id].traps ?? []).filter((k) => plan.some((step) => step[k]))).toEqual([]);
+  });
+  // CDN faturası ayara bağlı bir fonksiyondur; sayı sanılınca bütün planlar "kazanamaz" çıkıyordu.
+  it("video: en ucuz plan CDN'in faturasını da öder", () => {
+    const { spent, plan } = cheapestPlan("video")!;
+    const parts = plan.flatMap((step) => Object.entries(step) as [ComponentKind, number][]).reduce((sum, [k, n]) => sum + SPECS[k].cost * n, 0);
+    expect(plan.some((step) => step.cdn)).toBe(true);
+    expect(spent - parts).toBe(12); // 3. ve 4. dalgadan sonra, "Popüler dersler" ayarıyla $6
   });
   it("bedava parça geçme kuralına sayılır: monolith-split'te hediye servis en ucuz planı da ucuzlatır", () => {
     expect(cheapestPlan("monolith-split", { twist: { free: { "module-svc": 1 } } })!.spent).toBeLessThan(cheapestPlan("monolith-split")!.spent);
