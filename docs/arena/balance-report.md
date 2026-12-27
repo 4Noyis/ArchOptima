@@ -48,7 +48,7 @@ Both are built in on `arena/balance` **[cards]**, **[ideas]**. Current levels, 3
 
 ## After P1, P4 and P7
 
-Built in on `arena/balance` for the 11 levels that are merged so far. The other levels follow when they are merged. Everything here is measured on the written levels with the engine of the game.
+Built in on `arena/balance` for the 16 levels that are merged so far. The other ten follow when they are merged. Everything here is measured on the written levels.
 
 | Level | Reference run = new limit for ★★ | Old limit | Cheapest plan with ★★★, no card (with selling) | All three stars in one run |
 | --- | --- | --- | --- | --- |
@@ -63,14 +63,20 @@ Built in on `arena/balance` for the 11 levels that are merged so far. The other 
 | `chat` | $345 | $365 | $320 | without a card **[test]** |
 | `nearby` | $265 | $290 | $275 ($260) | card *Split the hot cell* **[test]**, or selling |
 | `order-events` | $350 | $370 | $355 ($323) | card *Donated server* **[test]**, or selling |
+| `telemetry` | $155 | $175 | none | card *Batch size 500* or *Index + query tuning* **[test]** |
+| `leaderboard` | $370 | $390 | none | card *Top 10 in memory* **[test]** |
+| `ad-clicks` | $300 | $310 | none | card *Checkpoints every second* and $5 from another card or a right answer: $280 **[test]** |
+| `message-archive` | $445 | $475 | $445 | without a card, or $430 with *Application profiling* or *Donated server* **[test]** |
+| `monolith-split` | $245 | $265 | not searched, the old system must be sold | card *Index + query tuning* **[test]** |
 
-The prices of the plans with ★★★ are **[own run]**.
+The prices of the plans with ★★★ come from the search in `scripts/balance.ts` (option `also` of `cheapestPlan`), started once by hand **[own run]**. "None": the search found no plan that the money of the level pays for without a card or a right answer.
 
-- **P4:** the reference run wins and reaches the new limit with all eight seeds, in each of the 11 levels **[test]**.
-- **P1:** of the level cards in these 11 levels only four did nothing a player could notice.
+- **P4:** the reference run wins and reaches the new limit with all eight seeds, in each of the 16 levels **[test]**.
+- **P1:** of the level cards in these 16 levels eight did nothing a player could notice.
   - *Dark launch* (`public-api`) has a real effect now: 5% of the flood gets in instead of 10%. The storm in wave 5 goes from 139 to 126 ms.
   - *Feed length 200* (`news-feed`) has a real effect now: cache hit rate +5 points, on the screen as well. Wave 5 needs 14% fewer database reads.
   - *Reserved key block* (`url-shortener`, about 1 ms) and *Schema registry* (`order-events`) give $20, and their texts say so.
+  - *Split the hot ad* (`ad-clicks`), *Hinted handoff* and *Repair at night* (`message-archive`) and *Shadow reads* (`monolith-split`) give $20 as well. Their texts also say that the load stays the same.
 - **The shared level test catches both problems:** a card without any effect, and a limit that is not the price of the reference run. A card counts as useful if it gives money or a part, moves the fullest part by 1 point or the latency by 3 ms, or changes a rule or the bill.
 - **P7:** "Local counters" lets half of the flood in during every wave and loses wave 5. "1 hour" now loses waves 3, 4 and 5 while a CDN is on the board.
 
@@ -184,7 +190,7 @@ What each of the 51 cards does is in the [table of level cards](#level-cards) **
 - **Proposal:** give each of the 14 a real effect in its level. The smallest version is +$20 (`grant: { budget: 20 }`, which the engine already supports). "Contact page": move the slow sites from wave 1 to wave 3.
 - **Effect of +$20 on these 14 cards** (short-sighted player, 208 games): sensible picks 199 → 198, first card 183 → 184. With 25% reserve 191 → 192 and 180 → 182. So the number of wins stays practically the same. The point is that a pick is never empty.
 - **Where:** level packages.
-- **Done for the 11 merged levels**, see [After P1, P4 and P7](#after-p1-p4-and-p7).
+- **Done for the 16 merged levels**, see [After P1, P4 and P7](#after-p1-p4-and-p7).
 
 ### P2. Funding: $50 → $30, only together with B5 (declined, funding stays $50)
 
@@ -236,7 +242,7 @@ Sources: **[cards]** and **[ideas]**.
 - Selling parts that are no longer needed lowers the cost, by up to $54 in the reference runs (`ledger`) **[levels]**.
 - The programs buy more precisely than people do, so the real shares will be lower. That is why I do not propose a stricter rule.
 - **Where:** `stars.spent` in the level files and "Objectives" in the design files.
-- **Done for the 11 merged levels**, see [After P1, P4 and P7](#after-p1-p4-and-p7).
+- **Done for the 16 merged levels**, see [After P1, P4 and P7](#after-p1-p4-and-p7).
 
 ### P5. Question reward: keep $10, or go to $20 if it should be felt ($10 stays)
 
@@ -528,10 +534,10 @@ Decided on 27 December 2026 (`TEAM.md`, "Balance decisions of the owner"). "Ordi
 | B3: repair four reference runs | the shown solution wins | the same | Do it | With the level authors |
 | B4, B8: losing builds and a factor in three levels | text and numbers agree | none | Do it | With the level authors |
 | B5: free server of the type of the strongest paid server | 367 / 254 wins | no change in wins | Do it | **Accepted**, done on `arena/balance` |
-| P1: +$20 on the empty level cards | a pick is never empty; wins change by 2 of 208 or less | up to $20 per card | Do it | **Accepted**, done on `arena/balance` for the 11 merged levels |
+| P1: +$20 on the empty level cards | a pick is never empty; wins change by 2 of 208 or less | up to $20 per card | Do it | **Accepted**, done on `arena/balance` for the 16 merged levels |
 | P2: funding $50 → $30 | alone 355 / 214 wins; with B5 366 / 242, B5 without the cut 367 / 254 | still wins all; $52 less left; at $30 funding is the best pick in about 75 to 95% of the offers instead of 99% | Optional, only with B5 | **Declined**, stays $50 |
 | P3: take "Açık tutulan bağlantılar" out of the pool | 377 / 253 wins | never takes it | Do it | **Accepted**, done on `arena/balance` |
-| P4: second star at the cost of the reference run | with 25% reserve and without cards 65% of the wins get it (80% today) | still gets it; in 11 levels only with the cheapest plan | Do it | **Accepted**, done on `arena/balance` for the 11 merged levels |
+| P4: second star at the cost of the reference run | with 25% reserve and without cards 65% of the wins get it (80% today) | still gets it; in 11 levels only with the cheapest plan | Do it | **Accepted**, done on `arena/balance` for the 16 merged levels |
 | P5: question reward $10 → $20 | 359 / 239 → 372 / 266 wins, if each level has two questions | nothing needed | Optional | **Declined**, stays $10 |
 | P6: pass rule for the CDN in `video` and for one or two parts in `flash-sale` | must use the part the level teaches | cheapest plan $360 → $375 and $260 → $280 to $310 | Do it | Done by the level authors |
 | P7: two dial settings without a price | a wrong answer has a result | the same | Do it | **Accepted**; `public-api` and `weather-api` done, `release-day` open |

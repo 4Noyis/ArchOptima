@@ -107,6 +107,13 @@ describe("Mesaj Arşivi: kartlar ve yıldızlar", () => {
     expect([fake("scylla-3", 0.8), fake("scylla-3", 0.81), fake("go-1", 0.95)]).toEqual([true, false, true]);
     expect(level.stars.third.text).toContain("%80");
   });
+  it("kartsız üç yıldız tam sınırda: yalnız Node.js, beşinci ve altıncı düğüm 4. dalgada", () => {
+    const steps: Build[] = [{ node: 1, scylla: 3, envoy: 1 }, { node: 1, "data-service": 1 }, { node: 1, scylla: 1 }, { scylla: 2 }, { node: 1 }];
+    for (const seed of SEEDS) {
+      const { run: r } = playRun(id, steps, seed).at(-1)!;
+      expect([r.spent, starsOf(r)], `tohum ${seed}`).toEqual([level.stars.spent, [true, true, true]]);
+    }
+  });
   it("altıncı düğümle, bir Node.js eksik ve iki karttan biriyle $430'a üç yıldız", () => {
     for (const seed of SEEDS)
       for (const cards of [["appTune"], ["freeServer"]]) {
