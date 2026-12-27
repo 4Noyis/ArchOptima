@@ -274,8 +274,8 @@ function gapsOf(level: LevelDef, b: Board, live: readonly GNode[], t: T): Gap[] 
     /** Türe doğrudan ya da bir servisin veya kapının arkasından varılıyor mu? Kapı ortak belleğe yalnız kendi işi için bakar: arkasındakine açmaz. */
     const reaches = (n: GNode, kind: ComponentKind, seen: readonly GNode[]): boolean =>
       touches(n).some((z) => z.kind === kind || ((roleOf(z.kind) === "service" || (roleOf(z.kind) === "gate" && roleOf(kind) !== "cache")) && !mates(from, z) && !seen.includes(z) && reaches(z, kind, [...seen, z])));
-    /** Kuyruktan yalnız ötekinin aldığı iş: dört geçitten yalnız biri NATS'ı dinliyorsa ötekilerin kullanıcıları bir şey duymaz. */
-    const heard = (mate: GNode) => live.filter((q) => roleOf(q.kind) === "queue" && mates(from, mate) && b.links.some((l) => l.from === q.id && l.to === mate.id));
+    /** Kuyruktan yalnız ötekinin aldığı iş: dört geçitten yalnız biri NATS'ı dinliyorsa ötekilerin kullanıcıları bir şey duymaz. Kuyruğun işi (`feeds`) bu türe gitmiyorsa sorulmaz. */
+    const heard = (mate: GNode) => live.filter((q) => roleOf(q.kind) === "queue" && mates(from, mate) && (level.feeds?.[q.kind]?.includes(from.kind) ?? true) && b.links.some((l) => l.from === q.id && l.to === mate.id));
     for (const mate of live) {
       for (const q of heard(mate)) if (owed(level, from, q) && !reaches(from, q.kind, []) && !gaps.some((g) => g.from === from && g.to.kind === q.kind) && canConnectLevel(level, b, q, from, t).ok) gaps.push({ from, to: q, mate, link: [q, from] });
       for (const to of out(b, mate.id).filter((z) => (mates(from, mate) || (looksUp(from, mate, z) && owed(level, mate, z))) && live.includes(z) && owed(level, from, z))) {
