@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { analyze, type Board } from "@/lib/game/board";
 import { applyMods } from "@/lib/game/cards";
 import { level as built } from "@/lib/game/levels/office-portal";
+import { starsOf } from "@/lib/game/levels/stars";
 import type { Build, RunFacts } from "@/lib/game/levels/types";
 import { newRun, reduceRun } from "@/lib/game/run";
 import { baseMods } from "@/lib/game/simulation";
-import { boardOf, checkLevel, forecastOf } from "./kit";
+import { boardOf, checkLevel, designOf, forecastOf, playRun, SEEDS } from "./kit";
 
 checkLevel(built);
 
@@ -97,5 +98,10 @@ describe("Şirket Portalı: yıldızlar", () => {
     for (const card of ["dbTune", "cacheWarm"]) expect(third(FULL, applyMods(baseMods(data.cacheHit), card)), card).toBe(true);
     expect(third({ ...FULL, replica: 1 })).toBe(true);
     expect(level.stars.third.ok({ ...facts(FULL), history: [] })).toBe(false);
+  });
+  it("örnek kurulum iki karttan biriyle her tohumda üç yıldız alır", () => {
+    for (const seed of SEEDS)
+      for (const cards of [["dbTune"], [undefined, "cacheWarm"]])
+        expect(starsOf(playRun("office-portal", designOf("office-portal").run, seed, cards).at(-1)!.run), `${cards.at(-1)}, tohum ${seed}`).toEqual([true, true, true]);
   });
 });
