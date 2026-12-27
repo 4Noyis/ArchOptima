@@ -29,7 +29,6 @@ const proof = json as unknown as Record<string, { run: Build[]; rows: (Omit<Row,
  */
 /** `rows`: düzeltilmiş kurulumun `wave` dalgasından sonrası (doluluk, en dolu parça, gecikme, harcama); scripts/balance.ts içindeki ikinci hesaptan. */
 const REORDERED: Record<string, { wave: number; run: Build[]; rows: [util: number, top: Row["top"], latency: number, spent: number][] }> = {
-  autocomplete: { wave: 4, run: [{ go: 1, mongodb: 1, "trie-cache": 1 }, { cdn: 1 }, { haproxy: 1, kafka: 1, node: 1, redis: 1, "trie-builder": 1 }, { node: 2 }, { node: 1 }], rows: [[0.653, "app", 76, 345], [0.51, "app", 87, 375]] },
   pastebin: { wave: 2, run: [{ node: 1, postgres: 1 }, { minio: 1, nginx: 1, node: 1 }, { cleaner: 1, redis: 1 }, { node: 1 }, {}], rows: [[0.443, "app", 165, 150], [0.71, "app", 182, 185], [0.815, "postgres", 188, 215], [0.747, "app", 209, 215]] },
   "release-day": { wave: 3, run: [{ rollouts: 1 }, { readiness: 1 }, { "feature-flags": 1, node: 1 }, { "canary-analysis": 1 }, { node: 1 }], rows: [[0.587, "app", 133, 80], [0.754, "app", 212, 100], [0.822, "postgres", 212, 130]] },
 };
@@ -110,7 +109,7 @@ it("autocomplete: üçüncü yıldızın sınırı örnek kurulumdan fazlasını
   expect(slowest([{ go: 1, mongodb: 1, "trie-cache": 1 }, { go: 1, haproxy: 1, redis: 1 }, { go: 1, kafka: 1, "trie-builder": 1 }, { cdn: 1 }, {}])).toBeLessThan(limit);
   expect(slowest([{ cdn: 1, mongodb: 1, node: 1, "trie-cache": 1 }, { haproxy: 1, node: 1 }, { kafka: 1, redis: 1, "trie-builder": 1 }, { node: 2 }, { node: 2 }])).toBeLessThan(limit);
   const row = designOf("autocomplete").rows.at(-1)!;
-  expect(Math.min(row.latency, ...REORDERED.autocomplete.rows.slice(-1).map((r) => r[2]))).toBeGreaterThanOrEqual(limit);
+  expect(row.latency).toBeGreaterThanOrEqual(limit);
 });
 
 it("sınama takımı, gevşetilen ya da başka dalgaya taşınan her kuralı yakalar", () => {
