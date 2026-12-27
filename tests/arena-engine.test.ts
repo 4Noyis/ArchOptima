@@ -730,6 +730,12 @@ describe("bedava sunucu", () => {
   it("bölümün kendi bedava sunucusu da aynı kurala uyar", () => {
     expect([kindOf(buy("office-portal", "node", "java"), "spare"), kindOf(buy("office-portal", "node"), "spare"), kindOf(buy("office-portal"), "spare")]).toEqual(["java", "node", "node"]);
   });
+  it("bölümün kendi bedava sunucusu varsa genel kart sunulmaz; o kart alındıktan sonra da", () => {
+    const { board } = buy("office-portal", "node");
+    expect(eligibleCards(board, [])).toEqual(expect.arrayContaining(["funding", "spare"]));
+    for (const picked of [[], ["spare"]]) expect(eligibleCards(board, picked)).not.toContain("freeServer");
+    expect(eligibleCards(buy("flash-sale", "node").board, [])).toContain("freeServer");
+  });
   it("sunulduğu her bölümde, satılan hangi sunucular alınırsa alınsın, gelen tür o bölümde satılır", () => {
     for (const [id, { data }] of Object.entries(LEVELS)) {
       const apps = data.catalog.filter((k) => SPECS[k].role === "app");

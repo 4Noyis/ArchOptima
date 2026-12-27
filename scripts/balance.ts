@@ -1119,7 +1119,7 @@ export function levelPlayer(id: string, cards: "none" | "first" | "smart", seed 
     if (cards === "none") continue;
     const m = d.model({ wave: 1, U: 1, B: 0, P: 1, RAW: 1, r: 0.5, w: 0.5, hit: 0, edge: 0, n: () => 1, x: () => 0, job: (a) => a, dial: bestDial(id), card: () => false });
     const max = (c: CardId, n: number) => picks.filter((p) => p === c).length < n;
-    const general = CARD_ORDER.filter((c) => c === "funding" || (c === "freeServer" ? givesServer(id) : c === "appTune" ? m.app !== undefined && max(c, 2) : c === "dbTune" ? !!m.db && max(c, 2) : !!have.redis && !d.noCacheModel && max(c, 1)));
+    const general = CARD_ORDER.filter((c) => c === "funding" || (c === "freeServer" ? givesServer(id) && !LEVEL_CARDS[id].some(([, twist]) => twist?.server) : c === "appTune" ? m.app !== undefined && max(c, 2) : c === "dbTune" ? !!m.db && max(c, 2) : !!have.redis && !d.noCacheModel && max(c, 1)));
     const own = LEVEL_CARDS[id].filter(([title]) => !picks.includes(title));
     const mix = <X,>(xs: X[]) => xs.map((x) => [rand(), x] as const).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
     const offer: [string, Twist][] = [...mix(own).slice(0, Math.max(own.length ? 1 : 0, 3 - general.length)).map(([t, w]) => [t, { ...w, cash: (w?.cash ?? 0) + gift(t) }] as [string, Twist]), ...mix(general).map((c) => [c, c === "funding" ? { cash: funding } : GENERAL_TWIST[c]!] as [string, Twist])].slice(0, 3).map(([t, w]) => [t, given(w, bought)]);

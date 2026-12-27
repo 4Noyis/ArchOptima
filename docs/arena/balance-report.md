@@ -26,7 +26,7 @@ The 26 new levels are calculated with my own second implementation of their load
 2. **Cards decide the current levels for an ordinary player.** Over 390 games (13 levels, 30 seeds) this player wins 93% with sensible picks, 58% when always taking the first card, and 15% without cards **[cards]**.
 3. **Cards do not decide for a player who plans ahead.** This player wins 11 of the 13 levels without any card. Only `flash-sale` and `global-launch` need one **[cards]**.
 4. **Which card is best depends on the player.** For a planner "Melek yatırım" (+$50) is the best or equal best pick in 99% of the offers. An ordinary player who always takes it wins only 258 of 390 games; one who always takes "Uygulama profili" or "Önbellek ısıtma" wins 357. "Açık tutulan bağlantılar" is weak for both **[cards]**.
-5. **Some numbers around the engine were wrong.** Closed: a green forecast could still lose, every game used the same seed, and the CDN reduced writes. Still open in the design: four of the 26 new reference runs can lose, and 14 of the 51 new level cards change nothing.
+5. **Some numbers around the engine were wrong.** Closed: a green forecast could still lose, every game used the same seed, and the CDN reduced writes. In the first design four of the 26 reference runs could lose and 14 of the 51 level cards changed nothing. No level that is merged has these two problems any more; the rest is under [What is still open](#what-is-still-open).
 
 ## After B5 and P3
 
@@ -41,7 +41,7 @@ Both are built in on `arena/balance` **[cards]**, **[ideas]**. Current levels, 3
 | Always taking the free server | 211 | 270 |
 | Planner, saver, careful | win every game | win every game |
 
-- **The rule of the free server:** it has the type of the strongest server the player has bought. Strongest means the highest capacity. Free and prebuilt servers do not count. If the player has bought none, it is Node.js. The card is offered in the same levels as before, those that sell Node.js.
+- **The rule of the free server:** it has the type of the strongest server the player has bought. Strongest means the highest capacity. Free and prebuilt servers do not count. If the player has bought none, it is Node.js. The card is offered in the levels that sell Node.js, with one exception: `office-portal` has its own card *Spare parts* with the same server, so the general card is not offered there. Before, both were in 258 of 1,000 first offers **[own run]**. The level still offers three cards after every wave **[test]**.
 - **It can no longer hurt.** I connected the free server to 19,888 random winning boards. An extra Node.js made 87 of them lose, a server of the strongest type made none lose **[own run]**.
 - **Java as a trap needs no exception.** With the free server after wave 1, the cheapest Java plan is never cheaper than the cheapest Go plan: `video` $315 / $315, `global-launch` $365 / $360, `url-shortener` $220 / $205, `public-api` $195 / $180, `photo-meta` $340 / $325 (Java / Go) **[levels]**. In `notification`, `flash-sale` and `release-day` every Java plan with the free server costs more than $20 above the cheapest plan without cards.
 - **"Açık tutulan bağlantılar"** is no longer offered. A saved run that has it still opens and keeps the effect **[test]**.
@@ -80,6 +80,22 @@ The prices of the plans with ★★★ come from the search in `scripts/balance.
 - **The shared level test catches both problems:** a card without any effect, and a limit that is not the price of the reference run. A card counts as useful if it gives money or a part, moves the fullest part by 1 point or the latency by 3 ms, or changes a rule or the bill.
 - **P7:** "Local counters" lets half of the flood in during every wave and loses wave 5. "1 hour" now loses waves 3, 4 and 5 while a CDN is on the board.
 
+## What is still open
+
+State of 27 December 2026: 16 of the 26 levels are merged. "Corrected" means that the correction is on the branch of the authors and not merged yet **[read]**.
+
+| Finding | Closed | Corrected, not merged | Open |
+| --- | --- | --- | --- |
+| B3: four reference runs lose | `pastebin` **[test]** | `photo-meta`, `autocomplete`, `release-day` | – |
+| B4: a losing build wins | – | `video` | – |
+| B8: small mistakes | `news-feed` | `photo-meta` | – |
+| P1: 14 cards change nothing | *Reserved key block*, *Dark launch*, *Feed length 200*, *Schema registry*, *Split the hot ad*, *Hinted handoff*, *Repair at night*, *Shadow reads* **[test]**; *Compression* helps while the text is in the database, and says so | *Rehearsal*, *Second pair of eyes*, *Contact page*, *Smaller releases*, *Error budget* | – |
+| P4: limit of the second star | the 16 merged levels **[test]** | nine of the other ten | `supply-chain`: limit $280, reference run $265; the level is not written yet |
+| P6: levels without their lesson | – | `video`, `flash-sale` | – |
+| P7: dial settings without a price | `public-api`, `weather-api` **[test]** | `release-day` | – |
+
+The shared level test checks B3, B4, P1 and P4 in each level as soon as the level is written.
+
 ## Who played
 
 No people took part. These are programs with fixed rules, so read the win rates as comparisons and not as predictions for real players.
@@ -95,7 +111,7 @@ No people took part. These are programs with fixed rules, so read the win rates 
 
 ## Bugs
 
-B1, B2, B6 and B7 are closed: `arena/fixes` is merged, and the tests that waited for them pass **[test]**. Their text describes the state before. B5 is accepted by the owner and done on `arena/balance`. B3, B4 and B8 are corrected by the authors of the levels.
+B1, B2, B6 and B7 are closed: `arena/fixes` is merged, and the tests that waited for them pass **[test]**. Their text describes the state before. B5 is accepted by the owner and done on `arena/balance`. B3, B4 and B8 are corrected by the authors of the levels, see [What is still open](#what-is-still-open).
 
 ### B1. A green forecast can lose (closed)
 
@@ -153,7 +169,7 @@ This confirms the finding of the engine package with a second implementation. Pl
 - **Effect:** small for the result, but the game teaches something false.
 - **Where:** the two data files and the load tables in the two design files.
 
-### B7. Texts and numbers that do not match (closed, except the last row)
+### B7. Texts and numbers that do not match (closed)
 
 All **[read]**. The region event is also measured **[test]**.
 
@@ -271,7 +287,7 @@ Sources: **[cards]** and **[ideas]**.
 - `release-day`, "50% for 1 minute": the text says that half of the users get the bug, but no rule or number does anything. Add a pass rule for the wave with the bug.
 
 - `weather-api`, "1 hour" (small, found after the decision): the rule about old answers applies only in wave 3. From wave 4 on this setting costs nothing, and a plan that uses it is $5 cheaper than the cheapest plan with the right setting ($125 against $130).
-- **Done** for `public-api` and `weather-api`. `release-day` is not written yet, and its load model has no rule for "50% for 1 minute" so far **[read]**.
+- **Done** for `public-api` and `weather-api`. `release-day` is corrected by its authors and not merged yet: "50% for 1 minute" loses waves 1 and 4 **[read]**.
 
 Source: **[levels]**, texts **[read]**.
 
@@ -520,7 +536,7 @@ How much dearer the cheapest win becomes when a tool is not sold, over the 13 cu
 - Real players. All win rates come from programs.
 - The interface in a browser. Statements about texts come from the code. Line numbers are those before `arena/fixes` was merged.
 - The `live` mode (Docker).
-- Level cards after they are written. Their numbers will come from the level packages; run `scripts/balance.ts levels` again then.
+- How much the written level cards save. The [table of level cards](#level-cards) shows the cards of the design; run `scripts/balance.ts levels` again when all levels are merged.
 - The effect of the proposals in combination, except where a combination is named.
 
 ## Decisions of the owner
@@ -531,8 +547,8 @@ Decided on 27 December 2026 (`TEAM.md`, "Balance decisions of the owner"). "Ordi
 | --- | --- | --- | --- | --- |
 | B1, B2, B7: green forecast, seeds, texts | 6 of 390 games were lost with a green forecast (83 of 312 for a player who buys exactly up to the edge); a new game after each start | nothing; keeps 2% reserve anyway | Do it | Done, merged |
 | B6: the CDN does not reduce writes | almost nothing | cheapest plan of `global-launch` $390 → $405 | Do it | Done, merged |
-| B3: repair four reference runs | the shown solution wins | the same | Do it | With the level authors |
-| B4, B8: losing builds and a factor in three levels | text and numbers agree | none | Do it | With the level authors |
+| B3: repair four reference runs | the shown solution wins | the same | Do it | `pastebin` done; `photo-meta`, `autocomplete` and `release-day` corrected, not merged |
+| B4, B8: losing builds and a factor in three levels | text and numbers agree | none | Do it | `news-feed` done; `video` and `photo-meta` corrected, not merged |
 | B5: free server of the type of the strongest paid server | 367 / 254 wins | no change in wins | Do it | **Accepted**, done on `arena/balance` |
 | P1: +$20 on the empty level cards | a pick is never empty; wins change by 2 of 208 or less | up to $20 per card | Do it | **Accepted**, done on `arena/balance` for the 16 merged levels |
 | P2: funding $50 → $30 | alone 355 / 214 wins; with B5 366 / 242, B5 without the cut 367 / 254 | still wins all; $52 less left; at $30 funding is the best pick in about 75 to 95% of the offers instead of 99% | Optional, only with B5 | **Declined**, stays $50 |
@@ -540,6 +556,6 @@ Decided on 27 December 2026 (`TEAM.md`, "Balance decisions of the owner"). "Ordi
 | P4: second star at the cost of the reference run | with 25% reserve and without cards 65% of the wins get it (80% today) | still gets it; in 11 levels only with the cheapest plan | Do it | **Accepted**, done on `arena/balance` for the 16 merged levels |
 | P5: question reward $10 → $20 | 359 / 239 → 372 / 266 wins, if each level has two questions | nothing needed | Optional | **Declined**, stays $10 |
 | P6: pass rule for the CDN in `video` and for one or two parts in `flash-sale` | must use the part the level teaches | cheapest plan $360 → $375 and $260 → $280 to $310 | Do it | Done by the level authors |
-| P7: two dial settings without a price | a wrong answer has a result | the same | Do it | **Accepted**; `public-api` and `weather-api` done, `release-day` open |
+| P7: two dial settings without a price | a wrong answer has a result | the same | Do it | **Accepted**; `public-api` and `weather-api` done, `release-day` corrected, not merged |
 | P8: Java pauses on launch day in `global-launch` | almost nothing | cheapest plan stays $405; the $420 plan with Java disappears | Optional | **Declined** |
 | Price changes for single tools | – | – | Do not do it | – |

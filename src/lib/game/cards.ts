@@ -49,8 +49,8 @@ export const grantOf = (id: CardId, board: Board): { budget?: number; part?: Com
 
 const has = (b: Board, role: ReturnType<typeof roleOf>) => b.nodes.some((n) => roleOf(n.kind) === role);
 
-/** Bedava sunucu bu bölümde bir işe yarar mı: uygulama sunucusu okuyan ve Node.js satan her bölümde. */
-const givesServer = (level: LevelDef) => usesOf(level).app && level.data.catalog.includes("node");
+/** "Hibe sunucu" bu bölümde sunulur mu: model uygulama sunucusunu okur, mağaza Node.js satar ve bölümün aynı sunucuyu veren kendi kartı yoktur. */
+const givesServer = (level: LevelDef) => usesOf(level).app && level.data.catalog.includes("node") && !level.cards.some((c) => c.grant?.server);
 
 /** Sunulabilen kartlar. Bölümde yalnız işe yarayanlar kalır: modelin okumadığı parçayı güçlendiren genel kart sunulmaz. */
 export function eligibleCards(board: Board, picked: CardId[]): CardId[] {

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { analyze, type Board } from "@/lib/game/board";
-import { applyMods } from "@/lib/game/cards";
+import { applyMods, cardOffer, eligibleCards, type CardId } from "@/lib/game/cards";
 import { level as built } from "@/lib/game/levels/office-portal";
 import { starsOf } from "@/lib/game/levels/stars";
 import type { Build, RunFacts } from "@/lib/game/levels/types";
 import { newRun, reduceRun } from "@/lib/game/run";
 import { baseMods } from "@/lib/game/simulation";
-import { boardOf, checkLevel, designOf, forecastOf, playRun, SEEDS } from "./kit";
+import { boardOf, checkLevel, designOf, finalBuild, forecastOf, playRun, SEEDS } from "./kit";
 
 checkLevel(built);
 
@@ -87,6 +87,22 @@ describe("Şirket Portalı: kartlar", () => {
     const three = { ...TWO, node: 3 };
     expect(at(3, three, { cards: ["spare"] }).loads["node-1"].util).toBeCloseTo((36.8 * 1.4) / 90, 5);
     expect(at(3, { ...three, ansible: 1 }, { cards: ["spare"] }).loads["node-1"].util).toBeCloseTo(36.8 / 90, 5);
+  });
+  it("“Hibe sunucu” sunulmaz; hangi kartlar alınmış olursa olsun her dalgadan sonra üç kart gelir", () => {
+    const { run } = designOf("office-portal");
+    let tried = 0;
+    const walk = (wave: number, picked: CardId[], small: boolean) => {
+      if (wave === data.waves.length) return;
+      const board = boardOf("office-portal", small ? run[0] : finalBuild("office-portal", run.slice(0, wave)));
+      for (const seed of SEEDS) {
+        const offer = cardOffer(board, picked, wave - 1, seed);
+        expect([new Set(offer).size, offer.includes("freeServer")], `${wave}. dalga, alınanlar: ${picked}`).toEqual([3, false]);
+      }
+      tried++;
+      for (const card of eligibleCards(board, picked)) walk(wave + 1, [...picked, card], small);
+    };
+    for (const small of [false, true]) walk(1, [], small); // örnek kurulum; hep iki parçayla kalan oyuncu
+    expect(tried).toBeGreaterThan(200);
   });
 });
 

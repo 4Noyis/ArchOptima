@@ -88,7 +88,7 @@
   "Gecikme": "Latency",
   "En yoğun": "Busiest",
   "SONRAKİ DALGA ÖNİZLEMESİ": "NEXT WAVE PREVIEW",
-  "{name} gelir; bağlayınca işe yarar.": "You get {name}; it helps once you connect it.",
+  "{name} gelir; bağlayınca işe yarar.": "{name} arrives; it helps once you connect it.",
   "Mimari şu an geçersiz; önce hataları giderin.": "The architecture is currently invalid; fix the errors first.",
   "Şimdiki tahtada tahmini değiştirmez.": "Doesn't change the forecast for the current board.",
   "karşılandı": "served",
