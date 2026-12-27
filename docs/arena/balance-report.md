@@ -2,303 +2,512 @@
 
 Question of the owner: *how much do the cards influence the game, and are the numbers right?*
 
-The proposals, the recommendation and what the owner decided are in one table [at the end](#decisions-of-the-owner).
-
-**State of the numbers: 27 December 2026, with `arena/fixes` merged, before the owner's decisions were built in (commit `f02c8b3`).** The script always measures the game as it is, so on `arena/balance` it prints newer numbers. They are in [After B5 and P3](#after-b5-and-p3) and [After P1, P4 and P7](#after-p1-p4-and-p7).
-
-- **New levels:** the numbers are those of the design before round 2. The authors of the levels have changed some loads since. Run `scripts/balance.ts levels` again when all levels are merged.
-- **Current levels:** 13 levels, 390 games. `weather-api` is a new level now and left this part. Earlier versions of this report counted 14 levels and 420 games. These levels are being replaced one by one. B5, P2, P3 and P5 are measured on them. On the 26 new levels their effect is about 0 to 1 point **[own run]**.
+**State of the numbers: 28 December 2026, all 26 levels written, branch `arena/report` with `arena/last-touches` (`7a2eda5`) merged.** The owner's decisions are built in. They are in one table [at the end](#decisions-of-the-owner).
 
 **Where the numbers come from.** Each part names its source:
 
 | Mark | Meaning |
 | --- | --- |
-| **[engine]**, **[cards]**, **[ideas]**, **[prices]**, **[levels]** | Measured. Printed by `npx tsx scripts/balance.ts <section>`. Without a section the script prints all of them except `ideas`. It gives the same output each time. Each section takes less than a minute on a free machine. |
-| **[test]** | Checked by `tests/balance.test.ts`. A test marked `it.fails` belongs to a finding below. When the finding is fixed, that test reports it; then remove `.fails`. |
+| **[levels]**, **[engine]** | Measured. Printed by `npx tsx scripts/balance.ts levels engine`. The output is the same each time. The whole script takes about 90 seconds with four processes. |
+| **[test]** | Checked by `tests/balance.test.ts`, or by the test of the level in `tests/arena/`. |
 | **[own run]** | Measured or calculated once with a temporary program. No file in the repository prints it. |
 | **[read]** | Found by reading the code; not simulated. |
+| **[old]** | Measured on the 13 levels of the first version of the game, at commit `f02c8b3`. Those levels are replaced, so the script no longer prints these numbers. |
 
-The 26 new levels are calculated with my own second implementation of their load models. It agrees with the engine of the game on 3,446 of 3,446 random boards **[engine]**.
+The script reads prices, loads, cards, dials and rules from the levels themselves. It has no copy that could get out of date.
 
 ## The answer
 
-1. **The arithmetic is right.** I calculated 200,000 random boards a second way and compared them with the game. The winner differs in 13 of them, always in favour of the player **[engine]**. The reason is that the game rounds capacities to one decimal **[own run]**.
-2. **Cards decide the current levels for an ordinary player.** Over 390 games (13 levels, 30 seeds) this player wins 93% with sensible picks, 58% when always taking the first card, and 15% without cards **[cards]**.
-3. **Cards do not decide for a player who plans ahead.** This player wins 11 of the 13 levels without any card. Only `flash-sale` and `global-launch` need one **[cards]**.
-4. **Which card is best depends on the player.** For a planner "Melek yatırım" (+$50) is the best or equal best pick in 99% of the offers. An ordinary player who always takes it wins only 258 of 390 games; one who always takes "Uygulama profili" or "Önbellek ısıtma" wins 357. "Açık tutulan bağlantılar" is weak for both **[cards]**.
-5. **Some numbers around the engine were wrong.** Closed: a green forecast could still lose, every game used the same seed, and the CDN reduced writes. In the first design four of the 26 reference runs could lose and 14 of the 51 level cards changed nothing. No level that is merged has these two problems any more; the rest is under [What is still open](#what-is-still-open).
+1. **The arithmetic is right.** I calculate the load models a second way and compare them with the game: 3,090 random boards of the 26 levels, 2,390 of them with cards and 596 with a random dial setting. There is no difference **[engine]**. On 200,000 boards of the first model the winner differs in 2, both in favour of the player **[engine]**. The reason is rounding.
+2. **Every level can be won without a card.** The reference run and the cheapest plan of each level win with all eight seeds **[engine]**.
+3. **A player who buys carefully rarely needs a card.** A program that looks only at the next wave and always buys the cheapest build that wins it finishes 23 of the 26 levels without cards. If it always takes the first card, it wins 99% of its games: one level gets harder with some cards, see `chat` below **[levels]**.
+4. **A player who buys loosely needs them.** The same program with purchases up to $20 too dear wins 62% without cards, 91% with the first card it sees and 99% with a card that helps **[levels]**.
+5. **No level is broken, but five are hard for their tier and three are easy.** See [Too easy or too hard](#too-easy-or-too-hard-for-the-tier).
 
-## After B5 and P3
+## Win rates
 
-Both are built in on `arena/balance` **[cards]**, **[ideas]**. Current levels, 390 games of the ordinary player:
+Source: **[levels]**. Each cell is 40 games with different seeds, played in the real game. 6,240 games in all. In none of them did the game lose a wave that its own forecast had called safe.
 
-| | Before | Now |
-| --- | --- | --- |
-| Wins, sensible picks | 361 (93%) | 382 (98%) |
-| Wins, always the first card | 228 (58%) | 281 (72%) |
-| Wins without cards | 60 | 60 |
-| In the same offer: only the free server wins / only funding wins | 11 / 68 | 11 / 5 |
-| Always taking the free server | 211 | 270 |
-| Planner, saver, careful | win every game | win every game |
+- **Careful:** always buys the cheapest build that wins the next wave.
+- **Wasteful:** buys any build that wins the next wave and costs at most $20 more than the cheapest one.
+- **First card / useful card:** always takes the first card of the offer, or the card that makes the next purchase cheapest.
+- With 40 games a rate near 50% can be off by about 15 points. Do not read small differences.
 
-- **The rule of the free server:** it has the type of the strongest server the player has bought. Strongest means the highest capacity. Free and prebuilt servers do not count. If the player has bought none, it is Node.js. The card is offered in the levels that sell Node.js, with one exception: `office-portal` has its own card *Spare parts* with the same server, so the general card is not offered there. Before, both were in 258 of 1,000 first offers **[own run]**. The level still offers three cards after every wave **[test]**.
-- **It can no longer hurt.** I connected the free server to 19,888 random winning boards. An extra Node.js made 87 of them lose, a server of the strongest type made none lose **[own run]**.
-- **Java as a trap needs no exception.** With the free server after wave 1, the cheapest Java plan is never cheaper than the cheapest Go plan: `video` $315 / $315, `global-launch` $365 / $360, `url-shortener` $220 / $205, `public-api` $195 / $180, `photo-meta` $340 / $325 (Java / Go) **[levels]**. In `notification`, `flash-sale` and `release-day` every Java plan with the free server costs more than $20 above the cheapest plan without cards.
-- **"Açık tutulan bağlantılar"** is no longer offered. A saved run that has it still opens and keeps the effect **[test]**.
+| Level | Tier | Careful: no card | First card | Useful card | Wasteful: no card | First card | Useful card | Without a card, most games are lost in |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `weather-api` | easy | 100% | 100% | 100% | 100% | 100% | 100% | – |
+| `pastebin` | easy | 100% | 100% | 100% | 93% | 100% | 100% | wave 4, $5 short |
+| `office-portal` | easy | 100% | 100% | 100% | 33% | 63% | 90% | wave 2, $20 short |
+| `url-shortener` | easy | 0% | 100% | 100% | 0% | 90% | 100% | wave 4, $30 short |
+| `public-api` | easy | 100% | 100% | 100% | 83% | 98% | 100% | wave 3, $5 short |
+| `notification` | medium | 100% | 100% | 100% | 80% | 80% | 100% | wave 2, $5 short |
+| `photo-meta` | medium | 100% | 100% | 100% | 60% | 88% | 100% | wave 4, $15 short |
+| `news-feed` | medium | 100% | 100% | 100% | 100% | 100% | 100% | – |
+| `ticketing` | medium | 100% | 100% | 100% | 48% | 98% | 100% | wave 3, $10 short |
+| `chat` | medium | 100% | 73% | 100% | 25% | 63% | 95% | wave 5, $35 short |
+| `nearby` | medium | 100% | 100% | 100% | 100% | 100% | 100% | – |
+| `telemetry` | medium | 100% | 100% | 100% | 98% | 93% | 100% | wave 4, $5 short |
+| `leaderboard` | hard | 100% | 100% | 100% | 75% | 100% | 100% | wave 4, $15 short |
+| `autocomplete` | hard | 100% | 100% | 100% | 88% | 100% | 100% | wave 3, $10 short |
+| `video` | hard | 100% | 100% | 100% | 48% | 80% | 100% | wave 3, $10 short |
+| `file-sync` | hard | 0% | 100% | 100% | 18% | 83% | 100% | wave 4, $15 short |
+| `web-crawler` | hard | 100% | 100% | 100% | 100% | 100% | 100% | – |
+| `flash-sale` | hard | 100% | 100% | 100% | 98% | 100% | 100% | wave 5, $15 short |
+| `release-day` | hard | 100% | 100% | 100% | 65% | 100% | 100% | wave 3, $10 short |
+| `supply-chain` | expert | 100% | 100% | 100% | 43% | 100% | 100% | wave 5, $35 short |
+| `ledger` | expert | 100% | 100% | 100% | 53% | 100% | 100% | wave 4, $10 short |
+| `order-events` | expert | 100% | 100% | 100% | 38% | 75% | 98% | wave 2, $10 short |
+| `ad-clicks` | expert | 100% | 100% | 100% | 15% | 68% | 100% | wave 2, $15 short |
+| `message-archive` | expert | 100% | 100% | 100% | 100% | 100% | 100% | – |
+| `monolith-split` | expert | 100% | 100% | 100% | 38% | 100% | 100% | wave 3, $20 short |
+| `global-launch` | expert | 0% | 100% | 100% | 20% | 90% | 100% | wave 6, $5 short |
 
-## After P1, P4 and P7
+| Tier | Levels | Careful: no card | First card | Useful card | Wasteful: no card | First card | Useful card |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| easy | 5 | 80% | 100% | 100% | 62% | 90% | 98% |
+| medium | 7 | 100% | 96% | 100% | 73% | 89% | 99% |
+| hard | 7 | 86% | 100% | 100% | 70% | 95% | 100% |
+| expert | 7 | 86% | 100% | 100% | 44% | 90% | 100% |
+| **all** | 26 | 88% | 99% | 100% | 62% | 91% | 99% |
 
-Built in on `arena/balance` for the 16 levels that are merged so far. The other ten follow when they are merged. Everything here is measured on the written levels.
+How to read it:
 
-| Level | Reference run = new limit for ★★ | Old limit | Cheapest plan with ★★★, no card (with selling) | All three stars in one run |
+- **Easy is not the easiest tier.** `url-shortener` and `office-portal` pull it down. The other three easy levels are at 92% for the wasteful player without cards.
+- **Medium and hard are about equal** for these players (73% and 70%). Only expert is clearly harder (44%).
+- **A card can also lead to a loss.** In `chat` the careful player wins every game without cards and 73% with the first card. After a card for servers (*Donated server*, *Application profiling*) more servers become the cheapest answer to wave 2. Wave 3 needs the WebSocket gateways anyway, and then $10 are missing in wave 4 **[own run]**. The card does not make the board worse. It makes a bad plan look cheap.
+
+### Too easy or too hard for the tier
+
+| Level | Tier | Why | What would help |
+| --- | --- | --- | --- |
+| `url-shortener` | easy, plays **harder** | Both programs lose every game without a card, although a plan for $250 wins. The cheapest database for wave 1 is MySQL. It fails in wave 4, and then $30 are missing for Cassandra. | $30 more start money: careful 0% → 100%, wasteful 0% → 20%. Or call it medium. |
+| `office-portal` | easy, plays **harder** | Wave 2 needs a balancer, a second server and Redis at once. After a first purchase that is $10 to $20 too dear, that money is missing. The first card gives only 63%, the lowest value of the easy tier. | $20 more: wasteful 33% → 100% |
+| `chat` | medium, plays **harder** | 25% without a card, 63% with the first card: the lowest values of the medium tier. | $20 more: 25% → 48% and 63% → 80%. The loss after a server card disappears (73% → 100%). |
+| `file-sync` | hard, plays **harder** | The careful player always loses wave 4 without a card, $15 short. | $20 more: careful 0% → 100%, wasteful 18% → 43% |
+| `ad-clicks` | expert, plays **harder** | 15% without a card and 68% with the first card. Most games end in wave 2, $15 short. | It may stay: it is an expert level. $20 more: 15% → 98% |
+| `web-crawler` | hard, plays **easier** | 100% in every column, also with purchases up to $30 too dear. | $10 less changes nothing. Call it medium, or raise the load. |
+| `message-archive` | expert, plays **easier** | 100% in every column. With purchases up to $30 too dear still 58%. | $10 less changes nothing. Call it hard, or raise the load. |
+| `flash-sale` | hard, plays **easier** | 98% without a card, 70% with purchases up to $30 too dear. | Small difference, it may stay. |
+
+- The rates and the missing money are **[levels]**. The values for more or less start money and for $30 are **[own run]**, 40 games each. With each of these start amounts the reference run still wins with eight of eight seeds.
+- `global-launch` loses the last wave without a card, but only by $5 for the careful player. For the last level of the game that fits.
+- `news-feed`, `nearby` and `weather-api` are won in every game, too. In the easy and medium tier that is fine.
+- **These are proposals.** I changed no level. The limit of ★★ would stay as it is, because it counts the money spent and not the money left.
+
+## The 26 levels in numbers
+
+Source: **[levels]**. "+2%" is the worst load variation. "Left" and "tightest moment" belong to the reference run. The cheapest plan comes from a complete search over all purchases, with one limit: no further copy of a part that would stay below 35% load.
+
+| Level | Tier | Reference run / money | Left | Tightest moment | Fullest part, 0 → +2% | Latency / limit, 0 → +2% | Limit for ★★ | Cheapest plan | With selling: reference / cheapest |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `weather-api` | easy | $130 of $290 | 55% | $35 | 74% → 75% | 33% → 34% | $130 | $130 | $130 / $130 |
+| `pastebin` | easy | $215 of $300 | 28% | $0 | 81% → 83% | 42% → 44% | $215 | $205 | $215 / $205 |
+| `office-portal` | easy | $270 of $310 | 13% | $0 | 84% → 86% | 68% → 74% | $270 | $260 | $253 / $248 |
+| `url-shortener` | easy | $280 of $320 | 13% | $10 | 87% → 88% | 70% → 77% | $280 | $250 | $280 / $250 |
+| `public-api` | easy | $270 of $335 | 19% | $0 | 84% → 86% | 41% → 44% | $270 | $225 | $263 / $218 |
+| `notification` | medium | $350 of $420 | 17% | $10 | 79% → 80% | 54% → 57% | $350 | $350 | $316 / $316 |
+| `photo-meta` | medium | $400 of $475 | 16% | $5 | 83% → 84% | 62% → 68% | $400 | $355 | $376 / $331 |
+| `news-feed` | medium | $310 of $380 | 18% | $15 | 93% → 94% | 70% → 80% | $310 | $310 | $310 / $310 |
+| `ticketing` | medium | $285 of $345 | 17% | $5 | 85% → 85% | 66% → 70% | $285 | $255 | $263 / $248 |
+| `chat` | medium | $345 of $400 | 14% | $10 | 83% → 85% | 51% → 54% | $345 | $320 | $318 / $305 |
+| `nearby` | medium | $265 of $330 | 20% | $10 | 84% → 85% | 49% → 51% | $265 | $245 | $265 / $245 |
+| `telemetry` | medium | $155 of $200 | 22% | $25 | 84% → 85% | 25% → 26% | $155 | $155 | $155 / $155 |
+| `leaderboard` | hard | $370 of $415 | 11% | $15 | 83% → 85% | 80% → 84% | $370 | $355 | $355 / $340 |
+| `autocomplete` | hard | $345 of $405 | 15% | $5 | 76% → 77% | 85% → 89% | $345 | $330 | $318 / $303 |
+| `video` | hard | $417 of $450 | 7% | $10 | 86% → 87% | 43% → 47% | $420 | $387 | $410 / $387 |
+| `file-sync` | hard | $330 of $365 | 10% | $10 | 87% → 87% | 71% → 77% | $330 | $330 | $318 / $318 |
+| `web-crawler` | hard | $290 of $315 | 8% | $10 | 88% → 90% | 58% → 61% | $290 | $290 | $290 / $290 |
+| `flash-sale` | hard | $330 of $355 | 7% | $5 | 84% → 85% | 54% → 56% | $330 | $305 | $320 / $295 |
+| `release-day` | hard | $130 of $155 | 16% | $10 | 82% → 84% | 50% → 53% | $130 | $130 | $118 / $118 |
+| `supply-chain` | expert | $265 of $300 | 12% | $20 | 80% → 81% | 90% → 91% | $265 | $265 | $265 / $265 |
+| `ledger` | expert | $350 of $380 | 8% | $10 | 84% → 85% | 72% → 77% | $350 | $350 | $296 / $296 |
+| `order-events` | expert | $350 of $395 | 11% | $10 | 84% → 85% | 85% → 90% | $350 | $335 | $338 / $323 |
+| `ad-clicks` | expert | $300 of $325 | 8% | $5 | 88% → 90% | 27% → 27% | $300 | $300 | $273 / $273 |
+| `message-archive` | expert | $445 of $515 | 14% | $10 | 90% → 92% | 88% → 96% | $445 | $415 | $445 / $415 |
+| `monolith-split` | expert | $245 of $290 | 16% | $10 | 87% → 88% | 67% → 75% | $245 | $245 | $213 / $213 |
+| `global-launch` | expert | $435 of $490 | 11% | $15 | 87% → 89% | 81% → 87% | $435 | $405 | $410 / $380 |
+
+- **No reference run is close to losing.** `message-archive` (96%), `supply-chain` (91%) and `order-events` (90%) use most of the latency limit. They win with every seed, but a small later change of the numbers could break them.
+- **The order of purchases matters.** In 20 of 26 levels there is a moment with $10 or less left.
+- **`video` costs $387 at least.** An earlier version of this report said $360. That plan had no CDN, which the level now requires, and the CDN sends a bill. The tester's own search finds $387 as well.
+- **The limit for ★★ is the price of the reference run.** In 11 levels this is also the cheapest plan. There the star needs the best possible purchase, or a card.
+- Of the games they win without a card, the careful player gets ★★ in 74% and the wasteful player in 15% **[levels]**.
+
+## All three stars in one run
+
+It works in all 26 levels. Source: **[levels]**; each plan was played in the real game with eight seeds. "Over" means that the search stopped $60 above the limit.
+
+| Level | Limit for ★★ | Reference run gets ★★★ | Cheapest ★★★ without a card (with selling) | If that is over the limit: one card and the price |
 | --- | --- | --- | --- | --- |
-| `weather-api` | $130 | $195 | $130 | the reference run itself **[test]** |
-| `pastebin` | $215 | $250 | $230 ($208) | card *Index + query tuning* or *Cache warm-up* **[test]**, or selling |
-| `office-portal` | $270 | $285 | $305 ($281) | card *Index + query tuning* or *Cache warm-up* **[test]** |
-| `url-shortener` | $280 | $295 | $250 | without a card |
-| `public-api` | $270 | $285 | $255 ($233) | without a card |
-| `global-launch` | $435 | $455 | $450 ($410) | card *Region drill* **[test]**, or selling |
-| `notification` | $350 | $380 | $350 ($316) | without a card **[test]** |
-| `news-feed` | $310 | $340 | $335 ($323) | card *Active users only* **[test]** |
-| `chat` | $345 | $365 | $320 | without a card **[test]** |
-| `nearby` | $265 | $290 | $275 ($260) | card *Split the hot cell* **[test]**, or selling |
-| `order-events` | $350 | $370 | $355 ($323) | card *Donated server* **[test]**, or selling |
-| `telemetry` | $155 | $175 | none | card *Batch size 500* or *Index + query tuning* **[test]** |
-| `leaderboard` | $370 | $390 | none | card *Top 10 in memory* **[test]** |
-| `ad-clicks` | $300 | $310 | none | card *Checkpoints every second* and $5 from another card or a right answer: $280 **[test]** |
-| `message-archive` | $445 | $475 | $445 | without a card, or $430 with *Application profiling* or *Donated server* **[test]** |
-| `monolith-split` | $245 | $265 | not searched, the old system must be sold | card *Index + query tuning* **[test]** |
+| `weather-api` | $130 | yes | $130 ($130) | – |
+| `pastebin` | $215 | no | $230 ($208) | Donated server $210, Application profiling $210, Index + query optimization $185, Cache warming $185 |
+| `office-portal` | $270 | no | $305 ($293) | Index + query optimization $260, Cache warming $260 |
+| `url-shortener` | $280 | no | $250 ($250) | – |
+| `public-api` | $270 | yes | $255 ($248) | – |
+| `notification` | $350 | no | $350 ($326) | – |
+| `photo-meta` | $400 | no | $355 ($331) | – |
+| `news-feed` | $310 | no | $335 ($323) | Donated server $305, Application profiling $305, Index + query optimization $305, Cache warming $305, Active users only $310, Feed length 200 $305 |
+| `ticketing` | $285 | no | $285 ($278) | – |
+| `chat` | $345 | no | $320 ($310) | – |
+| `nearby` | $265 | no | $275 ($275) | Donated server $230, Application profiling $245, Split the hot cell $245 |
+| `telemetry` | $155 | no | over $215 | Index + query optimization $155, Batch size 500 $155 |
+| `leaderboard` | $370 | no | over $430 | Donated server $330, Top 10 in memory $355 |
+| `autocomplete` | $345 | no | $345 ($345) | – |
+| `video` | $420 | yes | $387 ($387) | – |
+| `file-sync` | $330 | no | $330 ($330) | – |
+| `web-crawler` | $290 | no | $290 ($290) | – |
+| `flash-sale` | $330 | no | $330 ($320) | – |
+| `release-day` | $130 | no | $130 ($118) | – |
+| `supply-chain` | $265 | no | $285 ($285) | Pinned versions $265, Trusted base image $265 |
+| `ledger` | $350 | no | $350 ($306) | – |
+| `order-events` | $350 | no | $355 ($343) | Donated server $310 |
+| `ad-clicks` | $300 | no | over $360 | two helps: *Checkpoints every second* and $5 from another card or a right answer, $280 **[test]** |
+| `message-archive` | $445 | no | $445 ($445) | – |
+| `monolith-split` | $245 | no | over $305 | *Index + query optimization* and selling the old system before wave 5, $245 **[test]** |
+| `global-launch` | $435 | no | $450 ($410) | Donated server $390, Application profiling $405, Index + query optimization $420, Cache warming $390, Region drill $420 |
 
-The prices of the plans with ★★★ come from the search in `scripts/balance.ts` (option `also` of `cheapestPlan`), started once by hand **[own run]**. "None": the search found no plan that the money of the level pays for without a card or a right answer.
+- **Without a card: 15 levels.** In `weather-api`, `public-api` and `video` the reference run itself gets all three stars.
+- **With one card: nine levels.** In `pastebin`, `order-events` and `global-launch` selling parts that are no longer needed works as well.
+- **With two helps: `ad-clicks` and `monolith-split`.** They are expert levels, so I would leave it.
+- **The last ten levels** (`photo-meta`, `ticketing`, `autocomplete`, `video`, `file-sync`, `web-crawler`, `flash-sale`, `release-day`, `supply-chain`, `ledger`): nine need no card. Only `supply-chain` does: $285 without a card, the limit is $265, and either of its two cards closes the gap.
 
-- **P4:** the reference run wins and reaches the new limit with all eight seeds, in each of the 16 levels **[test]**.
-- **P1:** of the level cards in these 16 levels eight did nothing a player could notice.
-  - *Dark launch* (`public-api`) has a real effect now: 5% of the flood gets in instead of 10%. The storm in wave 5 goes from 139 to 126 ms.
-  - *Feed length 200* (`news-feed`) has a real effect now: cache hit rate +5 points, on the screen as well. Wave 5 needs 14% fewer database reads.
-  - *Reserved key block* (`url-shortener`, about 1 ms) and *Schema registry* (`order-events`) give $20, and their texts say so.
-  - *Split the hot ad* (`ad-clicks`), *Hinted handoff* and *Repair at night* (`message-archive`) and *Shadow reads* (`monolith-split`) give $20 as well. Their texts also say that the load stays the same.
-- **The shared level test catches both problems:** a card without any effect, and a limit that is not the price of the reference run. A card counts as useful if it gives money or a part, moves the fullest part by 1 point or the latency by 3 ms, or changes a rule or the bill.
-- **P7:** "Local counters" lets half of the flood in during every wave and loses wave 5. "1 hour" now loses waves 3, 4 and 5 while a CDN is on the board.
+## Level cards
+
+All 49 cards **[levels]**. The effect is the largest drop on the reference run when the card comes at the first possible moment.
+
+- **Fullest part, one part:** load in percentage points, with the wave.
+- **Saves, reference run:** parts and bills of that run which the card makes unnecessary, plus money the card gives.
+- **Saves, cheapest plan:** how much cheaper the cheapest plan becomes for a player who knows that the card will come.
+- **Taken:** how often the player who looks for a useful card takes it when it is offered.
+
+| Level | Card | Fullest part | One part | Latency | Saves, reference run | Saves, cheapest plan | Taken |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `weather-api` | Stale while refresh | −9 (w5) | −9 (servers w5) | −12 ms (w4) | $25 | $30 | 100% |
+| `pastebin` | Compression | 0 | 0 | 0 | $0 | $0 | 10% |
+| `office-portal` | Fire drill | 0 | 0 | −30 ms (w2) | $0 | $0 | 41% |
+| `office-portal` | Spare parts | −42 (w2) | −42 (servers w2) | −181 ms (w2) | $40 | $30 | 82% |
+| `url-shortener` | Reserved key block | 0 | −8 (kgs w5) | −1 ms (w5) | $20 | $20 | 28% |
+| `public-api` | Dark launch | −2 (w3) | −5 (postgres w5) | −13 ms (w5) | $0 | $0 | 38% |
+| `public-api` | Retry-After header | −28 (w5) | −28 (kong w5) | −29 ms (w5) | $0 | $0 | 56% |
+| `notification` | Priority lane | 0 | −27 (worker-mail w5) | 0 | $20 | $20 | 17% |
+| `notification` | Prefetch = 1 | 0 | −13 (worker-mail w5) | 0 | $0 | $0 | 21% |
+| `photo-meta` | Lazy thumbnails | 0 | −19 (thumbnailer w5) | 0 | $0 | $0 | 24% |
+| `photo-meta` | Batch likes | −2 (w2) | −5 (cassandra w5) | −3 ms (w4) | $0 | $0 | 33% |
+| `news-feed` | Active users only | −4 (w4) | −32 (fanout w5) | 0 | $0 | $0 | 32% |
+| `news-feed` | Feed length 200 | −9 (w5) | −9 (postgres w5) | −85 ms (w5) | $0 | $30 | 34% |
+| `ticketing` | Verified fan list | −3 (w2) | −3 (postgres w2) | −11 ms (w2) | $0 | $0 | 10% |
+| `ticketing` | Seat map snapshot | −10 (w5) | −10 (postgres w5) | −52 ms (w5) | $0 | $0 | 27% |
+| `chat` | Reconnect with jitter | 0 | −21 (ws-gateway w5) | −4 ms (w5) | $40 | $40 | 46% |
+| `chat` | Typing indicators off | 0 | −5 (cassandra w5) | −10 ms (w4) | $0 | $0 | 45% |
+| `nearby` | Split the hot cell | −20 (w5) | −42 (geo-index w5) | −13 ms (w5) | $0 | $0 | 25% |
+| `nearby` | Update only when moving | −7 (w5) | −7 (geo-index w5) | −6 ms (w5) | $0 | $0 | 41% |
+| `telemetry` | Drop unused labels | 0 | −17 (influxdb w3) | −14 ms (w3) | $0 | $0 | 5% |
+| `telemetry` | Batch size 500 | −11 (w4) | −11 (influxdb w4) | −28 ms (w4) | $0 | $0 | 6% |
+| `leaderboard` | Top 10 in memory | 0 | −13 (zset w5) | −2 ms (w4) | $35 | $20 | 34% |
+| `leaderboard` | Season archive | −10 (w3) | −10 (postgres w3) | −27 ms (w3) | $0 | $0 | 25% |
+| `autocomplete` | Wait 50 ms between letters | −23 (w2) | −23 (mongodb w2) | −37 ms (w2) | $30 | $30 | 45% |
+| `autocomplete` | Longer TTL on the edge | −22 (w3) | −22 (servers w3) | −46 ms (w5) | $30 | $45 | 64% |
+| `video` | Encode on demand | 0 | −21 (encoder w3) | 0 | $0 | $0 | 100% |
+| `video` | Off-peak fill | 0 | −10 (stream-origin w5) | −2 ms (w4) | $2 | $2 | 24% |
+| `file-sync` | Deduplicate across users | 0 | −20 (block-server w4) | −10 ms (w4) | $35 | $35 | 38% |
+| `file-sync` | Cold storage for old versions | 0 | 0 | 0 | $20 | $20 | 27% |
+| `web-crawler` | Crawl by importance | −18 (w3) | −18 (parser w3) | −150 ms (w2) | $20 | $20 | 0% |
+| `web-crawler` | Contact page | −12 (w2) | −12 (fetcher w2) | −174 ms (w2) | $20 | $20 | 0% |
+| `flash-sale` | Virtual queue for the sale | −17 (w5) | −17 (order-worker w5) | −86 ms (w5) | $50 | $25 | 35% |
+| `flash-sale` | Rehearsal | −11 (w4) | −11 (servers w4) | −35 ms (w4) | $0 | $5 | 47% |
+| `release-day` | Smaller releases | 0 | 0 | 0 | $20 | $20 | 20% |
+| `release-day` | Error budget | 0 | 0 | 0 | $20 | $20 | 34% |
+| `supply-chain` | Pinned versions | −6 (w6) | −21 (sca w6) | −26 ms (w6) | $20 | $20 | 0% |
+| `supply-chain` | Trusted base image | 0 | −32 (image-scan w5) | −25 ms (w5) | $20 | $20 | 0% |
+| `ledger` | Second pair of eyes | −5 (w5) | −9 (servers w5) | −49 ms (w5) | $0 | $45 | 35% |
+| `ledger` | Provider discount | 0 | 0 | 0 | $20 | $20 | 27% |
+| `order-events` | Schema registry | 0 | 0 | 0 | $20 | $20 | 29% |
+| `order-events` | Compacted topic | 0 | −14 (order-worker w5) | 0 | $0 | $0 | 28% |
+| `ad-clicks` | Checkpoints every second | 0 | −25 (aggregator w5) | 0 | $40 | $40 | 31% |
+| `ad-clicks` | Split the hot ad | 0 | 0 | 0 | $20 | $20 | 0% |
+| `message-archive` | Hinted handoff | 0 | 0 | 0 | $20 | $20 | 10% |
+| `message-archive` | Repair at night | 0 | 0 | 0 | $20 | $20 | 11% |
+| `monolith-split` | Shadow reads | 0 | 0 | 0 | $20 | $20 | 52% |
+| `monolith-split` | Two teams, two backlogs | −23 (w4) | −29 (servers w6) | −145 ms (w6) | $35 | $35 | 100% |
+| `global-launch` | Region drill | 0 | 0 | −30 ms (w6) | $0 | $0 | 27% |
+| `global-launch` | Follow the sun | 0 | −18 (postgres w4) | −9 ms (w4) | $0 | $0 | 23% |
+
+29 cards save money. 20 only lower load or latency. None is stronger than *Angel investment* ($50), and only *Virtual queue for the sale* reaches it.
+
+**Weak cards.** They save no money, take less than 5 points off the fullest part and less than 10 ms off the latency:
+
+| Card | Level | What it still does |
+| --- | --- | --- |
+| Compression | `pastebin` | Helps only while the text is in the database. The level teaches MinIO, and then nothing is left. The text says so. |
+| Prefetch = 1 | `notification` | −13 points on the mail workers |
+| Lazy thumbnails | `photo-meta` | −19 points on the thumbnail worker |
+| Batch likes | `photo-meta` | −5 points on Cassandra. The weakest card after *Compression*. |
+| Active users only | `news-feed` | −32 points on the fan-out worker, and it brings ★★★ within the limit |
+| Encode on demand | `video` | −21 points on the encoders |
+| Compacted topic | `order-events` | −14 points on the order workers |
+| Follow the sun | `global-launch` | −18 points on PostgreSQL in wave 4 |
+
+- Three of them are in the last ten levels: *Lazy thumbnails*, *Batch likes* and *Encode on demand*. *Off-peak fill* (`video`) saves only $2, so it is nearly as weak.
+- None is empty. Each still gives reserve in one part, except *Compression* once MinIO is there.
+- **Proposal, optional:** give *Compression* and *Batch likes* +$20, as the owner decided for cards without any effect.
+- In `web-crawler` and `supply-chain` the useful card is always *Angel investment*, and the two level cards are never taken. Their $20 cannot beat $50.
+
+### General cards
+
+What the card saves in the cheapest plan when it comes after wave 1, and how often it is taken when offered **[levels]**. "Not offered" means that the card has no effect in this level, or that the level has its own version.
+
+| Level | Angel investment | Donated server | Application profiling | Index + query optimization | Cache warming |
+| --- | --- | --- | --- | --- | --- |
+| `weather-api` | $50 · 63% | $20 · 44% | $15 · 13% | $25 · 7% | $15 · 37% |
+| `pastebin` | $50 · 91% | $20 · 42% | $20 · 43% | $20 · 16% | $20 · 25% |
+| `office-portal` | $50 · 73% | not offered | $30 · 18% | $0 · 1% | $0 · 8% |
+| `url-shortener` | $50 · 63% | $45 · 47% | $15 · 8% | $25 · 23% | $0 · 22% |
+| `public-api` | $50 · 47% | $45 · 54% | $0 · 24% | $0 · 0% | not offered |
+| `notification` | $50 · 53% | $30 · 60% | $30 · 43% | $0 · 19% | $0 · 0% |
+| `photo-meta` | $50 · 77% | $30 · 54% | $30 · 23% | $0 · 3% | $0 · 4% |
+| `news-feed` | $50 · 59% | $30 · 64% | $30 · 28% | $30 · 0% | $30 · 1% |
+| `ticketing` | $50 · 67% | $30 · 48% | $0 · 34% | $20 · 30% | $0 · 31% |
+| `chat` | $50 · 79% | $0 · 9% | $0 · 5% | $25 · 27% | $0 · 35% |
+| `nearby` | $50 · 85% | $45 · 31% | $30 · 12% | $5 · 18% | $0 · 0% |
+| `telemetry` | $50 · 94% | not offered | not offered | $0 · 0% | not offered |
+| `leaderboard` | $50 · 58% | $60 · 55% | $0 · 35% | $0 · 2% | $0 · 0% |
+| `autocomplete` | $50 · 55% | $30 · 49% | $30 · 11% | $0 · 1% | $0 · 29% |
+| `video` | $50 · 42% | $45 · 54% | $15 · 1% | $0 · 19% | $0 · 17% |
+| `file-sync` | $50 · 61% | $30 · 43% | $0 · 0% | $20 · 34% | $0 · 49% |
+| `web-crawler` | $50 · 100% | not offered | not offered | $0 · 0% | not offered |
+| `flash-sale` | $50 · 37% | $30 · 63% | $5 · 28% | $25 · 3% | not offered |
+| `release-day` | $50 · 56% | $30 · 57% | $30 · 42% | $0 · 18% | $0 · 11% |
+| `supply-chain` | $50 · 100% | not offered | not offered | not offered | not offered |
+| `ledger` | $50 · 99% | not offered | $45 · 1% | $45 · 0% | not offered |
+| `order-events` | $50 · 76% | $45 · 38% | $0 · 32% | $0 · 4% | $0 · 0% |
+| `ad-clicks` | $50 · 89% | not offered | not offered | $0 · 0% | not offered |
+| `message-archive` | $50 · 55% | $45 · 47% | $15 · 48% | $15 · 29% | not offered |
+| `monolith-split` | $50 · 78% | not offered | $0 · 4% | $0 · 4% | $0 · 9% |
+| `global-launch` | $50 · 58% | $45 · 50% | $15 · 24% | $0 · 12% | $15 · 27% |
+
+- *Angel investment* saves $50 everywhere and is taken most often. The owner decided that it stays at $50.
+- *Donated server* saves money in 18 of the 19 levels that offer it, *Application profiling* in 15 of 22, *Index + query optimization* in 11 of 25, *Cache warming* in 4 of 18.
+
+## Dials
+
+Source: **[levels]**. A dial is good when a wrong setting costs something. "Rule" means that a rule of the wave fails.
+
+| Level | Wrong setting | Reference run with it | Cheapest plan: right → wrong setting |
+| --- | --- | --- | --- |
+| `weather-api` | 10 seconds | w3 104% 701 ms, w4 148% 704 ms, w5 157% 696 ms | $130 → $155 |
+| `weather-api` | 1 hour | w3 rule, w4 rule, w5 rule | $130 → $155 |
+| `public-api` | Fail closed | w4 rule | $225 → $225 |
+| `public-api` | Local counters | w5 101% 1186 ms | $225 → no plan wins |
+| `photo-meta` | 1 day | w4 101% 158 ms, w5 113% 154 ms | $355 → $380 |
+| `photo-meta` | No limit | w1 rule, w2 rule, w3 rule, w4 rule, w5 rule | $355 → $400 |
+| `news-feed` | Push to everyone | w4 605% 178 ms, w5 640% 193 ms | $310 → no plan wins |
+| `news-feed` | Pull when opened | w2 235% 476 ms, w3 326% 742 ms, w4 451% 522 ms, w5 754% 489 ms | $310 → no plan wins |
+| `ticketing` | None: check, then write | w3 rule, w5 rule | $255 → no plan wins |
+| `ticketing` | Optimistic lock (version number) | w5 184% 681 ms | $255 → no plan wins |
+| `nearby` | City district | w3 149% 930 ms, w4 106% 450 ms, w5 122% 461 ms | $245 → $310 |
+| `nearby` | One building | w5 261% 239 ms | $245 → $305 |
+| `leaderboard` | One set, no split | w5 105% 269 ms | $355 → no plan wins |
+| `leaderboard` | By user hash | w5 116% 269 ms | $355 → $390 |
+| `video` | Everything | still wins | $387 → $415 |
+| `video` | Nothing | w3 rule, w5 rule | $387 → no plan wins |
+| `file-sync` | The whole file | w2 116% 289 ms, w3 217% 308 ms, w4 243% 338 ms, w5 157% 383 ms | $330 → no plan wins |
+| `file-sync` | Changed blocks (64 KB) | w2 183% 826 ms, w3 332% 740 ms, w4 356% 624 ms, w5 450% 574 ms | $330 → no plan wins |
+| `flash-sale` | Off | w2 110% 1368 ms, w4 105% 1101 ms, w5 98% 1166 ms | $305 → $325 |
+| `flash-sale` | By CPU load | w5 rule | $305 → $325 |
+| `release-day` | 1% for 1 minute | w4 rule | $130 → no plan wins |
+| `release-day` | 50% for 1 minute | w1 rule, w4 rule | $130 → no plan wins |
+| `supply-chain` | Report only | w1 rule, w2 rule, w3 rule, w4 rule, w5 rule, w6 rule | $265 → no plan wins |
+| `supply-chain` | Block everything | w4 100% 1177 ms, w5 84% 547 ms, w6 87% 632 ms | $265 → no plan wins |
+| `ledger` | Do nothing | w2 rule | $350 → no plan wins |
+| `ledger` | Retry with a new key | w2 rule | $350 → no plan wins |
+| `ad-clicks` | 0 seconds | w3 rule | $300 → no plan wins |
+| `ad-clicks` | 5 minutes | w2 rule, w3 rule, w4 rule, w5 rule | $300 → no plan wins |
+| `message-archive` | Write 1, read 1 | w5 rule | $415 → no plan wins |
+| `message-archive` | Write 3, read 1 | w3 rule, w5 rule | $415 → no plan wins |
+| `monolith-split` | The checkout | w2 rule | $245 → no plan wins |
+| `monolith-split` | Everything at once | w2 rule, w3 rule, w4 rule, w5 rule, w6 rule | $245 → no plan wins |
+
+- **All 32 wrong settings cost something.** With 21 of them no plan wins at all.
+- **`video`, "Everything"** still wins, but the bill grows and the third star is lost. That is the lesson.
+- **`public-api`, "Fail closed"** loses wave 4 of the reference run. The cheapest plan stays at $225: it buys Redis only after the outage, so there are no counters to lose **[own run]**.
+
+## Traps
+
+Source: **[levels]**. The cheapest plan that contains the trap, next to the cheapest plan of the level. "Over" means that the search stopped $60 above the limit for ★★.
+
+| Level | Trap | Cheapest plan with it | Without it |
+| --- | --- | --- | --- |
+| `weather-api` | replica | $150 | $130 |
+| `pastebin` | replica | $230 | $205 |
+| `office-portal` | replica | $305 | $260 |
+| `office-portal` | cdn | $310 | $260 |
+| `url-shortener` | java | $295 | $250 |
+| `url-shortener` | replica | $295 | $250 |
+| `public-api` | cdn | $275 | $225 |
+| `public-api` | java | $240 | $225 |
+| `notification` | kafka | $385 | $350 |
+| `notification` | java | $380 | $350 |
+| `photo-meta` | java | $385 | $355 |
+| `photo-meta` | replica | $400 | $355 |
+| `news-feed` | cdn | $360 | $310 |
+| `news-feed` | replica | $325 | $310 |
+| `ticketing` | cassandra | over $345 | $255 |
+| `ticketing` | cdn | $305 | $255 |
+| `chat` | haproxy | $335 | $320 |
+| `chat` | rabbitmq | $345 | $320 |
+| `nearby` | replica | $265 | $245 |
+| `nearby` | elasticsearch | $295 | $245 |
+| `telemetry` | redis | $180 | $155 |
+| `telemetry` | postgres | over $215 | $155 |
+| `leaderboard` | cassandra | $385 | $355 |
+| `leaderboard` | replica | $400 | $355 |
+| `autocomplete` | postgres | $390 | $330 |
+| `autocomplete` | elasticsearch | $380 | $330 |
+| `video` | java | $402 | $387 |
+| `video` | kafka | $422 | $387 |
+| `file-sync` | cassandra | over $390 | $330 |
+| `file-sync` | cdn | over $390 | $330 |
+| `web-crawler` | redis | $315 | $290 |
+| `web-crawler` | nginx | $300 | $290 |
+| `web-crawler` | cassandra | over $350 | $290 |
+| `flash-sale` | replica | $325 | $305 |
+| `flash-sale` | java | $320 | $305 |
+| `release-day` | java | over $190 | $130 |
+| `release-day` | green-env | over $190 | $130 |
+| `supply-chain` | green-env | over $325 | $265 |
+| `supply-chain` | feature-flags | $280 | $265 |
+| `ledger` | cassandra | over $410 | $350 |
+| `ledger` | redis | $375 | $350 |
+| `ledger` | java | $365 | $350 |
+| `order-events` | rabbitmq | $360 | $335 |
+| `order-events` | cassandra | over $410 | $335 |
+| `ad-clicks` | redis | $325 | $300 |
+| `ad-clicks` | postgres | over $360 | $300 |
+| `message-archive` | mongodb | over $505 | $415 |
+| `message-archive` | redis | $440 | $415 |
+| `message-archive` | cassandra | over $505 | $415 |
+| `monolith-split` | java | over $305 | $245 |
+| `monolith-split` | rollouts | $270 | $245 |
+| `global-launch` | java | $420 | $405 |
+| `global-launch` | standby | $450 | $405 |
+
+- **All 53 traps make the level at least $10 dearer.** For 14 of them no plan was found within the search.
+- The mildest cost $10 to $15 more: Nginx in `web-crawler`, HAProxy in `chat`, the replica in `news-feed`, feature flags in `supply-chain`, and Java in `public-api`, `video`, `flash-sale`, `ledger` and `global-launch`. A player can win with them and still loses money, which is right for a trap.
 
 ## What is still open
 
-State of 27 December 2026: 16 of the 26 levels are merged. "Corrected" means that the correction is on the branch of the authors and not merged yet **[read]**.
+Nothing that breaks a level. No test is marked `it.fails` any more.
 
-| Finding | Closed | Corrected, not merged | Open |
-| --- | --- | --- | --- |
-| B3: four reference runs lose | `pastebin` **[test]** | `photo-meta`, `autocomplete`, `release-day` | – |
-| B4: a losing build wins | – | `video` | – |
-| B8: small mistakes | `news-feed` | `photo-meta` | – |
-| P1: 14 cards change nothing | *Reserved key block*, *Dark launch*, *Feed length 200*, *Schema registry*, *Split the hot ad*, *Hinted handoff*, *Repair at night*, *Shadow reads* **[test]**; *Compression* helps while the text is in the database, and says so | *Rehearsal*, *Second pair of eyes*, *Contact page*, *Smaller releases*, *Error budget* | – |
-| P4: limit of the second star | the 16 merged levels **[test]** | nine of the other ten | `supply-chain`: limit $280, reference run $265; the level is not written yet |
-| P6: levels without their lesson | – | `video`, `flash-sale` | – |
-| P7: dial settings without a price | `public-api`, `weather-api` **[test]** | `release-day` | – |
-
-The shared level test checks B3, B4, P1 and P4 in each level as soon as the level is written.
-
-## Who played
-
-No people took part. These are programs with fixed rules, so read the win rates as comparisons and not as predictions for real players.
-
-| Player | What it does |
+| Finding | State |
 | --- | --- |
-| Planner | Knows all waves and finds the cheapest build for the whole level. Keeps 2% reserve. Buys so that the most money stays free. |
-| Saver | Like the planner, but buys so that the level costs least in total. |
-| Careful | Looks only at the next wave: buys the cheapest build that wins it with 2% more load. |
-| Trusting | Like careful, but believes the forecast exactly as it is shown. |
-| Ordinary | Follows simple repair rules, the same as `tests/autoplay.ts`. Never buys CDN, Java, Kafka, Cassandra, Memcached or a replica, so it needs the database card more than a person would. |
-| Short-sighted | For the new levels: like careful, never sells, buys at most 7 parts per wave. |
+| B1, B2, B5, B6, B7 | Closed **[test]** |
+| B3: four reference runs lose | Closed. All 26 win with −2%, 0 and +2% load **[test]** |
+| B4: a losing build wins | Closed. No losing build of any level wins **[test]** |
+| B8: small mistakes in level files | Closed **[read]** |
+| P1: cards that change nothing | Closed for all levels: each of the 49 cards changes something **[test]**. Eight are [weak](#level-cards) |
+| P4: limit of the second star | Closed for all levels **[test]** |
+| P6: levels without their lesson | Closed: `video` needs the CDN, `flash-sale` needs RabbitMQ and the order worker **[read]** |
+| P7: dial settings without a price | Closed **[levels]** |
+| **New:** levels that do not fit their tier | Open, a decision for the owner: [the list](#too-easy-or-too-hard-for-the-tier) |
+
+The stand-in levels and their file of numbers are gone. All tests run on the real levels.
 
 ## Bugs
 
-B1, B2, B6 and B7 are closed: `arena/fixes` is merged, and the tests that waited for them pass **[test]**. Their text describes the state before. B5 is accepted by the owner and done on `arena/balance`. B3, B4 and B8 are corrected by the authors of the levels, see [What is still open](#what-is-still-open).
+All eight are closed. The text describes the state before.
 
 ### B1. A green forecast can lose (closed)
 
-- **Wrong:** the forecast uses the exact load. The real wave is up to 2% higher (`src/lib/game/simulation.ts:54`). The text says so (`WaveBar.tsx:111`), but the colour is still green.
-- **Evidence:** the trusting player buys exactly up to the edge of the forecast. This player loses 83 of 312 games, and in all 83 the forecast of the lost wave was green **[cards]**.
-- **An ordinary player** keeps more reserve and loses only 6 of 390 games this way, about 1.5% **[cards]**.
-- Example: `blog`, wave 4, forecast 463 ms, result 609 ms, limit 600 ms **[own run]**.
-- **Effect:** the player does everything right and loses.
-- **Proposal:** green only if the build also wins with +2% load. Otherwise a third state, "close". Win rate of the trusting player: 73% → 100% **[cards]**.
-- **Where:** `forecast()` in `simulation.ts` (engine), colour and text in `WaveBar.tsx` (ui).
+The forecast used the exact load, and the real wave is up to 2% higher. A player who bought exactly up to the edge lost 83 of 312 games with a green forecast **[old]**. Now it is green only if the build wins with every variation. Otherwise the game shows a third state, "close".
 
 ### B2. Every game is the same game (closed)
 
-- **Wrong:** `Game.tsx:64` starts with `newRun(1)`, and a restart keeps the seed (`run.ts:118`).
-- **Evidence [read]:** no call in the interface passes another seed.
-- **Effect:** card offers and load variation are the same in each attempt. After a loss the player sees the same three cards again. A build that meets B1 fails again in each attempt.
-- **Proposal:** a new seed for each start and restart. Keep the seed in the saved run, so that a reload does not change it. Do B1 first: with more seeds more players will meet B1.
-- **Where:** ui (`Game.tsx`), engine (`run.ts`).
+Each game started with seed 1, so the cards and the variation never changed. Now each start has a new seed.
 
-### B3. Four reference runs of the new levels lose
+### B3. Four reference runs of the new levels lose (closed)
 
-This confirms the finding of the engine package with a second implementation. Played on the engine of the game with seeds 1 to 8 **[engine]**; costs **[levels]**.
+| Level | Wave | Result in the first design | Repair |
+| --- | --- | --- | --- |
+| `photo-meta` | 4 | lost with 8 of 8 seeds | buy the Node.js server of wave 5 in wave 4 |
+| `autocomplete` | 4 | lost with 8 of 8 | 2 × Node.js instead of Go |
+| `pastebin` | 2 | lost with 3 of 8 | buy Redis in wave 1 |
+| `release-day` | 3 | lost with 3 of 8 | buy the extra server earlier |
 
-| Level | Wave | Result | Smallest repair | Cost |
-| --- | --- | --- | --- | --- |
-| `photo-meta` | 4 | loses 8 of 8 (101 to 104% load) | buy the Node.js server of wave 5 in wave 4 | $400 → $400 |
-| `autocomplete` | 4 | loses 8 of 8 (571 to 699 ms, limit 150) | wave 4: 2 × Node.js instead of Go; wave 5: nothing | $360 → $345 |
-| `pastebin` | 2 | loses 3 of 8 (504 ms, limit 500) | buy Redis in wave 1 instead of wave 3 | $215 → $215 |
-| `release-day` | 3 | loses 3 of 8 (422 ms, limit 420), also with seed 1 | buy the first extra Node.js server in wave 1 instead of wave 4 | $130 → $130 |
+The levels are written with repaired runs. The test now covers all 26 levels, not only these four.
 
-- **Why `photo-meta` loses, by hand [own run]:** the first server crashes in this wave, so two are left. 61.6 requests per second on two servers is 30.8 each. Node.js carries 30.
-- All four repairs win with 8 of 8 seeds **[engine]**. The repaired `pastebin` still reaches 97% of the latency limit; the other three stay at 91% or less **[own run]**.
-- **Where:** the four design files, `tests/arena/proof.json`, then the level packages.
+### B4. One build that should lose can win (closed)
 
-### B4. One build that should lose can win
+`video`, "No CDN at all", survived with three of eight seeds. Now the popular lectures must come from the CDN in waves 3 and 5.
 
-- **Evidence:** `video`, "No CDN at all", survives with seeds 1, 4 and 7. All other losing builds lose with every seed **[engine]**. The load is 102% and the variation takes 2% away **[own run]**.
-- **Proposal:** a pass rule for the wave that needs the CDN (see P6), or another losing build. Raising the load also works from about 105% for this build **[own run]**, but then the reference run needs a new check.
-- **Where:** level package `video`.
+### B5. A free server can make the farm slower (closed)
 
-### B5. A free server can make the farm slower (accepted, done on `arena/balance`)
-
-- **Wrong:** the balancer gives each server the same share (`simulation.ts:119`), so the weakest server decides. Three Go servers carry 135 requests per second. With a free Node.js server they carry 120. The card says "Sunucuyu bağlayınca kapasite eklenir." (`Game.tsx:663`).
-- **Evidence [engine]:** I added one connected Node.js server to 167,415 random boards with a balancer. 39,436 became slower or lost more requests. In 4,993 the fullest part became fuller, and 503 changed from a win to a loss.
-- **Effect on the ordinary player [cards]:** in offers with both cards, only the free server wins 11 times and only funding wins 68 times. Always taking the free server wins 211 of 390 games, the worst of all six cards.
-- **Proposal:** the card gives a server of the same type as the strongest server the player has paid for. Wins of the ordinary player: 361 → 367 of 390 with sensible picks, 228 → 254 with the first card. The planner wins every game before and after **[ideas]**.
-- **Side effect:** a player whose strongest server is Java gets a free Java server, worth $60 instead of $30.
-- **Smaller alternative:** keep the card and change the text to "Yük eşit bölünür; en zayıf sunucu sınırı belirler."
-- **Where:** engine (`cards.ts`, `run.ts`), text in ui.
+The balancer gives each server the same share, so the weakest server decides. The free server now has the type of the strongest server the player has bought. It no longer makes a wave worse **[test]**.
 
 ### B6. The CDN reduces writes in two level models (closed)
 
-- **Wrong:** `levels/data/weather-api.ts:22` and `levels/data/global-launch.ts:26` and `:31` calculate writes as `O * s.w`. `O` is the load behind the CDN. A CDN answers reads only, and the rest of the game follows that rule.
-- **After the correction [levels]:** both reference runs still win. The fullest part of `global-launch` goes from 82% to 87%. The cheapest plan stays at $130 in `weather-api` and goes from $390 to $405 in `global-launch`, because the $390 plan no longer wins with +2% load (see P8).
-- **Effect:** small for the result, but the game teaches something false.
-- **Where:** the two data files and the load tables in the two design files.
+`weather-api` and `global-launch` calculated writes behind the CDN. A CDN answers reads only. A test covers all levels.
 
 ### B7. Texts and numbers that do not match (closed)
 
-All **[read]**. The region event is also measured **[test]**.
+Eight texts showed another number than the engine used, for example the share of reads, the writes behind Kafka and the delay of the region event. All are corrected.
 
-| Text | Shows | The code does | Fix |
-| --- | --- | --- | --- |
-| Reads, `WaveBar.tsx:93` | 96 to 98% in `weather-api` and `autocomplete` | limits reads to 95% (`simulation.ts:64`) | show at most 95%, as the code does. The new engine has no such limit, so the difference ends when both levels are converted |
-| Database writes, `WaveBar.tsx:96` | writes before Kafka | Kafka halves them for the database | show `dbWrites` |
-| Region event, `events.ts:66` | "her isteğe sabit +60 ms" | only requests that pass the edge get it (`simulation.ts:124`) | "kökene inen her isteğe +60 ms" |
-| Redis in the inspector, `Game.tsx:802` | always 65% | 40 to 85%, by level | use `shopSummary` as the shop does |
-| Hover card, `Game.tsx:530` | hit rate of the level | hit rate after the cache card | pass the hit rate from `run.mods` |
-| "tepe" in the wave result, `Game.tsx:693` | load behind the CDN | the peak of the users is higher | show the user peak or say "kökene inen tepe" |
-| Cache card, `cards.ts:20` | +15 points | +10 in `autocomplete` (limit 95%); also raises the CDN share | add "en çok %95; CDN payı da artar" |
-| Free server, `Game.tsx:663` | capacity is added | not always, see B5 | see B5 |
+### B8. Small mistakes in the new level files (closed)
 
-### B8. Small mistakes in the new level files
-
-- `photo-meta`: the losing build "Uploads through the servers" contains Nginx, which this level does not sell. Use HAProxy: the build still loses wave 3 (109 to 113% load) **[own run]**.
-- `news-feed`: the text of the dial says +20% reads, the model uses 1.1 (`levels/data/news-feed.ts:19`). Proposal: 1.1 → 1.2. The reference run still wins; wave 5 goes from 88% to 93% load, and reaches 319 ms with +2% load (limit 400) **[levels]**.
+- `photo-meta`: a losing build contained Nginx, which the level does not sell. Now it is HAProxy.
+- `news-feed`: the text of the dial said +20% reads, the model used 1.1. Now it uses 1.2.
 
 ## Balance proposals
 
-In order of importance.
+- **P1. 14 level cards change nothing (accepted, done).** Each has an effect now, or gives $20 and says so.
+- **P2. Funding $50 → $30 (declined).** It stays at $50. For a player who plans ahead it was the best or equal best card in 99% of the offers, at $30 in about 75 to 95% **[old]**.
+- **P3. "Açık tutulan bağlantılar" leaves the offer (accepted, done).** It was worth less than $1 in 94% of the offers **[old]**.
+- **P4. Second star at the cost of the reference run (accepted, done).** Rounded up to the next $5.
+- **P5. Question reward $10 → $20 (declined).** It stays at $10.
+- **P6. Two levels can be won without their lesson (done).** `video` and `flash-sale` have pass rules now.
+- **P7. A wrong dial setting without a price (accepted, done).** `public-api`, `weather-api` and `release-day`.
+- **P8. `global-launch`: a penalty for Java (declined).** Not needed: a plan with Java costs at least $420, the cheapest plan $405 **[levels]**.
 
-### P1. 14 level cards change nothing (accepted)
+## Checked and fine
 
-What each of the 51 cards does is in the [table of level cards](#level-cards) **[levels]**:
+- More load never lowers latency or load, on 200,000 boards **[engine]** and in the 26 levels **[test]**.
+- Selling and buying again never earns money: full price in the same wave, half price later, nothing for free parts **[test]**.
+- A card never turns a win into a loss on a fixed board **[test]**. It can still lead to a worse plan, see `chat` above.
+- Each offer has three different cards that the player can use **[test]**.
+- A player who takes useful cards and looks only at the next wave finishes every level **[test]**.
+- In the new levels a second kind of database makes things worse when it is connected, because each one carries the full load. This is written in `levels/types.ts` **[read]**, and it is realistic for double writes.
 
-- **22 save money**, in the reference run or in the cheapest plan.
-- **15 only lower load or latency.** They save no money, because parts are bought whole: 12% less load does not make a server unnecessary. They still give reserve, so they are not empty. The weakest is "HAProxy keep-alive" in `url-shortener`: 4 ms and $0, the same weak effect as the common card in P3.
-- **14 change nothing**: neither load, latency nor money.
-  - 12 have no number or rule behind them in the design: Reserved key block, Dark launch, Feed length 200, Rehearsal, Smaller releases, Error budget, Second pair of eyes, Schema registry, Split the hot ad, Hinted handoff, Repair at night, Shadow reads.
-  - "Contact page" (`web-crawler`) removes an event of wave 1. The first card comes after wave 1, so it is always too late.
-  - "Compression" (`pastebin`) helps only without MinIO. The level teaches MinIO, and both the reference run and the cheapest plan buy it.
-- **Proposal:** give each of the 14 a real effect in its level. The smallest version is +$20 (`grant: { budget: 20 }`, which the engine already supports). "Contact page": move the slow sites from wave 1 to wave 3.
-- **Effect of +$20 on these 14 cards** (short-sighted player, 208 games): sensible picks 199 → 198, first card 183 → 184. With 25% reserve 191 → 192 and 180 → 182. So the number of wins stays practically the same. The point is that a pick is never empty.
-- **Where:** level packages.
-- **Done for the 16 merged levels**, see [After P1, P4 and P7](#after-p1-p4-and-p7).
+## Not checked
 
-### P2. Funding: $50 → $30, only together with B5 (declined, funding stays $50)
+- **Real players.** All win rates come from programs. They buy more precisely than people do, so read the rates as a comparison between levels and not as a prediction.
+- The interface in a browser, and the `live` mode (Docker).
+- The proposals for start money in combination with each other, and what more money does to the star rates.
 
-The two players see this card differently.
+## Decisions of the owner
 
-| | Planner | Ordinary player |
-| --- | --- | --- |
-| Takes funding when it is offered | 99% | 56% |
-| Funding is the best or equal best card at $50 / $40 / $30 | 99 / 97 / 74% of the offers | not the best: see the next rows |
-| Always takes funding | – | wins 258 of 390 |
-| Never takes funding | – | wins 330 of 390 (sensible picks: 361) |
-| Wins today | 312 of 312 | 361 sensible, 228 first card |
-| Wins with $40 | 312 | 360, 221 |
-| Wins with $30 | 312 | 355, 214 |
-| Wins with $30 and B5 | 312 | 366, 242 |
-| Money left after a win, today → $30 | $261 → $209 | – |
+Decided on 27 December 2026 (`TEAM.md`, "Balance decisions of the owner").
 
-Sources: **[cards]** and **[ideas]**.
+| Proposal | My recommendation | Owner | State |
+| --- | --- | --- | --- |
+| B1 to B8: bugs | Do it | – | Done in all levels |
+| P1: +$20 on the empty level cards | Do it | **Accepted** | Done in all levels |
+| P2: funding $50 → $30 | Optional | **Declined** | Stays $50 |
+| P3: take "Açık tutulan bağlantılar" out of the offer | Do it | **Accepted** | Done |
+| P4: second star at the cost of the reference run | Do it | **Accepted** | Done in all levels |
+| P5: question reward $10 → $20 | Optional | **Declined** | Stays $10 |
+| P6: pass rules in `video` and `flash-sale` | Do it | – | Done by the level authors |
+| P7: dial settings without a price | Do it | **Accepted** | Done |
+| P8: penalty for Java in `global-launch` | Optional | **Declined** | – |
+| **New:** $20 more start money in `office-portal`, `chat` and `file-sync`, $30 in `url-shortener` | Do it, or move `url-shortener` to medium | open | – |
+| **New:** `web-crawler` to medium, `message-archive` to hard | Optional | open | – |
+| **New:** +$20 on *Compression* and *Batch likes* | Optional | open | – |
 
-- **For a planner** the choice is too easy: funding is nearly always right. At $30 another card is better in one of four offers. The exact share depends on how the player buys, about 75 to 95%: 74% (planner), 85% (saver), 87% (careful); programs of the tester reach up to 95% **[own run]**. $40 changes almost nothing.
-- **For an ordinary player** funding does not dominate. In the same offer only "Önbellek ısıtma" wins 23 times where funding loses and loses once where funding wins; "İndeks + sorgu" 43 / 28; "Uygulama profili" 27 / 21. A cut alone only makes the game harder for this player.
-- **New levels:** $30 changes no number of wins **[levels]**.
-- **Proposal:** optional. Do not cut funding alone. With B5 and $30 the ordinary player wins more than today (366 / 242 against 361 / 228), but less than with B5 alone (367 / 254). In return the planner gets a real choice.
-- **Where:** `cards.ts:25` and the text of the card (engine).
+## History: the 13 levels of the first version
 
-### P3. "Açık tutulan bağlantılar" leaves the offer (accepted)
+Everything below is **[old]**, also where another mark stands. These levels are replaced; only `blog` still uses the first model. The numbers explain why the owner's decisions were made. To print them again, check out `f02c8b3`.
 
-- **Planner:** worth less than $1 in 94% of the offers and $1 on average; never taken **[cards]**. The balancer is almost never the fullest part. In all 26 new levels it saves $0 **[levels]**.
-- **Ordinary player:** in the same offer only this card wins 6 times and only funding wins 22 times. Always taking it wins 315 of 390 **[cards]**.
-- A larger latency cut does not help. 30 ms instead of 4 ms is worth $0.78 on average **[ideas]**.
-- **Proposal:** take it out of the pool, so that another card takes its place in the draw. Wins of the ordinary player: sensible picks 361 → 377 of 390, first card 228 → 253 **[ideas]**.
-- On the 14 levels before the merge the numbers were 391 → 407 and 252 → 277 of 420. In 4,200 more games the tester measured 93.0% → 96.3% and 58.6% → 60.8% **[own run]**. An earlier version of this report said 389 / 260. That was wrong: it removed the card after the draw, so some offers had only two cards.
-- **Where:** engine.
+Four programs played these levels. The **planner** knows all waves. The **saver** is like the planner, but buys so that the level costs least in total. **Careful** looks only at the next wave and keeps 2% reserve; **trusting** believes the forecast exactly. The **ordinary** player follows the simple repair rules of `tests/autoplay.ts`. This player won 93% of 390 games with sensible picks, 58% with the first card and 15% without cards.
 
-### P4. Second star: the limit should be the cost of the reference run (accepted)
-
-- Today the limit is $10 to $65 above the reference run in all 26 levels. `weather-api` is the extreme case: the limit is $195 and the reference run costs $130.
-- Measured on the games the short-sighted player wins **[levels]**:
-
-| Limit for ★★ | No card | First card | Sensible picks | No card, 25% reserve | First card, 25% reserve | Levels where no game reaches it |
-| --- | --- | --- | --- | --- | --- | --- |
-| Today | 100% | 100% | 99% | 80% | 91% | none |
-| **Reference run** | 90% | 97% | 99% | 65% | 76% | none |
-| Cheapest plan | 55% | 93% | 97% | 40% | 59% | none |
-| Reference run − $20 | 15% | 77% | 76% | 10% | 48% | `telemetry`, `ledger` |
-
-- **Proposal, one rule for all levels:** `stars.spent` = cost of the (repaired) reference run, rounded up to $5. The new values are in the level table.
-- The reference run is $0 to $70 dearer than the cheapest plan. In 11 of the 26 levels the new limit is the cheapest plan itself, so there the star needs the best possible purchase: `weather-api`, `notification`, `news-feed`, `telemetry`, `file-sync`, `web-crawler`, `release-day`, `supply-chain`, `ledger`, `ad-clicks` and `monolith-split`.
-- Selling parts that are no longer needed lowers the cost, by up to $54 in the reference runs (`ledger`) **[levels]**.
-- The programs buy more precisely than people do, so the real shares will be lower. That is why I do not propose a stricter rule.
-- **Where:** `stars.spent` in the level files and "Objectives" in the design files.
-- **Done for the 16 merged levels**, see [After P1, P4 and P7](#after-p1-p4-and-p7).
-
-### P5. Question reward: keep $10, or go to $20 if it should be felt ($10 stays)
-
-- The measurement assumes two questions with a right answer in each level. Of the current levels only `blog` has one, so today is about the row without a reward: 361 / 228 wins of 390 (sensible picks / first card) **[ideas]**:
-  - +$10: 359 / 239. I read the step from 361 to 359 as noise: with other money the simple rules buy other things.
-  - +$20: 372 / 266. +$30: 373 / 266.
-- In the new levels +$10 wins one more level without cards (20 → 21 of 26) and changes nothing with cards **[levels]**.
-- So $10 is a thank-you and not a lever. That is fine if it is intended.
-
-### P6. Two new levels can be won without their lesson (done by the authors)
-
-| Level | Cheapest plan today | It does not contain | Cheapest plan if the last wave needs that part | Reference run |
-| --- | --- | --- | --- | --- |
-| `flash-sale` | $260 | CDN, RabbitMQ, order worker | $310 / $285 / $280 | $330 |
-| `video` | $360 | CDN | $375 | $417 |
-
-- Prices **[levels]**; both plans win with 8 of 8 seeds **[engine]**.
-- **Proposal:** a pass rule in the wave that teaches the part, as other levels have. In `flash-sale` require one or two of the three parts: RabbitMQ and order worker together make the cheapest plan $305. All three together make it $330, exactly the limit of the second star **[levels]**.
-- For `video` the losing build of B4 belongs to the same problem, and without a CDN the dial of this level has no meaning.
-- **Where:** level packages `flash-sale` and `video`.
-- **Done** as a correction of the design, not merged yet **[read]**: in `video` the popular lectures must come from the CDN in waves 3 and 5, in `flash-sale` wave 5 needs RabbitMQ and the order worker.
-
-### P7. A wrong dial setting without a price (accepted)
-
-- `public-api`, "Local counters": as good as the marked answer if half of the flood passes only during the outage. If half passes always, wave 5 fails at 137%. The text allows both. Say "always" and model it that way.
-- `release-day`, "50% for 1 minute": the text says that half of the users get the bug, but no rule or number does anything. Add a pass rule for the wave with the bug.
-
-- `weather-api`, "1 hour" (small, found after the decision): the rule about old answers applies only in wave 3. From wave 4 on this setting costs nothing, and a plan that uses it is $5 cheaper than the cheapest plan with the right setting ($125 against $130).
-- **Done** for `public-api` and `weather-api`. `release-day` is corrected by its authors and not merged yet: "50% for 1 minute" loses waves 1 and 4 **[read]**.
-
-Source: **[levels]**, texts **[read]**.
-
-### P8. `global-launch`: a penalty for the trap tool Java (declined)
-
-- **Found:** the level lists Java as a trap: "Strong, but its garbage collector takes a break in the middle of the launch." No wave of this level has such a break. Before B6 was corrected, the cheapest plan used two Java servers ($390, and $405 without Java).
-- **B6 already solves the main problem.** Now the cheapest plan costs $405 and has no Java. The cheapest plan with Java costs $420 **[levels]**.
-- **The penalty (+250 ms for Java in wave 7) would change little:** the cheapest plan stays at $405, the reference run stays the same, and only the $420 plan with Java disappears **[levels]**.
-- **Recommendation:** optional. The owner declined it. If it is done one day, the text should blame a badly tuned collector and not Java itself.
-
-## The cards
+### The cards
 
 Current 13 levels **[cards]**. The effect on the load:
 
@@ -313,7 +522,7 @@ Current 13 levels **[cards]**. The effect on the load:
 
 Capacity is how much more load the build carries. Load is the change of the fullest part in percentage points.
 
-### Both views side by side
+#### Both views side by side
 
 | Card | Planner: value | Worth < $1 | Taken when offered | Ordinary: only this card wins / only funding wins | Taken when offered | Wins if always taken | Wins if never taken (361) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -356,7 +565,7 @@ Value for the planner, share of cases worth less than $1 in brackets:
 
 "Melek yatırım" is $50 everywhere.
 
-## The current levels
+### The levels
 
 Source: **[cards]**. Wins of the ordinary player out of 30 games, wins of the other two out of 24. "Needed" is the smallest start money for a planner without cards.
 
@@ -378,119 +587,7 @@ Source: **[cards]**. Wins of the ordinary player out of 30 games, wins of the ot
 
 How to read it: a large gap between "sensible" and "first card" means that the choice of the card matters. A bold value means that the level cannot be won without a card.
 
-## The 26 new levels
-
-Source: **[levels]**. Reference run as designed, with the current numbers. "+2%" is the worst load variation. The last two columns are the short-sighted player.
-
-| Level | Reference / money | Left | Tightest moment | Fullest part, +2% | Latency / limit, +2% | ★★ today → proposal | Cheapest plan | Wins without cards | First card / sensible, of 8 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| weather-api | $130 of $290 | 55% | $35 | 75% | 34% | $195 → $130 | $130 | yes | 8 / 8 |
-| pastebin | $215 of $300 | 28% | $5 | 90% | **101%** | $250 → $215 | $205 | no | 4 / 6 |
-| office-portal | $270 of $310 | 13% | $0 | 90% | 92% | $285 → $270 | $260 | yes | 8 / 8 |
-| url-shortener | $280 of $320 | 13% | $10 | 88% | 77% | $295 → $280 | $250 | no | 4 / 8 |
-| public-api | $255 of $335 | 24% | $0 | 86% | 76% | $285 → $255 | $225 | yes | 8 / 8 |
-| notification | $350 of $420 | 17% | $10 | 80% | 57% | $380 → $350 | $350 | yes | 8 / 8 |
-| photo-meta | $400 of $475 | 16% | $10 | **104%** | **341%** | $430 → $400 | $355 | yes | 8 / 8 |
-| news-feed | $310 of $380 | 18% | $10 | 89% | 62% | $340 → $310 | $310 | yes | 8 / 8 |
-| ticketing | $285 of $345 | 17% | $5 | 85% | 70% | $310 → $285 | $255 | no | 2 / 3 |
-| chat | $345 of $400 | 14% | $10 | 85% | 54% | $365 → $345 | $320 | no | 3 / 7 |
-| nearby | $265 of $330 | 20% | $10 | 85% | 51% | $290 → $265 | $245 | yes | 8 / 8 |
-| telemetry | $155 of $200 | 22% | $5 | 85% | 32% | $175 → $155 | $155 | yes | 8 / 8 |
-| leaderboard | $370 of $415 | 11% | $15 | 85% | 72% | $390 → $370 | $355 | yes | 8 / 8 |
-| autocomplete | $360 of $405 | 11% | $10 | **100%** | **466%** | $380 → $345 | $330 | yes | 8 / 8 |
-| video | $417 of $450 | 7% | $10 | 87% | 48% | $430 → $420 | $360 | yes | 8 / 8 |
-| file-sync | $330 of $365 | 10% | $10 | 89% | 94% | $345 → $330 | $330 | no | 2 / 7 |
-| web-crawler | $290 of $315 | 8% | $10 | 90% | 61% | $300 → $290 | $290 | yes | 8 / 8 |
-| flash-sale | $330 of $355 | 7% | $5 | 85% | 56% | $340 → $330 | $260 | yes | 8 / 8 |
-| release-day | $130 of $155 | 16% | $25 | 90% | **100%** | $140 → $130 | $130 | yes | 8 / 8 |
-| supply-chain | $265 of $300 | 12% | $20 | 81% | 91% | $280 → $265 | $265 | yes | 8 / 8 |
-| ledger | $350 of $380 | 8% | $10 | 85% | 77% | $360 → $350 | $350 | yes | 8 / 8 |
-| order-events | $350 of $395 | 11% | $10 | 85% | 90% | $370 → $350 | $335 | yes | 8 / 8 |
-| ad-clicks | $300 of $325 | 8% | $5 | 90% | 27% | $310 → $300 | $300 | yes | 8 / 8 |
-| message-archive | $445 of $515 | 14% | $10 | 92% | 96% | $475 → $445 | $415 | yes | 8 / 8 |
-| monolith-split | $245 of $290 | 16% | $10 | 88% | 75% | $265 → $245 | $245 | yes | 8 / 8 |
-| global-launch | $435 of $490 | 11% | $15 | 89% | 75% | $455 → $435 | $405 | no | 8 / 8 |
-
-How to read it: bold means that the reference run loses (B3). `message-archive`, `file-sync`, `office-portal`, `supply-chain` and `order-events` use 90% or more of the latency limit. They win with every seed, but a small later change of the numbers could break them. The cheapest plan comes from a complete search over all purchases, with one limit: no further copy of a part that would stay below 35% load. Selling is not part of the search. Selling the parts that are no longer needed makes the cheapest plans another $0 to $54 cheaper. All cheapest plans win with 8 of 8 seeds on the engine of the game **[engine]**; the script prints them.
-
-The spare money is reasonable. `weather-api` is the exception with 55%. In 21 of 26 levels there is a moment with $10 or less left, so the order of purchases matters. For a player who looks only at the next wave the hard levels are `ticketing`, `file-sync`, `chat`, `pastebin` and `url-shortener`.
-
-### Level cards
-
-All 51 cards **[levels]**. The effect is the largest drop on the repaired reference run when the card comes after wave 1. Where the design gives no exact formula, I chose the plain meaning of the text.
-
-- **Fullest part, one part:** load in percentage points, with the wave.
-- **Saves, reference run:** parts and bills of that run which the card makes unnecessary, plus money the card gives.
-- **Saves, cheapest plan:** how much cheaper the cheapest plan becomes for a player who knows that the card will come.
-
-| Level | Card | Fullest part | One part | Latency | Saves, reference run | Saves, cheapest plan |
-| --- | --- | --- | --- | --- | --- | --- |
-| weather-api | Stale while refresh | −9 (w5) | −9 (servers w5) | −12 ms (w4) | $25 | $30 |
-| pastebin | Compression | 0 | 0 | 0 | $0 | $0 |
-| pastebin | Index + query tuning | −14 (w4) | −14 (postgres w4) | −34 ms (w4) | $10 | $20 |
-| office-portal | Fire drill | −44 (w2) | −44 (servers w2) | −262 ms (w2) | $0 | $30 |
-| office-portal | Spare parts | −44 (w2) | −44 (servers w2) | −262 ms (w2) | $40 | $30 |
-| url-shortener | HAProxy keep-alive | 0 | 0 | −4 ms (w2) | $0 | $0 |
-| url-shortener | Reserved key block | no number in the design | – | – | $0 | $0 |
-| public-api | Dark launch | no number in the design | – | – | $0 | $0 |
-| public-api | Retry-After header | −9 (w5) | −28 (kong w5) | −85 ms (w5) | $0 | $20 |
-| notification | Priority lane | 0 | −27 (worker-mail w5) | 0 | $20 | $20 |
-| notification | Prefetch = 1 | 0 | −26 (worker-mail w2) | 0 | $0 | $0 |
-| photo-meta | Lazy thumbnails | 0 | −19 (thumbnailer w5) | 0 | $0 | $0 |
-| photo-meta | Batch likes | −2 (w2) | −5 (cassandra w5) | −3 ms (w4) | $0 | $0 |
-| news-feed | Active users only | −4 (w4) | −32 (fanout w5) | 0 | $0 | $0 |
-| news-feed | Feed length 200 | no number in the design | – | – | $0 | $0 |
-| ticketing | Verified fan list | −3 (w2) | −3 (postgres w2) | −11 ms (w2) | $0 | $0 |
-| ticketing | Seat map snapshot | −10 (w5) | −12 (postgres w4) | −52 ms (w5) | $0 | $0 |
-| chat | Reconnect with jitter | 0 | −21 (ws-gateway w5) | −4 ms (w5) | $40 | $40 |
-| chat | Typing indicators off | 0 | −5 (cassandra w5) | −10 ms (w4) | $0 | $0 |
-| nearby | Split the hot cell | −20 (w5) | −42 (geo-index w5) | −13 ms (w5) | $0 | $0 |
-| nearby | Update only when moving | −7 (w5) | −7 (geo-index w5) | −6 ms (w5) | $0 | $0 |
-| telemetry | Drop unused labels | 0 | −18 (influxdb w3) | −18 ms (w3) | $0 | $0 |
-| telemetry | Batch size 500 | −12 (w4) | −12 (influxdb w4) | −48 ms (w5) | $0 | $0 |
-| leaderboard | Top 10 in memory | 0 | −12 (zset w5) | −1 ms (w4) | $35 | $35 |
-| leaderboard | Season archive | −9 (w3) | −9 (postgres w3) | −19 ms (w3) | $0 | $0 |
-| autocomplete | Wait 50 ms between letters | −23 (w2) | −23 (mongodb w2) | −37 ms (w2) | $30 | $35 |
-| autocomplete | Longer TTL on the edge | −24 (w2) | −24 (mongodb w2) | −51 ms (w2) | $30 | $50 |
-| video | Encode on demand | 0 | −21 (encoder w3) | 0 | $0 | $0 |
-| video | Off-peak fill | 0 | 0 | 0 | $4 | $0 |
-| file-sync | Deduplicate across users | 0 | −20 (block-server w4) | −10 ms (w4) | $35 | $35 |
-| file-sync | Cold storage for old versions | 0 | 0 | 0 | $20 | $20 |
-| web-crawler | Crawl by importance | −18 (w3) | −18 (parser w3) | −150 ms (w2) | $20 | $20 |
-| web-crawler | Contact page | 0 | 0 | 0 | $0 | $0 |
-| flash-sale | Virtual queue for the sale | −17 (w5) | −17 (order-worker w5) | −86 ms (w5) | $50 | $0 |
-| flash-sale | Rehearsal | no number in the design | – | – | $0 | $0 |
-| release-day | Smaller releases | no number in the design | – | – | $0 | $0 |
-| release-day | Error budget | no number in the design | – | – | $0 | $0 |
-| supply-chain | Pinned versions | −6 (w6) | −21 (sca w6) | −26 ms (w6) | $20 | $20 |
-| supply-chain | Trusted base image | −6 (w2) | −32 (image-scan w5) | −25 ms (w5) | $20 | $20 |
-| ledger | Second pair of eyes | no number in the design | – | – | $0 | $0 |
-| ledger | Provider discount | 0 | 0 | 0 | $10 | $10 |
-| order-events | Schema registry | no number in the design | – | – | $0 | $0 |
-| order-events | Compacted topic | 0 | −37 (order-worker w5) | 0 | $20 | $20 |
-| ad-clicks | Checkpoints every second | 0 | −25 (aggregator w5) | 0 | $40 | $40 |
-| ad-clicks | Split the hot ad | no number in the design | – | – | $0 | $0 |
-| message-archive | Hinted handoff | no number in the design | – | – | $0 | $0 |
-| message-archive | Repair at night | no number in the design | – | – | $0 | $0 |
-| monolith-split | Shadow reads | no number in the design | – | – | $0 | $0 |
-| monolith-split | Two teams, two backlogs | −23 (w4) | −29 (servers w6) | −145 ms (w6) | $35 | $35 |
-| global-launch | Region drill | −20 (w6) | −38 (servers w6) | −108 ms (w6) | $60 | $45 |
-| global-launch | Follow the sun | 0 | −18 (postgres w4) | −9 ms (w4) | $0 | $0 |
-
-No level card is so strong that it decides a level. Only Region drill beats funding at $50, and only in the reference run ($60).
-
-General cards in the new levels, after wave 1, cheapest plan **[levels]**: Hibe sunucu saves money in 17 of 26 levels, Uygulama profili in 14, İndeks + sorgu in 11, Önbellek ısıtma in 5 and Açık bağlantılar in none.
-
-### Dials
-
-Source: **[levels]**. A dial that costs the wave when it is wrong is a good dial.
-
-- **Good:** in `news-feed`, `file-sync`, `ticketing`, `leaderboard` and `supply-chain` ("Block everything") no plan wins with a wrong setting.
-- **Good:** a wrong setting makes the cheapest plan dearer in `weather-api` (10 seconds, +$25), `photo-meta` (1 day, +$25), `flash-sale` (Off, +$20) and `nearby` (+$60).
-- **`video`:** "Nothing" loses wave 5 of the reference run and "Everything" wins with a higher bill, which is fair. But the cheapest plan has no CDN, and then the dial does nothing (P6).
-- **Problems:** `public-api` and `release-day`, see P7.
-
-## Prices
+### Prices of the tools
 
 How much dearer the cheapest win becomes when a tool is not sold, over the 13 current levels **[prices]**:
 
@@ -517,45 +614,20 @@ How much dearer the cheapest win becomes when a tool is not sold, over the 13 cu
 - A low value for Node.js or Go does not mean that they are bad. They replace each other.
 - The read replica and Varnish are never part of the only cheapest plan. They work, but another tool does the same for less money. I propose no price change: the new levels sell each tool in the place where it fits, and the current levels will be replaced.
 
-**Traps in the new levels [levels].** For each of the 53 traps I compared the cheapest plan that contains it with the cheapest plan that does not.
+### After B5 and P3
 
-- All 53 traps make the level at least $10 dearer, or cost too much to win at all. Before B6 was corrected, Java in `global-launch` was an exception (P8).
-- The mildest traps cost $10 to $15 more than the cheapest plan: Nginx in `web-crawler`, HAProxy in `chat`, the replica in `news-feed`, feature flags in `supply-chain`, and Java in `public-api`, `video`, `flash-sale`, `ledger` and `global-launch`. A player can win with them and still loses money, which is right for a trap.
+Both are built in on `arena/balance` **[cards]**, **[ideas]**. Current levels, 390 games of the ordinary player:
 
-## Checked and fine
+| | Before | Now |
+| --- | --- | --- |
+| Wins, sensible picks | 361 (93%) | 382 (98%) |
+| Wins, always the first card | 228 (58%) | 281 (72%) |
+| Wins without cards | 60 | 60 |
+| In the same offer: only the free server wins / only funding wins | 11 / 68 | 11 / 5 |
+| Always taking the free server | 211 | 270 |
+| Planner, saver, careful | win every game | win every game |
 
-- More load never lowers latency or load: 200,000 boards **[engine]** and the reference runs of the new levels **[test]**.
-- Exactly 100% load does not lose a request. Rounding decides a win in 13 of 200,000 random boards, always in favour of the player **[engine]**. The game shows the rounded capacity, so I propose no change.
-- Selling and buying again never earns money: full price in the same wave, half price later, nothing for free parts **[test]**.
-- A card never turns a win into a loss on a fixed board, if the free server stays unconnected: 60,000 boards **[own run]**, fewer in **[test]**.
-- The card offers are evenly distributed **[own run]**.
-- In the new levels a second kind of database makes things worse when it is connected, because each one carries the full load. This is written in the contract (`levels/types.ts`) **[read]**, and it is realistic for double writes. The player cannot read it anywhere, so one sentence in the hover card would help.
-
-## Not checked
-
-- Real players. All win rates come from programs.
-- The interface in a browser. Statements about texts come from the code. Line numbers are those before `arena/fixes` was merged.
-- The `live` mode (Docker).
-- How much the written level cards save. The [table of level cards](#level-cards) shows the cards of the design; run `scripts/balance.ts levels` again when all levels are merged.
-- The effect of the proposals in combination, except where a combination is named.
-
-## Decisions of the owner
-
-Decided on 27 December 2026 (`TEAM.md`, "Balance decisions of the owner"). "Ordinary" is the ordinary player of the current levels, 390 games, sensible picks / first card; today 361 / 228. "Planner" is the player who knows all waves. For the new levels both are programs too.
-
-| Proposal | What it changes for an ordinary player | What it changes for a planner | My recommendation | Owner |
-| --- | --- | --- | --- | --- |
-| B1, B2, B7: green forecast, seeds, texts | 6 of 390 games were lost with a green forecast (83 of 312 for a player who buys exactly up to the edge); a new game after each start | nothing; keeps 2% reserve anyway | Do it | Done, merged |
-| B6: the CDN does not reduce writes | almost nothing | cheapest plan of `global-launch` $390 → $405 | Do it | Done, merged |
-| B3: repair four reference runs | the shown solution wins | the same | Do it | `pastebin` done; `photo-meta`, `autocomplete` and `release-day` corrected, not merged |
-| B4, B8: losing builds and a factor in three levels | text and numbers agree | none | Do it | `news-feed` done; `video` and `photo-meta` corrected, not merged |
-| B5: free server of the type of the strongest paid server | 367 / 254 wins | no change in wins | Do it | **Accepted**, done on `arena/balance` |
-| P1: +$20 on the empty level cards | a pick is never empty; wins change by 2 of 208 or less | up to $20 per card | Do it | **Accepted**, done on `arena/balance` for the 16 merged levels |
-| P2: funding $50 → $30 | alone 355 / 214 wins; with B5 366 / 242, B5 without the cut 367 / 254 | still wins all; $52 less left; at $30 funding is the best pick in about 75 to 95% of the offers instead of 99% | Optional, only with B5 | **Declined**, stays $50 |
-| P3: take "Açık tutulan bağlantılar" out of the pool | 377 / 253 wins | never takes it | Do it | **Accepted**, done on `arena/balance` |
-| P4: second star at the cost of the reference run | with 25% reserve and without cards 65% of the wins get it (80% today) | still gets it; in 11 levels only with the cheapest plan | Do it | **Accepted**, done on `arena/balance` for the 16 merged levels |
-| P5: question reward $10 → $20 | 359 / 239 → 372 / 266 wins, if each level has two questions | nothing needed | Optional | **Declined**, stays $10 |
-| P6: pass rule for the CDN in `video` and for one or two parts in `flash-sale` | must use the part the level teaches | cheapest plan $360 → $375 and $260 → $280 to $310 | Do it | Done by the level authors |
-| P7: two dial settings without a price | a wrong answer has a result | the same | Do it | **Accepted**; `public-api` and `weather-api` done, `release-day` corrected, not merged |
-| P8: Java pauses on launch day in `global-launch` | almost nothing | cheapest plan stays $405; the $420 plan with Java disappears | Optional | **Declined** |
-| Price changes for single tools | – | – | Do not do it | – |
+- **The rule of the free server:** it has the type of the strongest server the player has bought. Strongest means the highest capacity. Free and prebuilt servers do not count. If the player has bought none, it is Node.js. The card is offered in the levels that sell Node.js, with one exception: `office-portal` has its own card *Spare parts* with the same server, so the general card is not offered there. Before, both were in 258 of 1,000 first offers **[own run]**. The level still offers three cards after every wave **[test]**.
+- **It can no longer hurt.** I connected the free server to 19,888 random winning boards. An extra Node.js made 87 of them lose, a server of the strongest type made none lose **[own run]**.
+- **Java as a trap needs no exception.** With the free server after wave 1, the cheapest Java plan is never cheaper than the cheapest Go plan: `video` $315 / $315, `global-launch` $365 / $360, `url-shortener` $220 / $205, `public-api` $195 / $180, `photo-meta` $340 / $325 (Java / Go) **[levels]**. In `notification`, `flash-sale` and `release-day` every Java plan with the free server costs more than $20 above the cheapest plan without cards.
+- **"Açık tutulan bağlantılar"** is no longer offered. A saved run that has it still opens and keeps the effect **[test]**.

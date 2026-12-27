@@ -1,12 +1,12 @@
 /**
  * Mimari Arenası denge ölçümleri: docs/arena/balance-report.md içindeki sayıların kaynağı.
  *
- *   npx tsx scripts/balance.ts                  engine, cards, prices ve levels (4 süreçle birkaç dakika; en uzunu levels)
+ *   npx tsx scripts/balance.ts                  engine, cards, prices ve levels (4 süreçle, boş bir makinede bir buçuk dakika)
  *   npx tsx scripts/balance.ts ideas            önerilen kart kuralları (bir dakikadan az)
  *   npx tsx scripts/balance.ts cards prices     yalnız istenenler
  *
  * Rastgelelik yok: aynı kod her zaman aynı çıktıyı verir. Oyunu değiştirmez, yalnız ölçer.
- * 1–4. kısımlar kendi yük modeli olmayan (klasik) bölümleri, 5–6. kısımlar 26 yeni bölümü ölçer. Klasik bir bölüm
+ * 1–4. kısımlar kendi yük modeli olmayan (klasik) bölümleri, bugün yalnız `blog`u, 5–6. kısımlar 26 yeni bölümü ölçer. Klasik bir bölüm
  * dönüştürülünce ilk kısımlardan kendiliğinden çıkar.
  */
 import { fork } from "node:child_process";
