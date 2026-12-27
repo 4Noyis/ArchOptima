@@ -8,27 +8,29 @@ export const data: LevelData = {
   traps: ["postgres", "elasticsearch"],
   dbKinds: ["mongodb", "postgres"],
   waves: [
-    { requests: 250, readShare: 0.95, spike: 1, reward: 55, event: "campaign" },
+    { requests: 230, readShare: 0.95, spike: 1, reward: 55, event: "campaign" },
     { requests: 450, readShare: 0.95, spike: 1.1, reward: 55, event: "coldCache" },
     { requests: 700, readShare: 0.95, spike: 1.15, reward: 55, event: "trending" },
     { requests: 950, readShare: 0.95, spike: 1.2, reward: 55, event: "serverCrash" },
     { requests: 1200, readShare: 0.96, spike: 1.25, reward: 0, event: "regionLag" },
   ],
   model: (s) => {
-    const O = s.U * (1 - s.r * s.edge) + s.B;
+    const calm = s.card("debounce") ? 0.7 : 1;
+    const edge = s.r * s.edge * (s.card("longTtl") ? 0.8 / 0.6 : 1); // CDN'in yanıtladığı pay
+    const O = (s.U * (1 - edge) + s.B) * calm;
     const tr = s.n("trie-cache") ? 1 : 0;
-    const lg = s.n("trie-builder") ? 0.1 : 1;
+    const lg = s.n("trie-builder") ? 0.1 : 1; // oluşturucu, biten aramaların yalnız onda birini sayar
     return {
       app: O,
-      db: { reads: O * s.r * (1 - s.hit) * (tr ? 1 : 6), writes: O * 0.3 * lg },
+      db: { reads: O * s.r * (1 - s.hit) * (tr ? 1 : 6), writes: O * (0.25 * lg + s.w) },
       parts: {
-        cdn: s.RAW,
-        haproxy: s.RAW * (1 - s.r * s.edge),
+        cdn: s.RAW * calm,
+        haproxy: s.RAW * calm * (1 - edge),
         "trie-cache": O * s.r,
         redis: O * s.r,
         kafka: O * 0.1,
       },
-      path: [["cdn", 1], ["haproxy", 1 - s.r * s.edge], ["app", 1 - s.r * s.edge], ["trie-cache", 1], ["db", (1 - s.hit) * (1 - s.r * s.edge)]],
+      path: [["cdn", 1], ["haproxy", 1 - edge], ["app", 1 - edge], ["trie-cache", 1], ["db", (1 - s.hit) * (1 - edge)]],
     };
   },
   rules: [

@@ -58,7 +58,7 @@ A film school publishes its lectures. A few go viral, a thousand are watched twi
 **Objectives**
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $430 or less.
+- ★★ Do it for $420 or less.
 - ★★★ Keep the delivery bill at $20 or less in total.
 
 ## Target architecture
@@ -106,7 +106,7 @@ flowchart LR
 | 2 | Exam week | 400 | 44 | 95% | $60 | `bigUploads` Big uploads | the upload share doubles; share `up` = 8%, `hot` = 40% | direct upload with a token; more workers |
 | 3 | Guest lecture | 620 | 71 | 96% | $60 | `encoderCrash` Encoder crash | one encoder is down; share `up` = 3%, `hot` = 50% | two encoders and a queue |
 | 4 | Everybody studies something else | 860 | 103 | 97% | $60 | `longTail` Long tail | only 35% of the views are for popular videos; share `up` = 3%, `hot` = 35% | capacity at the streaming origin |
-| 5 | A lecture goes viral | 1300 | 162 | 97% | – | `hotKey` Hot key | hit rate +15 points with a cache; without one the database loses 15% of its reads; share `up` = 2%, `hot` = 75% | connect all servers to the cache |
+| 5 | A lecture goes viral | 1300 | 163 | 97% | – | `hotKey` Hot key | hit rate +15 points with a cache; without one the database loses 15% of its reads; share `up` = 2%, `hot` = 75% | connect all servers to the cache |
 
 ## Load model
 
@@ -114,38 +114,41 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 
 | Symbol | Value |
 |---|---|
-| `st` | `P·.5·(1-(hot if n(cdn) else 0))` |
+| `edge` | `0 if not n(cdn) or dial == "none" else (1 if dial == "all" else hot)` |
+| `st` | `P·.5·(1-edge)` |
 
 | Part | Load |
 |---|---|
 | Application servers | `P·.5·(1+(up·10 if not n(presigner) else 0))` |
 | Database | reads `P·.5·r·(1-hit)`, writes `P·.5·(1-r)+P·up` |
 | Redis | `P·.5` |
-| HAProxy | `RAW` |
+| HAProxy | `RAW·.5` |
 | Object storage (MinIO / S3) | `st+P·up·4` |
 | Streaming origin | `st` |
-| Cloudflare CDN | `P·.5·hot` |
+| Cloudflare CDN | `P·.5·edge` |
 | Video encoder | `job(P·up·2)` |
 | Upload token service | `P·up` |
 | RabbitMQ | `P·up` |
 
-Half of the requests are metadata, the other half open a stream. `hot` is the share of streams for popular videos. One upload means two encoder jobs of average length. The delivery bill is paid from your budget after each wave.
+Half of the requests are metadata, the other half open a stream. Streams go straight to the edge or to the origin, so the balancer and the servers never see them. `hot` is the share of streams for popular videos. One upload means two encoder jobs of average length. The delivery bill is paid from your budget after each wave.
 
-The CDN also costs $6 after each wave in which it is on the board. The reference run below includes this bill.
+The CDN also sends a bill after each wave in which it is on the board, except the last one: $6 for the popular videos, $20 for everything, nothing for nothing. The reference run below includes this bill.
 
 **Pass rules.** Besides capacity and latency the wave needs:
 
 - Always: object storage and a streaming origin. (`n(minio) and n(stream-origin)`)
-- Wave 1: a queue and an encoder. (`n(encoder) and n(rabbitmq)`)
+- Always: a queue and an encoder. (`n(encoder) and n(rabbitmq)`)
 - Wave 3: two encoders, so a crash does not stop the pipeline. (`n(encoder)>=2`)
+- Wave 3: the popular lecture comes from the edge. (`n(cdn) and dial != "none"`)
+- Wave 5: the viral lecture comes from the edge. (`n(cdn) and dial != "none"`)
 
 ## Dial
 
 **What goes to the CDN.** One setting, three choices. It costs nothing.
 
-- **Everything**: nothing reaches the origin, but the bill is $20 per wave.
+- **Everything**: no stream reaches the origin, but the bill is $20 per wave.
 - ✔ **Popular videos only**: the CDN takes the hot share; the bill is $6 per wave.
-- **Nothing**: no bill, and the origin must carry each stream.
+- **Nothing**: no bill, and the origin must carry each stream. Waves 3 and 5 are lost: half of the viewers or more open the same video.
 
 ## Reference run
 
@@ -155,20 +158,20 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 |---|---|---|---|---|---|
 | 1 | Video encoder + Object storage (MinIO / S3) + MySQL + Node.js + Upload token service + RabbitMQ + Streaming origin | $195 / $210 | Servers 33% | 49 ms | Upload path and viewing path, both small. They only share the storage. |
 | 2 | Video encoder | $225 / $270 | Servers 73% | 108 ms | Long recordings for exam week. A second encoder keeps the queue short. |
-| 3 | Cloudflare CDN + HAProxy + Node.js | $320 / $330 | MySQL 80% | 123 ms | One encoder crashes and the other continues. The guest lecture is popular, so the CDN pays off from here on. |
-| 4 | Redis | $351 / $390 | Servers 86% | 167 ms | The edge has none of the old lectures. The origin streams them. |
-| 5 | 2× Node.js | $417 / $450 | Servers 68% | 85 ms | Three of four viewers want the same file, and the edge has it. |
+| 3 | Cloudflare CDN + HAProxy + Node.js | $320 / $330 | MySQL 80% | 119 ms | One encoder crashes and the other continues. Half of the viewers open the guest lecture, so the CDN is needed from here on. |
+| 4 | Redis | $351 / $390 | Servers 86% | 163 ms | The edge has none of the old lectures. The origin streams them. |
+| 5 | 2× Node.js | $417 / $450 | Servers 68% | 77 ms | Three of four viewers want the same file, and the edge has it. |
 
 **Builds that lose**
 
-- **No CDN at all** (HAProxy + 3× Node.js + Redis + Object storage (MinIO / S3) + Upload token service + RabbitMQ + 2× Video encoder + MySQL + Streaming origin): fails in wave 5. The viral lecture alone is more than one origin can stream.
-- **One encoder** (HAProxy + 2× Node.js + Object storage (MinIO / S3) + Upload token service + RabbitMQ + Video encoder + MySQL + Streaming origin): fails in wave 3. It crashes during the guest lecture. The video is ready next week.
+- **No CDN at all** (HAProxy + 3× Node.js + Redis + Object storage (MinIO / S3) + Upload token service + RabbitMQ + 2× Video encoder + MySQL + Streaming origin): fails in wave 3. Half of the viewers open the same lecture, and it comes to all of them from the far origin: the picture keeps stalling.
+- **One encoder** (HAProxy + 2× Node.js + Object storage (MinIO / S3) + Upload token service + RabbitMQ + Video encoder + MySQL + Streaming origin): fails in wave 2. Exam week brings twice as many uploads, and one encoder is 117% full. In wave 3 it would crash as well.
 
 ## Questions
 
 ### Entry question
 
-> A video platform expects 162 requests per second, half of them open a stream.  
+> A video platform expects 163 requests per second, half of them open a stream.  
 > You have $210, 5 waves, and a 380 ms limit. The CDN sends a bill after each wave.  
 > A few videos are watched by everybody, thousands by almost nobody. What goes to the edge?
 
@@ -190,29 +193,41 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 ### Checkpoint after wave 3
 
-> Exam week. Everybody watches a different old lecture. What happens at the edge?
+> Exams again. Everybody watches a different old lecture. What happens at the edge?
 
 | Answer | Good | Reply |
 |---|---|---|
-| It has almost none of them, so the origin works | ✔ | Correct. The long tail always comes home. |
+| It has few of them, so the origin works | ✔ | Correct. The long tail always comes home. |
 | The videos get shorter |  | I hoped so too. |
-| Nothing, the edge has everything |  | Only if you paid for that. You did not, and it was the right choice. |
+| Nothing, the edge has everything |  | Only if you pay for that, after every wave. For lectures that two people watch. |
 
 ## Cards
 
 Level cards, offered next to the general ones:
 
 - **Encode on demand**: rare videos get only one quality: encoder load −30%.
-- **Off-peak fill**: the popular list is copied at night: delivery bill −$2 per wave.
+- **Off-peak fill**: the popular list is copied at night: the CDN carries 10 points more of the streams (`hot` + .1), and its bill falls by $2 per wave. No effect when nothing goes to the CDN.
 
 ## Ending
 
 - **Won:** The lecture went viral. The professor now signs autographs. The bill is fine.
-- **Lost:** The picture froze. Was it the origin, the encoders or the edge? The board shows it.
+- **Lost:** The picture froze. Read the reason: was it the upload path or the viewing path?
 
 ## Build notes
 
-New: a running cost per wave, taken from the reward. Two traffic classes with different destinations: metadata and streams.
+New: a running cost per wave, taken from the reward. Two traffic classes with different destinations: metadata and streams. Numbers in `src/lib/game/levels/data/video.ts`, texts in `src/lib/game/levels/video.ts`, English in `src/i18n/en/levels/video.json`, tests in `tests/arena/video.test.ts`.
+
+- **The CDN is needed.** *No CDN at all* survived wave 5 with three of eight seeds, and the cheapest plan had no CDN, so the dial meant nothing. Now the popular lecture of wave 3 and the viral lecture of wave 5 must come from the edge. Wave 3 is the first of them on purpose: a CDN bought in wave 5 never gets a bill, because the last wave sends none. The reason in the text is distance, not a full origin: in wave 3 one origin is only 45% full, and a second one does not help.
+- **The dial and its bill.** *Everything* costs $40 in waves 3 and 4, *Popular videos only* $12. Both win all waves; only the second one leaves room for ★★ and ★★★. *Nothing* loses waves 3 and 5; in wave 4, when everybody watches something else, it is allowed and saves the bill.
+- **Links that count.** `wires` opens the arrows of the diagram that pass the servers by: client → origin, CDN → origin, client → MinIO, MinIO → RabbitMQ. The origin needs a link from the client or the CDN and one to MinIO, an encoder one from RabbitMQ and one to MinIO.
+- **Streams and the balancer.** Streams go straight to the edge or the origin, so HAProxy carries half of the requests, not all of them. A stream from the edge waits for the CDN and not for the origin. Both changes lower the latency by up to 8 ms.
+- **Queue and encoder** are asked for in every wave, not only in wave 1. Otherwise the encoder could be sold in wave 2, the wave with the most uploads.
+- **Losing builds.** The table names the first wave each one loses: *One encoder* already in wave 2 (it said wave 3).
+- **Off-peak fill.** It only took $2 off the bill, which is one payment at most after wave 3 and nothing after wave 4. Now it also moves 10 points of the streams to the edge.
+- **★★ and ★★★.** The limit of ★★ is the cost of the reference run, bills included. The reference run gets all three stars; the dial starts at *Everything*, and with that setting the bills are $40.
+- **Peak rate.** 162.5 requests per second are 163, as in the wave bar.
+- **Java and Kafka.** Java is not a dead end: one Java instead of two Node.js in wave 5 costs the same $417 and wins with all eight seeds, but with 219 ms instead of 77. In wave 1 it uses up the whole budget: with it the parts that wave needs cost exactly $210, and the upload token service has to wait. Kafka does not feed an encoder: in place of RabbitMQ it stops the wave from starting, and next to RabbitMQ it changes nothing.
+- **Lost text.** It fits every way to lose: each part and each rule belongs to the upload path or to the viewing path.
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M3 Asynchronous path, M5 Failure of any role, M7 Direct path, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 

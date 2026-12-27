@@ -18,7 +18,7 @@ catalog:
   known: [cdn, haproxy, node, go, redis, kafka, postgres, elasticsearch]
   decoys: [postgres, elasticsearch]
 waves:
-  - {requests: 250, seconds: 10, readShare: 0.95, spike: 1, reward: 55, event: campaign, label: "Search box goes live"}
+  - {requests: 230, seconds: 10, readShare: 0.95, spike: 1, reward: 55, event: campaign, label: "Search box goes live"}
   - {requests: 450, seconds: 10, readShare: 0.95, spike: 1.1, reward: 55, event: coldCache, label: "New product names"}
   - {requests: 700, seconds: 10, readShare: 0.95, spike: 1.15, reward: 55, event: trending, label: "A film trailer"}
   - {requests: 950, seconds: 10, readShare: 0.95, spike: 1.2, reward: 55, event: serverCrash, label: "Sale preview"}
@@ -27,8 +27,8 @@ referenceRun:
   - {go: 1, mongodb: 1, trie-cache: 1}
   - {cdn: 1}
   - {haproxy: 1, kafka: 1, node: 1, redis: 1, trie-builder: 1}
-  - {go: 1}
-  - {node: 1}
+  - {node: 2}
+  - {}
 mechanics: [M1, M2, M3, M11]
 sources: [azure-pattern-cache-aside, primer-twitter, kafka-intro, bytebytego-sdi-course]
 ---
@@ -41,7 +41,7 @@ sources: [azure-pattern-cache-aside, primer-twitter, kafka-intro, bytebytego-sdi
 
 | Budget | Waves | Latency goal | Money in total | Reference run spends |
 |---|---|---|---|---|
-| $185 | 5 | 150 ms | $405 | $360 |
+| $185 | 5 | 150 ms | $405 | $345 |
 
 ## Story
 
@@ -58,7 +58,7 @@ A shop wants suggestions while people type. Each letter is a request, and a pers
 **Objectives**
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $380 or less.
+- ★★ Do it for $345 or less.
 - ★★★ Stay under 85 ms in the last wave.
 
 ## Target architecture
@@ -99,9 +99,9 @@ flowchart LR
 
 | # | Name | Requests | Peak/s | Reads | Reward | Event | Effect | Answer |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Search box goes live | 250 | 25 | 95% | $55 | `campaign` Campaign links | write share +10 points | a database that takes writes; a cache does not help |
+| 1 | Search box goes live | 230 | 23 | 95% | $55 | `campaign` Campaign links | write share +10 points | a database that takes writes; a cache does not help |
 | 2 | New product names | 450 | 50 | 95% | $55 | `coldCache` Cold cache | cache hit rate −25 points | spare database capacity, or the warm-up card |
-| 3 | A film trailer | 700 | 80 | 95% | $55 | `trending` New trend | a new word becomes the most wanted one | a query log and a tree that is rebuilt |
+| 3 | A film trailer | 700 | 81 | 95% | $55 | `trending` New trend | a new word becomes the most wanted one | a query log and a tree that is rebuilt |
 | 4 | Sale preview | 950 | 114 | 95% | $55 | `serverCrash` Server crash | the first application server is down | one more server than the load needs |
 | 5 | Black Friday | 1200 | 150 | 96% | – | `regionLag` Far away users | +60 ms for every request that a CDN does not answer | short queues; a CDN in front |
 
@@ -118,14 +118,14 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 | Part | Load |
 |---|---|
 | Application servers | `O` |
-| Database | reads `O·r·(1-hit)·(1 if tr else 6)`, writes `O·.3·lg` |
+| Database | reads `O·r·(1-hit)·(1 if tr else 6)`, writes `O·(.25·lg+w)` |
 | Cloudflare CDN | `RAW` |
 | HAProxy | `RAW·(1-r·edge)` |
 | Suggestion cache (trie) | `O·r` |
 | Redis | `O·r` |
 | Apache Kafka | `O·.1` |
 
-Every third request ends in a real search that is worth counting. Counting them one by one is a write each; with the builder only one in ten is logged. A prefix that is not prepared costs 6 reads.
+Every fourth request ends in a real search that is worth counting. Counting them one by one is a write each; with the builder only one in ten is logged. The writes of the wave (`w`: new and changed products) come on top. A prefix that is not prepared costs 6 reads.
 
 **Pass rules.** Besides capacity and latency the wave needs:
 
@@ -137,11 +137,11 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 | Wave | Buy | Spent / available | Fullest part | Latency | Why |
 |---|---|---|---|---|---|
-| 1 | Go + MongoDB + Suggestion cache (trie) | $110 / $185 | MongoDB 69% | 132 ms | Each prefix has a prepared list. The database only sees what is missing. |
+| 1 | Go + MongoDB + Suggestion cache (trie) | $110 / $185 | MongoDB 70% | 128 ms | Each prefix has a prepared list. The database only sees what is missing. |
 | 2 | Cloudflare CDN | $160 / $240 | MongoDB 76% | 84 ms | Short prefixes are the same for everyone, so the edge answers half of them. |
 | 3 | HAProxy + Apache Kafka + Node.js + Redis + Suggestion builder | $285 / $295 | Servers 69% | 78 ms | The log and the builder bring the film into the list within minutes. A second server needs the balancer. |
-| 4 | Go | $330 / $350 | Servers 65% | 56 ms | Three servers, so two remain when one crashes. |
-| 5 | Node.js | $360 / $405 | Servers 64% | 99 ms | Friends abroad add 60 ms to each request that the CDN does not answer. A fourth server keeps the queue short. |
+| 4 | 2× Node.js | $345 / $350 | Servers 65% | 76 ms | The first server crashes. Three others carry the load. |
+| 5 | – | $345 / $405 | Servers 64% | 102 ms | Nothing to buy. Far away users add 60 ms to each request that the CDN does not answer; four servers keep the queue short. |
 
 **Builds that lose**
 
@@ -174,7 +174,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 ### Checkpoint after wave 3
 
-> The new tree is ready. How does it go live?
+> The new list of suggestions is ready. How does it go live?
 
 | Answer | Good | Reply |
 |---|---|---|
@@ -187,18 +187,24 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 Level cards, offered next to the general ones:
 
 - **Wait 50 ms between letters**: fast typers send fewer requests: −30%.
-- **Longer TTL on the edge**: suggestions may be an hour old: `edgeShare` 0.6 → 0.8.
+- **Longer TTL on the edge**: suggestions may be an hour old: `edgeShare` 0.6 → 0.8, so the CDN answers a third more.
 
 ## Ending
 
 - **Won:** The box knows what people want before they do. Slightly scary. Very fast.
-- **Lost:** The suggestions came after the search. Count the milliseconds from door to answer.
+- **Lost:** The box had nothing useful to say. Read the reason: did the answer come late, or was it old?
 
 ## Build notes
 
-`edgeShare` 0.6: short prefixes are the same for everyone, long ones are not. The builder is an offline path that never slows a request.
+`edgeShare` 0.6: short prefixes are the same for everyone, long ones are not. The builder is an offline path that never slows a request. Numbers in `src/lib/game/levels/data/autocomplete.ts`, texts in `src/lib/game/levels/autocomplete.ts`, English in `src/i18n/en/levels/autocomplete.json`, tests in `tests/arena/autocomplete.test.ts`.
 
-**Third star.** The CDN answers about half of the requests, and those do not wait for the distance: wave 5 has 99 ms, not 128. The limit is therefore 85 ms. The reference run does not reach it, and neither does its corrected order (87 ms). Two ways do, with every seed and without a card: only Go servers (three of them, and the CDN not before wave 4: 78 ms, $345 in total) or more servers than the load needs (six Node.js: 83 ms, $390, which costs the second star).
+- **Reference run.** The crash of wave 4 takes the Go server, which was bought first. One more Go server then leaves two and loses with every seed. Two Node.js servers leave three; wave 5 needs nothing more. The run costs $345 (it was $360), and that is also the limit of ★★ (it was $380).
+- **Campaign.** The event promises 10 points more writes. The formula did not read the write share, so the event only took reads away and made the wave easier. Now the writes of the wave count (`w`), and a quarter of the requests ends in a counted search, not a third: the sum is the same 30% in a normal wave and 40% in the campaign. Wave 1 has 230 requests in place of 250, so it is as hard as before (128 ms, it was 132).
+- **Links that count.** The suggestion cache and Kafka work only with a link from a server. The builder needs both of its arrows: from Kafka and to the suggestion cache. Kafka must pass the searches on to the builder.
+- **Kafka and the database.** The shop says that Kafka halves the writes. That holds for writes that end in the database. Here the searches end in the builder, which counts one in ten.
+- **Third star.** The CDN answers about half of the requests, and those do not wait for the distance. The reference run has 102 ms in wave 5, the limit is 85 ms. Two ways reach it with every seed and without a card: only Go servers (three of them, and the CDN not before wave 4: 78 ms, $345, so all three stars) or more servers than the load needs (six Node.js: 84 ms, $390, which costs the second star).
+- **PostgreSQL.** Not a dead end: with the suggestion cache it wins in place of MongoDB, for $25 more. The trap is the search without a prepared list.
+- **Lost text.** It fits every way to lose: too late (capacity, latency) or too old (the pass rule).
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M3 Asynchronous path, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 

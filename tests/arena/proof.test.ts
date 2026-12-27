@@ -24,17 +24,14 @@ const proof = json as unknown as Record<string, { run: Build[]; rows: (Omit<Row,
 /**
  * Motorun tasarımla uyuşmadığı örnek kurulumlar. Motor bölüme göre eğilmez; aynı parçalar başka sırayla alınınca her tohumda kazanılır.
  * Yazılmış bölümde istisna geçmez: tasarım düzeltilmeden bölüm yazılamaz. Düzeltilince "istisnalar" sınaması buradaki satırın silinmesini ister.
- *  - photo-meta, autocomplete: arıza, tahtaya İLK KURULAN sunucuyu düşürür (oyunun kuralı ve olay metni); tasarım betiği Node.js'i düşürmüştü.
  *  - release-day: tohum sapması (ani yükselme ±0,02) gecikmeyi hedefin üstüne çıkarır.
  */
 /** `rows`: düzeltilmiş kurulumun `wave` dalgasından sonrası (doluluk, en dolu parça, gecikme, harcama); scripts/balance.ts içindeki ikinci hesaptan. */
 const REORDERED: Record<string, { wave: number; run: Build[]; rows: [util: number, top: Row["top"], latency: number, spent: number][] }> = {
-  "photo-meta": { wave: 4, run: [{ cassandra: 1, go: 1, minio: 1, presigner: 1 }, { cdn: 1, rabbitmq: 1, thumbnailer: 1 }, { haproxy: 1, node: 1, redis: 1 }, { go: 1, node: 1 }, {}], rows: [[0.684, "app", 158, 400], [0.698, "app", 154, 400]] },
-  autocomplete: { wave: 4, run: [{ go: 1, mongodb: 1, "trie-cache": 1 }, { cdn: 1 }, { haproxy: 1, kafka: 1, node: 1, redis: 1, "trie-builder": 1 }, { node: 2 }, { node: 1 }], rows: [[0.653, "app", 76, 345], [0.51, "app", 87, 375]] },
   "release-day": { wave: 3, run: [{ rollouts: 1 }, { readiness: 1 }, { "feature-flags": 1, node: 1 }, { "canary-analysis": 1 }, { node: 1 }], rows: [[0.587, "app", 133, 80], [0.754, "app", 212, 100], [0.822, "postgres", 212, 130]] },
 };
-/** Yalnız bu tohumlarda kıl payı kazanan "kaybeden" kurulumlar: video, 5. dalgada yayın kaynağı %101 dolu; −0,02 sapmayla %99,9. */
-const NARROW: Record<string, { id: string; name: string; seeds: number[] }> = { "video/No CDN at all": { id: "video", name: "No CDN at all", seeds: [1, 4, 7] } };
+/** Yalnız bu tohumlarda kıl payı kazanan "kaybeden" kurulumlar. Şu an yok. */
+const NARROW: Record<string, { id: string; name: string; seeds: number[] }> = {};
 
 const ids = LEVEL_ORDER.filter((id) => id in proof);
 const isStandIn = (id: string) => LEVELS[id].blurb === STAND_IN;
@@ -110,7 +107,7 @@ it("autocomplete: üçüncü yıldızın sınırı örnek kurulumdan fazlasını
   expect(slowest([{ go: 1, mongodb: 1, "trie-cache": 1 }, { go: 1, haproxy: 1, redis: 1 }, { go: 1, kafka: 1, "trie-builder": 1 }, { cdn: 1 }, {}])).toBeLessThan(limit);
   expect(slowest([{ cdn: 1, mongodb: 1, node: 1, "trie-cache": 1 }, { haproxy: 1, node: 1 }, { kafka: 1, redis: 1, "trie-builder": 1 }, { node: 2 }, { node: 2 }])).toBeLessThan(limit);
   const row = designOf("autocomplete").rows.at(-1)!;
-  expect(Math.min(row.latency, ...REORDERED.autocomplete.rows.slice(-1).map((r) => r[2]))).toBeGreaterThanOrEqual(limit);
+  expect(row.latency).toBeGreaterThanOrEqual(limit);
 });
 
 it("sınama takımı, gevşetilen ya da başka dalgaya taşınan her kuralı yakalar", () => {
