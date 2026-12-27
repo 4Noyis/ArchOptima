@@ -115,7 +115,11 @@ describe("Reklam Tıklama Sayacı: kurallar", () => {
   });
   it("yalnız yeniden hesaplama işine bağlı depo, iki kez gelen tıklamayı tanımaz", () => {
     expect(forecastOf(id, rewired("idem-store", "to", "recompute-1"), 2).broken).toEqual([1]);
-    for (const from of ["collector-1", "aggregator-1"]) expect(forecastOf(id, rewired("idem-store", "to", from), 2).broken, from).toEqual([]);
+    for (const kind of ["collector", "aggregator"]) {
+      const board = rewired("idem-store", "to", "recompute-1");
+      const links = [...board.links.filter((l) => l.to !== "idem-store-1"), ...board.nodes.filter((n) => n.kind === kind).map((n) => ({ from: n.id, to: "idem-store-1" }))];
+      expect(forecastOf(id, { ...board, links }, 2).broken, kind).toEqual([]);
+    }
   });
   it("akış sayacı tıklamaları Kafka'dan alır", () => {
     const board = boardOf(id, { ...FULL, aggregator: 1 });
