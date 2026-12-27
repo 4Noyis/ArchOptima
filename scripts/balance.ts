@@ -842,7 +842,7 @@ export type Plan = { spent: number; plan: Parts[] };
  * Son dalgayı geçen bütün kurulumlar ucuzdan pahalıya denenir; önceki dalgalar onların alt kümeleriyle geçilebiliyorsa ilk bulunan en ucuzudur.
  * Tek sınır: tek başına %35'in altında kalan parçadan bir tane daha denenmez. `twist`: `from` dalgasından itibaren (kart: 1). `must`, `ban`: bu araçlar olsun, bu araç olmasın.
  */
-export function cheapestPlan(id: string, o: { twist?: Twist; from?: number; must?: ComponentKind | ComponentKind[]; ban?: ComponentKind; upTo?: number; /** 1. dalgada alınan en güçlü sunucu bu tür olsun (hibe sunucu onun türünde gelir). */ strongest?: ComponentKind } = {}): Plan | null {
+export function cheapestPlan(id: string, o: { twist?: Twist; from?: number; must?: ComponentKind | ComponentKind[]; ban?: ComponentKind; upTo?: number; /** 1. dalgada alınan en güçlü sunucu bu tür olsun (hibe sunucu onun türünde gelir). */ strongest?: ComponentKind; /** Geçmenin yanında her dalgada istenen (üçüncü yıldız gibi). */ also?: (x: Reading, have: Parts, i: number) => boolean } = {}): Plan | null {
   const d = LEVEL_DATA[id];
   const final = d.waves.length - 1;
   const from = o.twist ? o.from ?? 1 : Infinity;
@@ -859,7 +859,11 @@ export function cheapestPlan(id: string, o: { twist?: Twist; from?: number; must
     if (i >= from) for (const [k, n] of Object.entries(o.twist!.free ?? {}) as [ComponentKind, number][]) h[k] = (h[k] ?? 0) + n;
     return h;
   };
-  const wins = (count: readonly number[], first: number, i: number) => levelPasses(id, levelWave(id, have(count, first, i), i, { variation: 0.02, twist: i >= from ? o.twist : undefined }));
+  const wins = (count: readonly number[], first: number, i: number) => {
+    const h = have(count, first, i);
+    const x = levelWave(id, h, i, { variation: 0.02, twist: i >= from ? o.twist : undefined });
+    return levelPasses(id, x) && (!o.also || o.also(x, h, i));
+  };
 
   // Geçme kurallarının istediği en az sayı ve denemeye değer en çok sayı
   const ruleHolds = (k: ComponentKind, n: number) => d.rules.every((rule) => {
