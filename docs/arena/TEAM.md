@@ -97,7 +97,19 @@ Check every level against this list before handing it over.
 - The load of every part has a test, also of parts that are never full.
 - Turkish texts use “ ”.
 
-The limit of the second star (`stars.spent`) and level cards without an effect stay as designed for now. The owner decides about them; the manager changes them afterwards in all levels at once.
+### Balance decisions of the owner (27 December 2026)
+
+Do these in all levels:
+
+1. The common card "Açık tutulan bağlantılar" leaves the offer. Another card takes its place in the draw.
+2. "Hibe sunucu" gives a server of the type of the strongest paid server on the board, not always Node.js.
+3. A level card that changes nothing (no load, no latency, no money in any wave) also gives +$20. The text says so.
+4. The limit of the second star (`stars.spent`) is the cost of the reference run that wins, rounded up to the next $5.
+5. The two dial settings without a consequence get one: "local counters" in `public-api` (done by the author) and "50% for 1 minute" in `release-day`.
+
+These stay as they are: "Melek yatırım" gives $50, a question gives $10, and Java has no extra penalty in `global-launch`.
+
+Authors of new levels apply 3 to 5 themselves. The package `balance` applies 1 to 4 to everything that is already written.
 
 ## Review: ten criteria
 
