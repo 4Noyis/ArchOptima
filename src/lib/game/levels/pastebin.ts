@@ -10,8 +10,8 @@ export const level: LevelDef | null = mAll<LevelDef>({
   blurb: "Uzun metin veritabanında durunca her sorgu ağırlaşır. Metni başka yere koy.",
   focus: "Metni kaydından ayırmak, süresi dolanı silmek",
   waves: ["İlk kullanıcılar", "Uzun metinler", "Spam botları", "Gece yedeği", "Sızan log dosyası"],
-  // Temizlik işi yalnız veritabanındaki kayıtları siler; başka parçaya bağlanınca boşta kalır.
-  worksWith: { cleaner: ["sqlite", "mysql", "postgres"] },
+  // Temizlik işi yalnız veritabanındaki kayıtları siler; metni ise MinIO'ya sunucu yazar. Başka parçaya bağlanınca boşta kalırlar.
+  worksWith: { cleaner: ["sqlite", "mysql", "postgres"], minio: ["python", "node"] },
 
   rules: [],
 

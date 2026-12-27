@@ -200,7 +200,7 @@ Changed when the level was built:
 - **Peak of wave 5.** 900 / 10 × 1.25 = 112.5. The game shows 113, so the design says 113 too.
 - **Cards.** *HAProxy keep-alive* had the numbers of the general card *Keep-alive connections*, so the general card is enough. *Reserved key block* promised that the key generator may be down for one wave, but nothing in this level takes it down. Now it saves the wait for a key: about 1 ms and most of the load on the generator.
 - **Third star.** The key generator must be connected in waves 2 to 5. Bought in wave 2 instead of wave 4 it fits the budget ($160 of $170) and the total stays $280.
-- **Connections.** The key generator works only when a server is connected to it (`worksWith`).
+- **Connections.** The key generator works only when a server is connected to it, and the servers must link to the database themselves, because they read the links (`worksWith`).
 - **Ending.** *Links led nowhere* was not true when a wave is lost because of its latency.
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).

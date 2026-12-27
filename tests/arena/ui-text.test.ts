@@ -163,6 +163,22 @@ describe("ayarın görünüşü", () => {
     expect(hint(true)).toContain(`${dial.title}: ${label} değiştir`);
     expect(hint(false)).toContain("önce Cloudflare CDN gerekir");
   });
+  it("ayar birkaç türün üstünde durabilir: hangisi tahtadaysa panelinde açılır, hiçbiri yoksa hepsi yazar", () => {
+    const { on } = dial;
+    try {
+      dial.on = ["go", "node"];
+      const value = dial.options.find((o) => o.id !== dial.initial)!.id;
+      const run = go({ ...go(newRun(1), { type: "start", scenario: "weather-api" }), budget: 1000 }, { type: "place", kind: "cdn" }, { type: "place", kind: "go" });
+      const panel = (id: string) => text(createElement(Inspector, { run, id, editable: true, forecastLoads: null, tool: { type: "none" }, onConnect: nothing, onDisconnect: nothing, onMove: nothing, onSell: nothing, onStartConnect: nothing, onDial: nothing, onClose: nothing }));
+      expect(go(run, { type: "dial", option: value }).dial).toBe(value);
+      expect([panel("go-1").includes(dial.title), panel("cdn-1").includes(dial.title)]).toEqual([true, false]);
+      expect(text(createElement(DialHint, { dial, value, placed: false, editable: true, onOpen: nothing }))).toContain("önce Go sunucu ya da Node.js sunucu gerekir");
+      dial.on = ["node", "java"];
+      expect(go(run, { type: "dial", option: value }).dial).toBe(run.dial);
+    } finally {
+      dial.on = on;
+    }
+  });
 });
 
 describe("klavye odağı", () => {

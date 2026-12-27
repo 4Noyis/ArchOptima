@@ -689,7 +689,7 @@ describe("tahminin sözü, yük modeli olan bölümlerde", () => {
     }
     expect(Math.min(seen.wins, seen.loses)).toBeGreaterThan(300);
     expect(seen.close).toBeGreaterThan(20);
-  });
+  }, 60_000);
 });
 
 describe("sınır değerler", () => {

@@ -198,7 +198,7 @@ Changed when the level was built:
 - **Losing build.** *Text stays in the database* loses in wave 3 already and not only in wave 4, so wave 3 is written here.
 - **Third star.** MySQL alone loses the backup (108%). It holds with *Index + query tuning* (84%), with *Cache warm-up* (88%) or with a read replica (89%, $25 more than the reference run).
 - **Cards.** *Index + query tuning* was a level card with the name and the numbers of the general card. The general card is enough.
-- **Connections.** The expiry job works only when it is connected to the database (`worksWith`).
+- **Connections.** The expiry job works only when it is connected to the database, and MinIO only when a server is connected to it (`worksWith`).
 - **Debrief.** The question was *Which tool would not have helped?*, but a read replica does help MySQL through the backup (89% instead of 108%). Now it asks about writes only: the replica takes reads, never writes.
 - **Name.** *Night backup* is now *Nightly backup*, because the game already translates it like that.
 

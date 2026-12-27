@@ -112,6 +112,12 @@ describe("Küresel Lansman: geçme kuralları", () => {
     expect(analyze(board).idle).toContain(id);
     expect(on(wave, board).survived).toBe(false);
   });
+  it("veritabanına yazmayan Kafka dalgayı başlatmaz: mesajlar öteki bölgenin kopyasına değil, ana veritabanına gider", () => {
+    const board = boardOf("global-launch", { ...FULL, kafka: 1 });
+    expect(analyze(board).valid).toBe(true);
+    const stuck = { ...board, links: [...board.links.filter((l) => l.from !== "kafka-1"), { from: "kafka-1", to: "redis-1" }] };
+    expect(analyze(stuck).issues.filter((i) => i.level === "error").map((i) => i.nodes)).toEqual([["kafka-1"]]);
+  });
   it("istemcinin geçmediği coğrafi DNS kimseyi yönlendirmez", () => {
     const board = boardOf("global-launch", FULL);
     const around = { ...board, links: [...board.links.filter((l) => l.from !== "geo-dns-1" && l.to !== "geo-dns-1"), { from: "client", to: "cdn-1" }] };

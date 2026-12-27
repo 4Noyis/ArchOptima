@@ -11,7 +11,8 @@ export const level: LevelDef | null = mAll<LevelDef>({
   focus: "Okuma ve yazma yolunu ayırmak, hazır anahtarlar",
   waves: ["İlk ziyaretçiler", "Link paylaşımı", "Sosyal medya dalgası", "Toplu link üretimi", "Viral zirve"],
   // Anahtarı link kaydeden sunucu ister; yük dengeleyiciye bağlanan servis kimseye anahtar vermez.
-  worksWith: { kgs: ["node", "go", "java"] },
+  // Linki de sunucu okur: veritabanına yalnız anahtar servisi bağlıysa yönlendirme yapılamaz.
+  worksWith: { kgs: ["node", "go", "java"], mysql: ["node", "go", "java"], cassandra: ["node", "go", "java"] },
 
   rules: [],
 

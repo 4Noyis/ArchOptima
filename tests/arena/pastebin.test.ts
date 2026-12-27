@@ -57,6 +57,14 @@ describe("Pastebin: temizlik işi", () => {
   });
 });
 
+it("Pastebin: MinIO yalnız sunucuya bağlıyken çalışır: metni oraya temizlik işi değil sunucu yazar", () => {
+  const board = boardOf("pastebin", FULL);
+  const links = board.links.filter((l) => ![l.from, l.to].includes("minio-1"));
+  const moved = { ...board, links: [...links, { from: "cleaner-1", to: "minio-1" }] };
+  expect(analyze(moved).idle).toEqual(["minio-1"]);
+  expect(forecastOf("pastebin", moved, 4).survived).toBe(false);
+});
+
 describe("Pastebin: kart ve yıldız", () => {
   it("“Metin sıkıştırma” veritabanındaki metni 2 yerine 1,5 kat sayar; MinIO varken etkisi yoktur", () => {
     const cards = ["compress"];

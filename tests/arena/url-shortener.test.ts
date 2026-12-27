@@ -68,6 +68,14 @@ describe("URL Kısaltıcı: anahtar servisi, kart ve yıldızlar", () => {
     expect(analyze(moved).idle).toEqual(["kgs-1"]);
     expect(forecastOf("url-shortener", moved, 4).survived).toBe(false);
   });
+  it("sunucular veritabanına kendileri de bağlanmalı: yalnız anahtar servisinin arkasındaki veritabanı boşta kalır", () => {
+    const board = boardOf("url-shortener", FOUR);
+    const servers = board.nodes.filter((n) => ["node", "go", "java"].includes(n.kind)).map((n) => n.id);
+    const behind: Board = { ...board, links: [...board.links.filter((l) => l.to !== "cassandra-1"), { from: "kgs-1", to: "cassandra-1" }] };
+    const { idle, valid, issues } = analyze(behind);
+    expect([idle, valid]).toEqual([["cassandra-1"], false]);
+    expect(issues.filter((i) => i.level === "error").flatMap((i) => i.nodes).sort()).toEqual(servers.sort());
+  });
   it("“Ayrılmış anahtarlar” servisin yükünü yüzde bire indirir ve beklemesini siler; veritabanı aynı kalır", () => {
     const [without, withCard] = [at(4, FOUR), at(4, FOUR, { cards: ["block"] })];
     expect(withCard.loads["kgs-1"].util).toBeCloseTo(23.4 / 200 / 100, 5);

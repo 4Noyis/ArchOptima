@@ -228,7 +228,7 @@ Changed when the level was built:
 - **Peak of wave 7.** 1700 / 10 × 1.25 = 212.5. The game shows 213, so the design says 213 too.
 - **Texts.** *Your servers are at 40%* did not match the board (71% in the reference run), and *it answers in 3 ms* did not match the game.
 - **Connections.** The second region works only on a balancer or a server, the replication only on the main database (`worksWith`), and Kafka must write to the database (`feeds`).
-- **Open: Java.** Its text says that the garbage collector pauses in the middle of the launch, but no wave of this level has such a pause. The owner has not decided about the proposal of the balance report (P8: 250 ms more on launch day). So nothing is built in. With the 30 ms of wave 6 Java is at least no longer the cheap way: the cheapest build that wins costs $420 with Java and $405 without.
+- **Java.** No wave of this level has a pause of the garbage collector. The balance report proposed one (P8: 250 ms more on launch day); the owner declined it. With the 30 ms of wave 6 Java is at least no longer the cheap way: the cheapest build that wins costs $420 with Java and $405 without.
 
 Mechanics: M1 Per-level catalog, M5 Failure of any role, M10 Zones, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 
