@@ -5,7 +5,7 @@ export const data: LevelData = {
   number: 21, tier: "uzman", stars: 1, track: "infra",
   budget: 60, latencyGoalMs: 490, cacheHit: 0, drainSeconds: 0, edgeShare: 0.5,
   noCacheModel: true,
-  catalog: ["redis", "feature-flags", "green-env", "secret-scan", "sast", "sca", "image-scan", "isolated-runner", "signer", "admission"],
+  catalog: ["secret-scan", "sast", "sca", "isolated-runner", "image-scan", "signer", "admission", "redis", "feature-flags", "green-env"],
   traps: ["green-env", "feature-flags"],
   dbKinds: [],
   waves: [
@@ -17,25 +17,35 @@ export const data: LevelData = {
     { requests: 420, readShare: 0, spike: 1.2, reward: 0, event: "releaseRush" },
   ],
   model: (s) => {
-    const c = s.n("redis") ? 0.55 : 1;
+    const c = s.n("redis") ? 0.55 : 1; // değişmeyen kod ve katman yeniden taranmaz
+    const P = s.P * (s.dial === "all" ? 1.25 : 1); // yanlış alarma takılan değişiklik hattan bir daha geçer
+    const asks = (["sast", "sca", "image-scan"] as const).filter((k) => s.n(k) > 0).length; // her tarayıcı önce eski sonuca bakar
     return {
       parts: {
-        "secret-scan": s.P,
-        sast: s.P * c,
-        sca: s.P * c,
-        "image-scan": s.P * c,
-        "isolated-runner": s.P,
-        signer: s.P,
-        admission: s.P,
+        redis: P * asks,
+        "secret-scan": P,
+        sast: P * c,
+        sca: P * c * (s.card("pinned-versions") ? 0.7 : 1),
+        "image-scan": P * c * (s.card("trusted-base") ? 0.5 : 1),
+        "isolated-runner": P,
+        signer: P,
+        admission: P,
       },
-      path: [["secret-scan", 1], ["sast", 1], ["isolated-runner", 1], ["sca", 1], ["image-scan", 1], ["signer", 1], ["admission", 1]],
+      path: [["secret-scan", 1], ["sast", 1], ["sca", 1], ["isolated-runner", 1], ["image-scan", 1], ["signer", 1], ["admission", 1]],
     };
   },
   rules: [
-    { wave: 1, ok: (s) => s.n("secret-scan") > 0 }, // a secret scan before the code is merged
-    { wave: 2, ok: (s) => s.n("sca") > 0 && s.n("image-scan") > 0 }, // a check of libraries and of the image
+    { wave: 0, ok: (s) => s.n("secret-scan") > 0 }, // a secret scan before the code is merged
+    { wave: 0, ok: (s) => s.n("secret-scan") === 0 || s.dial !== "report" }, // a report stops nothing
+    { wave: 2, ok: (s) => s.n("sca") > 0 }, // a check of the libraries
+    { wave: 2, ok: (s) => s.n("image-scan") > 0 }, // a check of the image
+    { wave: 3, ok: (s) => s.n("sca") > 0 && s.n("image-scan") > 0 }, // the earlier gates stay
     { wave: 3, ok: (s) => s.n("sast") > 0 }, // a code analysis
+    { wave: 4, ok: (s) => s.n("sast") > 0 && s.n("sca") > 0 && s.n("image-scan") > 0 }, // the earlier gates stay
     { wave: 4, ok: (s) => s.n("isolated-runner") > 0 }, // an isolated runner without secrets for unknown code
-    { wave: 5, ok: (s) => s.n("signer") > 0 && s.n("admission") > 0 }, // a signature, and a door that checks it
+    { wave: 5, ok: (s) => s.n("sast") > 0 && s.n("sca") > 0 && s.n("image-scan") > 0 && s.n("isolated-runner") > 0 }, // the earlier gates stay
+    { wave: 5, ok: (s) => s.n("admission") > 0 }, // a door that checks the signature
+    { wave: 5, ok: (s) => s.n("admission") === 0 || s.n("signer") > 0 }, // a signature it can check
+    { wave: 6, ok: (s) => s.n("sast") > 0 && s.n("sca") > 0 && s.n("image-scan") > 0 && s.n("isolated-runner") > 0 && s.n("signer") > 0 && s.n("admission") > 0 }, // nobody skips a gate on the busy day
   ],
 };

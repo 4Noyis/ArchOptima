@@ -58,8 +58,8 @@ A shoe shop on your platform starts its sale at noon. Five hundred pairs, ten th
 **Objectives**
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $340 or less.
-- ★★★ The quiet shops never wait longer than 250 ms.
+- ★★ Do it for $330 or less.
+- ★★★ No shop waits longer than 200 ms in any wave.
 
 ## Target architecture
 
@@ -113,15 +113,16 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 
 | Symbol | Value |
 |---|---|
+| `U`, `B` | ·`.8` with the card *Virtual queue for the sale*, also in `RAW` |
 | `O` | `(U·(1-r·edge)+B)` |
 | `iso` | `1 if n(pod-router) else 0` |
 | `nz` | `(0 if iso else (noise if event="noisyShop" else .25))` |
-| `autoscaled` | `1 if n(autoscaler) else 0` |
+| `scaled` | `.7` with an autoscaler that is not switched off (`.6` with the card *Rehearsal*), else `1` |
 | `q` | `1 if (n(rabbitmq) and n(order-worker)) else 0` |
 
 | Part | Load |
 |---|---|
-| Application servers | `O·(1+nz)·(.7 if autoscaled else 1)` |
+| Application servers | `O·(1+nz)·scaled` |
 | Database | reads `O·r·(1-hit)·(1+nz)·(.5 if iso else 1)`, writes `(U·w·(.35 if q else 1)·(1+nz)·(.5 if iso else 1))` |
 | Redis | `O·r` |
 | Cloudflare CDN | `RAW` |
@@ -130,21 +131,23 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 | RabbitMQ | `U·w` |
 | Order worker | `job(U·w)` |
 
-The pod router splits the shops between two pods; each database sees half of the work. Without pods a loud shop slows everybody (`nz`). The autoscaler covers 30% of the server load.
+The pod router splits the shops between two pods; each database sees half of the work. Without pods a loud shop slows everybody (`nz`). The autoscaler covers 30% of the server load, unless the dial says *Off*.
 
 **Pass rules.** Besides capacity and latency the wave needs:
 
-- Always: a router in front of two or more servers. (`not (n(node)+n(go)+n(java)>1 and not n(pod-router))`)
+- Wave 2: the loud shop stays in its own pod. (`n(pod-router)`)
 - Wave 4: one atomic counter for the stock. (`n(stock-counter)`)
+- Wave 5: accepted orders survive the crash in a queue, and a worker writes them. (`n(rabbitmq) and n(order-worker)`)
 - Wave 5: separate pods, so other shops stay online. (`n(pod-router)`)
+- Wave 5: the servers are ready before the sale starts. (`not n(autoscaler) or dial != "cpu"`)
 
 ## Dial
 
 **Autoscaling.** One setting, three choices. It costs nothing.
 
-- **Off**: you pay only for what you buy, and nobody helps at noon.
-- **By CPU load**: a new server starts after 3 seconds; the first second of the sale is lost.
-- ✔ **By schedule**: the servers are ready before noon.
+- **Off**: only the servers you buy are running. When the load rises, nobody comes to help.
+- **By CPU load**: covers 30% of the server load. But a new server needs 3 seconds to start: the first seconds of the sale are lost, and with them wave 5.
+- ✔ **By schedule**: covers 30% of the server load. The new servers are ready before the sale starts.
 
 ## Reference run
 
@@ -160,8 +163,8 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 **Builds that lose**
 
-- **One big pool** (Java (Spring Boot) + Redis + MySQL + Stock counter): fails in wave 4. All shops share one server and one database. The shoe shop takes both.
-- **Stock check in the database** (Pod router + 4× Node.js + Redis + MySQL): fails in wave 4. Read 1 left, sell, read 1 left, sell. You sold 540 pairs.
+- **One big pool** (Java (Spring Boot) + Redis + MySQL + Stock counter): fails in wave 2. All shops share one server and one database. The shoe shop takes both.
+- **Stock check in the database** (Pod router + 4× Node.js + Redis + MySQL): fails in wave 4. Read “1 left”, sell, read “1 left”, sell. You sold 540 pairs.
 
 ## Questions
 
@@ -173,7 +176,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 | Answer | Good | Reply |
 |---|---|---|
-| Read the stock, then subtract one |  | Two buyers read "1 left" at the same time. Both are happy, for now. |
+| Read the stock, then subtract one |  | Two buyers read “1 left” at the same time. Both are happy, for now. |
 | Sell and apologize later |  | The apology costs more than the shoes. |
 | Subtract in one atomic step and sell only if it was not zero | ✔ | Right. The counter says no, and it says it fast. |
 
@@ -201,17 +204,27 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 Level cards, offered next to the general ones:
 
-- **Virtual queue for the sale**: buyers get a number: peak −20%.
-- **Rehearsal**: replay last year's sale the night before: autoscaling reacts at once.
+- **Virtual queue for the sale**: buyers get a number and wait: peak −20% in every wave.
+- **Rehearsal**: replay last year's sale the night before, so you know how many servers it needs: the autoscaler covers 40% of the server load instead of 30%. Needs an autoscaler.
 
 ## Ending
 
 - **Won:** 500 pairs, 500 orders. The other shops ask whether something happened today.
-- **Lost:** The sale ate the platform. Look at who suffered besides the shoe shop.
+- **Lost:** The sale is over, the damage is not. Look at who suffered besides the shoe shop.
 
 ## Build notes
 
-First use of pods: a second copy of the server and database zone. Needs a per-tenant view: loud shop, quiet shops.
+Built: numbers in `src/lib/game/levels/data/flash-sale.ts`, texts in `src/lib/game/levels/flash-sale.ts`, English in `src/i18n/en/levels/flash-sale.json`, tests in `tests/arena/flash-sale.test.ts`.
+
+- **The queue is part of the lesson.** RabbitMQ and an order worker are now a pass rule in wave 5, the wave with the crash: a server that dies takes the orders in its memory with it. The cheapest plan found costs $305 (it was $260 without queue, worker and CDN). The CDN stays a free choice: Redis and one more server do the job of wave 3, too.
+- **First rule.** More than one server is only possible behind the pod router, so "a router in front of two or more servers" could never be broken. It is now a rule of wave 2: one loud shop, one pod.
+- **Dial.** The level starts with *Off*. Only then the setting is a decision: with *Off* the reference run loses waves 2, 4 and 5, with *By CPU load* it loses wave 5 through a rule. Without an autoscaler the dial does nothing.
+- **Links** (`wires`). Stock counter to RabbitMQ, as in the diagram. RabbitMQ takes orders from the servers, too.
+- **Losing build.** *One big pool* already loses wave 2, the first wave in which it can be paid.
+- **Card "Rehearsal".** The design had no number. The answer is not a faster autoscaler, because then *By CPU load* would be right. The rehearsal tells how many servers the sale needs, so the autoscaler covers more.
+- **Third star.** The engine measures one latency for all shops, so the star asks for 200 ms or less in every wave. The reference run has 209 ms in wave 2 and 214 ms in wave 5. With Go for the second and the third server it is possible for $330, the limit of the second star.
+- **Pods on the board.** The two pods are not drawn as two zones: the router halves the load of the database.
+- **Kinds of damage.** No pods: `down`. Oversold stock: `duplicate`. Lost orders and lost first seconds: `lost`.
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M3 Asynchronous path, M6 Integrity counter, M9 Dial, M10 Zones, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 
