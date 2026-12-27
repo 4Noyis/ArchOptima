@@ -8,7 +8,7 @@ import type { NodeLoad } from "@/lib/game/simulation";
 import { IsoIcon } from "./IsoIcon";
 import { wholeRate } from "./levelInfo";
 import { StatusIcon, type Tone } from "./StatusIcon";
-import { gameLogo, heatLabel, toneOf } from "./shared";
+import { gameLogo, heatLabel, toneOf, type StatusTone } from "./shared";
 import styles from "./game.module.css";
 
 export type Rect = { left: number; top: number; width: number; height: number };
@@ -31,7 +31,10 @@ export const shopSummary = (kind: ComponentKind, hit: number, t: T) =>
       : t("Sunucuların ortak belleği: sayaçları, oturumları ve hazır sonuçları tutar. Kalıcı kayıtlar için uygun değildir.");
 
 /** Parçanın dolacak bir sınırı var mı? Katalogdan değil yükten okunur: okuma replikasının sınırı, kopyası olduğu veritabanından gelir. */
-export const hasLimit = (load: NodeLoad) => [load.load, load.util, load.capacity].every(Number.isFinite);
+export const hasLimit = (load: NodeLoad) => !load.off && [load.load, load.util, load.capacity].every(Number.isFinite);
+
+/** Doluluğu yazılmayan parçanın durumu: ayarı kapalıysa çalıştığı söylenmez. */
+export const idleState = (load: NodeLoad, t: T): { state: string; tone: StatusTone } => (load.off ? { state: t("kapalı"), tone: "off" } : { state: t("çalışıyor"), tone: "ok" });
 
 /** Parçanın yükü ve birimi. İstemcinin hızı, dalga çubuğundaki gibi tam sayıdır. */
 export const rateText = (kind: ComponentKind, load: NodeLoad, t: T) => t("{n} {unit}", { n: kind === "client" ? wholeRate(load.load) : load.load, unit: unitOf(kind, t) || load.unit });
@@ -39,7 +42,7 @@ export const rateText = (kind: ComponentKind, load: NodeLoad, t: T) => t("{n} {u
 /** Tahtadaki parçanın durumu: yük ve doluluk; dolacak sınırı olmayan parçada yalnız çalıştığı. */
 export function loadText(kind: ComponentKind, load: NodeLoad, t: T): string {
   if (load.down) return t("ARIZA · trafik yok");
-  if (!hasLimit(load)) return t("çalışıyor");
+  if (!hasLimit(load)) return idleState(load, t).state;
   return `${rateText(kind, load, t)} · ${t("%{n}", { n: Math.round(load.util * 100) })} (${heatLabel(load.util, t)})`;
 }
 
@@ -50,7 +53,7 @@ export function HoverCard({ kind, rect, hit, load, near, missing }: { kind: Comp
   const t = useT();
   const s = SPECS[kind];
   const above = rect.top > 250;
-  const tone: Tone = load?.down ? "bad" : near ? "close" : load && !hasLimit(load) ? "ok" : toneOf(load?.util);
+  const tone: Tone = load?.down ? "bad" : near ? "close" : load && !hasLimit(load) ? idleState(load, t).tone : toneOf(load?.util);
   const x = Math.max(10 + WIDTH / 2, Math.min(document.documentElement.clientWidth - 10 - WIDTH / 2, rect.left + rect.width / 2));
   return (
     <div role="tooltip" className={styles.tip} style={{ left: x, width: WIDTH, ...(above ? { bottom: window.innerHeight - rect.top + 10 } : { top: rect.top + rect.height + 10 }) }}>

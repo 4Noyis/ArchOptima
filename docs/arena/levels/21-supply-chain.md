@@ -142,7 +142,6 @@ Each change passes every gate. The scan cache skips code and layers that did not
 - Wave 4: an isolated runner without secrets for unknown code. (`n(isolated-runner)`)
 - Wave 5: the earlier gates are still there. (`n(sast) and n(sca) and n(image-scan) and n(isolated-runner)`)
 - Wave 5: a door that checks the signature. (`n(admission)`)
-- Wave 5: a signature it can check. (`not n(admission) or n(signer)`)
 - Wave 6: nobody skips a gate on the busy day. (`n(sast) and n(sca) and n(image-scan) and n(isolated-runner) and n(signer) and n(admission)`)
 
 ## Dial
@@ -223,9 +222,9 @@ Built: numbers in `src/lib/game/levels/data/supply-chain.ts`, texts in `src/lib/
 
 - **The gates stay.** In the design each gate was only asked for in its own wave, and wave 6 had no rule. Unlinking the slow gates would have won the rush for nothing. Now the earlier gates must keep running, and wave 6 asks for all of them. This rule comes first in its wave: without the image scan the build runner has nobody to hand its image to, and the player should read about the missing scan.
 - **Order.** Secrets first, then code and libraries (in any order), then the build, the image, the signature and the door. Each gate only works behind one that may stand before it (`worksWith`). The design had the library scan after the build. It now comes before, so a library with a known hole never enters the build. The runner must hand its image on (`feeds`), otherwise the scanned image was built somewhere else.
-- **Signer and door.** The admission policy may stand behind the signer or, like the signer, behind the image scan: the signature lies next to the image in the registry. An admission policy before the signer makes the signer useless, and the wave is lost.
+- **Signer and door.** The admission policy only works behind a signer. Without one, or in front of it, it has no signature to look at: it stands idle, and the wave is lost. The rule for the door covers both cases, so the level needs no rule of its own for the signer in wave 5.
 - **Dial.** It stands on the secret scanner, the only gate that is there in every wave, and holds for all scanners. The level starts with *Report only*, so wave 1 asks for a decision.
-- **Scan cache.** Redis must be linked to one of the three scanners. The engine counts it for all three, even if only one is linked.
+- **Scan cache.** The model counts Redis for all three scanners. So as soon as one scanner is linked to it, every scanner on the board needs its own link; otherwise the wave does not start.
 - **Third star.** The engine does not count false alarms per change. The star asks for 420 ms or less in every wave. Without cards this costs $285 (two runners and a second image scan already in wave 4, the second SAST scan in wave 5, a second dependency scan in wave 6). With both level cards the reference run for $265 is enough.
 - **Second star.** $265 is the reference run and also the cheapest way to win.
 - **Losing build.** *Sign, but do not check* now has two SAST scans, the cache and two runners. With one of each it was already too slow in wave 4 for five of eight seeds.

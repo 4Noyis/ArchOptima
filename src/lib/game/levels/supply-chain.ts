@@ -32,8 +32,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
     { damage: "unsafe", hint: "Önceki kapılar yerinde kalmalı: Statik kod analizi (SAST), Bağımlılık taraması (SCA) ve İmaj taraması bugün de çalışmalı.", why: "Önceki kapılardan biri çalışmıyordu. Dün durdurduğu sorun bugün geçti." },
     { damage: "unsafe", hint: "Bir yabancı derleme betiğini değiştiriyor: kod taramalarıyla İmaj taraması arasına bir Yalıtılmış derleme ortamı gerek.", why: "Yabancının betiği senin derleme makinende çalıştı. Kod temizdi, ama makinedeki anahtarlar artık onda." },
     { damage: "unsafe", hint: "Önceki kapılar yerinde kalmalı: üç tarama ve Yalıtılmış derleme ortamı bugün de çalışmalı.", why: "Önceki kapılardan biri çalışmıyordu. Dün durdurduğu sorun bugün geçti." },
-    { damage: "unsafe", hint: "Depodaki imaj değiştirildi ve girişte imzaya bakan yok: hattın sonuna bir Kabul politikası gerek.", why: "Kümeye senin derlemediğin bir imaj girdi. Girişte imzaya bakan yoktu." },
-    { damage: "unsafe", hint: "Kabul politikası imzaya bakar, ama imza atan yok: ondan önce, İmaj taramasının arkasına bir İmzalayıcı gerek.", why: "Girişteki denetim bakacak bir imza bulamadı. Değiştirilmiş imaj ötekilerden ayırt edilemedi." },
+    { damage: "unsafe", hint: "Depodaki imaj değiştirildi ve girişte imzaya bakan yok: hattın sonuna, bir İmzalayıcının arkasına Kabul politikası gerek.", why: "Kümeye senin derlemediğin bir imaj girdi. Girişte imzaya bakan yoktu." },
     { damage: "unsafe", hint: "Yoğun günde kapı atlanmaz: üç tarama, Yalıtılmış derleme ortamı, İmzalayıcı ve Kabul politikası çalışmalı.", why: "Acele yüzünden bir kapı atlandı. Saldırgan da tatil öncesini bekliyordu." },
   ],
 
@@ -45,7 +44,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
     "isolated-runner": ["sast", "sca"],
     "image-scan": ["sca", "isolated-runner"],
     signer: ["isolated-runner", "image-scan"],
-    admission: ["image-scan", "signer"],
+    admission: ["signer"],
     redis: ["sast", "sca", "image-scan"],
   },
   // Derlenen imaj yoluna devam etmeli; yoksa taranan imaj başka bir makineden gelmiştir.

@@ -14,7 +14,7 @@ export type Mods = { appBonus: number; dbRead: number; dbWrite: number; cacheHit
 /** Senaryonun temel Redis isabeti (varsayılan %65) ile başlangıç değiştiricileri. */
 export const baseMods = (cacheHit = 0.65): Mods => ({ appBonus: 0, dbRead: 0, dbWrite: 0, cacheHit, lbMsCut: 0, lbBonus: 0 });
 
-export type NodeLoad = { load: number; capacity: number; util: number; unit: string; note: string; /** Olay nedeniyle devre dışı. */ down?: boolean };
+export type NodeLoad = { load: number; capacity: number; util: number; unit: string; note: string; /** Olay nedeniyle devre dışı. */ down?: boolean; /** Oyuncu ayarını kapalı tutuyor: arızalı değil, ama iş de görmüyor. */ off?: boolean };
 export type WaveResult = {
   requests: number;
   peakRate: number;
@@ -45,6 +45,11 @@ export type WaveResult = {
 export type SimOptions = { exact?: boolean; topology?: Topology; latencyGoalMs?: number };
 
 export const r1 = (x: number) => Math.round(x * 10) / 10;
+/** Ekranda tam sayı yazılan hız. Önce motorun bir ondalığına yuvarlanır; yoksa 57,5 bir yerde 58, 57,4999… olan yerde 57 yazar. */
+export const wholeRate = (perSecond: number) => Math.round(Number(perSecond.toFixed(1)));
+/** İstemcinin ayrıntısı. Toplamı tahtada yazan hızdır: 87,5 + 30,6 için “88 kullanıcı + 30 bot”, tahtada 118. */
+export const crowdNote = (users: number, bots: number, t: T) =>
+  bots ? t("{users} kullanıcı + {bots} bot", { users: wholeRate(users), bots: wholeRate(r1(users + bots)) - wholeRate(users) }) : t("Dalganın tepe hızı");
 /** Kuyruk gecikmesi: kullanım %100'e yaklaştıkça hızla büyür (M/M/1 benzeri oyun eğrisi). */
 export const queue = (util: number, serviceMs: number) => (serviceMs * Math.min(util, 0.97)) / (1 - Math.min(util, 0.97));
 
@@ -97,7 +102,7 @@ export function simulate(board: Board, wave: Wave, seed = 1, mods: Mods = baseMo
   /** İstek başına ortalama gecikmeye katkıda, yalnız kökene (origin) inen payın ağırlığı. */
   const originShare = (userOrigin + botLoad) / Math.max(userRate + botLoad, 1e-9);
 
-  loads.client = { load: r1(userRate + botRaw), capacity: Infinity, util: 0, unit: t("istek/sn"), note: botRaw ? t("{users} kullanıcı + {bots} bot", { users: r1(userRate), bots: r1(botRaw) }) : t("Dalganın tepe hızı") };
+  loads.client = { load: r1(userRate + botRaw), capacity: Infinity, util: 0, unit: t("istek/sn"), note: crowdNote(userRate, botRaw, t) };
   if (topo.edge) {
     const spec = SPECS[topo.edge.kind];
     const u = (userRate + botRaw) / spec.capacity!;

@@ -14,7 +14,7 @@ import ScenarioSelect from "@/components/game/ScenarioSelect";
 import { Goals } from "@/components/game/Stars";
 import WaveBar from "@/components/game/WaveBar";
 import { I18nProvider } from "@/i18n/context";
-import { makeT, tTr } from "@/i18n/core";
+import { makeT, tenths, tTr } from "@/i18n/core";
 import { en } from "@/i18n/en";
 import { analyze, type Board, type GNode } from "@/lib/game/board";
 import { SPECS, type ComponentKind } from "@/lib/game/components";
@@ -25,7 +25,8 @@ import { data as webCrawler } from "@/lib/game/levels/data/web-crawler";
 import type { Damage, LevelDef } from "@/lib/game/levels/types";
 import { newRun, reduceRun, type Action, type Run } from "@/lib/game/run";
 import { SCENARIOS, TUTORIAL } from "@/lib/game/scenario";
-import { baseMods, type Mods, type NodeLoad, type WaveResult } from "@/lib/game/simulation";
+import { baseMods, crowdNote, simulate, type Mods, type NodeLoad, type WaveResult } from "@/lib/game/simulation";
+import { boardOf, designOf, finalBuild, forecastOf } from "./kit";
 
 /** Ekranda okunanlar: parça paneli, dalga çubuğu, hedefler ve bölüm kartları doğru sayıyı ve sözü yazıyor mu? */
 
@@ -48,6 +49,52 @@ describe("bölüm kartı", () => {
     const own = [TUTORIAL, ...SCENARIOS].filter((s) => s.catalog);
     expect(own.length).toBeGreaterThan(2);
     for (const s of own.slice(1)) expect([...newTools(s)].sort(), s.id).toEqual(s.catalog!.filter((k) => own.find((x) => x.catalog!.includes(k)) === s).sort());
+  });
+  it("okuma ve yazma payı yalnız veritabanı olan bölümde yazar: kartta da dalga ayrıntısında da", () => {
+    const page = text(createElement(ScenarioSelect, { current: "blog", onStart: nothing }));
+    const card = (title: string) => page.slice(page.indexOf(` ${title} `)).split("Odak: ")[0];
+    const calm = { ...forecastOf("weather-api", boardOf("weather-api", designOf("weather-api").run[0]), 1), dbReads: 0, dbWrites: 0 };
+    const bar = (id: string) => {
+      const run = go(newRun(1), { type: "start", scenario: id });
+      return text(createElement(WaveBar, { run, topo: analyze(run.board, tTr), forecast: calm, playing: false, onStart: nothing, onShow: nothing, onDial: nothing }));
+    };
+    const pipeline = LEVELS["supply-chain"]!;
+    expect(card(pipeline.title)).toMatch(/ms/);
+    expect(card(pipeline.title)).not.toMatch(/yazma|önbellek/);
+    expect(bar("supply-chain")).toContain("100 istek · 10 sn · ödül $45");
+    expect(bar("supply-chain")).not.toMatch(/okuma|yazma/);
+    const english = renderToStaticMarkup(createElement(I18nProvider, { lang: "en", dict: en, catalog: {} } as unknown as Parameters<typeof I18nProvider>[0], createElement(ScenarioSelect, { current: "blog", onStart: nothing }))).replace(/<[^>]*>/g, " ");
+    const cardEn = (title: string) => english.slice(english.indexOf(` ${tEn(title)} `)).split(tEn("Odak: {focus}", { focus: "" }).trim())[0];
+    expect(cardEn(pipeline.title)).toMatch(/ms/);
+    expect(cardEn(pipeline.title)).not.toMatch(/writes|cache/);
+    expect(cardEn(LEVELS["weather-api"]!.title)).toMatch(/\d+% +writes/);
+    for (const id of ["weather-api", "web-crawler", "blog"]) { // uygulaması olmayan ama veri yazan bölüm ve klasik bölüm
+      const s = [TUTORIAL, ...SCENARIOS].find((x) => x.id === id)!;
+      expect(card(s.title), id).toMatch(/%\d+ yazma/);
+      expect(bar(id), id).toMatch(/%\d+ okuma · ödül/);
+      expect(bar(id), id).toMatch(/Veritabanı: 0 okuma, 0 yazma \/sn/);
+    }
+  });
+  it("istemcinin ayrıntısı tam sayı yazar; kullanıcı ile bot toplamı tahtadaki hızdır", () => {
+    const note = (users: number, bots: number, t = tTr) => crowdNote(users, bots, t);
+    expect(note(87.5, 30.625)).toBe("88 kullanıcı + 30 bot"); // tahtada 118
+    expect(note(87.5, 30.625, tEn)).toBe("88 users + 30 bots");
+    expect(note(57.5, 0)).toBe("Dalganın tepe hızı");
+    const classic: Board = { nodes: [...newRun(1).board.nodes, ...(["python", "sqlite"] as const).map((kind, i) => ({ id: `${kind}-1`, kind, at: [2 + i, 2] as [number, number], boughtWave: 0, paid: 0 }))], links: [{ from: "client", to: "python-1" }, { from: "python-1", to: "sqlite-1" }] };
+    let seen = 0;
+    for (const s of [TUTORIAL, ...SCENARIOS]) for (const w of s.waves) for (const seed of [0, 1, 2, 3, 4, 5, 6, 7, 8]) {
+      const board = s.level ? boardOf(s.id, finalBuild(s.id, designOf(s.id).run)) : classic;
+      const { load, note: shown } = simulate(board, w, seed, baseMods(s.cacheHit), { exact: !seed }, tTr).loads.client;
+      const parts = shown.match(/^(\S+) kullanıcı \+ (\S+) bot$/);
+      if (!parts) continue;
+      seen++;
+      expect(Number(parts[1]) + Number(parts[2]), `${s.id} ${w.requests} ${shown}`).toBe(wholeRate(load));
+    }
+    expect(seen).toBeGreaterThan(20);
+  });
+  it("geri sayımın ondalığı dile göre yazılır", () => {
+    expect([2, 0.42, 11.96].map((x) => tenths(x, "tr"))).toEqual(["2,0", "0,4", "12,0"]);
+    expect([2, 11.96].map((x) => tenths(x, "en"))).toEqual(["2.0", "12.0"]);
   });
   it("harcama tam sınırdayken hedef tutar, bir dolar fazlasında aşılır", () => {
     const line = (spent: number) => text(createElement(Goals, { level: weather, spent }));
@@ -205,6 +252,28 @@ describe("ayarın görünüşü", () => {
       onFocus!({ currentTarget: { closest: (selector: string) => (selector === "label" ? { scrollIntoView } : null) } });
       expect(scrollIntoView.mock.calls).toEqual([[{ block: "nearest" }]]);
     }
+  });
+  it("kapalı ayarda parçanın paneli “kapalı” der, seçenek açılınca “çalışıyor”", () => {
+    const { run: steps } = designOf("flash-sale");
+    const board = boardOf("flash-sale", { ...steps[0], autoscaler: 1 });
+    const id = "autoscaler-1";
+    expect(analyze(board).idle).not.toContain(id);
+    const state = (option: string, t = tTr) => {
+      const load = forecastOf("flash-sale", board, 1, { dial: option }).loads[id];
+      return [loadState("autoscaler", load, t), loadText("autoscaler", load, t)];
+    };
+    expect(LEVELS["flash-sale"]!.dial!.options.map((o) => o.id)).toEqual(["off", "cpu", "schedule"]);
+    expect(state("off")).toEqual([{ state: "kapalı", tone: "off" }, "kapalı"]);
+    expect(state("off", tEn)).toEqual([{ state: "off", tone: "off" }, "off"]);
+    for (const option of ["cpu", "schedule"]) expect(state(option), option).toEqual([{ state: "çalışıyor", tone: "ok" }, "çalışıyor"]);
+    const run = { ...go(newRun(1), { type: "start", scenario: "flash-sale" }), board };
+    const panel = (option: string) => text(createElement(Inspector, { run: { ...run, dial: option }, id, editable: true, forecastLoads: forecastOf("flash-sale", board, 1, { dial: option }), tool: { type: "none" }, onConnect: nothing, onDisconnect: nothing, onMove: nothing, onSell: nothing, onStartConnect: nothing, onDial: nothing, onClose: nothing }));
+    expect(panel("off")).toMatch(/ kapalı /);
+    expect(panel("off")).not.toContain("çalışıyor");
+    expect(panel("cpu")).toContain("çalışıyor");
+    // Adı “Kapalı” olan her seçenek bunu işaretler; başka parçalar etkilenmez.
+    for (const l of Object.values(LEVELS)) for (const o of l?.dial?.options ?? []) expect(!!o.off, `${l!.id} ${o.id}`).toBe(o.label === "Kapalı");
+    expect(Object.entries(forecastOf("flash-sale", board, 1, { dial: "off" }).loads).filter(([, load]) => load.off).map(([key]) => key)).toEqual([id]);
   });
   it("ayar birkaç türün üstünde durabilir: hangisi tahtadaysa panelinde açılır, hiçbiri yoksa hepsi yazar", () => {
     const { on } = dial;

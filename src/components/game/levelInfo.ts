@@ -1,4 +1,5 @@
 import type { ComponentKind } from "@/lib/game/components";
+import { usesOf } from "@/lib/game/levels/links";
 import type { LevelDef, Track } from "@/lib/game/levels/types";
 import { SCENARIOS, TUTORIAL, type Scenario } from "@/lib/game/scenario";
 
@@ -44,5 +45,7 @@ export function readsHit({ data, dial }: Pick<LevelDef, "data" | "dial">): boole
 /** Ekranda yazan önbellek isabeti. İsabetin hiçbir şeyi değiştirmediği bölümde 0: orada yüzde yazılmaz. */
 export const shownHit = (s: Scenario, hit = s.cacheHit) => (s.level && !readsHit(s.level) ? 0 : hit);
 
-/** Ekranda tam sayı yazılan hız. Önce motorun bir ondalığına yuvarlanır; yoksa 57,5 bir yerde 58, 57,4999… olan yerde 57 yazar. */
-export const wholeRate = (perSecond: number) => Math.round(Number(perSecond.toFixed(1)));
+/** Okuma ve yazma payı bu bölümde bir şey söylüyor mu? Veritabanı olmayan bölümde (kod değişikliklerinin geçtiği hat) pay yazılmaz. */
+export const splitsReads = (level?: LevelDef) => !level || usesOf(level).db;
+
+export { wholeRate } from "@/lib/game/simulation";

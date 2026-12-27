@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { makeT, tTr } from "@/i18n/core";
+import { en } from "@/i18n/en";
 import { wholeRate } from "@/components/game/levelInfo";
 import { analyze, canConnect, type Board } from "@/lib/game/board";
 import { SPECS, type ComponentKind } from "@/lib/game/components";
@@ -62,8 +64,8 @@ describe("Güvenilir Boru Hattı: kurallar", () => {
   it("her saldırıyı kendi kapısı durdurur; kapı sonraki dalgalarda da yerinde kalmalı", () => {
     const broken = (kind: ComponentKind) => WAVES.flatMap((w) => ((after(w)[kind] ?? 0) ? [without(w, kind)] : []));
     expect(Object.fromEntries(GATES.map((k) => [k, broken(k)]))).toEqual({
-      sca: [[2, 3], [4], [6], [8], [11]], "image-scan": [[3], [4], [6, 7], [8, 9], [11]], sast: [[5], [6], [8], [11]],
-      "isolated-runner": [[7], [8], [11]], admission: [[9], [11]], signer: [[10], [11]],
+      sca: [[2, 3], [4], [6], [8], [10]], "image-scan": [[3], [4], [6, 7], [8, 9], [10]], sast: [[5], [6], [8], [10]],
+      "isolated-runner": [[7], [8], [10]], admission: [[9], [10]], signer: [[9], [10]],
     });
     expect(level.rules.every((r) => r.damage === "unsafe")).toBe(true);
   });
@@ -74,7 +76,7 @@ describe("Güvenilir Boru Hattı: kurallar", () => {
   it("yoğun günde yavaş kapılar çıkarılarak kazanılamaz", () => {
     const fast = at(6, { "secret-scan": 2, signer: 1, admission: 1 });
     expect(fast.latencyMs).toBeLessThan(level.data.latencyGoalMs);
-    expect([fast.broken, fast.survived]).toEqual([[11], false]);
+    expect([fast.broken, fast.survived]).toEqual([[10], false]);
   });
   it("özellik bayrakları ve yeşil ortam hiçbir kapının yerini tutmaz", () => {
     const traps: Build = { "feature-flags": 1, "green-env": 1 };
@@ -86,21 +88,49 @@ describe("Güvenilir Boru Hattı: kurallar", () => {
 });
 
 /** Örnek kurulumun parçaları, yalnız verilen bağlantılarla. */
-const wired = (wave: number, ...links: [string, string][]): Board =>
+const wired = (wave: number, ...links: [string, string][]): Board => linked(wave, ...links, ["sast-1", "redis-1"], ["sca-1", "redis-1"], ["image-scan-1", "redis-1"]);
+const linked = (wave: number, ...links: [string, string][]): Board =>
   links.reduce<Board>((b, [from, to]) => {
     expect(canConnect(b, from, to), `${from} > ${to}`).toEqual({ ok: true });
     return { ...b, links: [...b.links, { from, to }] };
   }, { ...boardOf(id, Object.fromEntries(Object.keys(after(wave)).map((k) => [k, 1]))), links: [] });
-const START: [string, string][] = [["client", "secret-scan-1"], ["secret-scan-1", "sast-1"], ["sast-1", "sca-1"], ["sast-1", "redis-1"]];
+const START: [string, string][] = [["client", "secret-scan-1"], ["secret-scan-1", "sast-1"], ["sast-1", "sca-1"]];
 const idle = (b: Board) => analyze(b).idle;
+/** Tahtadaki zincir: bağlantıların sırayla uğradığı kapı türleri. */
+const chainOf = (b: Board) => {
+  const kind = (key: string) => b.nodes.find((n) => n.id === key)!.kind;
+  const steps = new Set(b.links.map((l) => `${kind(l.from)}>${kind(l.to)}`));
+  const chain: ComponentKind[] = ["client"];
+  for (let next: ComponentKind | undefined = "client"; next; ) {
+    const from: ComponentKind = next;
+    const to: ComponentKind[] = [...new Set(b.nodes.map((n) => n.kind))].filter((k) => k !== "redis" && steps.has(`${from}>${k}`));
+    expect(to.length, from).toBeLessThan(2);
+    chain.push(...to);
+    next = to[0];
+  }
+  return chain;
+};
 const brokenIn = (wave: number, b: Board) => forecastOf(id, b, wave).broken;
 
 describe("Güvenilir Boru Hattı: sıra", () => {
   const full: [string, string][] = [...START, ["sca-1", "isolated-runner-1"], ["isolated-runner-1", "image-scan-1"], ["image-scan-1", "signer-1"], ["signer-1", "admission-1"]];
   it("tasarımdaki sıra çalışır; SAST ile SCA yer değiştirebilir", () => {
     expect([idle(wired(5, ...full)), brokenIn(5, wired(5, ...full))]).toEqual([[], []]);
-    const swapped = wired(5, ["client", "secret-scan-1"], ["secret-scan-1", "sca-1"], ["sca-1", "sast-1"], ["sast-1", "redis-1"], ["sast-1", "isolated-runner-1"], ...full.slice(5));
+    const swapped = wired(5, ["client", "secret-scan-1"], ["secret-scan-1", "sca-1"], ["sca-1", "sast-1"], ["sast-1", "isolated-runner-1"], ...full.slice(4));
     expect([idle(swapped), brokenIn(5, swapped)]).toEqual([[], []]);
+  });
+  it("hazır bağlanan kapılar zincirin gerçek sırasına dizilir, mağazadaki sıra ne olursa olsun", () => {
+    const chain = ["client", "secret-scan", "sast", "sca", "isolated-runner", "image-scan", "signer", "admission"];
+    const last = after(6);
+    expect(chainOf(boardOf(id, last))).toEqual(chain);
+    for (const gone of ["sast", "sca", "image-scan", "signer"] as const) expect(chainOf(boardOf(id, { ...last, [gone]: 0 })), gone).toEqual(chain.filter((k) => k !== gone));
+    const { catalog } = level.data;
+    try {
+      level.data.catalog = [...catalog].reverse();
+      expect(chainOf(boardOf(id, last)).filter((k) => k !== "sast" && k !== "sca")).toEqual(chain.filter((k) => k !== "sast" && k !== "sca"));
+    } finally {
+      level.data.catalog = catalog;
+    }
   });
   it("derlenen imaj taramaya gitmiyorsa yalıtılmış ortam sayılmaz", () => {
     const aside = wired(4, ...START, ["sca-1", "image-scan-1"], ["sca-1", "isolated-runner-1"]);
@@ -108,19 +138,36 @@ describe("Güvenilir Boru Hattı: sıra", () => {
     expect(analyze(aside).issues.map((i) => i.text)).toEqual([expect.stringContaining("İmaj taraması")]);
   });
   it("imzadan önce duran kabul politikasının bakacağı imza yoktur", () => {
-    const early = wired(5, ...full.slice(0, 6), ["image-scan-1", "admission-1"], ["admission-1", "signer-1"]);
-    expect([idle(early), brokenIn(5, early)]).toEqual([["signer-1"], [10]]);
+    const early = wired(5, ...full.slice(0, 5), ["image-scan-1", "admission-1"], ["admission-1", "signer-1"]);
+    expect([idle(early), brokenIn(5, early)]).toEqual([["admission-1", "signer-1"], [9]]);
+    expect(level.rules[9].hint).toMatch(/bir İmzalayıcının arkasına Kabul politikası gerek\.$/); // politika tahtadayken de doğru öneri
   });
-  it("kabul politikası derlemenin ya da kod taramasının hemen arkasında sayılmaz", () => {
-    for (const from of ["isolated-runner-1", "sca-1", "sast-1", "secret-scan-1"]) {
-      const b = wired(5, ...full.slice(0, 7), [from, "admission-1"]);
+  it("kabul politikası yalnız imzalayıcının arkasında sayılır", () => {
+    for (const from of ["image-scan-1", "isolated-runner-1", "sca-1", "sast-1", "secret-scan-1"]) {
+      const b = wired(5, ...full.slice(0, 6), [from, "admission-1"]);
       expect([idle(b), brokenIn(5, b)], from).toEqual([["admission-1"], [9]]);
     }
   });
-  it("Redis yalnız bir tarayıcıya bağlıyken işe yarar", () => {
-    const scan = wired(3, ["client", "secret-scan-1"], ["secret-scan-1", "sast-1"], ["sast-1", "sca-1"], ["sca-1", "image-scan-1"], ["secret-scan-1", "redis-1"]);
+  it("Redis yalnız tarayıcılara yarar ve onu kullanan her tarayıcının kendi bağlantısı olmalı", () => {
+    const chain: [string, string][] = [["client", "secret-scan-1"], ["secret-scan-1", "sast-1"], ["sast-1", "sca-1"], ["sca-1", "image-scan-1"]];
+    const scan = linked(3, ...chain, ["secret-scan-1", "redis-1"]);
     expect(idle(scan)).toEqual(["redis-1"]);
     expect(forecastOf(id, scan, 3).loads["sast-1"].util).toBeCloseTo(24.2 / 25, 5);
+    const scanners = ["sast-1", "sca-1", "image-scan-1"];
+    const asked = (b: Board, t = tTr) => analyze(b, t).issues.filter((i) => i.level === "error").map((i) => [i.nodes, i.text]);
+    for (const only of scanners) expect(asked(linked(3, ...chain, [only, "redis-1"])).flatMap(([nodes]) => nodes).sort(), only).toEqual(scanners.filter((s) => s !== only).sort());
+    // Sır tarayıcının bağlantısı ne iş görür ne de örnek gösterilir.
+    const two = linked(3, ...chain, ["secret-scan-1", "redis-1"], ["sast-1", "redis-1"], ["image-scan-1", "redis-1"]);
+    expect(asked(two)).toEqual([[["sca-1"], expect.stringMatching(/^Bağımlılık taraması \(SCA\), Redis parçasına bağlı değil: (Statik kod analizi \(SAST\)|İmaj taraması) eski sonuçlara bakar, .* → Redis bağlantısını da çizin\.$/)]]);
+    expect(asked(two, makeT(en))).toEqual([[["sca-1"], expect.stringMatching(/^Dependency scan \(SCA\) is not connected to Redis: .* looks up old results, .* Draw .* → Redis as well\.$/)]]);
+    expect(asked(linked(3, ...chain, ...scanners.map((s): [string, string] => [s, "redis-1"])))).toEqual([]);
+    expect(asked(linked(3, ...chain))).toEqual([]); // Redis hiç kullanılmıyorsa hata değil, boşta parça
+  });
+  it("ikinci SAST da Redis'e bağlanır; yanındaki SCA'nın bağlantısı ona yetmez", () => {
+    const board = boardOf(id, after(4));
+    const cut = { ...board, links: board.links.filter((l) => !(l.from === "sast-2" && l.to === "redis-1")) };
+    expect(analyze(board).valid).toBe(true);
+    expect(analyze(cut).issues.map((i) => [i.level, i.nodes])).toEqual([["error", ["sast-2"]]]);
   });
 });
 

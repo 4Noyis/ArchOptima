@@ -16,7 +16,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
     title: "Otomatik ölçekleme",
     initial: "off",
     options: [
-      { id: "off", label: "Kapalı", effect: "Yalnız satın aldığın sunucular çalışır. Yük artınca yardıma gelen olmaz." },
+      { id: "off", off: true, label: "Kapalı", effect: "Yalnız satın aldığın sunucular çalışır. Yük artınca yardıma gelen olmaz." },
       { id: "cpu", label: "İşlemci yüküne göre", effect: "Sunucu yükünün %30'unu karşılar. Ama yeni sunucu 3 saniyede açılır: indirimin ilk saniyeleri kaçar." },
       { id: "schedule", label: "Takvime göre", effect: "Sunucu yükünün %30'unu karşılar. Yeni sunucular indirim başlamadan hazırdır." },
     ],
