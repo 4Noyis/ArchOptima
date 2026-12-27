@@ -110,6 +110,7 @@
   "Sağa taşı": "Move right",
   "Aşağı taşı": "Move down",
   "Sat (+{amount})": "Sell (+{amount})",
+  "Katalogda yok: satarsanız geri alamazsınız.": "Not in the catalog: once sold, you cannot buy it back.",
   "SENARYO SEÇ · {n} SENARYO · {done} TAMAMLANDI": "CHOOSE A SCENARIO · {n} SCENARIOS · {done} COMPLETED",
   "Sistemini kur.": "Build your system.",
   "Dalgaları karşıla.": "Survive the waves.",

@@ -2,13 +2,13 @@
 id: telemetry
 number: 13
 title: "Device Telemetry"
-titleTr: "Analitik Toplama"
+titleTr: "Cihaz Telemetrisi"
 tier: medium
 stars: 7
 track: data
 status: existing
 difficulty: {concepts: 3, paths: 1, correctness: 2, failure: 2, latency: 0, budget: 1, score: 9}
-budget: 80
+budget: 100
 latencyGoalMs: 500
 cacheHit: 0.3
 edgeShare: 0.5
@@ -20,8 +20,8 @@ catalog:
 waves:
   - {requests: 400, seconds: 10, readShare: 0.05, spike: 1, reward: 30, event: calm, label: "New sensors"}
   - {requests: 650, seconds: 10, readShare: 0.05, spike: 1.05, reward: 30, event: silentTarget, label: "Factory 12 goes quiet"}
-  - {requests: 800, seconds: 10, readShare: 0.05, spike: 1.1, reward: 30, event: cardinality, label: "Somebody adds the serial number as a label"}
-  - {requests: 1150, seconds: 10, readShare: 0.05, spike: 1.15, reward: 30, event: storeSlow, label: "Compaction in the store"}
+  - {requests: 800, seconds: 10, readShare: 0.05, spike: 1.1, reward: 20, event: cardinality, label: "Somebody adds the serial number as a label"}
+  - {requests: 1150, seconds: 10, readShare: 0.05, spike: 1.15, reward: 20, event: storeSlow, label: "Compaction in the store"}
   - {requests: 1450, seconds: 10, readShare: 0.05, spike: 1.2, reward: 0, event: alertStorm, label: "Heat wave"}
 referenceRun:
   - {collector: 1, influxdb: 1}
@@ -35,13 +35,13 @@ sources: [influxdb-v2-docs, influxdb-line-protocol, kafka-intro, bytebytego-sdi-
 
 # 13. Device Telemetry
 
-> Thousands of small numbers per second, and one of them is important.
+> Machines send small numbers all the time. One of them is important.
 
 **Medium · ★★★★★★★** · Data & search · existing level, redesigned · difficulty 9/18
 
 | Budget | Waves | Latency goal | Money in total | Reference run spends |
 |---|---|---|---|---|
-| $80 | 5 | 500 ms for dashboard and alert queries | $200 | $155 |
+| $100 | 5 | 500 ms for dashboard and alert queries | $200 | $155 |
 
 ## Story
 
@@ -59,7 +59,7 @@ Machines in forty factories report temperature, speed and errors. Almost nobody 
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
 - ★★ Do it for $175 or less.
-- ★★★ No alert is late, even when the store is slow.
+- ★★★ No query takes more than 120 ms in any wave.
 
 ## Target architecture
 
@@ -99,8 +99,8 @@ flowchart LR
 |---|---|---|---|---|---|---|---|---|
 | 1 | New sensors | 400 | 40 | 5% | $30 | `calm` Quiet start | no special effect | time to learn the new parts |
 | 2 | Factory 12 goes quiet | 650 | 68 | 5% | $30 | `silentTarget` Silent target | one factory stops sending | an alert for missing data |
-| 3 | Somebody adds the serial number as a label | 800 | 88 | 5% | $30 | `cardinality` Label explosion | every point costs 60% more to write | batches through Kafka; drop the label |
-| 4 | Compaction in the store | 1150 | 132 | 5% | $30 | `storeSlow` Slow store | the time-series store loses 25% capacity | a log in front of the store |
+| 3 | Somebody adds the serial number as a label | 800 | 88 | 5% | $20 | `cardinality` Label explosion | every point costs 60% more to write | batches through Kafka; drop the label |
+| 4 | Compaction in the store | 1150 | 132 | 5% | $20 | `storeSlow` Slow store | the time-series store loses 25% capacity | a log in front of the store |
 | 5 | Heat wave | 1450 | 174 | 5% | – | `alertStorm` Alert storm | twice as many rule queries, 40% more database queries | downsampled data |
 
 ## Load model
@@ -117,16 +117,17 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 | Part | Load |
 |---|---|
 | Metrics collector | `P·(1-.05)` |
-| Database | reads `ask·old/slo`, writes `P·.95·card/slo·(.55 if n(kafka) else 1)` |
+| Database | reads `ask·old/slo`, writes `P·.95·card/slo·(.5 if n(kafka) else 1)` |
 | Apache Kafka | `P·.95` |
 
-The latency goal applies to dashboard and alert queries. Without downsampling each query gets 90% more expensive per wave, because it reads all old points. Kafka lets the store write in batches (55%).
+The latency goal applies to dashboard and alert queries. Without downsampling each query gets 90% more expensive per wave, because it reads all old points. Kafka lets the store write in batches and halves the writes, as the shop says.
 
 **Pass rules.** Besides capacity and latency the wave needs:
 
 - Always: collectors between machines and store. (`n(collector)`)
 - Wave 2: an alert engine that notices missing targets. (`n(alerting) and n(collector)`)
 - Wave 4: a buffer, so no point is lost while the store is slow. (`n(kafka)`)
+- Wave 5: an alert engine that runs the rules during the heat wave. (`n(alerting)`)
 
 ## Reference run
 
@@ -134,28 +135,28 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 | Wave | Buy | Spent / available | Fullest part | Latency | Why |
 |---|---|---|---|---|---|
-| 1 | Metrics collector + InfluxDB | $70 / $80 | InfluxDB 42% | 73 ms | One collector and a time-series database. No server, no cache. |
-| 2 | Alert engine | $85 / $110 | InfluxDB 75% | 114 ms | The alert engine asks the collector which targets it could not reach. Factory 12 is back within minutes. |
-| 3 | Downsampling task + Apache Kafka | $135 / $140 | Metrics collector 84% | 94 ms | The new label multiplies the number of series. Kafka turns single writes into batches, downsampling keeps the queries small. |
-| 4 | Metrics collector | $155 / $170 | InfluxDB 84% | 152 ms | More machines, so a second collector. While the store is slow, Kafka keeps the points. |
-| 5 | nothing | $155 / $200 | InfluxDB 84% | 154 ms | Many rules fire together. The averages are small, so the queries stay quick. |
+| 1 | Metrics collector + InfluxDB | $70 / $100 | InfluxDB 42% | 73 ms | One collector and a time-series database. No server, no cache. |
+| 2 | Alert engine | $85 / $130 | InfluxDB 75% | 114 ms | The alert engine looks in the database for a factory that stopped writing. Factory 12 is back within minutes. |
+| 3 | Downsampling task + Apache Kafka | $135 / $160 | Metrics collector 84% | 88 ms | The new label multiplies the number of series. Kafka turns single writes into batches, downsampling keeps the queries small. |
+| 4 | Metrics collector | $155 / $180 | InfluxDB 78% | 124 ms | More machines, so a second collector. While the store is slow, Kafka keeps the points. |
+| 5 | nothing | $155 / $200 | Metrics collector 83% | 125 ms | Many rules fire together. The averages are small, so the queries stay quick. |
 
 **Builds that lose**
 
-- **PostgreSQL for everything** (Metrics collector + PostgreSQL + Alert engine + Apache Kafka): fails in wave 3. More than 100 rows per second and an index to update for each.
-- **Keep every point forever** (2× Metrics collector + InfluxDB + Apache Kafka + Alert engine): fails in wave 5. Each chart reads weeks of raw seconds.
+- **PostgreSQL for everything** (Metrics collector + PostgreSQL + Alert engine): fails in wave 1. 38 rows per second, and an index to update for each.
+- **Keep every point forever** (2× Metrics collector + InfluxDB + Apache Kafka + Alert engine): fails in wave 4. Each chart reads weeks of raw seconds.
 
 ## Questions
 
 ### Entry question
 
-> Machines send 174 requests per second, and 95 of 100 are writes. Dashboards read a few.  
-> You have $80, 5 waves, and a 500 ms limit for queries.  
+> Machines in forty factories send 174 requests per second, and 95 of 100 are writes. Dashboards read a few.  
+> You have $100, 5 waves, and a 500 ms limit for queries.  
 > Which store do you choose?
 
 | Answer | Good | Reply |
 |---|---|---|
-| Redis, it is the fastest |  | Fast at reading what was asked before. Nobody asks here. |
+| Redis, it is the fastest |  | Fast at reading what was asked before. Here almost everything is a write. |
 | PostgreSQL with an index on time |  | A good start for one factory. You have forty. |
 | A time-series database | ✔ | Right. Ordered writes, queries by time range. That is all it wants. |
 
@@ -177,7 +178,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 |---|---|---|
 | Keep hourly averages instead of seconds | ✔ | Good. The curve looks the same, at a small part of the cost. |
 | Delete it |  | Then the question "was it like this last summer?" has no answer. |
-| Buy a faster store |  | It works, until next year. |
+| Buy a faster store |  | The faster one also reads the whole year again for each chart. |
 
 ## Cards
 
@@ -189,11 +190,23 @@ Level cards, offered next to the general ones:
 ## Ending
 
 - **Won:** Every number is stored. Nobody will look, but we know they are green.
-- **Lost:** Points are missing, or an alarm came late. Check the write load, then the age of the data.
+- **Lost:** Points are missing, or an alarm came late. Follow the data from the machine to the on-call person, and find where it stops or piles up.
 
 ## Build notes
 
-No classic servers. Collectors take their place at the entrance; latency is measured for queries, not for writes.
+Built: numbers in `src/lib/game/levels/data/telemetry.ts`, texts in `src/lib/game/levels/telemetry.ts`, English in `src/i18n/en/levels/telemetry.json`, tests in `tests/arena/telemetry.test.ts`.
+
+- **No classic servers.** Collectors take their place at the entrance; latency is measured for queries, not for writes.
+- **Alert storm.** Of the 5 queries per second 3 come from dashboards and 2 from alert rules. The storm doubles the 2, so the store gets 7: 40% more in total. The texts name both numbers the same way.
+- **Alert engine twice.** It is asked for in wave 2 and again in wave 5. Before, it could be sold after wave 2 and the alert storm was won without it.
+- **Kafka halves the writes.** The first design said 55%, the shop says 50%. With 50%, Kafka alone wins wave 3 (91%, 248 ms, at most 269 ms with seeds 1 to 8), which is what the event recommends. The downsampling task is needed from wave 4 on, after the question about old data.
+- **Two stores can win.** The budget is $100 and the last two rewards are $20, instead of $80 and $30. The money in total stays $200. InfluxDB runs as before, and Cassandra ($75) can now be bought in wave 1: it wins all waves without a card for $180, at 93% and 318 ms in wave 4. It misses the second star.
+- **Kinds of damage.** No collector and no buffer: `lost`. No alert engine: `late`.
+- **Parts that need a partner.** The alert engine and the downsampling task read stored points. They only count when they are connected to a database, not to Kafka or a collector (`worksWith`). A collector gets its data from the machines and must write to Kafka or to a database; Kafka gets it from a collector (or from the machines, and then the first rule fails) and must write to a database (`worksWith`, `feeds`).
+- **Cards.** *Drop unused labels* takes the 60% of the label explosion away. *Batch size 500* multiplies the writes to the store by 0.8, on top of Kafka.
+- **Third star.** The old text ("no alert is late") had no number. The reference run reaches 124 and 125 ms in waves 4 and 5, so the star asks for 120 ms and needs one good card: *Batch size 500* or the general card for query tuning.
+- **Losing builds.** Both now name the first wave they lose. PostgreSQL is already 3% too small in wave 1, and Kafka does not save it: with it, it loses wave 3 at 189%.
+- **Changed texts.** The first question now says "forty factories", because one reply counts on it. The Turkish title is new: the old one ("Analitik Toplama") described another job. "Buy a faster store" no longer says that it works: Cassandra without downsampling loses wave 4 too.
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M5 Failure of any role, M6 Integrity counter, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 
