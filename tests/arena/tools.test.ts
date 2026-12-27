@@ -11,7 +11,7 @@ import { I18nProvider } from "../../src/i18n/context";
 import { en } from "../../src/i18n/en";
 import { makeT, tTr } from "../../src/i18n/core";
 import { analyze, canConnect, type Board } from "../../src/lib/game/board";
-import { hasCapacity, SHOP_GROUPS, SPECS, unitOf, type ComponentKind, type Role } from "../../src/lib/game/components";
+import { hasCapacity, roleOf, SHOP_GROUPS, SPECS, unitOf, type ComponentKind, type Role } from "../../src/lib/game/components";
 import { EVENTS, type EventId } from "../../src/lib/game/events";
 import { LEVELS } from "../../src/lib/game/levels";
 import type { Build, LevelData } from "../../src/lib/game/levels/types";
@@ -291,6 +291,32 @@ describe("ayrıntı kartının durum rengi", () => {
   it("çöken parça kırmızıdır; kapasitesi olan parçanın rengi doluluğundan gelir", () => {
     expect(status("etcd", { load: 0, util: 0, down: true })).toBe("bad ARIZA · trafik yok");
     expect([0.3, 0.7, 1.2].map((util) => status("encoder", { load: 1, util }).split(" ")[0])).toEqual(["ok", "warn", "bad"]);
+  });
+});
+
+describe("sunucunun veritabanı bağlantısı", () => {
+  /** Örnek koşunun son tahtası, verilen bağlantılar olmadan. */
+  const without = (id: string, cut: (from: Role, to: ComponentKind) => boolean): Board => {
+    const board = boardOf(id, finalBuild(id, designOf(id).run));
+    const kind = (key: string) => board.nodes.find((n) => n.id === key)!.kind;
+    return { ...board, links: board.links.filter((l) => !cut(roleOf(kind(l.from)), kind(l.to))) };
+  };
+  const starts = (b: Board) => analyze(b).valid;
+  const mains = (id: string) => LEVELS[id]!.data.dbKinds;
+
+  it("yanındaki servis veritabanına yazsa da sunucu kendi bağlantısını ister", () => {
+    const own = Object.keys(LEVELS).filter((id) => LEVELS[id]).flatMap((id) => {
+      const board = without(id, () => false);
+      const bare = without(id, (from, to) => from === "app" && mains(id).includes(to));
+      expect(starts(board), id).toBe(true);
+      return bare.links.length < board.links.length ? [[id, starts(bare)] as const] : [];
+    });
+    expect(own.map(([id]) => id)).toEqual(expect.arrayContaining(["chat", "order-events"])); // geçit, kimlik üretici ve saga da veritabanına yazar
+    expect(own.filter(([, valid]) => valid)).toEqual([]);
+  });
+  it("işi veritabanını okumak olan servis sunucunun yerine geçer; onun da bağlı olması gerekir", () => {
+    expect(LEVELS["message-archive"]!.feeds).toEqual({ "data-service": ["scylla"] });
+    expect(starts(without("message-archive", (from) => from === "service"))).toBe(false);
   });
 });
 

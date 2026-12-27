@@ -44,6 +44,7 @@ vi.mock("../src/lib/game/levels", async (original) => {
       ...levels, video,
       ...works("notification", { "worker-push": ["rabbitmq"], "worker-mail": ["rabbitmq"], dlq: ["rabbitmq"] }),
       ...works("office-portal", { keepalived: ["haproxy"] }),
+      "message-archive": { ...levels["message-archive"], feeds: { "data-service": ["scylla"] } },
       "public-api": { ...levels["public-api"], wires: [["kong", "redis"], ["kong", "etcd"]], worksWith: { redis: ["kong"], etcd: ["kong"] } },
       ...works("supply-chain", Object.fromEntries(gates.slice(1).map((g, i) => [g, gates.slice(0, i + 1)]))),
     },
