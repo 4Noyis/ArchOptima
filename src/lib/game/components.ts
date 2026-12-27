@@ -114,7 +114,7 @@ const CORE: Record<CoreKind, ComponentSpec> = mAll<Record<CoreKind, ComponentSpe
   redis: {
     kind: "redis", role: "cache", name: "Redis", short: "Redis", roleLabel: "Okuma önbelleği", cost: 25, color: palette.ochre, shape: "disks", logo: "redis",
     capacity: 600, baseMs: 0, serviceMs: 3,
-    summary: "Cache-aside: bağlı sunucu önce Redis'e bakar; okumaların %65'i veritabanına hiç gitmez. Yazmalara faydası yok.",
+    summary: "Cache-aside: bağlı sunucu önce Redis'e bakar. Okuma isabeti %65; orada bulunan cevap için veritabanına gidilmez. Yazmalara faydası yok.",
     stats: "%65 okuma isabeti · 600 işlem/sn", home: [5, 1],
   },
   memcached: {

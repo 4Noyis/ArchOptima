@@ -196,7 +196,7 @@ Everything the [levels](README.md) use: 92 tools, 80 events, 11 mechanics. All n
 | Garbage collection ◦ | `gcPause` | Node.js and Java lose 25% capacity and add 40 ms | Go or Python, or spare capacity | [3](levels/03-pastebin.md), [8](levels/08-photo-meta.md), [11](levels/11-chat.md), [14](levels/14-leaderboard.md) |
 | Database backup ◦ | `dbBackup` | database capacity −25% | fewer reads through a cache, fewer writes through a queue | [3](levels/03-pastebin.md), [9](levels/09-news-feed.md), [12](levels/12-nearby.md), [27](levels/27-global-launch.md) |
 | Noisy neighbour ◦ | `noisyNeighbor` | application servers lose 15% capacity | one more server | [2](levels/02-weather-api.md), [8](levels/08-photo-meta.md), [11](levels/11-chat.md), [12](levels/12-nearby.md) |
-| Far away users ◦ | `regionLag` | +60 ms for every request | short queues; an edge in front | [2](levels/02-weather-api.md), [6](levels/06-public-api.md), [11](levels/11-chat.md), [12](levels/12-nearby.md), [15](levels/15-autocomplete.md) |
+| Far away users ◦ | `regionLag` | +60 ms for every request that a CDN does not answer | short queues; a CDN in front | [2](levels/02-weather-api.md), [6](levels/06-public-api.md), [11](levels/11-chat.md), [12](levels/12-nearby.md), [15](levels/15-autocomplete.md) |
 | Config drift | `configDrift` | a hand-made change slows the servers: +60% work per request | Ansible sets every server back to the same state | [4](levels/04-office-portal.md) |
 | Load balancer crash | `lbCrash` | the active balancer is down | a second balancer and keepalived | [4](levels/04-office-portal.md) |
 | Primary database fails | `dbFailover` | the primary is lost for the whole wave | a standby that is promoted | [4](levels/04-office-portal.md), [22](levels/22-ledger.md) |

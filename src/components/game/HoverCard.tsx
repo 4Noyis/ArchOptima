@@ -6,7 +6,7 @@ import type { T } from "@/i18n/core";
 import { hasCapacity, SPECS, unitOf, type ComponentKind } from "@/lib/game/components";
 import type { NodeLoad } from "@/lib/game/simulation";
 import { IsoIcon } from "./IsoIcon";
-import { StatusIcon } from "./StatusIcon";
+import { StatusIcon, type Tone } from "./StatusIcon";
 import { gameLogo, heatLabel, toneOf } from "./shared";
 import styles from "./game.module.css";
 
@@ -42,11 +42,11 @@ export function loadText(kind: ComponentKind, load: NodeLoad, t: T): string {
 const WIDTH = 270;
 
 /** Üzerine gelinen parçanın ayrıntısı: katalogda ve tahtada aynı kart. Fareyi engellemez. */
-export function HoverCard({ kind, rect, hit, load, missing }: { kind: ComponentKind; rect: Rect; hit: number; load?: NodeLoad; /** Almak için eksik para. */ missing?: number }) {
+export function HoverCard({ kind, rect, hit, load, near, missing }: { kind: ComponentKind; rect: Rect; hit: number; load?: NodeLoad; /** Tahmin kıl payıysa parçaya ne olacağı (closeParts). */ near?: string; /** Almak için eksik para. */ missing?: number }) {
   const t = useT();
   const s = SPECS[kind];
   const above = rect.top > 250;
-  const tone = load?.down ? "bad" : load && !hasLimit(load) ? "ok" : toneOf(load?.util);
+  const tone: Tone = load?.down ? "bad" : near ? "close" : load && !hasLimit(load) ? "ok" : toneOf(load?.util);
   const x = Math.max(10 + WIDTH / 2, Math.min(document.documentElement.clientWidth - 10 - WIDTH / 2, rect.left + rect.width / 2));
   return (
     <div role="tooltip" className={styles.tip} style={{ left: x, width: WIDTH, ...(above ? { bottom: window.innerHeight - rect.top + 10 } : { top: rect.top + rect.height + 10 }) }}>
@@ -72,6 +72,7 @@ export function HoverCard({ kind, rect, hit, load, missing }: { kind: ComponentK
         <p className={`${styles.statusLine} ${styles[`is_${tone}`]}`}>
           <StatusIcon tone={tone} />
           {loadText(kind, load, t)}
+          {near && ` · ${near}`}
         </p>
       )}
       {!!missing && missing > 0 && (

@@ -1,15 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { m, upper, type T } from "@/i18n/core";
 import { useI18n, useT } from "@/i18n/context";
-import { useHandoff } from "@/i18n/handoff";
 import { analyze, byId, canConnect, canOccupy, label, nodeAt, SOURCE_ROLES, type Cell } from "@/lib/game/board";
 import { cardOf } from "@/lib/game/cards";
 import { EVENTS, type EventId } from "@/lib/game/events";
 import { BOARD, SPECS, roleOf, type ComponentKind } from "@/lib/game/components";
-import { affordable, newRun, reduceRun, refundFor, scenarioOf, type Action, type Run } from "@/lib/game/run";
+import { affordable, reduceRun, refundFor, scenarioOf, type Run } from "@/lib/game/run";
 import { SCENARIOS, TUTORIAL } from "@/lib/game/scenario";
 import type { LevelDef } from "@/lib/game/levels/types";
 import { CHECKPOINT_REWARD, checkpointAfter, storyOf, WELCOME, type Quiz } from "@/lib/game/story";
@@ -17,22 +16,23 @@ import { currentStep, TUTORIAL_STEPS } from "@/lib/game/tutorial";
 import ScenarioSelect from "./ScenarioSelect";
 import { Coach, Narrator, NarratorNote, type NarratorChoice } from "./Narrator";
 import { IsoIcon } from "./IsoIcon";
-import { StatusIcon } from "./StatusIcon";
-import { markCleared, markStars, markTourSeen, tourSeen } from "./progress";
+import { COLOR, StatusIcon } from "./StatusIcon";
+import { markCleared, markStars, markTourSeen } from "./progress";
 import { starsOf } from "@/lib/game/levels/stars";
 import type { WaveResult } from "@/lib/game/simulation";
 import { billOf } from "./bill";
 import Board2D from "./Board2D";
 import Catalog from "./Catalog";
 import { focusSoon, INSPECTOR, NEXT_STEP, partButton } from "./focus";
-import { shownHit } from "./levelInfo";
+import { shownHit, wholeRate } from "./levelInfo";
 import { BrokenRules, DAMAGE_WORD, DamageIcon } from "./Damage";
 import { DialSetting } from "./Dial";
-import { forecastFor } from "./forecast";
+import { closeParts, forecastFor } from "./forecast";
 import { capacityText, loadState, passedText } from "./partStats";
 import { isPrebuilt, PrebuiltMark } from "./Prebuilt";
 import { Goals, StarRating } from "./Stars";
-import { HoverCard, type Rect } from "./HoverCard";
+import { HoverCard, shopSummary, type Rect } from "./HoverCard";
+import { useRun } from "./useRun";
 import WaveBar from "./WaveBar";
 import { CATEGORY_COLOR, heat, LINK_KIND, linkKind, PACKET_PATH, type LinkKind, type Tool, type ViewProps } from "./shared";
 import styles from "./game.module.css";
@@ -46,9 +46,6 @@ function Loading3D() {
   const t = useT();
   return <div className={styles.webglFallback}>{t("3D fabrika hazırlanıyor…")}</div>;
 }
-
-/** Açık anlatım: karşılama turu, etkin senaryonun hikâyesi ya da kazanınca sorulan kapanış sorusu. */
-type Scene = "welcome" | "story" | "debrief" | null;
 
 type DragPayload = { type: "place"; kind: ComponentKind } | { type: "move"; id: string } | { type: "link"; from: string };
 type DragState = { payload: DragPayload; x: number; y: number; cell: Cell | null; moved: boolean };
@@ -71,24 +68,7 @@ const pct = (u: number, t: T) => t("%{n}", { n: Math.round(u * 100) });
 
 export default function Game() {
   const { lang, t } = useI18n();
-  const reducer = useCallback((r: Run, a: Action) => reduceRun(r, a, t), [t]);
-  const [run, dispatch] = useReducer(reducer, undefined, () => newRun(1));
-  const [scene, setScene] = useState<Scene>(null);
-  /** Öğreticide "Anladım" denmiş adımlar. */
-  const [acked, setAcked] = useState<string[]>([]);
-  const resumed = useRef(false);
-  useHandoff("game", { run, scene, acked }, (saved) => {
-    dispatch({ type: "restore", run: saved.run });
-    setScene(saved.scene);
-    setAcked(saved.acked);
-    resumed.current = saved.run.phase !== "select";
-  });
-  // İlk giriş: öğretici tahtası arkada açılır, anlatıcı neyin nerede olduğunu gösterir.
-  useEffect(() => {
-    if (resumed.current || tourSeen()) return;
-    dispatch({ type: "start", scenario: TUTORIAL.id });
-    setScene("welcome");
-  }, []);
+  const { run, dispatch, start: startScenario, restart, scene, setScene, acked, setAcked } = useRun();
   const runRef = useRef(run);
   useLayoutEffect(() => {
     runRef.current = run;
@@ -138,7 +118,7 @@ export default function Game() {
     if (!run.notice) return;
     const timer = setTimeout(() => dispatch({ type: "dismiss" }), run.notice.tone === "error" ? 9000 : 4500);
     return () => clearTimeout(timer);
-  }, [run.notice]);
+  }, [run.notice, dispatch]);
 
   /* -------------------------- eylemler -------------------------- */
 
@@ -286,12 +266,6 @@ export default function Game() {
 
   /* -------------------------- anlatıcı -------------------------- */
 
-  const startScenario = (id: string) => {
-    dispatch({ type: "menu" });
-    dispatch({ type: "start", scenario: id });
-    setAcked([]);
-    setScene("story");
-  };
   /** Dalga arası soru; açık bir sahne varsa o kapanınca gelir. */
   const checkpoint = run.phase === "question" && !playing && !scene ? checkpointAfter(run.scenario, run.waveIndex) : undefined;
   const talking = scene !== null || !!checkpoint;
@@ -543,8 +517,7 @@ export default function Game() {
                       data-next={run.phase === "won" && nextScenario ? undefined : true}
                       onClick={() => {
                         focusSoon(NEXT_STEP);
-                        setAcked([]);
-                        dispatch({ type: "restart" });
+                        restart();
                       }}
                     >
                       {t("Yeniden oyna")}
@@ -599,7 +572,7 @@ export default function Game() {
       </div>
 
       {tip && !drag?.moved && !dialogOpen && !talking && !(tip.id && tip.id === run.selection) && (!tip.id || byId(run.board, tip.id)) && (
-        <HoverCard kind={tip.kind} rect={tip.rect} hit={hit} load={tip.id ? shownLoads?.loads[tip.id] : undefined} missing={!tip.id && run.phase === "build" ? SPECS[tip.kind].cost - run.budget : undefined} />
+        <HoverCard kind={tip.kind} rect={tip.rect} hit={hit} load={tip.id ? shownLoads?.loads[tip.id] : undefined} near={tip.id && !topo.idle.includes(tip.id) ? closeParts(shownLoads, t).get(tip.id) : undefined} missing={!tip.id && run.phase === "build" ? SPECS[tip.kind].cost - run.budget : undefined} />
       )}
 
       {/* Sürüklenen hayalet */}
@@ -784,7 +757,7 @@ function PlaybackCounter({ result, level, ms }: { result: WaveResult; level: Lev
           <span className={styles.bad}>{damage.filter((x) => x === d).length}</span> {t(DAMAGE_WORD[d])}
         </span>
       ))}
-      <small> {t("/ {requests} istek · tepe {peak}/sn", { requests: result.requests, peak: result.peakRate })}</small>
+      <small> {t("/ {requests} istek · tepe {peak}/sn", { requests: result.requests, peak: wholeRate(result.loads.client.load) })}</small>
     </b>
   );
 }
@@ -834,12 +807,14 @@ export function Inspector({
   const valid = checks.filter((x) => x.c.ok);
   const invalid = checks.filter((x) => !x.c.ok);
   const canStart = SOURCE_ROLES.includes(s.role);
-  const shown = load && loadState(n.kind, load, t);
+  const near = closeParts(forecastLoads, t).get(id);
+  const state = load && loadState(n.kind, load, t);
+  const shown = state && { ...state, tone: near ? ("close" as const) : state.tone };
   const linkName = (from: string, to: string) => t("{from} → {to} bağlantısını kaldır", { from: label(run.board, from, t), to: label(run.board, to, t) });
   return (
     <section className={`${styles.inspector} ${n.at[0] > 3 ? styles.inspectorLeft : ""}`} data-tour="inspector" aria-labelledby="inspect-title">
       <header>
-        <IsoIcon kind={n.kind} led={heat(load?.util)} className={styles.tipArt} />
+        <IsoIcon kind={n.kind} led={near ? COLOR.close : heat(load?.util)} className={styles.tipArt} />
         <h2 id="inspect-title">{label(run.board, id, t)}</h2>
         <button type="button" onClick={onClose} aria-label={t("Kapat")}>
           ×
@@ -853,9 +828,10 @@ export function Inspector({
       )}
       {shown?.full !== undefined && (
         <span className={styles.meterBig} aria-hidden>
-          <i style={{ width: `${Math.min(100, shown.full * 100)}%`, background: heat(shown.full) }} />
+          <i style={{ width: `${Math.min(100, shown.full * 100)}%`, background: near ? COLOR.close : heat(shown.full) }} />
         </span>
       )}
+      {near && <p className={styles.closeNote}>{near}</p>}
       {isPrebuilt(run, n) && (
         <p className={styles.statusLine}>
           <PrebuiltMark /> {t("Baştan beri burada")}
@@ -899,7 +875,7 @@ export function Inspector({
       )}
       <details className={styles.why}>
         <summary>{t("Ayrıntı")}</summary>
-        <p>{t(s.summary)}</p>
+        <p>{shopSummary(n.kind, shownHit(scenarioOf(run), run.mods.cacheHit), t)}</p>
         {n.kind !== "client" && <p>{capacityText(n.kind, run.mods, t, !level && !load)}</p>}
         {load?.note && <p>{load.note}</p>}
         {editable && canStart && invalid.length > 0 && (

@@ -7,7 +7,8 @@ import { analyze, byId, canConnect, canOccupy, CLIENT_ID, freeCell, label, nextI
 import { applyMods, cardOf, cardOffer, eligibleCards, grantOf, type CardId } from "./cards";
 import { SPECS, type ComponentKind } from "./components";
 import { startBoard } from "./levels/wiring";
-import { catalogOf, isScenario, scenarioById, URL_SHORTENER, type Scenario } from "./scenario";
+import { openRun } from "./saved";
+import { catalogOf, scenarioById, URL_SHORTENER, type Scenario } from "./scenario";
 import { baseMods, simulate, type Mods, type WaveResult } from "./simulation";
 import { CHECKPOINT_REWARD, checkpointAfter } from "./story";
 
@@ -56,7 +57,8 @@ export const newRun = (seed = 1, view: View = "2d", scenarioId: string = URL_SHO
 export const scenarioOf = (run: Run): Scenario => scenarioById(run.scenario);
 
 export type Action =
-  | { type: "start"; scenario?: string }
+  /** Tohumu arayüz seçer (newSeed); verilmezse koşununki kalır. */
+  | { type: "start"; scenario?: string; seed?: number }
   | { type: "place"; kind: ComponentKind; at?: Cell }
   | { type: "move"; id: string; at: Cell }
   | { type: "remove"; id: string }
@@ -77,7 +79,7 @@ export type Action =
   | { type: "restart"; seed?: number }
   /** Senaryo seçim ekranına dön (görünüm ve son senaryo korunur). */
   | { type: "menu" }
-  /** Dil değişiminde sayfa yeniden yüklenir; koşu buradan geri kurulur. */
+  /** Dil değişince ve sayfa yenilenince koşu buradan geri kurulur; kurtarılamayan kayıt hiçbir şeyi değiştirmez (saved.ts). */
   | { type: "restore"; run: Run };
 
 /** Satışta geri dönen tutar: bu kurulum turunda alındıysa tamamı, önceki turlardan kaldıysa yarısı. */
@@ -97,33 +99,18 @@ export function affordable(run: Run, kind: ComponentKind, t: T = tTr): { ok: tru
 const blocked = (run: Run, text: string): Run => ({ ...run, notice: { tone: "error", text } });
 const editable = (run: Run) => run.phase === "build";
 
-const PHASES: Phase[] = ["select", "build", "question", "cards", "lost", "won"];
-
-/** Taşınan koşuyu doğrular ve sonuç metinlerini etkin dilde yeniden üretir; tanınmayan kayıt yok sayılır. */
-function restored(current: Run, saved: Run, t: T): Run {
-  try {
-    if (!isScenario(saved.scenario) || !PHASES.includes(saved.phase) || saved.tested.length !== saved.history.length) return current;
-    const sc = scenarioById(saved.scenario);
-    if (saved.board.level !== sc.level?.id) return current; // koşu, bölümün eski haliyle başlamış
-    const history = saved.tested.map((x, i) => simulate(x.board, sc.waves[i], saved.seed, x.mods, { latencyGoalMs: sc.latencyGoalMs }, t));
-    return { ...saved, history, notice: null };
-  } catch {
-    return current;
-  }
-}
-
 /** `lang` sayı olabilir: `actions.reduce(reduceRun, run)` üçüncü argüman olarak sıra numarası geçer. */
 export function reduceRun(run: Run, action: Action, lang: T | number = tTr): Run {
   const t = typeof lang === "function" ? lang : tTr;
   switch (action.type) {
     case "restore":
-      return restored(run, action.run, t);
+      return openRun(action.run, t) ?? run;
     case "restart":
       return { ...newRun(action.seed ?? run.seed, run.view, run.scenario), phase: "build" };
     case "menu":
       return newRun(run.seed, run.view, run.scenario);
     case "start":
-      return run.phase === "select" ? { ...newRun(run.seed, run.view, action.scenario ?? run.scenario), phase: "build" } : run;
+      return run.phase === "select" ? { ...newRun(action.seed ?? run.seed, run.view, action.scenario ?? run.scenario), phase: "build" } : run;
     case "select":
       if (action.id !== null && !byId(run.board, action.id)) return run;
       return { ...run, selection: action.id };

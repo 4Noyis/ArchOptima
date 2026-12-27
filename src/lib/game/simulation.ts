@@ -24,6 +24,8 @@ export type WaveResult = {
   readDemand: number;
   dbReads: number;
   writeDemand: number;
+  /** Veritabanına gerçekten yapılan yazma: kuyruk toplu yazdırınca kullanıcı yazmalarından azdır. */
+  dbWrites: number;
   bottleneck: { id: string; label: string; util: number };
   loads: Record<string, NodeLoad>;
   survived: boolean;
@@ -37,6 +39,8 @@ export type WaveResult = {
   broken?: readonly number[];
   /** Dalga geçilince kesilecek fatura (level.data.bill); fatura yoksa alan da yok. */
   bill?: number;
+  /** Yalnız tahminde: beklenen yükte geçiyor ama en yüksek yükte kaybediyor (kıl payı). Değeri, en yüksek yükteki sonuçtur. */
+  close?: WaveResult;
 };
 export type SimOptions = { exact?: boolean; topology?: Topology; latencyGoalMs?: number };
 
@@ -54,8 +58,14 @@ export const edgeHitOf = (kind: ComponentKind, mods: Mods, cold = 0) => {
   return pageHit === undefined ? Math.min(0.9, (mods.edgeShare ?? EDGE_SHARE) * mods.cacheHit) : Math.max(0, pageHit + cold);
 };
 
+/** Gerçek dalganın tepe çarpanı, tohuma göre tahmindekinden en çok bu kadar sapar. */
+export const SPIKE_SPREAD = 0.02;
+
+/** Klasik bölümlerde okuma payının sınırları. Yük modeli olan bölümde sınır yok. */
+export const classicReads = (share: number) => Math.min(0.95, Math.max(0.05, share));
+
 export function peakRate(wave: Wave, seed: number, exact = false) {
-  const variation = exact ? 0 : (((seed * 17 + wave.requests) % 3) - 1) * 0.02;
+  const variation = exact ? 0 : (((seed * 17 + wave.requests) % 3) - 1) * SPIKE_SPREAD;
   return (wave.requests / wave.seconds) * (wave.spike + variation);
 }
 
@@ -67,7 +77,7 @@ export function simulate(board: Board, wave: Wave, seed = 1, mods: Mods = baseMo
   const goal = opts.latencyGoalMs ?? URL_SHORTENER.latencyGoalMs;
   const ev = eventEffect(wave.event);
   const userRate = peakRate(wave, seed, opts.exact);
-  const readShare = Math.min(0.95, Math.max(0.05, wave.readShare + ev.readShareDelta));
+  const readShare = classicReads(wave.readShare + ev.readShareDelta);
   const loads: Record<string, NodeLoad> = {};
   const lat: number[] = [];
 
@@ -111,7 +121,7 @@ export function simulate(board: Board, wave: Wave, seed = 1, mods: Mods = baseMo
   if (n === 0) {
     const name = label(board, crashed!.id, t);
     return {
-      requests: wave.requests, peakRate: r1(P), served: 0, errors: wave.requests, latencyMs: 0, readDemand: r1(R), dbReads: 0, writeDemand: r1(W),
+      requests: wave.requests, peakRate: r1(P), served: 0, errors: wave.requests, latencyMs: 0, readDemand: r1(R), dbReads: 0, writeDemand: r1(W), dbWrites: 0,
       bottleneck: { id: crashed!.id, label: name, util: 0 }, loads, survived: false, event: wave.event, botLoad: r1(botLoad), down,
       why: t("{name} çöktü ve yerine geçecek başka sunucu yok: tüm istekler düştü. Yük dengeleyici arkasında en az iki sunucu tek arıza noktasını kaldırır.", { name }),
     };
@@ -127,7 +137,9 @@ export function simulate(board: Board, wave: Wave, seed = 1, mods: Mods = baseMo
     loads[a.id] = { load: r1(P / n), capacity: cap, util: u, unit: t("istek/sn"), note: via };
     appQueue = Math.max(appQueue, queue(u, SPECS[a.kind].serviceMs!));
   }
-  lat.push((apps.reduce((s, a) => s + SPECS[a.kind].baseMs! + (SPECS[a.kind].gc ? ev.nodeExtraMs : 0), 0) / n + appQueue + ev.extraMs) * originShare);
+  lat.push((apps.reduce((s, a) => s + SPECS[a.kind].baseMs! + (SPECS[a.kind].gc ? ev.nodeExtraMs : 0), 0) / n + appQueue) * originShare);
+  // CDN kullanıcının yakınındadır: yanıtladığı istek uzak bölgeyi beklemez. Varnish sunucuların yanında durur, yolu kısaltmaz.
+  lat.push(ev.extraMs * (topo.edge?.kind === "cdn" ? originShare : 1));
 
   // Önbellek: her sunucu kendi bağlı önbelleğine sorar; isabet edenler veritabanına gitmez.
   const hitOf = (kind: ComponentKind) => Math.min(0.95, Math.max(0, cacheHitOf(kind, mods) + cold + (ev.hotKey ? 0.15 : 0)));
@@ -203,7 +215,7 @@ export function simulate(board: Board, wave: Wave, seed = 1, mods: Mods = baseMo
       : !survived
         ? t("Tüm istekler işlendi ama {name} %{pct} dolulukta kuyruk biriktirdi; tahmini gecikme {latency} ms ≥ {goal} ms.", { name: bLabel, pct: Math.round(pressure * 100), latency: latencyMs, goal })
         : t("Kapasite ve gecikme hedefi karşılandı. En yoğun bileşen: {name} (%{pct}).", { name: bLabel, pct: Math.round(pressure * 100) });
-  return { requests: wave.requests, peakRate: r1(P), served, errors, latencyMs, readDemand: r1(R), dbReads: r1(dbReads), writeDemand: r1(W), bottleneck: { id: bId, label: bLabel, util: pressure }, loads, survived, why, event: wave.event, botLoad: r1(botLoad), down };
+  return { requests: wave.requests, peakRate: r1(P), served, errors, latencyMs, readDemand: r1(R), dbReads: r1(dbReads), writeDemand: r1(W), dbWrites: r1(dbWrites), bottleneck: { id: bId, label: bLabel, util: pressure }, loads, survived, why, event: wave.event, botLoad: r1(botLoad), down };
 }
 
 /** Sunucu arızası olayı: tahtaya ilk kurulan (en eski) uygulama sunucusu dalga boyunca devre dışı. */
@@ -212,11 +224,22 @@ function firstInstalled(board: Board, apps: GNode[]): GNode | undefined {
   return [...apps].sort((a, b) => order.get(a.id)! - order.get(b.id)!)[0];
 }
 
-/** Oyuncuya kurarken gösterilen tahmin (tohum sapması yok). Geçersiz topolojide null. */
+/** Oyuncuya kurarken gösterilen tahmin (tohum sapması yok). Geçersiz topolojide null. Sonucu `outlookOf` ile okunur. */
 export function forecast(board: Board, wave: Wave, mods: Mods, latencyGoalMs?: number, t: T = tTr): WaveResult | null {
   const topo = analyze(board, t);
   if (!topo.valid) return null;
-  return simulate(board, wave, 1, mods, { exact: true, topology: topo, latencyGoalMs }, t);
+  const at = (spike: number) => simulate(board, { ...wave, spike }, 1, mods, { exact: true, topology: topo, latencyGoalMs }, t);
+  const expected = at(wave.spike);
+  // Yük artınca sonuç hiç iyileşmez: en yüksek yükte kazanan, her tohumda kazanır.
+  const worst = expected.survived ? at(wave.spike + SPIKE_SPREAD) : expected;
+  return expected.survived && !worst.survived ? { ...expected, close: worst } : expected;
 }
+
+/**
+ * Tahminin sözü. `wins`: her tohumda geçer · `close`: kıl payı, yük biraz fazla gelirse kaybedilir · `loses`: beklenen yükte kaybedilir.
+ * `loses` olan kurulum, yükü hafif gelen bir tohumda yine de geçebilir. Bu bilerek böyledir: panel beklenen yükü söyler, şansa güvenmeyi önermez.
+ */
+export type Outlook = "wins" | "close" | "loses";
+export const outlookOf = (f: WaveResult): Outlook => (!f.survived ? "loses" : f.close ? "close" : "wins");
 
 export const nodeName = (board: Board, id: string, t: T = tTr) => (byId(board, id) ? label(board, id, t) : id);

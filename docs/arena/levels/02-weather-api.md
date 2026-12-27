@@ -59,7 +59,7 @@ A storm is coming. Thousands of phones ask for the same ten cities. The forecast
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
 - ★★ Do it for $195 or less.
-- ★★★ Finish with only one application server.
+- ★★★ Finish with only one application server. A server without a connection does not count.
 
 ## Target architecture
 
@@ -96,7 +96,7 @@ flowchart LR
 
 | # | Name | Requests | Peak/s | Reads | Reward | Event | Effect | Answer |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Morning commute | 150 | 15 | 95% | $30 | `regionLag` Far away users | +60 ms for every request | short queues; an edge in front |
+| 1 | Morning commute | 150 | 15 | 95% | $30 | `regionLag` Far away users | +60 ms for every request that a CDN does not answer | short queues; a CDN in front |
 | 2 | Model update | 300 | 33 | 95% | $40 | `coldCache` Cold cache | cache hit rate −25 points | spare database capacity, or the warm-up card |
 | 3 | Storm warning | 500 | 58 | 96% | $50 | `noisyNeighbor` Noisy neighbour | application servers lose 15% capacity | one more server |
 | 4 | Scraper apps | 700 | 88 | 96% | $60 | `bots` Bot scan | +35% traffic from bots | a filter at the entrance: CDN 80%, HAProxy 70%, Envoy 50%, Nginx 40% |
@@ -109,18 +109,19 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 | Symbol | Value |
 |---|---|
 | `fr` | `edge if n(cdn) else (.5 if n(varnish) else 0)` |
-| `O` | `(U·(1-r·fr)+B)` |
+| `R` | `(U·(1-fr)+B)·r` |
+| `W` | `(U+B)·w` |
 
 | Part | Load |
 |---|---|
-| Application servers | `O` |
-| Database | reads `O·r·(1-hit)`, writes `O·w` |
-| Redis | `O·r` |
+| Application servers | `R+W` |
+| Database | reads `R·(1-hit)`, writes `W` |
+| Redis | `R` |
 | Cloudflare CDN | `RAW` |
 | Nginx | `RAW` |
 | Varnish | `RAW` |
 
-The CDN answers `edgeShare × cacheHit` of the reads (72%) and stops 80% of the bots. Varnish is cheaper and answers half of the reads, but it stands in your own data center: no bot filter, and no shorter way for the user.
+The CDN answers `edgeShare × cacheHit` of the reads (72%) and stops 80% of the bots. It answers no writes: they all reach the database. Varnish is cheaper and answers half of the reads, but it stands in your own data center: no bot filter, and no shorter way for the user.
 
 **Pass rules.** Besides capacity and latency the wave needs:
 
@@ -141,10 +142,10 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 | Wave | Buy | Spent / available | Fullest part | Latency | Why |
 |---|---|---|---|---|---|
 | 1 | Go + SQLite | $55 / $110 | SQLite 43% | 132 ms | 15 req/s and an extra 60 ms of distance. One fast server is enough. |
-| 2 | Cloudflare CDN | $105 / $140 | SQLite 30% | 20 ms | Buy the CDN now. From here on 7 of 10 requests stop at the edge. |
+| 2 | Cloudflare CDN | $105 / $140 | SQLite 31% | 20 ms | Buy the CDN now. From here on 7 of 10 requests stop at the edge. |
 | 3 | Redis | $130 / $180 | Servers 46% | 21 ms | Protects SQLite from what the edge misses. |
-| 4 | nothing | $130 / $230 | Servers 74% | 39 ms | The CDN also cuts 80% of the scrapers. Keep the money. |
-| 5 | nothing | $130 / $290 | Servers 69% | 32 ms | 103 req/s outside, about 31 inside. One server is still enough. |
+| 4 | nothing | $130 / $230 | Servers 74% | 40 ms | The CDN also cuts 80% of the scrapers. Keep the money. |
+| 5 | nothing | $130 / $290 | Servers 69% | 33 ms | 103 req/s outside, about 31 inside. One server is still enough. |
 
 **Builds that lose**
 
@@ -194,7 +195,7 @@ Level cards, offered next to the general ones:
 ## Ending
 
 - **Won:** The hurricane passed and the service stayed up. I am still not taking an umbrella.
-- **Lost:** The service got caught in the storm. See how many requests reached your server; most should not.
+- **Lost:** The service got caught in the storm. Did your server prepare the same answer again and again, or did the stored answer get old? The cure depends on it.
 
 ## Build notes
 

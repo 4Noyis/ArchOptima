@@ -59,7 +59,7 @@ A shop wants suggestions while people type. Each letter is a request, and a pers
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
 - ★★ Do it for $380 or less.
-- ★★★ Stay under 125 ms in the last wave.
+- ★★★ Stay under 85 ms in the last wave.
 
 ## Target architecture
 
@@ -103,7 +103,7 @@ flowchart LR
 | 2 | New product names | 450 | 50 | 95% | $55 | `coldCache` Cold cache | cache hit rate −25 points | spare database capacity, or the warm-up card |
 | 3 | A film trailer | 700 | 80 | 95% | $55 | `trending` New trend | a new word becomes the most wanted one | a query log and a tree that is rebuilt |
 | 4 | Sale preview | 950 | 114 | 95% | $55 | `serverCrash` Server crash | the first application server is down | one more server than the load needs |
-| 5 | Black Friday | 1200 | 150 | 96% | – | `regionLag` Far away users | +60 ms for every request | short queues; an edge in front |
+| 5 | Black Friday | 1200 | 150 | 96% | – | `regionLag` Far away users | +60 ms for every request that a CDN does not answer | short queues; a CDN in front |
 
 ## Load model
 
@@ -141,7 +141,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 | 2 | Cloudflare CDN | $160 / $240 | MongoDB 76% | 84 ms | Short prefixes are the same for everyone, so the edge answers half of them. |
 | 3 | HAProxy + Apache Kafka + Node.js + Redis + Suggestion builder | $285 / $295 | Servers 69% | 78 ms | The log and the builder bring the film into the list within minutes. A second server needs the balancer. |
 | 4 | Go | $330 / $350 | Servers 65% | 56 ms | Three servers, so two remain when one crashes. |
-| 5 | Node.js | $360 / $405 | Servers 64% | 128 ms | Friends abroad add 60 ms. A fourth server keeps the queue short, there is no room for waiting. |
+| 5 | Node.js | $360 / $405 | Servers 64% | 99 ms | Friends abroad add 60 ms to each request that the CDN does not answer. A fourth server keeps the queue short. |
 
 **Builds that lose**
 
@@ -197,6 +197,8 @@ Level cards, offered next to the general ones:
 ## Build notes
 
 `edgeShare` 0.6: short prefixes are the same for everyone, long ones are not. The builder is an offline path that never slows a request.
+
+**Third star.** The CDN answers about half of the requests, and those do not wait for the distance: wave 5 has 99 ms, not 128. The limit is therefore 85 ms. The reference run does not reach it, and neither does its corrected order (87 ms). Two ways do, with every seed and without a card: only Go servers (three of them, and the CDN not before wave 4: 78 ms, $345 in total) or more servers than the load needs (six Node.js: 83 ms, $390, which costs the second star).
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M3 Asynchronous path, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 

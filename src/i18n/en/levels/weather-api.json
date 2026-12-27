@@ -39,7 +39,7 @@
   "Hiç saklamam, garanti olsun": "No caching, to be safe",
   "Veri sağlam, sunucu baygın. 3. dalgada saniyede 58 istek var.": "Safe data, dead server. Wave 3 has 58 requests per second.",
   "Kasırga geçti, servis ayakta. Ben hâlâ yanıma şemsiye almıyorum.": "The hurricane passed and the service stayed up. I am still not taking an umbrella.",
-  "Servis fırtınaya yakalandı. Sunucuna kaç istek vardığına bak; çoğu hiç varmamalıydı.": "The service got caught in the storm. See how many requests reached your server; most should not.",
+  "Servis fırtınaya yakalandı. Sunucun aynı cevabı tekrar tekrar mı hazırladı, yoksa saklanan cevap mı eskidi? Çaresi ona göre.": "The service got caught in the storm. Did your server prepare the same answer again and again, or did the stored answer get old? The cure depends on it.",
   "Hangisi herkesin paylaştığı bir kenar önbelleğinde SAKLANMAZ?": "Which of these must NOT be cached on a shared edge?",
   "Şehir listesi": "The city list",
   "Neredeyse hiç değişmez. Sakla gitsin.": "It almost never changes. Cache it.",
