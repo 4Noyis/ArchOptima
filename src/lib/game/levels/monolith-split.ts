@@ -44,10 +44,10 @@ export const level: LevelDef | null = mAll<LevelDef>({
 
   cards: [
     {
-      id: "shadow", category: "Veri", icon: "◐", needs: ["module-svc"],
+      id: "shadow", category: "Veri", icon: "◐", needs: ["module-svc"], grant: { budget: 20 },
       title: "Gölge okumalar",
-      benefit: "Yeni servis sessizce yanıt verir, eskisiyle karşılaştırılır: fark müşteriden önce bulunur.",
-      tradeoff: "Farkı bulur ama düzeltmez; veri eşitleme yine gerekir.",
+      benefit: "Yeni servis sessizce yanıt verir, eskisiyle karşılaştırılır: fark müşteriden önce bulunur. +$20 bütçe.",
+      tradeoff: "Farkı bulur ama düzeltmez; veri eşitleme yine gerekir. Dalgaların yükü aynı kalır.",
       prerequisite: "Tahtada ayrılmış servis",
     },
     {
@@ -60,7 +60,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
   ],
 
   stars: {
-    spent: 265,
+    spent: 245,
     third: { text: "Eski sistemi bir dalga erken, 5. dalgada kapat", ok: (f) => !!f.history[4] && !Object.keys(f.history[4].loads).some((part) => /^(java|mysql)-/.test(part)) },
   },
 

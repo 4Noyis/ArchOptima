@@ -58,7 +58,7 @@ Every message ever sent must open in a blink. A single machine cannot hold them,
 **Objectives**
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $475 or less.
+- ★★ Do it for $445 or less.
 - ★★★ No node of the ring is ever above 80%.
 
 ## Target architecture
@@ -191,8 +191,8 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 Level cards, offered next to the general ones:
 
-- **Hinted handoff**: a neighbour keeps the writes for a node that is down and hands them over when it returns. A write still waits for the same number of copies.
-- **Repair at night**: copies are compared in quiet hours, and old ones are renewed. It is too late for a node that is cut off during the day.
+- **Hinted handoff**: a neighbour keeps the writes for a node that is down and hands them over when it returns. A write still waits for the same number of copies. The load stays the same, so the card gives $20.
+- **Repair at night**: copies are compared in quiet hours, and old ones are renewed. It is too late for a node that is cut off during the day. The load stays the same, so the card gives $20.
 
 ## Ending
 
@@ -208,8 +208,8 @@ Built: numbers in `src/lib/game/levels/data/message-archive.ts`, texts in `src/l
 - **Kinds of damage.** Fewer than three nodes: `lost`. No data service in wave 2, or writes that wait for a missing node: `down`. An old copy: `wrong`.
 - **Balance.** The numbers for *Write 2, read 2* are those of the design. In wave 5 the reference run needs 168 ms; with seeds 1 to 8 at most 183 ms of 190. Wave 4 has 460 requests instead of 470: with 470 a build with one Node.js server less looked ready (186 ms) and lost one of the three traffic variations. Now it wins them all (171 ms, at most 183).
 - **Parts that need a partner** (`worksWith`, `feeds`). The data service gets its reads from the servers and must ask the ring. Connected only to Envoy it has nothing to merge.
-- **Cards.** Both have no effect on the numbers. Their texts no longer promise one ("no repair time", "stale reads are impossible"), because the pass rules would break the promise.
-- **Third star.** Nobody can add a node while a wave is running. The star now asks for a sixth node: the reference run is 88% full in wave 4 and 90% in wave 5. With one node more in each of them the ring stays at 70 and 72%, also when a node is missing, and without the last Node.js server this costs $460.
+- **Cards.** Both have no effect on the numbers, so each gives $20. Their texts no longer promise one ("no repair time", "stale reads are impossible"), because the pass rules would break the promise.
+- **Third star.** Nobody can add a node while a wave is running. The star now asks for a sixth node: the reference run is 88% full in wave 4 and 90% in wave 5. With one node more in each of them the ring stays at 70 and 72%, also when a node is missing, and without the last Node.js server this costs $460. That is too much for ★★ ($445). With *Application profiling* or *Donated server* one more Node.js is unnecessary: $430, all three stars.
 
 Mechanics: M1 Per-level catalog, M5 Failure of any role, M6 Integrity counter, M9 Dial, M10 Zones, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 

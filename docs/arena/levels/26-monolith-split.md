@@ -61,7 +61,7 @@ A fifteen-year-old shop runs on one large Java application. It earns all the mon
 **Objectives**
 
 - ★ Pass all 6 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $265 or less.
+- ★★ Do it for $245 or less.
 - ★★★ Switch the old system off one wave early, in wave 5.
 
 ## Target architecture
@@ -201,7 +201,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 Level cards, offered next to the general ones:
 
-- **Shadow reads**: the new service answers in silence and is compared with the old one. No effect on the numbers.
+- **Shadow reads**: the new service answers in silence and is compared with the old one. The load stays the same, so the card gives $20.
 - **Two teams, two backlogs**: one free extracted service.
 
 ## Ending
@@ -219,8 +219,8 @@ Built: numbers in `src/lib/game/levels/data/monolith-split.ts`, texts in `src/li
 - **Links** (`wires`, `worksWith`, `feeds`). The extracted service may use both databases, first MySQL and then its own PostgreSQL. PostgreSQL counts only when the extracted service uses it, and the data sync only between MySQL and PostgreSQL. The translation layer belongs to the extracted service and keepalived to the facades. A facade counts only between the clients and a server, and a server only behind the clients or a facade.
 - **Wave 2 has 410 requests** instead of 400. With 400 a board that had cut off the Java server looked ready (456 of 460 ms) and lost one of the three traffic variations. Now the forecast shows it in red.
 - **Kinds of damage.** No facade, or a system that is still being written: `late`. A renamed field or two prices: `wrong`. A checkout that stops the shop, a facade without a stand-in, or a new side that is too small: `down`.
-- **Cards.** *Two teams, two backlogs* puts a free extracted service on the board. *Shadow reads* has no effect on the numbers; its text no longer promises that drift is found one wave earlier.
-- **Third star.** Neither a Java server nor MySQL may be connected in wave 5. PostgreSQL alone is then 99% full, so it needs the card for a warm cache (161 ms) or for query tuning (233 ms), and the second extracted service one wave early. The data sync is idle from then on and can be sold.
+- **Cards.** *Two teams, two backlogs* puts a free extracted service on the board. *Shadow reads* has no effect on the numbers, so it gives $20; its text no longer promises that drift is found one wave earlier.
+- **Third star.** Neither a Java server nor MySQL may be connected in wave 5. PostgreSQL alone is then 99% full, so it needs the card for a warm cache (161 ms) or for query tuning (233 ms), and the second extracted service one wave early. The data sync is idle from then on and can be sold. The parts are those of the reference run, so all three stars are possible at $245.
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M5 Failure of any role, M6 Integrity counter, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 

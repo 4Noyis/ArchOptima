@@ -3,6 +3,7 @@ import { wholeRate } from "@/components/game/levelInfo";
 import { analyze, type Board } from "@/lib/game/board";
 import { SPECS, type ComponentKind } from "@/lib/game/components";
 import { EVENTS } from "@/lib/game/events";
+import { starsOf } from "@/lib/game/levels/stars";
 import type { Build, RunFacts } from "@/lib/game/levels/types";
 import { level as built } from "@/lib/game/levels/telemetry";
 import { baseMods } from "@/lib/game/simulation";
@@ -132,7 +133,13 @@ describe("Cihaz Telemetrisi: kartlar ve yıldızlar", () => {
     expect(playRun(id, wide).at(-1)!.run.spent).toBe(180);
     expect(at(4, { ...finalBuild(id, wide), downsampler: 0 }).survived).toBe(false);
   });
-  it("ikinci yıldızın sınırı örnek kurulumun $20 üstünde", () => expect(level.stars.spent - playRun(id, run).at(-1)!.run.spent).toBe(20));
+  it("örnek kurulum iki karttan biriyle her tohumda üç yıldız alır", () => {
+    for (const seed of SEEDS)
+      for (const cards of [[undefined, "batch500"], ["dbTune"]]) {
+        const { run: r } = playRun(id, run, seed, cards).at(-1)!;
+        expect(starsOf(r), `${cards.at(-1)}, tohum ${seed}`).toEqual([true, true, true]);
+      }
+  });
 });
 
 it("Cihaz Telemetrisi: giriş, son dalganın sayılarını söyler", () => {

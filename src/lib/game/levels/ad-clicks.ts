@@ -50,15 +50,15 @@ export const level: LevelDef | null = mAll<LevelDef>({
       prerequisite: "Tahtada akış sayacı",
     },
     {
-      id: "hot-ad", category: "Veri", icon: "⋔", needs: ["aggregator"],
+      id: "hot-ad", category: "Veri", icon: "⋔", needs: ["aggregator"], grant: { budget: 20 },
       title: "Çok tıklanan reklamı böl",
-      benefit: "Çok tıklanan tek bir reklamı birkaç sayaç birlikte sayar.",
-      tradeoff: "Ara toplamların bir kez daha toplanması gerekir.",
+      benefit: "Çok tıklanan tek bir reklamı birkaç sayaç birlikte sayar. +$20 bütçe.",
+      tradeoff: "Ara toplamların bir kez daha toplanması gerekir. Dalgaların yükü aynı kalır.",
       prerequisite: "Tahtada akış sayacı",
     },
   ],
 
-  stars: { spent: 310, third: { text: "Hiçbir parça hiçbir dalgada %80'i aşmasın", ok: (f) => f.history.every((h) => h.bottleneck.util <= 0.8) } },
+  stars: { spent: 300, third: { text: "Hiçbir parça hiçbir dalgada %80'i aşmasın", ok: (f) => f.history.every((h) => h.bottleneck.util <= 0.8) } },
 
   story: {
     intro: [

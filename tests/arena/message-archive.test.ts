@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { wholeRate } from "@/components/game/levelInfo";
 import { analyze } from "@/lib/game/board";
+import { starsOf } from "@/lib/game/levels/stars";
 import type { Build, RunFacts } from "@/lib/game/levels/types";
 import { level as built } from "@/lib/game/levels/message-archive";
 import { boardOf, checkLevel, designOf, finalBuild, forecastOf, playRun, SEEDS, simulateOf } from "./kit";
@@ -88,7 +89,8 @@ describe("Mesaj Arşivi: kurallar", () => {
 });
 
 describe("Mesaj Arşivi: kartlar ve yıldızlar", () => {
-  it("iki kart da sayıları değiştirmez ve kuralları gevşetmez", () => {
+  it("iki kart da sayıları değiştirmez ve kuralları gevşetmez; ikisi de $20 verir", () => {
+    expect(level.cards.map((c) => c.grant)).toEqual([{ budget: 20 }, { budget: 20 }]);
     for (const w of [1, 2, 3, 4, 5]) expect(at(w, FULL, { cards: ["handoff", "repair"] }).loads).toEqual(at(w).loads);
     expect(at(5, FULL, { cards: ["repair"], dial: "w1r1" }).broken).toEqual([3]);
     expect(at(3, FULL, { cards: ["handoff"], dial: "w3r1" }).broken).toEqual([2]);
@@ -105,7 +107,13 @@ describe("Mesaj Arşivi: kartlar ve yıldızlar", () => {
     expect([fake("scylla-3", 0.8), fake("scylla-3", 0.81), fake("go-1", 0.95)]).toEqual([true, false, true]);
     expect(level.stars.third.text).toContain("%80");
   });
-  it("ikinci yıldızın sınırı örnek kurulumun $30 üstünde", () => expect(level.stars.spent - playRun(id, run).at(-1)!.run.spent).toBe(30));
+  it("altıncı düğümle, bir Node.js eksik ve iki karttan biriyle $430'a üç yıldız", () => {
+    for (const seed of SEEDS)
+      for (const cards of [["appTune"], ["freeServer"]]) {
+        const { run: r } = playRun(id, [run[0], run[1], run[2], { node: 1, scylla: 1 }, { scylla: 1 }], seed, cards).at(-1)!;
+        expect([r.spent, starsOf(r)], `${cards.at(-1)}, tohum ${seed}`).toEqual([430, [true, true, true]]);
+      }
+  });
   it("en kötü tohumda bile gecikme sınırın altında", () => {
     const worst = Math.max(...SEEDS.flatMap((s) => run.map((_, i) => simulateOf(id, boardOf(id, finalBuild(id, run.slice(0, i + 1))), i + 1, s).latencyMs)));
     expect(worst).toBe(183);

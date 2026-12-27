@@ -49,7 +49,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
   ],
 
   stars: {
-    spent: 390,
+    spent: 370,
     // Yarı finalde yükü yedek taşır, o da sayılır.
     third: { text: "Hiçbir sıralı küme %45'ten fazla dolmasın", ok: (f) => f.history.every((h) => Object.entries(h.loads).every(([part, l]) => !part.startsWith("zset") || l.util <= 0.45)) },
   },
