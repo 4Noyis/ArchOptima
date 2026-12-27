@@ -37,7 +37,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
   // İstekler istemciden cepheye, oradan sunuculara gider; yalnız bir yardımcının dokunduğu parça kimseye yanıt vermez.
   // Eşitleme eski veritabanından okur, yenisine yazar. Çeviri ayrılmış servis için, sanal adres cepheler için iş yapar.
   worksWith: {
-    facade: ["client"], "module-svc": ["client", "facade"], mysql: ["java", "module-svc"], postgres: ["module-svc"],
+    facade: ["client"], java: ["client", "facade"], "module-svc": ["client", "facade"], mysql: ["java", "module-svc"], postgres: ["module-svc"],
     acl: ["module-svc"], "cdc-sync": ["mysql"], keepalived: ["facade"],
   },
   feeds: { facade: ["java", "module-svc"], "cdc-sync": ["postgres"] },

@@ -119,6 +119,13 @@ describe("Monoliti Bölmek: kurallar", () => {
     expect(forecastOf(id, rewired(2, (l) => l.from === "acl-1" && l.to !== "java-1"), 2).broken).toEqual([1]);
     expect(forecastOf(id, rewired(4, (l) => l.from === "keepalived-1", ["keepalived-1", "java-1"]), 4).broken).toEqual([5]);
   });
+  it("yalnız bir yardımcının dokunduğu sunucu istek taşımaz", () => {
+    for (const app of ["java-1", "module-svc-1"]) for (const helper of ["cdc-sync-1", "acl-1", "keepalived-1"]) {
+      const board = rewired(5, (l) => l.to === app, [helper, app]);
+      expect(analyze(board).idle, `${helper} > ${app}`).toContain(app);
+      expect(forecastOf(id, board, 5).loads[app]?.load ?? 0, `${helper} > ${app}`).toBe(0);
+    }
+  });
   it("Java'yı ayıran 2. dalga kurulumu tahminde de bütün tohumlarda da kaybeder", () => {
     const board = rewired(2, (l) => l.from === "java-1" || l.to === "java-1");
     expect(forecastOf(id, board, 2).survived).toBe(false);
