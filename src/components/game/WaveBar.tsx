@@ -3,6 +3,7 @@
 import { useT } from "@/i18n/context";
 import { label, type Topology } from "@/lib/game/board";
 import { EVENTS } from "@/lib/game/events";
+import { dialParts } from "@/lib/game/levels/dial";
 import { starsOf } from "@/lib/game/levels/stars";
 import { scenarioOf, type Run } from "@/lib/game/run";
 import { classicReads, outlookOf, type WaveResult } from "@/lib/game/simulation";
@@ -98,7 +99,7 @@ export default function WaveBar({ run, topo, forecast, playing, onStart, onShow,
       </div>
       {level && (
         <div className={styles.levelRow}>
-          {level.dial && <DialHint dial={level.dial} value={run.dial} placed={run.board.nodes.some((n) => n.kind === level.dial!.on)} editable={building} onOpen={onDial} />}
+          {level.dial && <DialHint dial={level.dial} value={run.dial} placed={run.board.nodes.some((n) => dialParts(level.dial!).includes(n.kind))} editable={building} onOpen={onDial} />}
           {bill && (
             <p className={styles.dialHint}>
               <svg viewBox="0 0 16 16" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden focusable="false">

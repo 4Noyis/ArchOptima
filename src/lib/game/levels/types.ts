@@ -100,8 +100,8 @@ export type RuleText = { why: string; hint: string; damage: Damage };
 
 /** Ayar: bir parçada, bedava, üç seçenekli. Etkisi data modelinde ve kurallarında `s.dial` ile okunur. */
 export type Dial = {
-  /** Ayarın durduğu parça; tahtada yoksa ayar kilitlidir. */
-  on: ComponentKind;
+  /** Ayarın durduğu parça; tahtada yoksa ayar kilitlidir. Aynı işi gören birkaç tür satılıyorsa hepsi yazılır: ["postgres", "mysql"]. */
+  on: ComponentKind | readonly ComponentKind[];
   title: string;
   options: readonly [DialOption, DialOption, DialOption];
   /** Başlangıçta seçili olan (en iyisi olmamalı). */
