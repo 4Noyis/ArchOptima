@@ -14,7 +14,6 @@ const level = built!;
 const id = level.id;
 const { run } = designOf(id);
 const after = (w: number): Build => finalBuild(id, run.slice(0, w));
-const FULL = after(5);
 type Setup = Parameters<typeof forecastOf>[3];
 const at = (wave: number, build: Build = after(wave), setup: Setup = {}) => forecastOf(id, boardOf(id, build), wave, setup);
 const util = (wave: number, part: string, build?: Build, setup?: Setup) => at(wave, build, setup).loads[part].util;
