@@ -44,8 +44,7 @@ export const data: LevelData = {
     { wave: 4, ok: (s) => s.n("sast") > 0 && s.n("sca") > 0 && s.n("image-scan") > 0 }, // the earlier gates stay
     { wave: 4, ok: (s) => s.n("isolated-runner") > 0 }, // an isolated runner without secrets for unknown code
     { wave: 5, ok: (s) => s.n("sast") > 0 && s.n("sca") > 0 && s.n("image-scan") > 0 && s.n("isolated-runner") > 0 }, // the earlier gates stay
-    { wave: 5, ok: (s) => s.n("admission") > 0 }, // a door that checks the signature
-    { wave: 5, ok: (s) => s.n("admission") === 0 || s.n("signer") > 0 }, // a signature it can check
+    { wave: 5, ok: (s) => s.n("admission") > 0 }, // a door that checks the signature; it only works behind a signer (worksWith)
     { wave: 6, ok: (s) => s.n("sast") > 0 && s.n("sca") > 0 && s.n("image-scan") > 0 && s.n("isolated-runner") > 0 && s.n("signer") > 0 && s.n("admission") > 0 }, // nobody skips a gate on the busy day
   ],
 };

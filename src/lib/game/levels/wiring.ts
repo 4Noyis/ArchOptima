@@ -43,8 +43,12 @@ export function autoWire(level: LevelDef, board: Board): Board {
   if (app) all(lbs.length ? lbs : [front], lbs.length ? apps : apps.slice(0, 1));
 
   // Uygulaması olmayan bölüm: istekler toplayıcıya, sıraya ya da kapılara varır; kapılar arka arkaya dizilir.
-  /** Kapının önünde durabilenlerin sayısı: bölüm sırayı `worksWith` ile söylemediyse mağazadaki sıra geçerli. */
-  const place = (k: ComponentKind) => level.worksWith?.[k]?.length ?? 0;
+  /**
+   * Kapının zincirdeki yeri: önünde arka arkaya durabilen en uzun kapı dizisi (`worksWith`). Birbirinin önünde durabilen iki kapıda (SAST ile SCA)
+   * ve sırası söylenmeyen kapılarda mağazadaki sıra geçerli.
+   */
+  const place = (k: ComponentKind, behind: readonly ComponentKind[] = []): number =>
+    Math.max(0, ...(level.worksWith?.[k] ?? []).filter((x) => roleOf(x) === "gate" && !behind.includes(x)).map((x) => 1 + place(x, [...behind, k])));
   const gates = [...new Set(level.data.catalog)].sort((x, y) => place(x) - place(y)).map((k) => of(k).filter((n) => roleOf(n.kind) === "gate")).filter((g) => g.length);
   const doors = app ? [] : gates[0] ?? (services.length ? services : queues.slice(0, 1));
   if (!app) all(lbs.length ? lbs : [front], doors);

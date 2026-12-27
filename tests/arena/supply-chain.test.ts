@@ -62,8 +62,8 @@ describe("Güvenilir Boru Hattı: kurallar", () => {
   it("her saldırıyı kendi kapısı durdurur; kapı sonraki dalgalarda da yerinde kalmalı", () => {
     const broken = (kind: ComponentKind) => WAVES.flatMap((w) => ((after(w)[kind] ?? 0) ? [without(w, kind)] : []));
     expect(Object.fromEntries(GATES.map((k) => [k, broken(k)]))).toEqual({
-      sca: [[2, 3], [4], [6], [8], [11]], "image-scan": [[3], [4], [6, 7], [8, 9], [11]], sast: [[5], [6], [8], [11]],
-      "isolated-runner": [[7], [8], [11]], admission: [[9], [11]], signer: [[10], [11]],
+      sca: [[2, 3], [4], [6], [8], [10]], "image-scan": [[3], [4], [6, 7], [8, 9], [10]], sast: [[5], [6], [8], [10]],
+      "isolated-runner": [[7], [8], [10]], admission: [[9], [10]], signer: [[9], [10]],
     });
     expect(level.rules.every((r) => r.damage === "unsafe")).toBe(true);
   });
@@ -74,7 +74,7 @@ describe("Güvenilir Boru Hattı: kurallar", () => {
   it("yoğun günde yavaş kapılar çıkarılarak kazanılamaz", () => {
     const fast = at(6, { "secret-scan": 2, signer: 1, admission: 1 });
     expect(fast.latencyMs).toBeLessThan(level.data.latencyGoalMs);
-    expect([fast.broken, fast.survived]).toEqual([[11], false]);
+    expect([fast.broken, fast.survived]).toEqual([[10], false]);
   });
   it("özellik bayrakları ve yeşil ortam hiçbir kapının yerini tutmaz", () => {
     const traps: Build = { "feature-flags": 1, "green-env": 1 };
@@ -93,6 +93,20 @@ const wired = (wave: number, ...links: [string, string][]): Board =>
   }, { ...boardOf(id, Object.fromEntries(Object.keys(after(wave)).map((k) => [k, 1]))), links: [] });
 const START: [string, string][] = [["client", "secret-scan-1"], ["secret-scan-1", "sast-1"], ["sast-1", "sca-1"], ["sast-1", "redis-1"]];
 const idle = (b: Board) => analyze(b).idle;
+/** Tahtadaki zincir: bağlantıların sırayla uğradığı kapı türleri. */
+const chainOf = (b: Board) => {
+  const kind = (key: string) => b.nodes.find((n) => n.id === key)!.kind;
+  const steps = new Set(b.links.map((l) => `${kind(l.from)}>${kind(l.to)}`));
+  const chain: ComponentKind[] = ["client"];
+  for (let next: ComponentKind | undefined = "client"; next; ) {
+    const from: ComponentKind = next;
+    const to: ComponentKind[] = [...new Set(b.nodes.map((n) => n.kind))].filter((k) => k !== "redis" && steps.has(`${from}>${k}`));
+    expect(to.length, from).toBeLessThan(2);
+    chain.push(...to);
+    next = to[0];
+  }
+  return chain;
+};
 const brokenIn = (wave: number, b: Board) => forecastOf(id, b, wave).broken;
 
 describe("Güvenilir Boru Hattı: sıra", () => {
@@ -102,6 +116,19 @@ describe("Güvenilir Boru Hattı: sıra", () => {
     const swapped = wired(5, ["client", "secret-scan-1"], ["secret-scan-1", "sca-1"], ["sca-1", "sast-1"], ["sast-1", "redis-1"], ["sast-1", "isolated-runner-1"], ...full.slice(5));
     expect([idle(swapped), brokenIn(5, swapped)]).toEqual([[], []]);
   });
+  it("hazır bağlanan kapılar zincirin gerçek sırasına dizilir, mağazadaki sıra ne olursa olsun", () => {
+    const chain = ["client", "secret-scan", "sast", "sca", "isolated-runner", "image-scan", "signer", "admission"];
+    const last = after(6);
+    expect(chainOf(boardOf(id, last))).toEqual(chain);
+    for (const gone of ["sast", "sca", "image-scan", "signer"] as const) expect(chainOf(boardOf(id, { ...last, [gone]: 0 })), gone).toEqual(chain.filter((k) => k !== gone));
+    const { catalog } = level.data;
+    try {
+      level.data.catalog = [...catalog].reverse();
+      expect(chainOf(boardOf(id, last)).filter((k) => k !== "sast" && k !== "sca")).toEqual(chain.filter((k) => k !== "sast" && k !== "sca"));
+    } finally {
+      level.data.catalog = catalog;
+    }
+  });
   it("derlenen imaj taramaya gitmiyorsa yalıtılmış ortam sayılmaz", () => {
     const aside = wired(4, ...START, ["sca-1", "image-scan-1"], ["sca-1", "isolated-runner-1"]);
     expect([idle(aside), brokenIn(4, aside)]).toEqual([["isolated-runner-1"], [7]]);
@@ -109,10 +136,11 @@ describe("Güvenilir Boru Hattı: sıra", () => {
   });
   it("imzadan önce duran kabul politikasının bakacağı imza yoktur", () => {
     const early = wired(5, ...full.slice(0, 6), ["image-scan-1", "admission-1"], ["admission-1", "signer-1"]);
-    expect([idle(early), brokenIn(5, early)]).toEqual([["signer-1"], [10]]);
+    expect([idle(early), brokenIn(5, early)]).toEqual([["admission-1", "signer-1"], [9]]);
+    expect(level.rules[9].hint).toMatch(/bir İmzalayıcının arkasına Kabul politikası gerek\.$/); // politika tahtadayken de doğru öneri
   });
-  it("kabul politikası derlemenin ya da kod taramasının hemen arkasında sayılmaz", () => {
-    for (const from of ["isolated-runner-1", "sca-1", "sast-1", "secret-scan-1"]) {
+  it("kabul politikası yalnız imzalayıcının arkasında sayılır", () => {
+    for (const from of ["image-scan-1", "isolated-runner-1", "sca-1", "sast-1", "secret-scan-1"]) {
       const b = wired(5, ...full.slice(0, 7), [from, "admission-1"]);
       expect([idle(b), brokenIn(5, b)], from).toEqual([["admission-1"], [9]]);
     }
