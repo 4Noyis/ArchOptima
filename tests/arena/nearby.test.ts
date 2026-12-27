@@ -31,12 +31,10 @@ describe("Yakındaki Araçlar: yük", () => {
     expect(util(LAST, 5, "redis")).toBeCloseTo(56.875 / 600, 5);
     expect(util(LAST, 5, "postgres")).toBeCloseTo((56.875 * 0.4) / 65 + (56.875 * 0.12) / 40, 5);
   });
-  it("Kafka, indeks yokken konum yazmalarını mağazada yazdığı gibi yarıya indirir", () => {
-    const writes = (build: Build) => (util(build, 2, "postgres")! - (37.4 * 0.25 * 4.4) / 65) * 40 - 37.4 * 0.25 * 0.12;
-    const plain = { ...LAST, "geo-index": 0 };
-    expect(writes({ ...plain, kafka: 0 })).toBeCloseTo(37.4 * 0.75, 5);
-    expect(writes(plain)).toBeCloseTo((37.4 * 0.75) / 2, 5);
-    expect(SPECS.kafka.stats).toContain("−%50");
+  it("indeks de Kafka da yokken konumların hepsi veritabanına yazılır: 2. dalga kaybedilir", () => {
+    const plain = { ...LAST, "geo-index": 0, kafka: 0 };
+    const [search, moving] = [37.4 * 0.25, 37.4 * 0.75];
+    expect(util(plain, 2, "postgres")).toBeCloseTo((search * 4.4) / 65 + (search * 0.12 + moving) / 40, 5);
     for (const seed of SEEDS) expect(simulateOf(id, boardOf(id, plain), 2, seed).survived, `tohum ${seed}`).toBe(false);
   });
   it("kalabalık hücre yalnız son dalgada konum indeksinin işini ikiye katlar", () => {
@@ -51,7 +49,7 @@ describe("Yakındaki Araçlar: yük", () => {
     expect(util({ ...LAST, kafka: 0 }, 2, "postgres")).toBeCloseTo((search * 0.4) / 65 + (search * 0.12 + moving) / 40, 5);
   });
   it("indeks yokken her arama veritabanından 4 okuma daha ister", () => {
-    expect(at({ ...LAST, "geo-index": 0 }, 3).dbReads).toBeCloseTo(50.6 * 0.6 * 4.4, 1);
+    expect(at({ ...LAST, "geo-index": 0, kafka: 0 }, 3).dbReads).toBeCloseTo(50.6 * 0.6 * 4.4, 1);
   });
 });
 
@@ -76,6 +74,15 @@ describe("Yakındaki Araçlar: hücre boyu", () => {
 describe("Yakındaki Araçlar: bağlantılar", () => {
   const whole = boardOf(id, LAST);
   const without: Board = { ...whole, links: whole.links.filter((l) => l.to !== "kafka-1") };
+  it("konumları yalnız PostgreSQL'e yazan Kafka dalgayı başlatmaz; oyun indeksi gösterir", () => {
+    const { valid, issues } = analyze({ ...whole, links: whole.links.filter((l) => !(l.from === "kafka-1" && l.to === "geo-index-1")) });
+    expect(valid).toBe(false);
+    expect(issues.find((i) => i.level === "error")).toMatchObject({ nodes: ["kafka-1"], text: expect.stringContaining(SPECS["geo-index"].name) });
+    // İndeks hiç yokken de öneri veritabanı değil, indekstir.
+    const text = analyze(boardOf(id, { ...LAST, "geo-index": 0 })).issues.filter((i) => i.level === "error").map((i) => i.text).join(" ");
+    expect(text).toContain(SPECS["geo-index"].name);
+    expect(text).not.toContain("PostgreSQL");
+  });
   it("yalnız Kafka'ya bağlı konum indeksi sayılmaz: aramaları sunucular yapar", () => {
     const board: Board = { ...whole, links: [...whole.links.filter((l) => l.to !== "geo-index-1"), { from: "kafka-1", to: "geo-index-1" }] };
     expect(analyze(board).idle).toEqual(["geo-index-1"]);

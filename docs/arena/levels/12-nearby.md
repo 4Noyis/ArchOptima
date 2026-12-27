@@ -115,18 +115,17 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 | `hot` | `2 if (event="hotCell" and not card(split)) else 1` |
 | `cells` | `1 if dial="district" else 5.2 if dial="building" else 1.3` |
 | `cars` | `3 if (geo and dial="district") else 1` |
-| `saved` | `1 if not n(kafka) else 0 if geo else .5` |
 
 | Part | Load |
 |---|---|
 | Application servers | `s` |
-| Database | reads `s·cars·(1-hit)+(0 if geo else s·4)`, writes `s·.12+u·saved` |
+| Database | reads `s·cars·(1-hit)+(0 if geo else s·4)`, writes `s·.12+(0 if geo and n(kafka) else u)` |
 | Redis | `s·cars` |
 | Envoy | `RAW-P·up+u` |
 | Apache Kafka | `u` |
 | Geo index (geohash / H3) | `(u+s·cells)·hot` |
 
-`up` is the share of position updates. They pass Envoy and Kafka and never reach a search server. In the last wave everybody is in the same cell, so the geo index does twice the work. The geo index counts only with a link from a server, because the search reads it.
+`up` is the share of position updates. They pass Envoy and Kafka and never reach a search server. In the last wave everybody is in the same cell, so the geo index does twice the work. The geo index counts only with a link from a server, because the search reads it. A Kafka without a link to the geo index stops the wave.
 
 ## Dial
 
@@ -208,9 +207,10 @@ Two different clients on the left side: drivers and riders. The position path en
 - **Third star.** The design asked for less than 90%. The reference run has 84%, so nearly every win would have earned it. Now half of the index must be free: a second index (42%) or the card *Split the hot cell*. With PostgreSQL the second index costs $295 in total and breaks ★★; with MySQL it is $275, so all three stars are possible without a card.
 - **Positions in the database** already loses wave 2: PostgreSQL needs 106% for 28 position updates per second (37.4 × 75%). The design said wave 3.
 - **First wave.** It had 150 requests. The cheapest build that the game calls ready, Node.js and PostgreSQL without an index, then stood at 87% and 298 ms and lost with three of eight seeds, the first one included. With 140 requests it wins with all of them.
-- **Kafka without an index** halves the position writes, as the shop says. With the index they do not reach the database at all.
+- **Kafka and the database.** The shop says that Kafka halves the writes. That holds for writes that end in the database. Here the positions end in the index, so the database sees none of them.
 - **The question about the stadium** now comes directly before the wave that needs its answer.
-- **Not checked.** Kafka also counts when it is linked to the database and not to the index. `feeds: { kafka: ["geo-index"] }` would close this, but the automatic wiring of the reference run does not draw that link yet.
+- **Links that count.** Before, a Kafka that wrote into PostgreSQL only won the level, and the game even proposed that link. With `feeds` it works only when it passes the positions on to the index. So Kafka can no longer be bought without an index.
+- **Not checked.** The positions may also enter Kafka from a server and not from Envoy. The load of the servers does not change then.
 - **Lost text.** The level has no pass rule, so every loss is a full part. The text points at that part and asks which of the two streams filled it.
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).

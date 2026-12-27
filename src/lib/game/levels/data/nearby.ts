@@ -19,15 +19,13 @@ export const data: LevelData = {
     const search = s.P * (1 - s.x("up"));
     const all = s.P * s.x("up");
     const moving = all * (s.card("moving") ? 0.7 : 1);
-    // Kafka yazmaları toplar ve yarıya indirir; konum indeksi varsa konumlar veritabanına hiç uğramaz.
-    const saved = !s.n("kafka") ? 1 : geo ? 0 : 0.5;
     const hot = s.event === "hotCell" && !s.card("split") ? 2 : 1;
     // Hücre boyu: bir aramanın okuduğu hücreler ve cevaptaki fazla araçlar.
     const lookups = s.dial === "district" ? 1 : s.dial === "building" ? 5.2 : 1.3;
     const cars = geo && s.dial === "district" ? 3 : 1;
     return {
       app: search,
-      db: { reads: search * cars * (1 - s.hit) + (geo ? 0 : search * 4), writes: search * 0.12 + moving * saved },
+      db: { reads: search * cars * (1 - s.hit) + (geo ? 0 : search * 4), writes: search * 0.12 + (geo && s.n("kafka") ? 0 : moving) },
       parts: {
         redis: search * cars,
         envoy: s.RAW - all + moving,

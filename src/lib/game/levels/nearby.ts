@@ -32,9 +32,11 @@ export const level: LevelDef | null = mAll<LevelDef>({
   rules: [],
 
   // Konumlar arama sunucularına uğramaz: yük dengeleyiciden doğrudan akışa gider.
-  wires: [["envoy", "kafka"]],
+  wires: [["envoy", "kafka"], ["kafka", "geo-index"]],
   // İndeksi arama sunucuları okur; yalnız konum yazılan bir indeks kimseye araç bulmaz.
   worksWith: { "geo-index": ["node", "go"] },
+  // Konumlar indekste durur: veritabanına yazan bir Kafka eski konumlardan müze kurar.
+  feeds: { kafka: ["geo-index"] },
 
   cards: [
     {
