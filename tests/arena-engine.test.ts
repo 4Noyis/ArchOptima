@@ -532,6 +532,34 @@ describe("bağlantı kuralları", () => {
     expect(check.ok ? "bağlandı" : check.reason).toMatch(reason);
   });
 
+  it("dosya parçasının reddi bağlantıyı bölümün istediği yerden (worksWith) başlatır; söylenen bağlantılar çizilebilir", () => {
+    const said = (level: string, build: Build, from: string, t = tTr) => {
+      const check = canConnect(bare(level, build), from, "minio-1", t);
+      return check.ok ? "bağlandı" : check.reason;
+    };
+    const sync: Build = { "block-server": 1, minio: 1, node: 1 };
+    const { wires, worksWith: works } = LEVELS["file-sync"];
+    expect(said("file-sync", sync, "client")).toMatch(/\. Sunucu → Blok sunucusu → MinIO nesne deposu bağlantılarını çizin\.$/);
+    try {
+      Object.assign(LEVELS["file-sync"], { wires: [["client", "block-server"]], worksWith: { "block-server": ["client"], minio: ["block-server"] } });
+      expect(said("file-sync", sync, "client")).toBe("Dosyalar MinIO nesne deposu parçasına Blok sunucusu üzerinden yazılır. İstemci → Blok sunucusu → MinIO nesne deposu bağlantılarını çizin.");
+      expect(said("file-sync", sync, "client", makeT(en))).toMatch(/^Files are written to .+ through (.+)\. Draw Client → \1 → MinIO object storage\.$/);
+      for (const [from, to] of [["client", "block-server-1"], ["block-server-1", "minio-1"]]) expect(link("file-sync", sync, from, to)).toEqual(ok);
+      LEVELS["file-sync"].worksWith = { "block-server": ["node", "go"] };
+      expect(said("file-sync", sync, "client")).toMatch(/ Node\.js sunucu ya da Go sunucu → Blok sunucusu → /);
+    } finally {
+      Object.assign(LEVELS["file-sync"], { wires, worksWith: works });
+    }
+    const { worksWith } = LEVELS.video;
+    try {
+      expect(said("video", { cdn: 1, minio: 1 }, "cdn-1")).toMatch(/: Sunucu → MinIO nesne deposu bağlantısını çizin\.$/);
+      LEVELS.video.worksWith = { minio: ["client"] };
+      expect(said("video", { cdn: 1, minio: 1 }, "cdn-1")).toMatch(/: İstemci → MinIO nesne deposu bağlantısını çizin\.$/);
+    } finally {
+      LEVELS.video.worksWith = worksWith;
+    }
+  });
+
   it("dolu girişe parça ekleyen oyuncu, iletinin dediğini yapınca hep geçerli bağlantılara varır", () => {
     const told = { between: 0, behind: 0 };
     for (const level of Object.values(LEVELS)) {

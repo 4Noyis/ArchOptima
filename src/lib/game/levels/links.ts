@@ -156,6 +156,13 @@ function taken(level: LevelDef, b: Board, a: GNode, z: GNode, next: GNode[], t: 
 /** Dosyaların sunuculara uğramadan gidip geldiği parçalar. */
 const FILES: readonly ComponentKind[] = ["minio", "block-server", "stream-origin"];
 
+/** Bu türe bağlantı nereden çizilir? Bölüm `worksWith` ile söylediyse oradan (istemci varsa ondan), yoksa sunucudan. */
+function sourceOf(level: LevelDef, kind: ComponentKind, t: T): string {
+  const from = level.worksWith?.[kind] ?? [];
+  if (from.includes("client")) return t("İstemci");
+  return from.filter((k) => level.data.catalog.includes(k) && !level.data.traps.includes(k)).map((k) => t(SPECS[k].name)).join(t(" ya da ")) || t("Sunucu");
+}
+
 /** Rolleri uymayan bağlantı için oyuncuya gösterilen neden. */
 function refusal(level: LevelDef, a: GNode, z: GNode, A: string, Z: string, t: T): string {
   const ra = roleOf(a.kind);
@@ -165,14 +172,13 @@ function refusal(level: LevelDef, a: GNode, z: GNode, A: string, Z: string, t: T
   if (ra === "client" || ra === "edge") {
     const who = ra === "client" ? t("İstemci") : A;
     const sold = kindsOf(level);
+    const direct = () => t("Dosyalar {who} ile {z} arasında doğrudan gidip gelir, sunuculara uğramaz. Tahtadaki bu çizgi yalnız istekleri gösterir: {from} → {z} bağlantısını çizin.", { who, z: Z, from: sourceOf(level, z.kind, t) });
     if (FILES.includes(z.kind) && sold.includes("block-server") && ra === "client")
-      return z.kind === "minio"
-        ? t("Dosyalar {z} parçasına {via} üzerinden yazılır. {via} parçasını sunucuya, {z} parçasını da {via} arkasına bağlayın.", { z: Z, via: t(SPECS["block-server"].name) })
-        : t("Dosyalar {who} ile {z} arasında doğrudan gidip gelir, sunuculara uğramaz. Tahtadaki bu çizgi yalnız istekleri gösterir: {z} parçasını sunucuya bağlayın.", { who, z: Z });
+      return z.kind === "minio" ? t("Dosyalar {z} parçasına {via} üzerinden yazılır. {from} → {via} → {z} bağlantılarını çizin.", { z: Z, via: t(SPECS["block-server"].name), from: sourceOf(level, "block-server", t) }) : direct();
     if (FILES.includes(z.kind) && sold.includes("presigner"))
       return z.kind === "minio" && ra === "client"
         ? t("Dosya {z} parçasına doğrudan gidebilir, ama izni sunucudan alınır. Tahtadaki bu çizgi yalnız istekleri gösterir: {z} ve {permit} parçalarını sunucuya bağlayın.", { z: Z, permit: t(SPECS.presigner.name) })
-        : t("Dosyalar {who} ile {z} arasında doğrudan gidip gelir, sunuculara uğramaz. Tahtadaki bu çizgi yalnız istekleri gösterir: {z} parçasını sunucuya bağlayın.", { who, z: Z });
+        : direct();
     if (usesOf(level).app) return t("{who} {z} katmanına doğrudan bağlanamaz: yetki denetimi atlanır, kimlik bilgileri istemcide kalır. Arada bir uygulama sunucusu olmalı.", { who, z: Z });
     const doors = level.data.catalog.filter((k) => DOORS.includes(roleOf(k)) && SPECS[k].capacity && !level.data.traps.includes(k)).sort((x, y) => DOORS.indexOf(roleOf(x)) - DOORS.indexOf(roleOf(y)));
     return t("{who} {z} parçasına doğrudan bağlanamaz; istekler önce kapıdaki parçaya varır. Kapıda durabilenler: {names}.", { who, z: Z, names: names(doors.slice(0, 3), t) });
