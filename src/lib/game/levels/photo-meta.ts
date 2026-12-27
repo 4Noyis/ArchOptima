@@ -36,7 +36,8 @@ export const level: LevelDef | null = mAll<LevelDef>({
   wires: [["client", "minio"], ["cdn", "minio"], ["minio", "rabbitmq"]],
   // İzni sunucu verir, dosyayı istemci yükler; küçük resim işini "dosya geldi" haberi başlatır.
   worksWith: { presigner: ["node", "go", "java"], minio: ["client"], rabbitmq: ["minio", "node", "go", "java"], thumbnailer: ["rabbitmq"] },
-  feeds: { rabbitmq: ["thumbnailer"] },
+  // Küçük resimler de depoya konur.
+  feeds: { rabbitmq: ["thumbnailer"], thumbnailer: ["minio"] },
 
   cards: [
     {

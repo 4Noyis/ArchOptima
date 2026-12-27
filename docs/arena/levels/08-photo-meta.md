@@ -214,13 +214,13 @@ Level cards, offered next to the general ones:
 New: a second path that does not touch the servers (client → storage, client → CDN). Numbers in `src/lib/game/levels/data/photo-meta.ts`, texts in `src/lib/game/levels/photo-meta.ts`, English in `src/i18n/en/levels/photo-meta.json`, tests in `tests/arena/photo-meta.test.ts`.
 
 - **Reference run.** The crash of wave 4 takes the server that was bought first, the Go server. Three servers then leave 103% on the weakest one and every seed loses. The Node.js server of wave 5 is now bought in wave 4; the total stays $400.
-- **Links that count.** `wires` opens three arrows of the diagram: client → MinIO, CDN → MinIO, MinIO → RabbitMQ. MinIO works only with a link from the client, the token service only with one from a server, RabbitMQ only with one from MinIO or a server, and the thumbnail worker only behind RabbitMQ.
+- **Links that count.** `wires` opens three arrows of the diagram: client → MinIO, CDN → MinIO, MinIO → RabbitMQ. MinIO works only with a link from the client, the token service only with one from a server, RabbitMQ only with one from MinIO or a server, and the thumbnail worker only behind RabbitMQ and with a link back to MinIO, where it puts the thumbnails.
 - **The dial.** *1 day* is comfortable until wave 3 and breaks in wave 4 at the thumbnail worker (101%). A second worker carries it, for $25. *No limit* loses every wave, not only wave 2: with one wave it would have been harmless in the others. Without the token service there are no links, so the setting does nothing.
 - **Third star.** The reference run buys the CDN in wave 2, so pictures pass through the server in wave 1. Buying CDN and token service at once needs Node.js in place of Go ($190 of $195) and ends at $385 with all three stars.
 - **★★.** The limit is the cost of the reference run (it was $430).
 - **Losing build.** *Uploads through the servers* used Nginx, which this shop does not sell. Now it is HAProxy; the wave is the same.
 - **Java.** Not a dead end: the boards of the reference run also win with Java in place of Go, for $30 more, which is over the limit of ★★. With the token service no large body reaches a server, so the reason in the trap list holds only without it.
-- **Not checked.** The game does not check that the thumbnail worker writes back to MinIO, nor that the CDN reads from it. A server that reaches the database only through the token service counts as connected.
+- **Not checked.** The game does not check that the CDN reads from MinIO. A server that reaches the database only through the token service counts as connected.
 - **Lost text.** It fits every way to lose: first the reason, then the question about the servers.
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M3 Asynchronous path, M7 Direct path, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).

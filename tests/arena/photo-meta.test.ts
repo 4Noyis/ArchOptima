@@ -95,6 +95,11 @@ describe("Fotoğraf Paylaşımı: bağlantılar", () => {
   it("küçük resim işçisi işini kuyruktan alır: doğrudan MinIO'ya bağlanırsa dalga başlamaz", () => {
     expect(analyze(cut((_, to) => to === "thumbnailer-1", { from: "minio-1", to: "thumbnailer-1" })).valid).toBe(false);
   });
+  it("küçük resimler veritabanına değil depoya konur: yalnız Cassandra'ya yazan işçiyle dalga başlamaz", () => {
+    const { valid, issues } = analyze(cut((from, to) => from === "thumbnailer-1" && to !== "cassandra-1"));
+    expect(valid).toBe(false);
+    expect(issues.find((i) => i.level === "error")).toMatchObject({ nodes: expect.arrayContaining(["thumbnailer-1"]), text: expect.stringContaining("MinIO") });
+  });
 });
 
 describe("Fotoğraf Paylaşımı: kart ve yıldız", () => {
@@ -122,6 +127,7 @@ describe("Fotoğraf Paylaşımı: kart ve yıldız", () => {
       expect(starsOf(end(early, seed)), `tohum ${seed}`).toEqual([true, true, true]);
     }
     expect([end(run, 1).spent, end(early, 1).spent]).toEqual([400, 385]);
+    expect(level.stars.third.text).toContain("ilk dalgadan beri");
   });
 });
 
