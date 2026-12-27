@@ -701,6 +701,11 @@ const docOf = (id: string) => {
   if (!docs.has(id)) docs.set(id, readFileSync(path.join(DOCS, readdirSync(DOCS).find((f) => f.slice(3) === `${id}.md`)!), "utf8"));
   return docs.get(id)!;
 };
+/** Bir dalganın faturası: sabit sayı ya da en iyi ayarla kesilen tutar. */
+const billOf = (id: string) => {
+  const fee = LEVEL_DATA[id].bill!.perWave;
+  return typeof fee === "number" ? fee : fee({ dial: bestDial(id), card: () => false } as unknown as Sym);
+};
 /** İkinci yıldızın para sınırı ("Do it for $X or less"). */
 export const starLimit = (id: string) => Number(/^- ★★ .*?\$(\d+)/m.exec(docOf(id))![1]);
 export const checkpointsOf = (id: string) => [...docOf(id).matchAll(/^### Checkpoint after wave (\d+)/gm)].map((m) => Number(m[1]));
@@ -818,7 +823,7 @@ export function levelRun(id: string, plan: readonly Parts[], o: { variation?: nu
     tightest = Math.min(tightest, available - spent);
     rows.push({ ...x, spent, available });
     available += w.reward;
-    if (d.bill && have[d.bill.kind] && i < d.waves.length - 1) spent += Math.max(0, (d.bill.perWave as number) - (on?.billCut ?? 0));
+    if (d.bill && have[d.bill.kind] && i < d.waves.length - 1) spent += Math.max(0, billOf(id) - (on?.billCut ?? 0));
   });
   return { ok, rows, spent, available, tightest };
 }
@@ -1011,7 +1016,7 @@ export function levelPlayer(id: string, cards: "none" | "first" | "smart", seed 
     money -= cost;
     spent += cost;
     if (i === d.waves.length - 1) break;
-    const bill = d.bill && have[d.bill.kind] ? Math.max(0, (d.bill.perWave as number) - (twist.billCut ?? 0)) : 0;
+    const bill = d.bill && have[d.bill.kind] ? Math.max(0, billOf(id) - (twist.billCut ?? 0)) : 0;
     money += d.waves[i].reward + extra(i + 1) - bill;
     spent += bill;
     if (cards === "none") continue;

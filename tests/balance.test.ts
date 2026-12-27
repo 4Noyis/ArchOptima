@@ -243,9 +243,7 @@ describe("yeni 26 bölüm", () => {
   });
 
   const survivors = (id: string) => PROOF[id].loses.filter((l) => [-0.02, 0, 0.02].some((variation) => levelPasses(id, levelWave(id, l.build, l.wave - 1, { variation })))).map((l) => l.name);
-  it("kaybetmesi gereken kurulumlar hiçbir sapmayla kazanmaz", () => expect(ids.filter((id) => id !== "video").flatMap(survivors)).toEqual([]));
-  // B4: "No CDN at all" %102 yükte; sapma yükü %2 azaltınca geçer.
-  it.fails("B4: video: kaybetmesi gereken kurulumlar hiçbir sapmayla kazanmaz", () => expect(survivors("video")).toEqual([]));
+  it("kaybetmesi gereken kurulumlar hiçbir sapmayla kazanmaz", () => expect(ids.flatMap(survivors)).toEqual([]));
 
   it("yük artınca gecikme ve doluluk hiç düşmez", () => {
     for (const id of ids) {

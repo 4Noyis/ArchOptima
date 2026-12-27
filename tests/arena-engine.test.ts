@@ -28,6 +28,12 @@ vi.mock("../src/lib/game/levels", async (original) => {
     cards: [card("light"), card("edge", { needs: ["cdn"] }), card("gift", { grant: { budget: 15, part: "encoder" } })],
     data: {
       ...data,
+      // Kuralın üç türü: her dalgada, yalnız 1. dalgada, yalnız 3. dalgada. Bölümün kendi kuralları değişebilir.
+      rules: [
+        { wave: 0, ok: (s) => s.n("minio") > 0 && s.n("stream-origin") > 0 },
+        { wave: 1, ok: (s) => s.n("encoder") > 0 && s.n("rabbitmq") > 0 },
+        { wave: 3, ok: (s) => s.n("encoder") >= 2 },
+      ],
       bill: { kind: "cdn", perWave: (s) => (s.dial === "all" ? 20 : s.dial === "hot" ? 6 : 0) },
       model: (s) => {
         const m = data.model(s);
