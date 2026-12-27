@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { wholeRate } from "@/components/game/levelInfo";
 import { analyze, type Board } from "@/lib/game/board";
-import { eligibleCards } from "@/lib/game/cards";
+import { applyMods, eligibleCards } from "@/lib/game/cards";
 import type { ComponentKind } from "@/lib/game/components";
 import { level as built } from "@/lib/game/levels/news-feed";
 import { starsOf } from "@/lib/game/levels/stars";
 import type { Build } from "@/lib/game/levels/types";
-import type { Mods } from "@/lib/game/simulation";
+import { baseMods, type Mods } from "@/lib/game/simulation";
 import { boardOf, checkLevel, designOf, forecastOf, playRun, simulateOf, SEEDS } from "./kit";
 
 checkLevel(built);
@@ -104,8 +104,14 @@ describe("Haber Akışı: kart ve yıldız", () => {
     expect(card.dbReads).toBe(plain.dbReads);
     expect(level.cards[0].benefit).toContain("%40");
   });
-  it("akış uzunluğu kartı, söylediği gibi yükü değiştirmez", () => {
-    for (const wave of [1, 2, 3, 4, 5]) expect(at(W5, wave, { cards: ["feed200"] })).toEqual(at(W5, wave));
+  it("akış uzunluğu kartı önbellek isabetini 5 puan artırır; akış açılınca toplanıyorsa veritabanını rahatlatmaz", () => {
+    const mods = applyMods(baseMods(data.cacheHit), "feed200", level);
+    expect(Math.round(mods.cacheHit * 100)).toBe(Math.round(data.cacheHit * 100) + 5); // ekranda yazan isabet de budur
+    // 5. dalga: okumaların %35'i değil %30'u veritabanına iner; ayar "karma" iken her biri 1,2 kat
+    expect(at(W5, 5, { cacheHit: mods.cacheHit }).dbReads / at(W5, 5).dbReads).toBeCloseTo(0.3 / 0.35, 2);
+    expect(at(W5, 5).latencyMs - at(W5, 5, { cacheHit: mods.cacheHit }).latencyMs).toBeGreaterThan(20);
+    expect(at(W5, 3, { cacheHit: mods.cacheHit, dial: "pull" }).dbReads).toBe(at(W5, 3, { dial: "pull" }).dbReads);
+    expect(level.cards[1].benefit).toContain("+5 puan");
   });
   it("kartlar kendi parçasını ister", () => {
     const own = (build: Build) => eligibleCards(boardOf(id, build), []).filter((c) => level.cards.some((x) => x.id === c));
@@ -113,12 +119,13 @@ describe("Haber Akışı: kart ve yıldız", () => {
     expect(own({ ...BASE })).toEqual(["feed200"]);
     expect(own(W5)).toEqual(["active", "feed200"]);
   });
-  it("üçüncü yıldız: örnek koşuda işçi %76 dolu; 4. dalgada ikinci işçi üç yıldız getirir", () => {
+  it("üçüncü yıldız: örnek koşuda işçi %76 dolu; ikinci işçi yıldızı getirir ama ikincisini götürür, kart ikisini de bırakır", () => {
     const two = run.map((step, i) => (i === 3 ? { ...step, fanout: 1 } : step));
-    const end = (steps: readonly Build[], seed: number) => playRun(id, steps, seed).at(-1)!.run;
+    const end = (steps: readonly Build[], seed: number, cards?: string[]) => playRun(id, steps, seed, cards).at(-1)!.run;
     for (const seed of SEEDS) {
       expect(starsOf(end(run, seed))).toEqual([true, true, false]);
-      expect(starsOf(end(two, seed))).toEqual([true, true, true]);
+      expect(starsOf(end(two, seed))).toEqual([true, false, true]);
+      expect(starsOf(end(run, seed, ["funding", "active"]))).toEqual([true, true, true]);
     }
     expect([end(run, 1).spent, end(two, 1).spent]).toEqual([310, 335]);
     expect(util(W5, 4, "fanout", { cards: ["active"] })).toBeLessThan(0.5);

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { wholeRate } from "@/components/game/levelInfo";
 import { analyze, type Board } from "@/lib/game/board";
 import type { ComponentKind } from "@/lib/game/components";
+import { starsOf } from "@/lib/game/levels/stars";
 import type { Build, RunFacts } from "@/lib/game/levels/types";
 import { level as built } from "@/lib/game/levels/ad-clicks";
 import { boardOf, checkLevel, designOf, finalBuild, forecastOf, playRun, SEEDS, simulateOf } from "./kit";
@@ -134,7 +135,8 @@ describe("Reklam Tıklama Sayacı: kartlar ve yıldızlar", () => {
     expect(at(5, { ...FULL, aggregator: 1 }, card).survived).toBe(false);
     for (const w of [2, 3, 4]) expect(at(w, FULL, card).loads["aggregator-1"].load).toBe(at(w).loads["aggregator-1"].load);
   });
-  it("\"Çok tıklanan reklamı böl\" sayıları değiştirmez", () => {
+  it("\"Çok tıklanan reklamı böl\" sayıları değiştirmez, $20 verir", () => {
+    expect(level.cards[1].grant).toEqual({ budget: 20 });
     for (const w of [1, 2, 3, 4, 5]) expect(at(w, FULL, { cards: ["hot-ad"] }).loads).toEqual(at(w).loads);
   });
   it("üçüncü yıldız: örnek kurulum %80'i aşar; erken alınan sayaç ve üçüncü toplayıcı aşmaz", () => {
@@ -148,7 +150,13 @@ describe("Reklam Tıklama Sayacı: kartlar ve yıldızlar", () => {
     expect([fake(0.8), fake(0.81)]).toEqual([true, false]);
     expect(level.stars.third.text).toContain("%80");
   });
-  it("ikinci yıldızın sınırı örnek kurulumun $10 üstünde", () => expect(level.stars.spent - playRun(id, run).at(-1)!.run.spent).toBe(10));
+  it("ikinci sayaç 3. dalgada alınırsa kayıt noktası kartıyla $280'a üç yıldız; eksik $5'i öteki kart verir", () => {
+    for (const seed of SEEDS)
+      for (const cards of [[undefined, "hot-ad", "checkpoints"], ["funding", "checkpoints"]]) {
+        const { run: r } = playRun(id, [run[0], run[1], { collector: 1, aggregator: 1 }, { minio: 1, recompute: 1 }, { collector: 1 }], seed, cards).at(-1)!;
+        expect([r.spent, starsOf(r)], `${cards.at(-1)}, tohum ${seed}`).toEqual([280, [true, true, true]]);
+      }
+  });
 });
 
 it("Reklam Tıklama Sayacı: giriş, son dalganın sayılarını söyler", () => {

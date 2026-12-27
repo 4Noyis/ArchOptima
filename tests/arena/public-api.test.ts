@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { analyze, canConnect, CLIENT_ID, type Board } from "@/lib/game/board";
 import { applyMods, eligibleCards } from "@/lib/game/cards";
-import { SPECS, type ComponentKind } from "@/lib/game/components";
+import { SPECS } from "@/lib/game/components";
 import { level as built } from "@/lib/game/levels/public-api";
 import type { Build, RunFacts } from "@/lib/game/levels/types";
 import { newRun, reduceRun } from "@/lib/game/run";
@@ -140,8 +140,15 @@ describe("Açık API: kartlar", () => {
     expect(at(5, FULL, { cards }).loads["kong-1"].util).toBeCloseTo((61.6 * 2) / 220, 5);
     expect(at(5, { nginx: 1, go: 3, postgres: 1 }, { cards }).loads["nginx-1"].util).toBeCloseTo((61.6 * 3) / 170, 5);
   });
-  it("“Sessiz deneme” yazdığı gibi yalnız izler", () => {
-    for (const wave of [1, 2, 3, 4, 5]) expect(at(wave, FULL, { cards: ["dark"] })).toEqual(at(wave, FULL));
+  it("“Sessiz deneme” selin geçen payını %10'dan %5'e indirir; sayaçlar ortak değilse ya da kaybolduysa etkisi yok", () => {
+    const cards = ["dark"];
+    // 5. dalga: 61,6 uslu istek, selde iki katı
+    expect(at(5, FULL, { cards }).loads["go-1"].util).toBeCloseTo((61.6 * (1 + 2 * 0.05)) / 3 / 45, 5);
+    expect(at(5, FULL).loads["go-1"].util).toBeCloseTo((61.6 * (1 + 2 * 0.1)) / 3 / 45, 5);
+    expect(at(4, FULL, { cards })).toEqual(at(4, FULL));
+    expect(at(5, { ...FULL, redis: 0 }, { cards })).toEqual(at(5, { ...FULL, redis: 0 }));
+    expect(at(5, FULL, { cards, dial: "local" })).toEqual(at(5, FULL, { dial: "local" }));
+    for (const part of ["%10", "%5"]) expect(level.cards[0].benefit).toContain(part);
   });
 });
 
@@ -159,9 +166,5 @@ describe("Açık API: yıldızlar", () => {
   });
   it("son dalga oynanmadıysa üçüncü yıldız yok", () => {
     expect(level.stars.third.ok({ spent: 0, history: [], rightAnswers: 0, cards: [], dial: "open", n: () => 0 })).toBe(false);
-  });
-  it("ikinci yıldızın sınırı örnek kurulumun üstündedir", () => {
-    const cost = (Object.entries(FULL) as [ComponentKind, number][]).reduce((sum, [k, n]) => sum + SPECS[k].cost * n, 0);
-    expect([cost, level.stars.spent]).toEqual([270, 285]);
   });
 });

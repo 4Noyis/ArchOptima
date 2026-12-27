@@ -58,7 +58,7 @@ Drivers report their position every few seconds. Riders ask for the closest car.
 **Objectives**
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $290 or less.
+- ★★ Do it for $265 or less.
 - ★★★ Keep half of the geo index free in the last wave: 50% load or less.
 
 ## Target architecture
@@ -204,7 +204,7 @@ Two different clients on the left side: drivers and riders. The position path en
 
 - **Envoy → Kafka.** The usual rules let a load balancer send requests to servers only. `wires` opens the arrow of the diagram for this level. On the board one client stands for drivers and riders.
 - **The dial.** *One building* is comfortable until wave 4 (index 89%) and breaks in the hot cell of wave 5 (261%). *City district* breaks in wave 4 at the database (106% with Redis), without Redis in wave 3 (149%). Three indexes can also carry *One building* (87%), for $60 more.
-- **Third star.** The design asked for less than 90%. The reference run has 84%, so nearly every win would have earned it. Now half of the index must be free: a second index (42%) or the card *Split the hot cell*. With PostgreSQL the second index costs $295 in total and breaks ★★; with MySQL it is $275, so all three stars are possible without a card.
+- **Third star.** The design asked for less than 90%. The reference run has 84%, so nearly every win would have earned it. Now half of the index must be free: a second index (42%) or the card *Split the hot cell*. The second index costs $295 in total with PostgreSQL and $275 with MySQL. Both break ★★ ($265), so the card is the way to all three stars.
 - **Positions in the database** already loses wave 2: PostgreSQL needs 106% for 28 position updates per second (37.4 × 75%). The design said wave 3.
 - **First wave.** It had 150 requests. The cheapest build that the game calls ready, Node.js and PostgreSQL without an index, then stood at 87% and 298 ms and lost with three of eight seeds, the first one included. With 140 requests it wins with all of them.
 - **Kafka and the database.** The shop says that Kafka halves the writes. That holds for writes that end in the database. Here the positions end in the index, so the database sees none of them.

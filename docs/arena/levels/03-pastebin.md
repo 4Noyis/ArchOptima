@@ -58,7 +58,7 @@ People paste logs and share the link. One in three requests is a new paste, and 
 **Objectives**
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $250 or less.
+- ★★ Do it for $215 or less.
 - ★★★ Finish with MySQL instead of PostgreSQL.
 
 ## Target architecture
@@ -196,7 +196,7 @@ Changed when the level was built:
 - **Reference run.** The first version bought only object storage in wave 2 and lost it with three of eight seeds (504 ms, limit 500): one Node.js server was at 90% during the garbage collection. Now the second server comes in wave 2, and the wave stays at 167 ms or less. The total is still $215.
 - **Expiry job.** It moved from wave 3 to wave 4, so that the player needs it right after the question about it. Without it wave 4 is lost: 81% × 1.36 = 111%.
 - **Losing build.** *Text stays in the database* loses in wave 3 already and not only in wave 4, so wave 3 is written here.
-- **Third star.** MySQL alone loses the backup (108%). It holds with *Index + query tuning* (84%), with *Cache warm-up* (88%) or with a read replica (89%, $25 more than the reference run).
+- **Third star.** MySQL alone loses the backup (108%). It holds with *Index + query tuning* (84%), with *Cache warm-up* (88%) or with a read replica (89%, $25 more than the reference run, so ★★ is lost). With one of the two cards all three stars are possible.
 - **Cards.** *Index + query tuning* was a level card with the name and the numbers of the general card. The general card is enough.
 - **Connections.** The expiry job works only when it is connected to the database, and MinIO only when a server is connected to it (`worksWith`).
 - **Debrief.** The question was *Which tool would not have helped?*, but a read replica does help MySQL through the backup (89% instead of 108%). Now it asks about writes only: the replica takes reads, never writes.

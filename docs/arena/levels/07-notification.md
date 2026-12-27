@@ -58,7 +58,7 @@ Six teams send push messages and e-mails through you. The mail provider is slow 
 **Objectives**
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $380 or less.
+- ★★ Do it for $350 or less.
 - ★★★ Let no push message wait longer than 5 seconds: push workers at 75% load or less in every wave.
 
 ## Target architecture

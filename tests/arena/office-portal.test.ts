@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { analyze, type Board } from "@/lib/game/board";
-import { applyMods } from "@/lib/game/cards";
-import { SPECS, type ComponentKind } from "@/lib/game/components";
+import { applyMods, cardOffer, eligibleCards, type CardId } from "@/lib/game/cards";
 import { level as built } from "@/lib/game/levels/office-portal";
+import { starsOf } from "@/lib/game/levels/stars";
 import type { Build, RunFacts } from "@/lib/game/levels/types";
 import { newRun, reduceRun } from "@/lib/game/run";
 import { baseMods } from "@/lib/game/simulation";
-import { boardOf, checkLevel, forecastOf } from "./kit";
+import { boardOf, checkLevel, designOf, finalBuild, forecastOf, playRun, SEEDS } from "./kit";
 
 checkLevel(built);
 
@@ -77,14 +77,32 @@ describe("Şirket Portalı: kartlar", () => {
     const saved = data.waves.map((_, i) => at(i + 1, FULL).latencyMs - at(i + 1, FULL, { cards: ["drill"] }).latencyMs);
     expect(saved).toEqual([0, 30, 0, 30, 30]);
   });
-  it("“Yedek parça” bedava bir Node.js verir; elle yapılan ayar onu yavaşlatmaz", () => {
+  it("“Yedek parça” en güçlü sunucunun türünde bedava bir sunucu verir; elle yapılan ayar onu yavaşlatmaz", () => {
     const start = reduceRun(newRun(1), { type: "start", scenario: "office-portal" });
     const after = reduceRun({ ...start, phase: "cards", offer: ["spare"] }, { type: "pick", card: "spare" });
     expect(after.board.nodes.filter((n) => n.kind === "node").map((n) => n.paid)).toEqual([0]);
+    const java = reduceRun({ ...reduceRun(start, { type: "place", kind: "java" }), phase: "cards", offer: ["spare"] }, { type: "pick", card: "spare" });
+    expect(java.board.nodes.filter((n) => n.kind === "java").map((n) => n.paid)).toEqual([60, 0]);
     // Üç sunucunun ikisi yavaş: 1 + 0,6 × 2/3 = 1,4
     const three = { ...TWO, node: 3 };
     expect(at(3, three, { cards: ["spare"] }).loads["node-1"].util).toBeCloseTo((36.8 * 1.4) / 90, 5);
     expect(at(3, { ...three, ansible: 1 }, { cards: ["spare"] }).loads["node-1"].util).toBeCloseTo(36.8 / 90, 5);
+  });
+  it("“Hibe sunucu” sunulmaz; hangi kartlar alınmış olursa olsun her dalgadan sonra üç kart gelir", () => {
+    const { run } = designOf("office-portal");
+    let tried = 0;
+    const walk = (wave: number, picked: CardId[], small: boolean) => {
+      if (wave === data.waves.length) return;
+      const board = boardOf("office-portal", small ? run[0] : finalBuild("office-portal", run.slice(0, wave)));
+      for (const seed of SEEDS) {
+        const offer = cardOffer(board, picked, wave - 1, seed);
+        expect([new Set(offer).size, offer.includes("freeServer")], `${wave}. dalga, alınanlar: ${picked}`).toEqual([3, false]);
+      }
+      tried++;
+      for (const card of eligibleCards(board, picked)) walk(wave + 1, [...picked, card], small);
+    };
+    for (const small of [false, true]) walk(1, [], small); // örnek kurulum; hep iki parçayla kalan oyuncu
+    expect(tried).toBeGreaterThan(200);
   });
 });
 
@@ -97,8 +115,9 @@ describe("Şirket Portalı: yıldızlar", () => {
     expect(third({ ...FULL, replica: 1 })).toBe(true);
     expect(level.stars.third.ok({ ...facts(FULL), history: [] })).toBe(false);
   });
-  it("ikinci yıldızın sınırı örnek kurulumun üstündedir", () => {
-    const cost = (Object.entries(FULL) as [ComponentKind, number][]).reduce((sum, [k, n]) => sum + SPECS[k].cost * n, 0);
-    expect([cost, level.stars.spent]).toEqual([270, 285]);
+  it("örnek kurulum iki karttan biriyle her tohumda üç yıldız alır", () => {
+    for (const seed of SEEDS)
+      for (const cards of [["dbTune"], [undefined, "cacheWarm"]])
+        expect(starsOf(playRun("office-portal", designOf("office-portal").run, seed, cards).at(-1)!.run), `${cards.at(-1)}, tohum ${seed}`).toEqual([true, true, true]);
   });
 });

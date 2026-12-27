@@ -18,16 +18,16 @@ export const level: LevelDef | null = mAll<LevelDef>({
 
   cards: [
     {
-      id: "block", category: "Veri", icon: "#", needs: ["kgs"],
+      id: "block", category: "Veri", icon: "#", needs: ["kgs"], grant: { budget: 20 },
       title: "Ayrılmış anahtarlar",
-      benefit: "Sunucular 100 anahtarı bellekte tutar: yeni link, anahtar servisini beklemez. Servisin yükü yüzde bire iner.",
+      benefit: "Sunucular 100 anahtarı bellekte tutar: yeni link, anahtar servisini beklemez. Servisin yükü yüzde bire iner. +$20 bütçe.",
       tradeoff: "Veritabanının yükü değişmez. Çöken sunucunun elindeki anahtarlar boşa gider.",
       prerequisite: "Tahtada anahtar üretim servisi",
     },
   ],
 
   stars: {
-    spent: 295,
+    spent: 280,
     third: {
       text: "Anahtar üretim servisini 2. dalgadan itibaren kullan",
       ok: ({ history }) => history.length === data.waves.length && history.slice(1).every((wave) => Object.keys(wave.loads).some((id) => id.startsWith("kgs-"))),

@@ -25,7 +25,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
     },
   ],
 
-  stars: { spent: 250, third: { text: "PostgreSQL yerine MySQL ile bitir", ok: (f) => f.n("mysql") > 0 && f.n("postgres") === 0 } },
+  stars: { spent: 215, third: { text: "PostgreSQL yerine MySQL ile bitir", ok: (f) => f.n("mysql") > 0 && f.n("postgres") === 0 } },
 
   story: {
     intro: [

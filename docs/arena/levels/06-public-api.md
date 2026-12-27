@@ -58,7 +58,7 @@ You opened your API to the public. Most clients are polite. One of them wrote a 
 **Objectives**
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $285 or less.
+- ★★ Do it for $270 or less.
 - ★★★ Ride out the storm of wave 5 in under 200 ms.
 
 ## Target architecture
@@ -109,7 +109,7 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 
 | Symbol | Value |
 |---|---|
-| `pas` | `(.5 if not n(redis) or dial="local" else 1 if event="counterOutage" else .1) if n(kong) else (.6 if n(nginx) else 1)` |
+| `pas` | `(.5 if not n(redis) or dial="local" else 1 if event="counterOutage" else .05 if card(dark) else .1) if n(kong) else (.6 if n(nginx) else 1)` |
 | `L` | `U·(1+ab·pas)` |
 
 | Part | Load |
@@ -120,7 +120,7 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 | Redis | `U·(1+ab)` |
 | Nginx | `U·(1+ab)` |
 
-`ab` is abusive traffic relative to polite traffic. With shared counters 10% of it gets through. A gateway that counts alone lets half of it through, a single Nginx filter 60%. Without a limiter all of it arrives. With the card *Retry-After header* `ab` is half as large in wave 5, as long as there is a gateway to send the header. Requests are light: each one costs 0.45 database operations.
+`ab` is abusive traffic relative to polite traffic. With shared counters 10% of it gets through, with the card *Dark launch* 5%. A gateway that counts alone lets half of it through, a single Nginx filter 60%. Without a limiter all of it arrives. With the card *Retry-After header* `ab` is half as large in wave 5, as long as there is a gateway to send the header. Requests are light: each one costs 0.45 database operations.
 
 **Pass rules.** Besides capacity and latency the wave needs:
 
@@ -191,7 +191,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 Level cards, offered next to the general ones:
 
-- **Dark launch**: see for one wave what the limiter would have blocked, without blocking it. It only watches: load and latency stay the same.
+- **Dark launch**: the limiter first watches without blocking anybody, so its limit is right from the start. 5% of the flood gets through instead of 10%. No effect when the counters are not shared, or gone as in wave 4.
 - **Retry-After header**: retry storms are half as strong. Needs a gateway.
 
 ## Ending
@@ -210,6 +210,7 @@ Changed when the level was built:
 - **Dial.** *Fail closed* loses wave 4 through a pass rule. *Local counters* was as good as the marked answer when half of the flood passed only during the outage. Now half passes in every wave, and wave 5 fails (with the reference build the servers are at 91% and the database at 101%). A gateway without Redis counts alone too, so both cases use the same number.
 - **Third star.** *No polite client gets a 429* could not fail: a build that turns polite clients away already loses waves 3 or 4. Wave 5 in under 200 ms asks for one more decision: a third Go server, two Java servers, or a card.
 - **Reference run.** A Node.js server in wave 5 made the answer slower (293 ms, 241 ms without it), because equal shares fill the smallest server first. A third Go server brings it to 139 ms.
+- **Dark launch** used to change nothing. A limit that was tried out first can be tighter, so now half as much of the flood gets through.
 - **Losing builds.** *More servers* already fails in wave 3. *Every gateway counts alone* is new.
 - **Connections.** Kong may connect to Redis, as in the diagram (`wires`). The counters are shared only when Kong asks them, so a Redis that is linked to the servers alone stays idle, and etcd works only on Kong (`worksWith`).
 

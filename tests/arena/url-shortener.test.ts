@@ -79,7 +79,8 @@ describe("URL Kısaltıcı: anahtar servisi, kart ve yıldızlar", () => {
   it("“Ayrılmış anahtarlar” servisin yükünü yüzde bire indirir ve beklemesini siler; veritabanı aynı kalır", () => {
     const [without, withCard] = [at(4, FOUR), at(4, FOUR, { cards: ["block"] })];
     expect(withCard.loads["kgs-1"].util).toBeCloseTo(23.4 / 200 / 100, 5);
-    expect(without.latencyMs - withCard.latencyMs).toBe(1);
+    expect(without.latencyMs - withCard.latencyMs).toBe(1); // kimse fark etmez: kart bu yüzden para da verir
+    expect(level.cards[0].grant).toEqual({ budget: 20 });
     expect(withCard.loads["cassandra-1"]).toEqual(without.loads["cassandra-1"]);
   });
   it("kart, servis tahtada yokken sunulmaz", () => {
@@ -91,9 +92,9 @@ describe("URL Kısaltıcı: anahtar servisi, kart ve yıldızlar", () => {
     expect([1, 2, 3, 4].map((from) => level.stars.third.ok(facts(from)))).toEqual([true, true, false, false]);
     expect(level.stars.third.ok({ ...facts(2), history: facts(2).history.slice(0, 3) })).toBe(false);
   });
-  it("servis 2. dalgada alınabilir, ikinci yıldızın sınırı örnek kurulumun üstündedir", () => {
+  it("servis 2. dalgada alınabilir, toplam para değişmez", () => {
     const cost = (build: Build) => (Object.entries(build) as [ComponentKind, number][]).reduce((sum, [k, n]) => sum + SPECS[k].cost * n, 0);
     expect(cost({ node: 1, cassandra: 1, haproxy: 1, redis: 1, kgs: 1 })).toBeLessThanOrEqual(data.budget + data.waves[0].reward);
-    expect([cost(FULL), level.stars.spent]).toEqual([280, 295]);
+    expect(cost(FULL)).toBe(level.stars.spent);
   });
 });

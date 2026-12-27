@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { wholeRate } from "@/components/game/levelInfo";
 import { analyze } from "@/lib/game/board";
 import { applyMods } from "@/lib/game/cards";
-import { SPECS, type ComponentKind } from "@/lib/game/components";
 import { level as built } from "@/lib/game/levels/pastebin";
+import { starsOf } from "@/lib/game/levels/stars";
 import type { Build } from "@/lib/game/levels/types";
 import { scenarioById } from "@/lib/game/scenario";
 import { baseMods, simulate } from "@/lib/game/simulation";
-import { boardOf, checkLevel, forecastOf } from "./kit";
+import { boardOf, checkLevel, designOf, forecastOf, playRun, SEEDS } from "./kit";
 
 checkLevel(built);
 
@@ -80,6 +80,12 @@ describe("Pastebin: kart ve yıldız", () => {
     for (const card of ["dbTune", "cacheWarm"]) expect(at(4, MYSQL, applyMods(baseMods(data.cacheHit), card)).survived, card).toBe(true);
     expect(at(4, { ...MYSQL, replica: 1 }).survived).toBe(true);
   });
+  it("örnek kurulum MySQL ve iki karttan biriyle her tohumda üç yıldız alır", () => {
+    const run = designOf("pastebin").run.map(({ postgres, ...rest }): Build => (postgres ? { ...rest, mysql: postgres } : rest));
+    for (const seed of SEEDS)
+      for (const cards of [["dbTune"], [undefined, undefined, "cacheWarm"]])
+        expect(starsOf(playRun("pastebin", run, seed, cards).at(-1)!.run), `${cards.at(-1)}, tohum ${seed}`).toEqual([true, true, true]);
+  });
   it("kapanış sorusu: replika okumaları paylaşır, yazmalara yer açmaz; nesne deposu ve güçlü birincil açar", () => {
     // Yalnız yazma gelen bir dalgada veritabanının yükü
     const writes = (build: Build) => {
@@ -91,10 +97,6 @@ describe("Pastebin: kart ve yıldız", () => {
     expect(writes({ ...MYSQL, replica: 1 })).toBeCloseTo(writes(MYSQL), 5);
     expect(writes({ ...MYSQL, minio: 0 })).toBeCloseTo(2 * writes(MYSQL), 5);
     expect(writes(FULL)).toBeLessThan(writes(MYSQL));
-  });
-  it("ikinci yıldızın sınırı örnek kurulumun üstündedir", () => {
-    const cost = (Object.entries(FULL) as [ComponentKind, number][]).reduce((sum, [k, n]) => sum + SPECS[k].cost * n, 0);
-    expect([cost, level.stars.spent]).toEqual([215, 250]);
   });
 });
 

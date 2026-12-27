@@ -58,7 +58,7 @@ A marketing team found your link shortener. They create links in bulk, and then 
 **Objectives**
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $295 or less.
+- ★★ Do it for $280 or less.
 - ★★★ Use the key generation service from wave 2 on.
 
 ## Target architecture
@@ -180,9 +180,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 Level cards, offered next to the general ones:
 
-- **Reserved key block**: servers keep 100 keys in memory. A new link does not wait for the key generator, and the generator gets one percent of its load. Offered once the key generator is on the board.
-
-The general card *Keep-alive connections* (balancer −4 ms, +150 requests per second) is offered here as well.
+- **Reserved key block**: servers keep 100 keys in memory. A new link does not wait for the key generator, and the generator gets one percent of its load. Offered once the key generator is on the board. Nobody notices the 1 ms, so the card also gives $20.
 
 ## Ending
 
@@ -198,7 +196,7 @@ The current engine covers it except for `kgs`, a small service that only the wri
 Changed when the level was built:
 
 - **Peak of wave 5.** 900 / 10 × 1.25 = 112.5. The game shows 113, so the design says 113 too.
-- **Cards.** *HAProxy keep-alive* had the numbers of the general card *Keep-alive connections*, so the general card is enough. *Reserved key block* promised that the key generator may be down for one wave, but nothing in this level takes it down. Now it saves the wait for a key: about 1 ms and most of the load on the generator.
+- **Cards.** The design had a second card for a faster balancer. It saved nobody a dollar, so the game does not have it. *Reserved key block* promised that the key generator may be down for one wave, but nothing in this level takes it down. Now it saves the wait for a key: about 1 ms and most of the load on the generator. That changes nothing a player can feel, so it gives $20 as well.
 - **Third star.** The key generator must be connected in waves 2 to 5. Bought in wave 2 instead of wave 4 it fits the budget ($160 of $170) and the total stays $280.
 - **Connections.** The key generator works only when a server is connected to it, and the servers must link to the database themselves, because they read the links (`worksWith`).
 - **Ending.** *Links led nowhere* was not true when a wave is lost because of its latency.

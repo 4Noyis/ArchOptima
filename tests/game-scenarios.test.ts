@@ -11,6 +11,8 @@ vi.mock("../src/lib/game/levels", async (original) => ({ ...(await original<obje
 
 const go = (r: Run, ...a: Action[]) => a.reduce(reduceRun, r);
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
+/** Kademe ortalaması için: 8 tohumda bir bölümün kazanma payı ±%30 oynuyor, 40 tohumda sıralama hep aynı. */
+const MANY = Array.from({ length: 40 }, (_, i) => i + 1);
 
 describe("senaryo seçimi koşuya yansır", () => {
   it("eski 14 senaryonun hepsi ortak motorla oynanır", () => {
@@ -74,11 +76,11 @@ describe("yeni olaylar", () => {
   });
 });
 
-describe("denge: kazanılabilirlik ve artan zorluk (otomatik oyuncular, 8 tohum)", () => {
+describe("denge: kazanılabilirlik ve artan zorluk (otomatik oyuncular)", () => {
   const results = SCENARIOS.map((s) => ({
     s,
     smart: SEEDS.filter((seed) => autoplay(s.id, seed).won).length,
-    naive: SEEDS.filter((seed) => autoplay(s.id, seed, true).won).length,
+    naive: MANY.filter((seed) => autoplay(s.id, seed, true).won).length,
   }));
   it("tahmine bakıp kartları düşünerek seçen oyuncu her senaryoyu çoğu tohumda kazanır", () => {
     for (const r of results) expect(r.smart, r.s.id).toBeGreaterThanOrEqual(7);
@@ -89,6 +91,6 @@ describe("denge: kazanılabilirlik ve artan zorluk (otomatik oyuncular, 8 tohum)
       return inTier.reduce((a, r) => a + r.naive, 0) / inTier.length;
     });
     avg.slice(1).forEach((v, i) => expect(v, `${TIER_ORDER[i + 1]} < ${TIER_ORDER[i]}`).toBeLessThan(avg[i]));
-    expect(results[0].naive).toBe(SEEDS.length); // ilk senaryo herkes için kazanılabilir
+    expect(results[0].naive).toBe(MANY.length); // ilk senaryo herkes için kazanılabilir
   });
 });
