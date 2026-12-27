@@ -63,6 +63,11 @@ describe("bölüm kartı", () => {
     expect(card(pipeline.title)).not.toMatch(/yazma|önbellek/);
     expect(bar("supply-chain")).toContain("100 istek · 10 sn · ödül $45");
     expect(bar("supply-chain")).not.toMatch(/okuma|yazma/);
+    const english = renderToStaticMarkup(createElement(I18nProvider, { lang: "en", dict: en, catalog: {} } as unknown as Parameters<typeof I18nProvider>[0], createElement(ScenarioSelect, { current: "blog", onStart: nothing }))).replace(/<[^>]*>/g, " ");
+    const cardEn = (title: string) => english.slice(english.indexOf(` ${tEn(title)} `)).split(tEn("Odak: {focus}", { focus: "" }).trim())[0];
+    expect(cardEn(pipeline.title)).toMatch(/ms/);
+    expect(cardEn(pipeline.title)).not.toMatch(/writes|cache/);
+    expect(cardEn(LEVELS["weather-api"]!.title)).toMatch(/\d+% +writes/);
     for (const id of ["weather-api", "web-crawler", "blog"]) { // uygulaması olmayan ama veri yazan bölüm ve klasik bölüm
       const s = [TUTORIAL, ...SCENARIOS].find((x) => x.id === id)!;
       expect(card(s.title), id).toMatch(/%\d+ yazma/);
