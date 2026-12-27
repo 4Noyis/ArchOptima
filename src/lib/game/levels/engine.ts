@@ -8,7 +8,7 @@ import { CLIENT_ID, label, type Board, type GNode, type Topology } from "../boar
 import { REPLICA_SHARE, roleOf, SPECS, type ComponentKind, type Role } from "../components";
 import { eventEffect } from "../events";
 import type { Wave } from "../scenario";
-import { cacheHitOf, edgeHitOf, peakRate, queue, r1, type Mods, type NodeLoad, type SimOptions, type WaveResult } from "../simulation";
+import { cacheHitOf, crowdNote, edgeHitOf, peakRate, queue, r1, type Mods, type NodeLoad, type SimOptions, type WaveResult } from "../simulation";
 import { dialParts } from "./dial";
 import { isHelper, usesOf } from "./links";
 import type { LevelDef, Sym } from "./types";
@@ -74,7 +74,7 @@ export function simulateLevel(level: LevelDef, board: Board, topo: Topology, wav
   const model = data.model(s);
 
   const loads: Record<string, NodeLoad> = {
-    [CLIENT_ID]: { load: r1(s.RAW), capacity: Infinity, util: 0, unit: t("istek/sn"), note: bots ? t("{users} kullanıcı + {bots} bot", { users: r1(U), bots: r1(bots) }) : t("Dalganın tepe hızı") },
+    [CLIENT_ID]: { load: r1(s.RAW), capacity: Infinity, util: 0, unit: t("istek/sn"), note: crowdNote(U, bots, t) },
   };
   /** Yük taşıması gerekirken tamamı arızalı olan parçalar. */
   const dead: GNode[] = [];

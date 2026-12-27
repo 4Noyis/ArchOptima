@@ -48,5 +48,4 @@ export const shownHit = (s: Scenario, hit = s.cacheHit) => (s.level && !readsHit
 /** Okuma ve yazma payı bu bölümde bir şey söylüyor mu? Veritabanı olmayan bölümde (kod değişikliklerinin geçtiği hat) pay yazılmaz. */
 export const splitsReads = (level?: LevelDef) => !level || usesOf(level).db;
 
-/** Ekranda tam sayı yazılan hız. Önce motorun bir ondalığına yuvarlanır; yoksa 57,5 bir yerde 58, 57,4999… olan yerde 57 yazar. */
-export const wholeRate = (perSecond: number) => Math.round(Number(perSecond.toFixed(1)));
+export { wholeRate } from "@/lib/game/simulation";

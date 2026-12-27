@@ -14,7 +14,7 @@ import ScenarioSelect from "@/components/game/ScenarioSelect";
 import { Goals } from "@/components/game/Stars";
 import WaveBar from "@/components/game/WaveBar";
 import { I18nProvider } from "@/i18n/context";
-import { makeT, tTr } from "@/i18n/core";
+import { makeT, tenths, tTr } from "@/i18n/core";
 import { en } from "@/i18n/en";
 import { analyze, type Board, type GNode } from "@/lib/game/board";
 import { SPECS, type ComponentKind } from "@/lib/game/components";
@@ -25,8 +25,8 @@ import { data as webCrawler } from "@/lib/game/levels/data/web-crawler";
 import type { Damage, LevelDef } from "@/lib/game/levels/types";
 import { newRun, reduceRun, type Action, type Run } from "@/lib/game/run";
 import { SCENARIOS, TUTORIAL } from "@/lib/game/scenario";
-import { baseMods, type Mods, type NodeLoad, type WaveResult } from "@/lib/game/simulation";
-import { boardOf, designOf, forecastOf } from "./kit";
+import { baseMods, crowdNote, simulate, type Mods, type NodeLoad, type WaveResult } from "@/lib/game/simulation";
+import { boardOf, designOf, finalBuild, forecastOf } from "./kit";
 
 /** Ekranda okunanlar: parça paneli, dalga çubuğu, hedefler ve bölüm kartları doğru sayıyı ve sözü yazıyor mu? */
 
@@ -69,6 +69,27 @@ describe("bölüm kartı", () => {
       expect(bar(id), id).toMatch(/%\d+ okuma · ödül/);
       expect(bar(id), id).toMatch(/Veritabanı: 0 okuma, 0 yazma \/sn/);
     }
+  });
+  it("istemcinin ayrıntısı tam sayı yazar; kullanıcı ile bot toplamı tahtadaki hızdır", () => {
+    const note = (users: number, bots: number, t = tTr) => crowdNote(users, bots, t);
+    expect(note(87.5, 30.625)).toBe("88 kullanıcı + 30 bot"); // tahtada 118
+    expect(note(87.5, 30.625, tEn)).toBe("88 users + 30 bots");
+    expect(note(57.5, 0)).toBe("Dalganın tepe hızı");
+    const classic: Board = { nodes: [...newRun(1).board.nodes, ...(["python", "sqlite"] as const).map((kind, i) => ({ id: `${kind}-1`, kind, at: [2 + i, 2] as [number, number], boughtWave: 0, paid: 0 }))], links: [{ from: "client", to: "python-1" }, { from: "python-1", to: "sqlite-1" }] };
+    let seen = 0;
+    for (const s of [TUTORIAL, ...SCENARIOS]) for (const w of s.waves) for (const seed of [0, 1, 2, 3, 4, 5, 6, 7, 8]) {
+      const board = s.level ? boardOf(s.id, finalBuild(s.id, designOf(s.id).run)) : classic;
+      const { load, note: shown } = simulate(board, w, seed, baseMods(s.cacheHit), { exact: !seed }, tTr).loads.client;
+      const parts = shown.match(/^(\S+) kullanıcı \+ (\S+) bot$/);
+      if (!parts) continue;
+      seen++;
+      expect(Number(parts[1]) + Number(parts[2]), `${s.id} ${w.requests} ${shown}`).toBe(wholeRate(load));
+    }
+    expect(seen).toBeGreaterThan(20);
+  });
+  it("geri sayımın ondalığı dile göre yazılır", () => {
+    expect([2, 0.42, 11.96].map((x) => tenths(x, "tr"))).toEqual(["2,0", "0,4", "12,0"]);
+    expect([2, 11.96].map((x) => tenths(x, "en"))).toEqual(["2.0", "12.0"]);
   });
   it("harcama tam sınırdayken hedef tutar, bir dolar fazlasında aşılır", () => {
     const line = (spent: number) => text(createElement(Goals, { level: weather, spent }));
