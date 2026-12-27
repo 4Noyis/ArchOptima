@@ -3,10 +3,13 @@ import { makeT, tTr } from "@/i18n/core";
 import { en } from "@/i18n/en";
 import { wholeRate } from "@/components/game/levelInfo";
 import { analyze, canConnect, type Board } from "@/lib/game/board";
-import { cardOffer, eligibleCards } from "@/lib/game/cards";
+import { cardOffer, eligibleCards, type CardId } from "@/lib/game/cards";
 import { SPECS, type ComponentKind } from "@/lib/game/components";
 import { level as built } from "@/lib/game/levels/supply-chain";
+import { starsOf } from "@/lib/game/levels/stars";
 import type { Build, RunFacts } from "@/lib/game/levels/types";
+import { autoWire } from "@/lib/game/levels/wiring";
+import { newRun, reduceRun, type Action, type Run } from "@/lib/game/run";
 import { boardOf, checkLevel, designOf, finalBuild, forecastOf, playRun, SEEDS, simulateOf } from "./kit";
 
 checkLevel(built);
@@ -194,10 +197,10 @@ describe("Güvenilir Boru Hattı: kartlar ve yıldızlar", () => {
       expect(Math.abs(saved - wait / 2), `dalga ${w}: ${wait} ms beklemeden ${saved} ms`).toBeLessThanOrEqual(1); // yuvarlama
     }
   });
-  it("ön kontrol ile hazır makineler “Her bulguyu durdur” ayarında işe yaramaz, metinleri bunu söyler; ötekiler ayara bakmaz", () => {
+  it("sonradan eklenen üç kart “Her bulguyu durdur” ayarında işe yaramaz, metinleri bunu söyler; ötekiler ayara bakmaz", () => {
     const strict = (cards: string[]) => at(6, after(6), { cards, dial: "all" }).latencyMs;
     const idle = CARDS_OF.filter((c) => strict([c]) === strict([]));
-    expect(idle).toEqual(["early-check", "warm-machines"]);
+    expect(idle).toEqual(["early-check", "security-rules", "warm-machines"]);
     const all = level.dial!.options.find((o) => o.id === "all")!.label;
     expect(level.cards.filter((c) => c.tradeoff.includes(`“${all}”`)).map((c) => c.id)).toEqual(idle);
   });
@@ -241,7 +244,7 @@ describe("Güvenilir Boru Hattı: kartlar ve yıldızlar", () => {
     const [early, all] = [CARDS_OF.slice(0, 3), CARDS_OF];
     expect(WAVES.map((w) => own(after(w)))).toEqual([early, early, CARDS_OF.slice(0, 4), all, all, all]);
     expect(level.cards.map((c) => [c.needs, c.prerequisite])).toEqual([
-      ...early.map(() => [undefined, "Gerekmez"]), [["sast"], "Tahtada Statik kod analizi (SAST)"], [["isolated-runner"], "Tahtada Yalıtılmış derleme ortamı"],
+      ...early.map(() => [undefined, "Yok"]), [["sast"], "Tahtada Statik kod analizi (SAST)"], [["isolated-runner"], "Tahtada Yalıtılmış derleme ortamı"],
     ]);
   });
   it("belgedeki yanlış planlar hangi kartlarla olursa olsun kaybeder", () => {
@@ -250,6 +253,24 @@ describe("Güvenilir Boru Hattı: kartlar ve yıldızlar", () => {
       expect(at(1, after(1), { cards, dial: "report" }).broken, `yalnız rapor: ${cards}`).toEqual([1]);
       const strict = boardOf(id, after(4));
       for (const seed of SEEDS) expect(simulateOf(id, strict, 4, seed, { cards, dial: "all" }).survived, `her bulguyu durdur, tohum ${seed}: ${cards}`).toBe(false);
+    }
+  });
+
+  it("“Her bulguyu durdur” kartlarla kazandırsa bile ikinci yıldızı getirmez", () => {
+    // Sınırın içinde kalan en dayanıklı plan (test ajanının aramasından), oyunun kendi kart teklifleriyle; en çok işe yarayan kart önce.
+    const plan: Build[] = [{ "secret-scan": 1 }, { sca: 1, "image-scan": 1 }, { sast: 1, redis: 1 }, { "isolated-runner": 2 }, { sast: 1, signer: 1, admission: 1 }, { "secret-scan": 1, "image-scan": 1 }];
+    const best = ["security-rules", "trusted-base", "pinned-versions", "early-check", "warm-machines", "funding"] as CardId[];
+    const go = (r: Run, ...actions: Action[]) => actions.reduce(reduceRun, r);
+    for (let seed = 1; seed <= 60; seed++) {
+      let r = go(newRun(seed), { type: "start", scenario: id });
+      for (const step of plan) {
+        for (const [kind, n] of Object.entries(step) as [ComponentKind, number][]) for (let i = 0; i < n; i++) r = go(r, { type: "place", kind });
+        r = go({ ...r, board: autoWire(level, r.board) }, { type: "dial", option: "all" }, { type: "test" });
+        if (r.phase === "question") r = go(r, { type: "continue" });
+        if (r.phase !== "cards") break;
+        r = go(r, { type: "pick", card: best.find((c) => r.offer.includes(c))! });
+      }
+      expect(r.phase === "won" && starsOf(r)![1], `tohum ${seed}`).toBe(false);
     }
   });
 

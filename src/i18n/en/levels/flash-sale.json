@@ -27,7 +27,6 @@
   "İndirim için sıra numarası": "Virtual queue for the sale",
   "Alıcılar numara alıp bekler: her dalgada tepe istek %20 azalır.": "Buyers get a number and wait: the peak is 20% lower in every wave.",
   "Numarası gelmeyen alıcı ürünü geç görür.": "Buyers see the product only when their number comes up.",
-  "Gerekmez": "None",
   "Kapasite": "Capacity",
   "Ağ": "Network",
   "Genel prova": "Rehearsal",

@@ -333,7 +333,7 @@ Source: **[levels]**. A dial is good when a wrong setting costs something. "Rule
 | `monolith-split` | Everything at once | w2 rule, w3 rule, w4 rule, w5 rule, w6 rule | $245 → no plan wins |
 
 - **All 32 wrong settings cost something.** With 21 of them no plan wins without a card.
-- **`supply-chain`, "Block everything":** with cards it can be won, but for $275 at least, so the second star is lost **[own run]**.
+- **`supply-chain`, "Block everything":** with cards it can be won, but not within the limit of the second star: the three cards added later do nothing with this setting **[test]**.
 - **`video`, "Everything"** still wins, but the bill grows and the third star is lost. That is the lesson.
 - **`public-api`, "Fail closed"** loses wave 4 of the reference run. The cheapest plan stays at $225: it buys Redis only after the outage, so there are no counters to lose **[own run]**.
 

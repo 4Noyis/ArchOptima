@@ -211,7 +211,7 @@ Level cards, offered next to the general ones:
 - **Pinned versions**: libraries only change after a review: SCA load −30%. Needs nothing.
 - **Trusted base image**: all teams use the same small base image: the image scan has half as much to do. Needs nothing.
 - **Scan before you send**: a forgotten key is caught on the developer's machine, before the code is sent: secret scanner load −30%. No effect with *Block everything*: developers switch the check off because of the false alarms. Needs nothing.
-- **Security rules only**: the analysis ignores code style and only looks for holes: SAST load −15%. Needs a SAST scan.
+- **Security rules only**: the analysis ignores code style and only looks for holes: SAST load −15%. No effect with *Block everything*: a style warning is a finding, too. Needs a SAST scan.
 - **Machines on standby**: clean machines are started in advance: a change waits half as long at the isolated build runner, which cannot carry more work. No effect with *Block everything*: the machines run out. Needs an isolated build runner.
 
 ## Ending
@@ -231,7 +231,7 @@ Built: numbers in `src/lib/game/levels/data/supply-chain.ts`, texts in `src/lib/
 - **Third star.** The engine does not count false alarms per change. The star asks for 420 ms or less in every wave. Without cards this costs $285 (two runners and a second image scan already in wave 4, the second SAST scan in wave 5, a second dependency scan in wave 6). With *Pinned versions* and *Trusted base image*, both picked after waves 1 to 3, the reference run for $265 is enough.
 - **Second star.** $265 is the reference run and also the cheapest way to win without cards. With cards the cheapest win costs $230, and it takes at least two level cards instead of the general card with money. The three cards added later did not make it cheaper.
 - **Cards.** Only one general card fits this level (money), so the level brings five of its own. Every draw offers at least two cards, the first four offer three, for every order of picks. *Pinned versions* and *Trusted base image* need no part any more: wave 2 asks for both scanners, so the cards already help when the first draw offers them. The last two cards keep their condition, because wave 3 is the first to ask for the code analysis and wave 4 the first to ask for the build runner.
-- **Cards and Block everything.** The reference run loses wave 4 with this setting, whatever the cards are. A player who has two build runners by then can get through. Two of the cards do nothing with this setting, so such a win still costs at least $275 and never brings the second star.
+- **Cards and Block everything.** The reference run loses wave 4 with this setting, whatever the cards are. A player who has two build runners by then can get through. The three cards added later do nothing with this setting, so such a win never brings the second star.
 - **Losing build.** *Sign, but do not check* now has two SAST scans, the cache and two runners. With one of each it was already too slow in wave 4 for five of eight seeds.
 - **Dead ends.** A secret scanner ($15) wins wave 1 and leaves $45. Whoever spends the whole budget on parts that are not needed yet still wins with one right answer or the general card with money.
 

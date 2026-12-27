@@ -332,7 +332,7 @@ Five general cards: funding (+$50), a free server of the type of the strongest s
 | [21. The Trusted Pipeline](levels/21-supply-chain.md) | Pinned versions | dependencies only change by review: SCA load −30% |
 | [21. The Trusted Pipeline](levels/21-supply-chain.md) | Trusted base image | the image scan has half as much to do |
 | [21. The Trusted Pipeline](levels/21-supply-chain.md) | Scan before you send | keys are caught before the code is sent: secret scanner load −30%, not with *Block everything* |
-| [21. The Trusted Pipeline](levels/21-supply-chain.md) | Security rules only | the analysis ignores code style: SAST load −15% |
+| [21. The Trusted Pipeline](levels/21-supply-chain.md) | Security rules only | the analysis ignores code style: SAST load −15%, not with *Block everything* |
 | [21. The Trusted Pipeline](levels/21-supply-chain.md) | Machines on standby | a change waits half as long at the isolated build runner, not with *Block everything* |
 | [22. Payment System](levels/22-ledger.md) | Second pair of eyes | reconciliation runs every hour: lost confirmations are found in the same wave |
 | [22. Payment System](levels/22-ledger.md) | Provider discount | the second adapter is $10 cheaper |

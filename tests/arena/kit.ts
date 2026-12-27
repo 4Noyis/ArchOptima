@@ -380,6 +380,10 @@ export function checkLevel(level: LevelDef | null) {
         for (const l of [level.story.won, level.story.lost]) expect(numbersIn(lang(l.text))).toEqual({ ms: [], money: [], waves: [] });
       }
     });
+    it("bölüm kartlarının İngilizcesinde Türkçesindeki sayılar yazar", () => {
+      const digits = (text: string) => (text.match(/\d[\d.,]*/g) ?? []).map((n) => n.replace(/[.,]/g, "")).sort();
+      for (const c of level.cards) for (const text of [c.title, c.benefit, c.tradeoff]) expect(digits(dict[text]), `${c.id}: ${text}`).toEqual(digits(text));
+    });
     it("bölüm kartları: kimlikler benzersiz, gereken ve verilen parçalar bölümde satılıyor", () => {
       expect(new Set(level.cards.map((c) => c.id)).size).toBe(level.cards.length);
       for (const c of level.cards) {
