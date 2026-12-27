@@ -97,7 +97,7 @@ flowchart LR
 
 | # | Name | Requests | Peak/s | Reads | Reward | Event | Effect | Answer |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Partners join | 150 | 15 | 70% | $30 | `regionLag` Far away users | +60 ms for every request; abusive traffic 0.3× the polite traffic | short queues; an edge in front |
+| 1 | Partners join | 150 | 15 | 70% | $30 | `regionLag` Far away users | +60 ms for every request that a CDN does not answer: in this level all of them; abusive traffic 0.3× the polite traffic | short queues; Go servers |
 | 2 | A loop without an exit | 260 | 27 | 70% | $40 | `runawayScript` Runaway script | one client sends as much as all others together; abusive traffic 1× the polite traffic | a rate limit per client |
 | 3 | A partner buys a bigger plan | 380 | 40 | 70% | $50 | `ruleChange` New limit, right now | a partner needs a higher limit during the wave; abusive traffic 1× the polite traffic | rules in etcd, not in a file |
 | 4 | Redis restarts | 480 | 53 | 70% | $60 | `counterOutage` Counter store restarts | the gateway cannot count for one wave; abusive traffic 0.3× the polite traffic | fail open and keep some spare capacity |

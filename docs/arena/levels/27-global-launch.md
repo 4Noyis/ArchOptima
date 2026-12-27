@@ -116,7 +116,7 @@ flowchart LR
 | 4 | First night | 900 | 99 | 89% | $40 | `dbBackup` Database backup | database capacity −25% | fewer reads through a cache, fewer writes through a queue |
 | 5 | New front page | 1150 | 132 | 89% | $40 | `coldCache` Cold cache | cache hit rate −25 points | spare database capacity, or the warm-up card |
 | 6 | A region goes dark | 1400 | 168 | 90% | $40 | `regionDown` Region down | one region is dark for the whole wave | each region can carry everybody |
-| 7 | Launch day | 1700 | 212 | 90% | – | `hotKey` Hot key | hit rate +15 points with a cache; without one the database loses 15% of its reads | connect all servers to the cache |
+| 7 | Launch day | 1700 | 213 | 90% | – | `hotKey` Hot key | hit rate +15 points with a cache; without one the database loses 15% of its reads | connect all servers to the cache |
 
 ## Load model
 
@@ -129,6 +129,7 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 | `rb` | `1 if (n(region-b) and n(geo-dns)) else 0` |
 | `sp` | `(1 if (not rb or event="regionDown") else .5)` |
 | `far` | `(0 if rb else (90 if event="oceanLag" else 35))` |
+| `move` | `30 if event="regionDown" else 0` |
 
 | Part | Load |
 |---|---|
@@ -136,15 +137,15 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 | Database | reads `R·(1-hit)·(.55 if n(x-repl) and rb and event!="regionDown" else 1)`, writes `W·(.5 if n(kafka) else 1)` |
 | Redis | `R·sp` |
 | Cloudflare CDN | `RAW` |
-| HAProxy | `(U·(1-r·edge)+U·(.35 if event="bots" else 0)·.2)·sp` |
+| HAProxy | `(U·(1-r·edge)+(RAW-U)·(.2 if n(cdn) else 1))·sp` |
 | Apache Kafka | `W` |
 
-The CDN answers reads only, so every write reaches the database. Region B mirrors the servers and the cache of region A, so each region carries half (`sp`). When one is dark, the other carries everything. Users who are far away wait 35 ms longer, during `oceanLag` 90 ms.
+The CDN answers reads only, so every write reaches the database. Region B mirrors the servers and the cache of region A, so each region carries half (`sp`). When one is dark, the other carries everything. Without a second region, users who are far away wait 35 ms longer (`far`), during `oceanLag` 90 ms. When a region goes dark, its users wait 30 ms until they have moved to the other one (`move`); the card *Region drill* takes that away. With the card *Follow the sun* the backup of wave 4 costs nothing.
 
 **Pass rules.** Besides capacity and latency the wave needs:
 
 - Wave 3: a second region, and a DNS that sends users to the closest one. (`n(region-b) and n(geo-dns)`)
-- Wave 6: a copy of the data in the other region. (`n(x-repl)`)
+- Wave 6: a second region that is still standing, and a copy of the data in it. (`n(region-b) and n(geo-dns) and n(x-repl)`)
 
 ## Reference run
 
@@ -157,19 +158,19 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 | 3 | Geo DNS + Second region | $245 / $330 | PostgreSQL 84% | 145 ms | America wakes up. The second region is closer than any faster server could be. |
 | 4 | Redis | $270 / $370 | Servers 76% | 108 ms | The backup slows the database, so Redis answers the repeated reads. |
 | 5 | HAProxy + Node.js + Cross-region replication | $345 / $410 | Servers 76% | 152 ms | The new front page is not cached yet. The copy in region B takes half of the reads. |
-| 6 | 3× Node.js | $435 / $450 | PostgreSQL 87% | 181 ms | Region A is dark, and region B carries both continents: the spare servers hold, and the copy does all the database work. |
+| 6 | 3× Node.js | $435 / $450 | PostgreSQL 87% | 211 ms | Region A is dark, and region B carries both continents: the spare servers hold, and the copy does all the database work. |
 | 7 | nothing | $435 / $490 | PostgreSQL 69% | 78 ms | Nothing to buy. The capacity for the bad day is also enough for the big day. |
 
 **Builds that lose**
 
 - **One strong region** (Cloudflare CDN + HAProxy + 3× Go + Redis + PostgreSQL + Read replica): fails in wave 3. Every American crosses the ocean for every click.
-- **Two regions, one database copy missing** (Cloudflare CDN + HAProxy + 4× Go + Redis + PostgreSQL + Second region + Geo DNS): fails in wave 6. The servers in region B are fine. The data was in region A.
+- **Two regions, no copy in the second one** (Cloudflare CDN + HAProxy + 3× Go + Redis + PostgreSQL + Read replica + Second region + Geo DNS): fails in wave 6. The servers in region B are fine. The database and its read replica were both in region A.
 
 ## Questions
 
 ### Entry question
 
-> Global launch: 212 requests per second, half of them from another continent.  
+> Global launch: 213 requests per second, half of them from another continent.  
 > You have $250, 7 waves, and a 260 ms limit.  
 > One whole region will fail. How large must the other one be?
 
@@ -181,17 +182,17 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 ### Checkpoint after wave 2
 
-> Users in America wait longer than users in Europe. Your servers are at 40%. What helps?
+> Users in America wait longer than users in Europe. Your servers have room left. What helps?
 
 | Answer | Good | Reply |
 |---|---|---|
-| A faster database |  | It answers in 3 ms. The trip takes 90. |
+| A faster database |  | It saves a few milliseconds. The trip takes 90. |
 | Servers in America | ✔ | Yes. You cannot make light faster. You can make the way shorter. |
 | More servers in Europe |  | They would be fast. And still across an ocean. |
 
 ### Checkpoint after wave 4
 
-> Region B has its own copy of the data. A user writes there. Where does the write go?
+> Region B gets its own copy of the data. A user writes there. Where does the write go?
 
 | Answer | Good | Reply |
 |---|---|---|
@@ -203,17 +204,31 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 Level cards, offered next to the general ones:
 
-- **Region drill**: the switch was practiced: region failure costs no latency.
-- **Follow the sun**: backups run when the region sleeps: backup has no effect.
+- **Region drill**: the switch was practiced: region failure costs no latency. Needs a second region.
+- **Follow the sun**: backups run when the region sleeps: backup has no effect. Needs a second region.
 
 ## Ending
 
 - **Won:** Live on two continents. One of them was dark for an hour. Nobody noticed. I noticed.
-- **Lost:** The launch stopped somewhere over the ocean. Distance, capacity or a missing copy? Look at the wave.
+- **Lost:** The launch got stuck on the way. Distance, capacity or a missing copy? Look at the wave.
 
 ## Build notes
 
-The capstone. All three questions repeat earlier lessons in a new place. The board gets a second zone that mirrors the first.
+Numbers in `src/lib/game/levels/data/global-launch.ts`, texts in `src/lib/game/levels/global-launch.ts`, English in `src/i18n/en/levels/global-launch.json`, tests in `tests/arena/global-launch.test.ts`.
+
+The capstone. All three questions repeat earlier lessons in a new place. The second region is one part on the board that mirrors the servers and the cache.
+
+Changed when the level was built:
+
+- **Wave 6.** The rule asked only for the replication, so a player could sell the second region before the blackout and still win: with one region, and that one dark. Now it asks for the second region, the geo DNS and the copy.
+- **Moving over.** When a region goes dark, its users wait 30 ms until they have moved, as in *Office Portal*. Before, a dark region had no latency of its own and the card *Region drill* could do nothing. The reference run goes from 181 to 211 ms.
+- **Third star.** The reference run does not reach 200 ms in the forecast. It takes the card *Region drill* (181 ms), a fourth Go server instead of the small ones (146 ms) or Kafka next to three Go servers (195 ms).
+- **Losing build.** *One database copy missing* already lost wave 5, because PostgreSQL alone is at 101%. With a read replica it reaches wave 6 and shows the point: the replica stands in the same region.
+- **HAProxy.** Without a CDN it sees all the bots of wave 2, not a fifth of them.
+- **Peak of wave 7.** 1700 / 10 × 1.25 = 212.5. The game shows 213, so the design says 213 too.
+- **Texts.** *Your servers are at 40%* did not match the board (71% in the reference run), and *it answers in 3 ms* did not match the game.
+- **Connections.** The second region works only on a balancer or a server, the replication only on the main database (`worksWith`), and Kafka must write to the database (`feeds`).
+- **Open: Java.** Its text says that the garbage collector pauses in the middle of the launch, but no wave of this level has such a pause. The owner has not decided about the proposal of the balance report (P8: 250 ms more on launch day). So nothing is built in. With the 30 ms of wave 6 Java is at least no longer the cheap way: the cheapest build that wins costs $420 with Java and $405 without.
 
 Mechanics: M1 Per-level catalog, M5 Failure of any role, M10 Zones, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 
