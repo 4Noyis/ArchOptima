@@ -104,7 +104,7 @@ describe("yük modeli", () => {
   it("sıcak kayıt: önbellek yoksa veritabanının okuma kapasitesi %15 düşer, varsa isabet 15 puan artar", () => {
     const wave = LEVELS.pastebin.data.waves.findIndex((w) => w.event === "hotKey") + 1;
     const at = (cache: number) => forecastOf("pastebin", boardOf("pastebin", { nginx: 1, node: 2, postgres: 1, minio: 1, redis: cache }), wave);
-    expect(at(0).loads["postgres-1"].note).toMatch(/\/ 55\.3 /); // 65 · 0,85
+    expect(at(0).loads["postgres-1"].note).toMatch(/\/ 55,3 /); // 65 · 0,85
     expect(at(1).loads["postgres-1"].note).toMatch(/\/ 65 /);
     expect(at(1).dbReads / at(0).dbReads).toBeCloseTo(1 - 0.75, 1); // isabet %60 + 15 puan
   });

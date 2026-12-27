@@ -7,9 +7,9 @@ import { DialHint, DialSetting } from "@/components/game/Dial";
 import { focusSoon, INSPECTOR, NEXT_STEP, partButton } from "@/components/game/focus";
 import { forecastFor } from "@/components/game/forecast";
 import { Inspector } from "@/components/game/Game";
-import { shopStats } from "@/components/game/HoverCard";
+import { loadText, shopStats } from "@/components/game/HoverCard";
 import { newTools, readsHit, shownHit, wholeRate } from "@/components/game/levelInfo";
-import { capacityText, passedText } from "@/components/game/partStats";
+import { capacityText, loadState, passedText } from "@/components/game/partStats";
 import ScenarioSelect from "@/components/game/ScenarioSelect";
 import { Goals } from "@/components/game/Stars";
 import WaveBar from "@/components/game/WaveBar";
@@ -66,6 +66,14 @@ describe("bölüm kartı", () => {
     expect(weather.story.intro[0].text).toContain("saniyede 103 istek");
     expect(weather.story.checkpoints![0].answers[2].reply).toContain("saniyede 58 istek");
   });
+  it("istemcinin hızı her yerde aynı tam sayıdır; kesirli sayı Türkçede virgülle, İngilizcede noktayla yazılır", () => {
+    for (const [kind, lang, say] of [["client", tTr, "213 istek/sn"], ["client", tEn, "213 req/s"], ["haproxy", tTr, "212,5 istek/sn"], ["haproxy", tEn, "212.5 req/s"]] as const) {
+      const load = { load: 212.5, capacity: 250, util: 0.85, unit: lang("istek/sn"), note: "" };
+      expect(loadState(kind, load, lang).load, kind).toBe(say);
+      expect(loadText(kind, load, lang), kind).toMatch(new RegExp(`^${say} · `));
+    }
+    expect([tTr("{n} adet", { n: 1200 }), tTr("{v} sürümü", { v: "16.2" })]).toEqual(["1200 adet", "16.2 sürümü"]);
+  });
   it("isabeti okumayan bölümde önbellek yüzdesi yazmaz", () => {
     expect(readsHit(weather)).toBe(true);
     for (const data of [ledger, publicApi, webCrawler]) {
@@ -101,7 +109,7 @@ describe("CDN'in arkasına geçen istek", () => {
       const shown = panel(run, "cdn-1");
       expect(shown).toMatch(/Kapasite: 5000 istek\/sn(?! · %)/);
       expect(shown).not.toMatch(/okuma isabeti/);
-      expect(shown).toContain(`Sunuculara inen: ${ENGINE ? (cards.length ? stale : plain) : forecast.loads["go-1"].load} istek/sn`);
+      expect(shown).toContain(tTr("Sunuculara inen: {n} istek/sn", { n: ENGINE ? (cards.length ? stale : plain) : forecast.loads["go-1"].load }));
     }
   });
   it("payı bilinmeyen parçanın kapasite satırında yüzde yoktur", () => {
@@ -121,7 +129,7 @@ describe("CDN'in arkasına geçen istek", () => {
     const board: Board = { nodes: ["go-1", "go-2", "go-3"].map((id): GNode => ({ id, kind: "go", at: [0, 0], boughtWave: 0, paid: 0 })), links: [] };
     const result = (loads: Record<string, NodeLoad>) => ({ loads }) as unknown as WaveResult;
     const all = result({ "go-1": load(10.1), "go-2": load(10.2), "go-3": load(0, true) });
-    expect(passedText("cdn", board, all, tTr)).toBe("Sunuculara inen: 20.3 istek/sn");
+    expect(passedText("cdn", board, all, tTr)).toBe("Sunuculara inen: 20,3 istek/sn");
     expect(passedText("varnish", board, all, tEn)).toBe("Reaching the servers: 20.3 req/s");
     expect([passedText("nginx", board, all, tTr), passedText("cdn", board, null, tTr), passedText("cdn", board, result({}), tTr)]).toEqual([null, null, null]);
   });

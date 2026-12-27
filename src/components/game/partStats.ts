@@ -2,7 +2,7 @@ import type { T } from "@/i18n/core";
 import type { Board } from "@/lib/game/board";
 import { roleOf, SPECS, unitOf, type ComponentKind } from "@/lib/game/components";
 import { cacheHitOf, edgeHitOf, type Mods, type NodeLoad, type WaveResult } from "@/lib/game/simulation";
-import { hasLimit, shopStats } from "./HoverCard";
+import { hasLimit, rateText, shopStats } from "./HoverCard";
 import { heatLabel, toneOf, type StatusTone } from "./shared";
 
 export { hasLimit };
@@ -33,7 +33,7 @@ export function passedText(kind: ComponentKind, board: Board, result: WaveResult
 
 /** Tahtadaki parçanın durumu: yük, doluluk ve rengi. `full` yoksa parçanın dolacak bir sınırı da yok (istemci, zamanlanmış iş). */
 export function loadState(kind: ComponentKind, load: NodeLoad, t: T): { load?: string; state?: string; tone?: StatusTone; full?: number } {
-  const text = `${load.load} ${unitOf(kind, t) || load.unit}`;
+  const text = rateText(kind, load, t);
   if (kind === "client") return { load: text };
   if (load.down) return { state: t("ARIZA · trafik yok"), tone: "bad" };
   if (!hasLimit(load)) return { state: t("çalışıyor"), tone: "ok" };
