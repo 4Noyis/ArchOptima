@@ -298,11 +298,11 @@ export function expectRules(level: LevelDef) {
     expect(wrong, `${id} ${i + 1}. kural, belgede: ${rule.formula}`).toEqual([]);
   });
 
-  // Etki: örnek kurulumun o dalgadaki ve en sondaki hali, kuralı bozacak kadar değiştirilir.
+  // Etki: örnek kurulumun o dalgadaki (her dalgada geçerli kuralda ilk dalgadaki) ve en sondaki hali, kuralı bozacak kadar değiştirilir.
   const guarded: string[] = [];
   doc.rules.forEach((rule, i) => {
     const boards: [Build, string][] = [];
-    for (const base of [finalBuild(id, rule.wave ? doc.run.slice(0, rule.wave) : doc.run), finalBuild(id, doc.run)]) {
+    for (const base of [finalBuild(id, doc.run.slice(0, rule.wave || 1)), finalBuild(id, doc.run)]) {
       for (const kind of rule.kinds) {
         const have = base[kind] ?? 0;
         const main = data.dbKinds.includes(kind); // veritabanı bir tanedir: biri gelince öteki gider

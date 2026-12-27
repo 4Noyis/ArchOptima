@@ -329,6 +329,31 @@ describe("yalnız işini belli bir parçaya verebilirken çalışanlar (feeds)",
       expect(analyze(bare("notification", build, [...links, "rabbitmq-2>worker-push-1"])).issues).toEqual([]);
     });
   });
+  it("kuyruğa yazan servisler onu dinler de; ama kuyruğun tek yazarı kendi kendine konuşur", () => {
+    const build: Build = { envoy: 1, go: 1, "ws-gateway": 2, nats: 1, cassandra: 1 };
+    const path = ["client>envoy-1", "envoy-1>go-1", "envoy-1>ws-gateway-1", "envoy-1>ws-gateway-2", "go-1>cassandra-1", "nats-1>cassandra-1"];
+    feeding("chat", { nats: ["ws-gateway"] }, () => {
+      const both = bare("chat", build, [...path, "ws-gateway-1>nats-1", "ws-gateway-2>nats-1"]);
+      expect(analyze(both).issues).toEqual([]);
+      const alone = bare("chat", build, [...path, "ws-gateway-1>nats-1"]);
+      expect(issuesOf(alone, "nats-1")).toEqual([["error", "NATS işe yaramıyor: ondan WebSocket ağ geçidi parçasına bağlantı çizin."]]);
+      expect(analyze(bare("chat", build, [...path, "ws-gateway-1>nats-1", "nats-1>ws-gateway-2"])).issues).toEqual([]);
+    });
+  });
+  it("tahtada uygun parça yoksa önerilenler arasında tuzak bulunmaz", () => {
+    expect(LEVELS.telemetry.data.traps).toContain("postgres");
+    const board = bare("telemetry", { collector: 1 }, ["client>collector-1"]);
+    feeding("telemetry", { collector: ["influxdb", "postgres"] }, () => expect(issuesOf(board, "collector-1")).toEqual([["warn", "Metrik toplayıcı işe yaramıyor: ondan InfluxDB parçasına bağlantı çizin."]]));
+  });
+  it("zincirin ilerisi kopuksa var olan bağlantı istenmez: kopan yer bir kez söylenir, bekleyen parçaların hepsinde görünür", () => {
+    const build: Build = { collector: 1, kafka: 1, influxdb: 1, downsampler: 1 };
+    const board = bare("telemetry", build, ["client>collector-1", "collector-1>kafka-1", "kafka-1>downsampler-1", "downsampler-1>influxdb-1"]);
+    feeding("telemetry", samples, () => {
+      const said = analyze(board).issues.filter((i) => i.nodes.includes("collector-1") || i.nodes.includes("kafka-1"));
+      expect(said.map((i) => i.text)).toEqual(["Apache Kafka işe yaramıyor: ondan InfluxDB parçasına bağlantı çizin."]);
+      expect([...said[0].nodes].sort()).toEqual(["collector-1", "kafka-1"]);
+    });
+  });
   it("arkası boş kuyruk için de bölümün istediği parçalar önerilir", () => {
     const board = bare("telemetry", { collector: 1, kafka: 1, influxdb: 1, downsampler: 1 }, ["client>collector-1", "collector-1>influxdb-1", "collector-1>kafka-1"]);
     feeding("telemetry", samples, () => expect(issuesOf(board, "kafka-1")).toEqual([["error", "Apache Kafka kuyruğunu boşaltan parça yok: mesajlar birikir, kimse işlemez. Arkasına şunlardan birini bağlayın: InfluxDB."]]));
