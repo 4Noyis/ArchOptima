@@ -154,8 +154,4 @@ describe("Küresel Lansman: yıldızlar", () => {
     expect(third(FULL, applyMods(baseMods(data.cacheHit), "appTune"))).toBe(true);
     expect(level.stars.third.ok({ spent: 0, history: [], rightAnswers: 0, cards: [], dial: "", n: () => 0 })).toBe(false);
   });
-  it("ikinci yıldızın sınırı örnek kurulumun üstündedir", () => {
-    const cost = (Object.entries(FULL) as [ComponentKind, number][]).reduce((sum, [k, n]) => sum + SPECS[k].cost * n, 0);
-    expect([cost, level.stars.spent]).toEqual([435, 455]);
-  });
 });

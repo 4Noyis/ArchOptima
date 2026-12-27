@@ -8,7 +8,7 @@
   "Toplu link üretimi": "Bulk creation",
   "Viral zirve": "Viral peak",
   "Ayrılmış anahtarlar": "Reserved key block",
-  "Sunucular 100 anahtarı bellekte tutar: yeni link, anahtar servisini beklemez. Servisin yükü yüzde bire iner.": "Servers keep 100 keys in memory: a new link does not wait for the key generator. The load of the generator drops to one percent.",
+  "Sunucular 100 anahtarı bellekte tutar: yeni link, anahtar servisini beklemez. Servisin yükü yüzde bire iner. +$20 bütçe.": "Servers keep 100 keys in memory: a new link does not wait for the key generator. The load of the generator drops to one percent. +$20 budget.",
   "Veritabanının yükü değişmez. Çöken sunucunun elindeki anahtarlar boşa gider.": "The load of the database stays the same. The keys held by a crashed server are wasted.",
   "Tahtada anahtar üretim servisi": "A key generation service on the board",
   "Anahtar üretim servisini 2. dalgadan itibaren kullan": "Use the key generation service from wave 2 on",

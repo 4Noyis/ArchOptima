@@ -16,7 +16,7 @@
   "İşlenmiş olayları hatırlayan yok: sipariş işçisine bağlı bir idempotency deposu gerekir.": "Nothing remembers processed events: you need an idempotency store, linked to the order worker.",
   "Olaylar baştan okundu, bitmiş siparişler bir daha işlendi. Bazı paketler iki kez yola çıktı.": "All events were read again, and finished orders were processed once more. Some parcels were shipped twice.",
   "Şema kaydı": "Schema registry",
-  "Biçimi değişen bir olay, onu okuyan servisleri bozamaz.": "An event whose format changes cannot break the services that read it.",
+  "Biçimi değişen bir olay, onu okuyan servisleri bozamaz. +$20 bütçe.": "An event whose format changes cannot break the services that read it. +$20 budget.",
   "Bu bölümde biçimi değişen olay yok: dalgaların yükünü değiştirmez.": "No event changes its format in this level: the load of the waves stays the same.",
   "Tahtada Kafka": "Kafka on the board",
   "Sıkıştırılmış konu": "Compacted topic",

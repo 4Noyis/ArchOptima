@@ -14,7 +14,7 @@ import type { Build, LevelCard, LevelDef } from "../src/lib/game/levels/types";
 import { newRun, reduceRun, refundFor, scenarioOf, type Action, type Run } from "../src/lib/game/run";
 import { scenarioById } from "../src/lib/game/scenario";
 import { baseMods, forecast, outlookOf, simulate } from "../src/lib/game/simulation";
-import { boardOf, designOf, expectFeeds, expectWorksWith, finalBuild, forecastOf, playRun, simulateOf } from "./arena/kit";
+import { boardOf, cardDoes, designOf, expectFeeds, expectWorksWith, finalBuild, forecastOf, playRun, simulateOf } from "./arena/kit";
 
 /** Metni yazılmamış bölümler + ayarı, kartları ve ek bağlantısı olan bir video bölümü. */
 vi.mock("../src/lib/game/levels", async (original) => {
@@ -691,6 +691,10 @@ describe("kartlar", () => {
     expect(ahead(r, 2).loads["node-1"].util).toBeCloseTo(ahead(offered("light"), 2).loads["node-1"].util / 2, 10);
     const again = { ...r, phase: "cards" as const, offer: ["light"] };
     expect(go(again, { type: "pick", card: "light" })).toBe(again);
+  });
+  it("bölüm sınaması, hiçbir sayıyı değiştirmeyen ve para da vermeyen kartı yakalar", () => {
+    const { video } = LEVELS;
+    expect(video.cards.map((c) => [c.id, cardDoes("video", c)])).toEqual([["light", true], ["edge", false], ["gift", true]]);
   });
   it("hemen verilenler: para ve bedava parça", () => {
     const before = offered("gift");

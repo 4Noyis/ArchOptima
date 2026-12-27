@@ -122,6 +122,8 @@ export type LevelCard = {
   needs?: readonly ComponentKind[];
   /** `server`: "Hibe sunucu" ile aynı kural (giftServer): satın alınan en güçlü sunucunun türünde bir sunucu. Bölüm Node.js satmalı. */
   grant?: { budget?: number; part?: ComponentKind; server?: true };
+  /** Önbellek isabetine eklenen pay: 0.05 = 5 puan. Ekranda yazan isabet de artar. */
+  cacheHit?: number;
 };
 
 /** Koşu bitince yıldızları hesaplamak için. */

@@ -98,7 +98,8 @@ export function cardOffer(board: Board, picked: CardId[], waveIndex: number, see
 }
 
 export function applyMods(mods: Mods, card: CardId, level?: LevelDef): Mods {
-  if (levelCard(card, level)) return { ...mods, cards: [...(mods.cards ?? []), card] };
+  const own = levelCard(card, level);
+  if (own) return { ...mods, cards: [...(mods.cards ?? []), card], ...(own.cacheHit ? { cacheHit: Math.min(0.95, mods.cacheHit + own.cacheHit) } : {}) };
   switch (card) {
     case "appTune": return { ...mods, appBonus: mods.appBonus + 8 };
     case "dbTune": return { ...mods, dbRead: mods.dbRead + 15, dbWrite: mods.dbWrite + 8 };

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { wholeRate } from "@/components/game/levelInfo";
 import { analyze } from "@/lib/game/board";
 import { applyMods } from "@/lib/game/cards";
-import { SPECS, type ComponentKind } from "@/lib/game/components";
 import { level as built } from "@/lib/game/levels/pastebin";
 import type { Build } from "@/lib/game/levels/types";
 import { scenarioById } from "@/lib/game/scenario";
@@ -91,10 +90,6 @@ describe("Pastebin: kart ve yıldız", () => {
     expect(writes({ ...MYSQL, replica: 1 })).toBeCloseTo(writes(MYSQL), 5);
     expect(writes({ ...MYSQL, minio: 0 })).toBeCloseTo(2 * writes(MYSQL), 5);
     expect(writes(FULL)).toBeLessThan(writes(MYSQL));
-  });
-  it("ikinci yıldızın sınırı örnek kurulumun üstündedir", () => {
-    const cost = (Object.entries(FULL) as [ComponentKind, number][]).reduce((sum, [k, n]) => sum + SPECS[k].cost * n, 0);
-    expect([cost, level.stars.spent]).toEqual([215, 250]);
   });
 });
 

@@ -19,7 +19,8 @@ export const data: LevelData = {
   model: (s) => {
     // İstek selinin sunuculara geçen payı. Kendi başına sayan ağ geçidi (ortak depo yok ya da ayar "yerel") yarısını geçirir.
     const shared = s.n("redis") > 0 && s.dial !== "local";
-    const pas = s.n("kong") ? (!shared ? 0.5 : s.event === "counterOutage" ? 1 : 0.1) : s.n("nginx") ? 0.6 : 1;
+    // "Sessiz deneme" kartı: sınır önceden denendiği için ortak sayaçlar selin yarısı kadarını kaçırır.
+    const pas = s.n("kong") ? (!shared ? 0.5 : s.event === "counterOutage" ? 1 : s.card("dark") ? 0.05 : 0.1) : s.n("nginx") ? 0.6 : 1;
     const ab = s.x("ab") * (s.event === "retryStorm" && s.n("kong") && s.card("retry") ? 0.5 : 1);
     const L = s.U * (1 + ab * pas);
     return {

@@ -62,7 +62,7 @@ The product goes live everywhere on the same day. Half of the users live on the 
 **Objectives**
 
 - ★ Pass all 7 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $455 or less.
+- ★★ Do it for $435 or less.
 - ★★★ Lose a region in wave 6 and stay under 200 ms.
 
 ## Target architecture

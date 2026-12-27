@@ -58,7 +58,7 @@ Order, stock, payment and shipping are separate services now. When one of them s
 **Objectives**
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $370 or less.
+- ★★ Do it for $350 or less.
 - ★★★ Every order ends as "shipped" or "refunded" before the wave ends: order workers at 50% load or less in every wave.
 
 ## Target architecture
@@ -196,7 +196,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 Level cards, offered next to the general ones:
 
-- **Schema registry**: a changed event cannot break its readers: next bad release has no effect. No wave of this level has a bad release, and the card says so.
+- **Schema registry**: a changed event cannot break its readers. No wave of this level has such an event: the card says so and gives $20 instead.
 - **Compacted topic**: a replay reads only the last state of each order: replay load −50%. The replay adds 30% more jobs and not 60%.
 
 ## Ending
@@ -210,7 +210,7 @@ Events are tokens with a colour per order. The integrity counter shows orders wh
 
 - **Links that count.** The path database → relay → Kafka → order worker is the lesson, so every part on it needs the link from the part before. Kafka fed by the servers alone stays idle: that is the event after the commit, which gets lost in wave 2. With RabbitMQ or Cassandra the path is broken too.
 - **Call everybody in a row** already loses wave 2 through the outbox rule, and $225 is less than the $245 of that wave. The design said wave 3.
-- **Third star.** A wave lasts 10 seconds, so order workers at 50% finish the last order when the wave ends. The reference run reaches 79% in wave 4. A second worker in wave 3 and a third one in wave 5 keep it at 49% for $370, the exact limit of ★★. The state of a single order is not on the board, so the old wording could not be measured.
+- **Third star.** A wave lasts 10 seconds, so order workers at 50% finish the last order when the wave ends. The reference run reaches 79% in wave 4. A second worker in wave 3 and a third one in wave 5 keep it at 49%, for $370 in total. That breaks ★★ ($350). With the free server of the card *Donated server* in place of the Node.js of wave 4 it is $340, and all three stars are possible. The state of a single order is not on the board, so the old wording could not be measured.
 - **Compacted topic.** Only the extra jobs of the replay are halved. New orders still have to be processed.
 - **Kafka and the database.** The shop says that Kafka halves the writes. That holds for writes that go through Kafka. Here the order and its event are in PostgreSQL before Kafka sees them, so nothing is saved, and the outbox row adds 40%.
 - **Not checked.** Who writes the status view: Redis counts when a server reads it, also without a link from the order worker.

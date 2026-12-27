@@ -34,8 +34,8 @@ export const level: LevelDef | null = mAll<LevelDef>({
     {
       id: "dark", category: "Ağ", icon: "◐", needs: ["kong"],
       title: "Sessiz deneme",
-      benefit: "Sınırlayıcının bir dalgada kimi geri çevireceğini görürsün, kimseyi geri çevirmeden.",
-      tradeoff: "Yalnız izler: yük de gecikme de aynı kalır.",
+      benefit: "Sınırlayıcı önce kimseyi geri çevirmeden izledi: doğru sınır artık belli. İstek selinin %10'u değil, %5'i içeri girer.",
+      tradeoff: "Sayaçlar ortak değilse ya da 4. dalgadaki gibi kaybolduysa etkisi yok.",
       prerequisite: "Tahtada Kong",
     },
     {
@@ -47,7 +47,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
     },
   ],
 
-  stars: { spent: 285, third: { text: "5. dalgadaki fırtınayı 200 ms'nin altında geç", ok: ({ history }) => (history[data.waves.length - 1]?.latencyMs ?? Infinity) < 200 } },
+  stars: { spent: 270, third: { text: "5. dalgadaki fırtınayı 200 ms'nin altında geç", ok: ({ history }) => (history[data.waves.length - 1]?.latencyMs ?? Infinity) < 200 } },
 
   story: {
     intro: [

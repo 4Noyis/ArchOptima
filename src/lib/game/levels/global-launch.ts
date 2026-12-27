@@ -39,7 +39,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
     },
   ],
 
-  stars: { spent: 455, third: { text: "6. dalgada bir bölge kapalıyken 200 ms'nin altında kal", ok: ({ history }) => (history[DARK]?.latencyMs ?? Infinity) < 200 } },
+  stars: { spent: 435, third: { text: "6. dalgada bir bölge kapalıyken 200 ms'nin altında kal", ok: ({ history }) => (history[DARK]?.latencyMs ?? Infinity) < 200 } },
 
   story: {
     intro: [

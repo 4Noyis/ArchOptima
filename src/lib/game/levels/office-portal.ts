@@ -40,7 +40,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
     },
   ],
 
-  stars: { spent: 285, third: { text: "5. dalgayı veritabanı yükü %60'ın altındayken geç", ok: (f) => lastDbLoad(f) < 0.6 } },
+  stars: { spent: 270, third: { text: "5. dalgayı veritabanı yükü %60'ın altındayken geç", ok: (f) => lastDbLoad(f) < 0.6 } },
 
   story: {
     intro: [

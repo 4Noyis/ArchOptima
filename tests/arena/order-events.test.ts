@@ -97,7 +97,8 @@ describe("Sipariş Olayları: kart ve yıldız", () => {
     for (const wave of [1, 2, 3, 4]) expect(at(LAST, wave, card)).toEqual(at(LAST, wave));
     for (const part of ["%60", "%30"]) expect(level.cards[1].benefit).toContain(part);
   });
-  it("şema kaydı, söylediği gibi yükü değiştirmez", () => {
+  it("şema kaydı, söylediği gibi yükü değiştirmez; onun yerine para verir", () => {
+    expect(level.cards[0].grant).toEqual({ budget: 20 });
     for (const wave of [1, 2, 3, 4, 5]) expect(at(LAST, wave, { cards: ["schema"] })).toEqual(at(LAST, wave));
   });
   it("kartlar çalışan bir Kafka ister", () => {
@@ -105,14 +106,16 @@ describe("Sipariş Olayları: kart ve yıldız", () => {
     expect(own({ envoy: 1, go: 1, postgres: 1 })).toEqual([]);
     expect(own(LAST)).toEqual(["schema", "compact"]);
   });
-  it("üçüncü yıldız: örnek koşuda işçi %79 dolu; 3. dalgada ikinci, 5. dalgada üçüncü işçi tam sınırda üç yıldız getirir", () => {
+  it("üçüncü yıldız: örnek koşuda işçi %79 dolu; 3. dalgada ikinci, 5. dalgada üçüncü işçi yıldızı getirir ama ikincisini götürür; hibe sunucu ikisini de bırakır", () => {
     const early = run.map((step, i) => (i === 2 ? { ...step, "order-worker": 1 } : step));
-    const end = (steps: readonly Build[], seed: number) => playRun(id, steps, seed).at(-1)!.run;
+    const end = (steps: readonly Build[], seed: number, cards?: string[]) => playRun(id, steps, seed, cards).at(-1)!.run;
+    const gift = early.map((step, i) => (i === 3 ? { ...step, node: 0 } : step)); // 4. dalganın sunucusu karttan gelir
     for (const seed of SEEDS) {
       expect(starsOf(end(run, seed))).toEqual([true, true, false]);
-      expect(starsOf(end(early, seed))).toEqual([true, true, true]);
+      expect(starsOf(end(early, seed))).toEqual([true, false, true]);
+      expect(starsOf(end(gift, seed, ["freeServer"]))).toEqual([true, true, true]);
     }
-    expect([end(run, 1).spent, end(early, 1).spent]).toEqual([350, level.stars.spent]);
+    expect([end(run, 1).spent, end(early, 1).spent, end(gift, 1, ["freeServer"]).spent]).toEqual([350, 370, 340]);
     expect(level.stars.third.text).toContain("%50");
   });
 });

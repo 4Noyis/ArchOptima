@@ -26,10 +26,11 @@ import { parse } from "yaml";
 import { en } from "../../src/i18n/en";
 import { makeT } from "../../src/i18n/core";
 import { analyze, byId, type Board } from "../../src/lib/game/board";
-import { CARDS } from "../../src/lib/game/cards";
+import { applyMods, CARDS, type CardId } from "../../src/lib/game/cards";
 import { roleOf, SPECS, type ComponentKind } from "../../src/lib/game/components";
 import { dialParts } from "../../src/lib/game/levels/dial";
-import type { Build, LevelData, LevelDef, Sym } from "../../src/lib/game/levels/types";
+import type { Build, LevelCard, LevelData, LevelDef, Sym } from "../../src/lib/game/levels/types";
+import { starsOf } from "../../src/lib/game/levels/stars";
 import { autoWire, buildBoard } from "../../src/lib/game/levels/wiring";
 import { newRun, reduceRun, scenarioOf, type Action, type Run } from "../../src/lib/game/run";
 import { scenarioById, type Tier } from "../../src/lib/game/scenario";
@@ -163,8 +164,8 @@ function buy(r: Run, build: Build): Run {
 }
 
 export type Step = { run: Run; forecast: WaveResult };
-/** Örnek kurulumu dalga dalga oynar: gerçek bütçe, kartsız, soru ödülsüz. Kaybedince durur. */
-export function playRun(id: string, build: readonly Build[], seed = 1): Step[] {
+/** Örnek kurulumu dalga dalga oynar: gerçek bütçe, soru ödülsüz. Kaybedince durur. `cards[i]`: (i + 1). dalgadan sonra alınan kart; verilmezse kartsız. */
+export function playRun(id: string, build: readonly Build[], seed = 1, cards: readonly (CardId | undefined)[] = []): Step[] {
   const steps: Step[] = [];
   let r = go(newRun(seed), { type: "start", scenario: id });
   for (const step of build) {
@@ -175,9 +176,30 @@ export function playRun(id: string, build: readonly Build[], seed = 1): Step[] {
     r = go(r, { type: "test" });
     steps.push({ run: r, forecast: f });
     if (r.phase === "lost" || r.phase === "won") break;
-    r = { ...r, phase: "build", waveIndex: r.waveIndex + 1, offer: [] };
+    const card = cards[r.waveIndex];
+    r = card ? go({ ...r, phase: "cards", offer: [card] }, { type: "pick", card }) : { ...r, phase: "build", waveIndex: r.waveIndex + 1, offer: [] };
+    expect(r.phase, `${id}: "${card}" alınamadı`).toBe("build");
   }
   return steps;
+}
+
+/**
+ * Kart, oyuncunun fark edeceği bir şey yapıyor mu? Para ve bedava parça sayılır. Ötekiler 2. dalgadan sonra, örnek kurulumun her halinde ve
+ * kaybeden kurulumlarda denenir: en dolu parça en az 1 puan ya da gecikme en az 3 ms oynamalı, ya da bir kural ya da fatura değişmeli.
+ */
+export function cardDoes(id: string, card: LevelCard): boolean {
+  if (card.grant) return true;
+  const { run, loses, waves } = designOf(id);
+  const taken = applyMods(modsOf(id), card.id, levelOfId(id));
+  const builds = [...run.map((_, i) => finalBuild(id, run.slice(0, i + 1))), ...loses.map((l) => l.build)].filter((b) => !card.needs || card.needs.some((k) => b[k]));
+  return builds.some((build) => {
+    const board = boardOf(id, build);
+    return waves.slice(1).some((_, i) => {
+      const [without, withCard] = [forecastOf(id, board, i + 2), forecastOf(id, board, i + 2, taken)];
+      const rest = (f: WaveResult) => JSON.stringify([f.broken, f.bill]);
+      return Math.abs(withCard.bottleneck.util - without.bottleneck.util) >= 0.01 || Math.abs(withCard.latencyMs - without.latencyMs) >= 3 || rest(withCard) !== rest(without);
+    });
+  });
 }
 
 /** Örnek kurulum bütün tohumlarda kazanır ve boşta parça bırakmaz. */
@@ -441,6 +463,7 @@ export function checkLevel(level: LevelDef | null) {
         expect(c.id in CARDS, `${c.id} genel kartla aynı adda`).toBe(false);
         for (const kind of [...(c.needs ?? []), ...(c.grant?.part ? [c.grant.part] : [])]) expect([...data.catalog, ...Object.keys(data.prebuilt ?? {})], c.id).toContain(kind);
         if (c.grant?.server) expect(data.catalog, `${c.id}: satın alınmış sunucu yoksa Node.js gelir`).toContain("node");
+        if (c.grant?.budget) for (const text of [c.benefit, dict[c.benefit]]) expect(numbersIn(text).money, `${c.id}: verdiği parayı söyler`).toEqual([c.grant.budget]);
       }
     });
   });
@@ -448,6 +471,16 @@ export function checkLevel(level: LevelDef | null) {
   describe(`${id}: oynanış`, () => {
     it("örnek kurulum kartsız ve soru ödülsüz, her tohumda kazanır", () => expectWins(id, doc.run));
     it("örnek kurulumun sayıları belgedeki tabloyla aynı", () => expectRows(id, doc.run, doc.rows));
+    it("ikinci yıldızın sınırı örnek kurulumun fiyatı ($5'e yukarı yuvarlanmış); örnek kurulum onu her tohumda alır", () => {
+      for (const seed of SEEDS) {
+        const { run } = playRun(id, doc.run, seed).at(-1)!;
+        expect(level.stars.spent).toBe(Math.ceil(run.spent / 5) * 5);
+        expect(starsOf(run)?.slice(0, 2), `tohum ${seed}`).toEqual([true, true]);
+      }
+    });
+    it("her bölüm kartı bir işe yarar; hiçbir sayıyı değiştirmeyen kart para verir", () => {
+      for (const c of level.cards) expect(cardDoes(id, c), `${c.id} hiçbir şeyi değiştirmiyor: +$20 verin (grant) ya da modele bir etki ekleyin`).toBe(true);
+    });
     it.each(doc.loses.map((l) => [l.name, l] as const))("kaybeden kurulum: %s", (_, l) => expectLoses(id, l));
     it("dil ortada değişince hazır parçalar, ayar ve sonuçlar korunur; İngilizcede Türkçe metin kalmaz", () => {
       const t = makeT(en);

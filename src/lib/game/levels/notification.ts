@@ -44,7 +44,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
     },
   ],
 
-  stars: { spent: 380, third: { text: "Hiçbir push bildirimi 5 saniyeden çok beklemesin (push işçileri en çok %75 dolu)", ok: (f) => f.history.every(pushInTime) } },
+  stars: { spent: 350, third: { text: "Hiçbir push bildirimi 5 saniyeden çok beklemesin (push işçileri en çok %75 dolu)", ok: (f) => f.history.every(pushInTime) } },
 
   story: {
     intro: [

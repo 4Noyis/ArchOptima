@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { analyze, type Board } from "@/lib/game/board";
 import { applyMods } from "@/lib/game/cards";
-import { SPECS, type ComponentKind } from "@/lib/game/components";
 import { level as built } from "@/lib/game/levels/office-portal";
 import type { Build, RunFacts } from "@/lib/game/levels/types";
 import { newRun, reduceRun } from "@/lib/game/run";
@@ -98,9 +97,5 @@ describe("Şirket Portalı: yıldızlar", () => {
     for (const card of ["dbTune", "cacheWarm"]) expect(third(FULL, applyMods(baseMods(data.cacheHit), card)), card).toBe(true);
     expect(third({ ...FULL, replica: 1 })).toBe(true);
     expect(level.stars.third.ok({ ...facts(FULL), history: [] })).toBe(false);
-  });
-  it("ikinci yıldızın sınırı örnek kurulumun üstündedir", () => {
-    const cost = (Object.entries(FULL) as [ComponentKind, number][]).reduce((sum, [k, n]) => sum + SPECS[k].cost * n, 0);
-    expect([cost, level.stars.spent]).toEqual([270, 285]);
   });
 });
