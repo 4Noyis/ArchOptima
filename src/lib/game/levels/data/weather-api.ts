@@ -40,6 +40,9 @@ export const data: LevelData = {
     };
   },
   rules: [
-    { wave: 3, ok: (s) => s.n("cdn") === 0 || s.dial !== "1h" }, // fırtına uyarısı bir saat eski kalmasın
+    // Fırtına uyarısından sonra hiçbir dalgada bilgi bir saat eski kalmasın.
+    { wave: 3, ok: (s) => s.n("cdn") === 0 || s.dial !== "1h" },
+    { wave: 4, ok: (s) => s.n("cdn") === 0 || s.dial !== "1h" },
+    { wave: 5, ok: (s) => s.n("cdn") === 0 || s.dial !== "1h" },
   ],
 };

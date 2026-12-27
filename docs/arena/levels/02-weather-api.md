@@ -58,7 +58,7 @@ A storm is coming. Thousands of phones ask for the same ten cities. The forecast
 **Objectives**
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $195 or less.
+- ★★ Do it for $130 or less.
 - ★★★ Finish with only one application server. A server without a connection does not count.
 
 ## Target architecture
@@ -126,6 +126,8 @@ The CDN answers `edgeShare × cacheHit` of the reads (72%) and stops 80% of the 
 **Pass rules.** Besides capacity and latency the wave needs:
 
 - Wave 3: the storm warning must not be an hour old. (`not n(cdn) or dial != "1h"`)
+- Wave 4: the path of the storm must not be an hour old. (`not n(cdn) or dial != "1h"`)
+- Wave 5: the hurricane must be where the map shows it. (`not n(cdn) or dial != "1h"`)
 
 ## Dial
 
@@ -133,7 +135,7 @@ The CDN answers `edgeShare × cacheHit` of the reads (72%) and stops 80% of the 
 
 - **10 seconds**: fresh, but the edge answers only 40% of cacheable reads.
 - ✔ **60 seconds**: edge answers 90% of cacheable reads; data is at most one update old.
-- **1 hour**: almost no origin traffic, but the storm warning arrives an hour late: wave 3 is lost.
+- **1 hour**: almost no origin traffic, but the news arrives an hour late: waves 3, 4 and 5 are lost.
 
 ## Reference run
 
@@ -203,7 +205,8 @@ Built as the pilot of the level contract: numbers in `src/lib/game/levels/data/w
 
 - **Edge share.** `edgeShare` is 0.9 because the answer is public. It is the share of cacheable reads that the edge answers at 60 seconds; the dial scales it.
 - **Dial.** 10 seconds = 40%, 60 seconds = 90%, 1 hour = 100% of the cacheable reads. The level starts at 10 seconds, and that is not enough: in wave 3 one Go server gets 57.5 × (1 − 0.96 × 0.8 × 0.4) = 39.8 requests per second and can carry 38.3 (noisy neighbour). At 60 seconds it gets 17.8. The reference run is played at 60 seconds.
-- **Pass rule.** Wave 3 is lost with the 1 hour setting while a CDN is on the board. The kind of damage is `late`.
+- **Pass rules.** Waves 3, 4 and 5 are lost with the 1 hour setting while a CDN is on the board. The kind of damage is `late`. The rule of wave 3 alone was not enough: a CDN bought in wave 4 could keep the wrong setting, and that plan was $5 cheaper than the right one ($125 and $130).
+- **Second star.** The limit is the price of the reference run, as in every level. The reference run has one server, so it wins all three stars.
 - **Peaks.** 57.5 and 102.5 requests per second are written as 58 and 103, in the texts and on the screen (`wholeRate`).
 - **Card.** *Stale while refresh* halves what the edge misses (40% becomes 70%, 90% becomes 95%) and gives back half of the 25 points that a cold cache takes from Redis. It needs a CDN on the board.
 

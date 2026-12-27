@@ -24,6 +24,8 @@ export const level: LevelDef | null = mAll<LevelDef>({
 
   rules: [
     { damage: "late", hint: "CDN cevabı bir saat saklıyor: fırtına uyarısı geç kalır.", why: "CDN bir saat boyunca eski tahmini gösterdi. Fırtına uyarısı, fırtınadan sonra ulaştı." },
+    { damage: "late", hint: "CDN cevabı bir saat saklıyor: fırtına yön değiştirirse kimse görmez.", why: "Fırtına yön değiştirdi, CDN bir saat eski yolu gösterdi. Herkes şemsiyesini yanlış şehirde açtı." },
+    { damage: "late", hint: "CDN cevabı bir saat saklıyor: kasırga haritada bir saat geride kalır.", why: "CDN kasırgayı bir saat önceki yerinde gösterdi. Buna takip değil, hatıra denir." },
   ],
 
   cards: [
@@ -36,7 +38,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
     },
   ],
 
-  stars: { spent: 195, third: { text: "Tek uygulama sunucusuyla bitir", ok: (f) => f.n("node") + f.n("go") === 1 } },
+  stars: { spent: 130, third: { text: "Tek uygulama sunucusuyla bitir", ok: (f) => f.n("node") + f.n("go") === 1 } },
 
   story: {
     intro: [
