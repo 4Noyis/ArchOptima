@@ -4,7 +4,7 @@ Question of the owner: *how much do the cards influence the game, and are the nu
 
 The proposals, the recommendation and what the owner decided are in one table [at the end](#decisions-of-the-owner).
 
-**State of the numbers: 27 December 2026, with `arena/fixes` merged, before the owner's decisions were built in (commit `f02c8b3`).** The script always measures the game as it is, so on `arena/balance` it prints newer numbers. The first ones are in [After B5 and P3](#after-b5-and-p3).
+**State of the numbers: 27 December 2026, with `arena/fixes` merged, before the owner's decisions were built in (commit `f02c8b3`).** The script always measures the game as it is, so on `arena/balance` it prints newer numbers. They are in [After B5 and P3](#after-b5-and-p3) and [After P1, P4 and P7](#after-p1-p4-and-p7).
 
 - **New levels:** the numbers are those of the design before round 2. The authors of the levels have changed some loads since. Run `scripts/balance.ts levels` again when all levels are merged.
 - **Current levels:** 13 levels, 390 games. `weather-api` is a new level now and left this part. Earlier versions of this report counted 14 levels and 420 games. These levels are being replaced one by one. B5, P2, P3 and P5 are measured on them. On the 26 new levels their effect is about 0 to 1 point **[own run]**.
@@ -45,6 +45,34 @@ Both are built in on `arena/balance` **[cards]**, **[ideas]**. Current levels, 3
 - **It can no longer hurt.** I connected the free server to 19,888 random winning boards. An extra Node.js made 87 of them lose, a server of the strongest type made none lose **[own run]**.
 - **Java as a trap needs no exception.** With the free server after wave 1, the cheapest Java plan is never cheaper than the cheapest Go plan: `video` $315 / $315, `global-launch` $365 / $360, `url-shortener` $220 / $205, `public-api` $195 / $180, `photo-meta` $340 / $325 (Java / Go) **[levels]**. In `notification`, `flash-sale` and `release-day` every Java plan with the free server costs more than $20 above the cheapest plan without cards.
 - **"Açık tutulan bağlantılar"** is no longer offered. A saved run that has it still opens and keeps the effect **[test]**.
+
+## After P1, P4 and P7
+
+Built in on `arena/balance` for the 11 levels that are merged so far. The other levels follow when they are merged. Everything here is measured on the written levels with the engine of the game.
+
+| Level | Reference run = new limit for ★★ | Old limit | Cheapest plan with ★★★, no card (with selling) | All three stars in one run |
+| --- | --- | --- | --- | --- |
+| `weather-api` | $130 | $195 | $130 | the reference run itself **[test]** |
+| `pastebin` | $215 | $250 | $230 ($208) | card *Index + query tuning* or *Cache warm-up* **[test]**, or selling |
+| `office-portal` | $270 | $285 | $305 ($281) | card *Index + query tuning* or *Cache warm-up* **[test]** |
+| `url-shortener` | $280 | $295 | $250 | without a card |
+| `public-api` | $270 | $285 | $255 ($233) | without a card |
+| `global-launch` | $435 | $455 | $450 ($410) | card *Region drill* **[test]**, or selling |
+| `notification` | $350 | $380 | $350 ($316) | without a card **[test]** |
+| `news-feed` | $310 | $340 | $335 ($323) | card *Active users only* **[test]** |
+| `chat` | $345 | $365 | $320 | without a card **[test]** |
+| `nearby` | $265 | $290 | $275 ($260) | card *Split the hot cell* **[test]**, or selling |
+| `order-events` | $350 | $370 | $355 ($323) | card *Donated server* **[test]**, or selling |
+
+The prices of the plans with ★★★ are **[own run]**.
+
+- **P4:** the reference run wins and reaches the new limit with all eight seeds, in each of the 11 levels **[test]**.
+- **P1:** of the level cards in these 11 levels only four did nothing a player could notice.
+  - *Dark launch* (`public-api`) has a real effect now: 5% of the flood gets in instead of 10%. The storm in wave 5 goes from 139 to 126 ms.
+  - *Feed length 200* (`news-feed`) has a real effect now: cache hit rate +5 points, on the screen as well. Wave 5 needs 14% fewer database reads.
+  - *Reserved key block* (`url-shortener`, about 1 ms) and *Schema registry* (`order-events`) give $20, and their texts say so.
+- **The shared level test catches both problems:** a card without any effect, and a limit that is not the price of the reference run. A card counts as useful if it gives money or a part, moves the fullest part by 1 point or the latency by 3 ms, or changes a rule or the bill.
+- **P7:** "Local counters" lets half of the flood in during every wave and loses wave 5. "1 hour" now loses waves 3, 4 and 5 while a CDN is on the board.
 
 ## Who played
 
@@ -156,6 +184,7 @@ What each of the 51 cards does is in the [table of level cards](#level-cards) **
 - **Proposal:** give each of the 14 a real effect in its level. The smallest version is +$20 (`grant: { budget: 20 }`, which the engine already supports). "Contact page": move the slow sites from wave 1 to wave 3.
 - **Effect of +$20 on these 14 cards** (short-sighted player, 208 games): sensible picks 199 → 198, first card 183 → 184. With 25% reserve 191 → 192 and 180 → 182. So the number of wins stays practically the same. The point is that a pick is never empty.
 - **Where:** level packages.
+- **Done for the 11 merged levels**, see [After P1, P4 and P7](#after-p1-p4-and-p7).
 
 ### P2. Funding: $50 → $30, only together with B5 (declined, funding stays $50)
 
@@ -207,6 +236,7 @@ Sources: **[cards]** and **[ideas]**.
 - Selling parts that are no longer needed lowers the cost, by up to $54 in the reference runs (`ledger`) **[levels]**.
 - The programs buy more precisely than people do, so the real shares will be lower. That is why I do not propose a stricter rule.
 - **Where:** `stars.spent` in the level files and "Objectives" in the design files.
+- **Done for the 11 merged levels**, see [After P1, P4 and P7](#after-p1-p4-and-p7).
 
 ### P5. Question reward: keep $10, or go to $20 if it should be felt ($10 stays)
 
@@ -216,7 +246,7 @@ Sources: **[cards]** and **[ideas]**.
 - In the new levels +$10 wins one more level without cards (20 → 21 of 26) and changes nothing with cards **[levels]**.
 - So $10 is a thank-you and not a lever. That is fine if it is intended.
 
-### P6. Two new levels can be won without their lesson (no decision yet)
+### P6. Two new levels can be won without their lesson (done by the authors)
 
 | Level | Cheapest plan today | It does not contain | Cheapest plan if the last wave needs that part | Reference run |
 | --- | --- | --- | --- | --- |
@@ -227,6 +257,7 @@ Sources: **[cards]** and **[ideas]**.
 - **Proposal:** a pass rule in the wave that teaches the part, as other levels have. In `flash-sale` require one or two of the three parts: RabbitMQ and order worker together make the cheapest plan $305. All three together make it $330, exactly the limit of the second star **[levels]**.
 - For `video` the losing build of B4 belongs to the same problem, and without a CDN the dial of this level has no meaning.
 - **Where:** level packages `flash-sale` and `video`.
+- **Done** as a correction of the design, not merged yet **[read]**: in `video` the popular lectures must come from the CDN in waves 3 and 5, in `flash-sale` wave 5 needs RabbitMQ and the order worker.
 
 ### P7. A wrong dial setting without a price (accepted)
 
@@ -234,6 +265,7 @@ Sources: **[cards]** and **[ideas]**.
 - `release-day`, "50% for 1 minute": the text says that half of the users get the bug, but no rule or number does anything. Add a pass rule for the wave with the bug.
 
 - `weather-api`, "1 hour" (small, found after the decision): the rule about old answers applies only in wave 3. From wave 4 on this setting costs nothing, and a plan that uses it is $5 cheaper than the cheapest plan with the right setting ($125 against $130).
+- **Done** for `public-api` and `weather-api`. `release-day` is not written yet, and its load model has no rule for "50% for 1 minute" so far **[read]**.
 
 Source: **[levels]**, texts **[read]**.
 
@@ -496,12 +528,12 @@ Decided on 27 December 2026 (`TEAM.md`, "Balance decisions of the owner"). "Ordi
 | B3: repair four reference runs | the shown solution wins | the same | Do it | With the level authors |
 | B4, B8: losing builds and a factor in three levels | text and numbers agree | none | Do it | With the level authors |
 | B5: free server of the type of the strongest paid server | 367 / 254 wins | no change in wins | Do it | **Accepted**, done on `arena/balance` |
-| P1: +$20 on the empty level cards | a pick is never empty; wins change by 2 of 208 or less | up to $20 per card | Do it | **Accepted** |
+| P1: +$20 on the empty level cards | a pick is never empty; wins change by 2 of 208 or less | up to $20 per card | Do it | **Accepted**, done on `arena/balance` for the 11 merged levels |
 | P2: funding $50 → $30 | alone 355 / 214 wins; with B5 366 / 242, B5 without the cut 367 / 254 | still wins all; $52 less left; at $30 funding is the best pick in about 75 to 95% of the offers instead of 99% | Optional, only with B5 | **Declined**, stays $50 |
 | P3: take "Açık tutulan bağlantılar" out of the pool | 377 / 253 wins | never takes it | Do it | **Accepted**, done on `arena/balance` |
-| P4: second star at the cost of the reference run | with 25% reserve and without cards 65% of the wins get it (80% today) | still gets it; in 11 levels only with the cheapest plan | Do it | **Accepted** |
+| P4: second star at the cost of the reference run | with 25% reserve and without cards 65% of the wins get it (80% today) | still gets it; in 11 levels only with the cheapest plan | Do it | **Accepted**, done on `arena/balance` for the 11 merged levels |
 | P5: question reward $10 → $20 | 359 / 239 → 372 / 266 wins, if each level has two questions | nothing needed | Optional | **Declined**, stays $10 |
-| P6: pass rule for the CDN in `video` and for one or two parts in `flash-sale` | must use the part the level teaches | cheapest plan $360 → $375 and $260 → $280 to $310 | Do it | No decision yet |
-| P7: two dial settings without a price | a wrong answer has a result | the same | Do it | **Accepted** |
+| P6: pass rule for the CDN in `video` and for one or two parts in `flash-sale` | must use the part the level teaches | cheapest plan $360 → $375 and $260 → $280 to $310 | Do it | Done by the level authors |
+| P7: two dial settings without a price | a wrong answer has a result | the same | Do it | **Accepted**; `public-api` and `weather-api` done, `release-day` open |
 | P8: Java pauses on launch day in `global-launch` | almost nothing | cheapest plan stays $405; the $420 plan with Java disappears | Optional | **Declined** |
 | Price changes for single tools | – | – | Do not do it | – |
