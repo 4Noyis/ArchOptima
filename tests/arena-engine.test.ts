@@ -844,7 +844,7 @@ describe("kartlar", () => {
     const of = (level: string) => eligibleCards(boardOf(level, finalBuild(level, [])), []);
     expect(of("release-day")).toEqual(["funding", "freeServer", "appTune", "dbTune", "cacheWarm"]);
     expect(of("monolith-split")).toEqual(["funding", "appTune", "dbTune"]); // Node.js satılmıyor
-    expect(eligibleCards(boardOf("supply-chain", { "secret-scan": 1, redis: 1 }), [])).toEqual(["funding"]);
+    expect(eligibleCards(boardOf("supply-chain", { "secret-scan": 1, redis: 1 }), []).filter((c) => c in CARDS)).toEqual(["funding"]); // bölümün kendi kartları da var
     expect(eligibleCards(boardOf("telemetry", { collector: 1, influxdb: 1, redis: 1 }), [])).toEqual(["funding", "dbTune"]);
     expect(eligibleCards(boardOf("ledger", { haproxy: 1, go: 1, postgres: 1, redis: 1, "psp-adapter": 1 }), [])).toEqual(["funding", "appTune", "dbTune"]); // Node.js satılmıyor, model önbelleği okumuyor
   });

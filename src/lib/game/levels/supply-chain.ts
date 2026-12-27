@@ -50,20 +50,42 @@ export const level: LevelDef | null = mAll<LevelDef>({
   // Derlenen imaj yoluna devam etmeli; yoksa taranan imaj başka bir makineden gelmiştir.
   feeds: { "isolated-runner": ["sca", "image-scan"] },
 
+  // İlk üç kart hemen işe yarar. Son ikisi, parçası tahtaya gelince sunulur: SAST'i 3., derleme ortamını 4. dalga ister.
   cards: [
     {
-      id: "pinned-versions", category: "Kapasite", icon: "≡", needs: ["sca"],
+      id: "pinned-versions", category: "Kapasite", icon: "≡",
       title: "Sabit sürümler",
       benefit: "Kütüphaneler yalnız incelenince değişir: Bağımlılık taramasının yükü %30 azalır.",
       tradeoff: "Öteki tarayıcıların işi azalmaz. Açığı kapatan yeni sürüm de kendiliğinden gelmez.",
-      prerequisite: "Tahtada Bağımlılık taraması (SCA)",
+      prerequisite: "Gerekmez",
     },
     {
-      id: "trusted-base", category: "Kapasite", icon: "▤", needs: ["image-scan"],
+      id: "trusted-base", category: "Kapasite", icon: "▤",
       title: "Güvenilir temel imaj",
       benefit: "Bütün ekipler aynı küçük temel imajı kullanır: İmaj taramasının yükü yarıya iner.",
       tradeoff: "Kod ve kütüphane taramalarının işi azalmaz.",
-      prerequisite: "Tahtada İmaj taraması",
+      prerequisite: "Gerekmez",
+    },
+    {
+      id: "early-check", category: "Kapasite", icon: "⌨",
+      title: "Göndermeden önce tara",
+      benefit: "Unutulan anahtar daha kod gönderilmeden yakalanır, aynı değişiklik iki kez gelmez: Sır tarayıcının yükü %30 azalır.",
+      tradeoff: "Öteki kapıların işi azalmaz. Ayar “Her bulguyu durdur” ise geliştirici yanlış alarmdan bıkıp kontrolü kapatır.",
+      prerequisite: "Gerekmez",
+    },
+    {
+      id: "security-rules", category: "Kapasite", icon: "✂", needs: ["sast"],
+      title: "Yalnız güvenlik kuralları",
+      benefit: "Analiz kodun düzenine karışmaz, yalnız açık arar: Statik kod analizinin yükü %15 azalır.",
+      tradeoff: "Dağınık kodu artık kimse uyarmaz. Öteki tarayıcıların işi azalmaz.",
+      prerequisite: "Tahtada Statik kod analizi (SAST)",
+    },
+    {
+      id: "warm-machines", category: "Ağ", icon: "◷", needs: ["isolated-runner"],
+      title: "Hazır bekleyen makineler",
+      benefit: "Temiz makineler önceden açılır: bir değişiklik Yalıtılmış derleme ortamında yarısı kadar bekler.",
+      tradeoff: "Derleme ortamı daha çok iş taşımaz. Ayar “Her bulguyu durdur” ise hazır makineler tükenir, kart işe yaramaz.",
+      prerequisite: "Tahtada Yalıtılmış derleme ortamı",
     },
   ],
 

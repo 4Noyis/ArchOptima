@@ -3,6 +3,7 @@ import { makeT, tTr } from "@/i18n/core";
 import { en } from "@/i18n/en";
 import { wholeRate } from "@/components/game/levelInfo";
 import { analyze, canConnect, type Board } from "@/lib/game/board";
+import { cardOffer, eligibleCards } from "@/lib/game/cards";
 import { SPECS, type ComponentKind } from "@/lib/game/components";
 import { level as built } from "@/lib/game/levels/supply-chain";
 import type { Build, RunFacts } from "@/lib/game/levels/types";
@@ -13,7 +14,7 @@ checkLevel(built);
 /** Beklenen sayılar elle hesaplandı: docs/arena/levels/21-supply-chain.md → "Load model". */
 const level = built!;
 const id = level.id;
-const { run } = designOf(id);
+const { run, loses } = designOf(id);
 const after = (w: number): Build => finalBuild(id, run.slice(0, w));
 type Setup = Parameters<typeof forecastOf>[3];
 const at = (wave: number, build: Build = after(wave), setup: Setup = {}) => forecastOf(id, boardOf(id, build), wave, setup);
@@ -172,13 +173,84 @@ describe("Güvenilir Boru Hattı: sıra", () => {
 });
 
 describe("Güvenilir Boru Hattı: kartlar ve yıldızlar", () => {
-  it("Sabit sürümler yalnız SCA'nın, Güvenilir temel imaj yalnız imaj taramasının yükünü azaltır", () => {
-    const load = (card: string) => Object.fromEntries(["sast-1", "sca-1", "image-scan-1", "secret-scan-1"].map((p) => [p, util(6, p, after(6), { cards: [card] }) / util(6, p)]));
-    const same = expect.closeTo(1, 5);
-    expect(load("pinned-versions")).toEqual({ "sast-1": same, "sca-1": expect.closeTo(0.7, 5), "image-scan-1": same, "secret-scan-1": same });
-    expect(load("trusted-base")).toEqual({ "sast-1": same, "sca-1": same, "image-scan-1": expect.closeTo(0.5, 5), "secret-scan-1": same });
-    expect(level.cards.map((c) => c.needs)).toEqual([["sca"], ["image-scan"]]);
-    for (const c of level.cards) expect(at(6, after(6), { cards: [c.id] }).latencyMs, c.id).toBeLessThan(at(6).latencyMs);
+  const CARDS_OF = level.cards.map((c) => c.id);
+  /** Kartların bütün alt kümeleri; boş küme de içinde. */
+  const HANDS = CARDS_OF.reduce<string[][]>((all, c) => [...all, ...all.map((hand) => [...hand, c])], [[]]);
+
+  it("her yük kartı yalnız kendi tarayıcısının yükünü azaltır, metninde yazdığı kadar", () => {
+    const parts = Object.keys(at(6).loads).filter((p) => p !== "client");
+    const share = (card: string) => Object.fromEntries(parts.map((p) => [p, util(6, p, after(6), { cards: [card] }) / util(6, p)]).filter(([, x]) => Math.abs((x as number) - 1) > 1e-9));
+    const [half, by30, by15] = [0.5, 0.7, 0.85].map((x) => expect.closeTo(x, 5));
+    expect(CARDS_OF.map((c) => [c, share(c)])).toEqual([
+      ["pinned-versions", { "sca-1": by30 }], ["trusted-base", { "image-scan-1": half, "image-scan-2": half }], ["early-check", { "secret-scan-1": by30, "secret-scan-2": by30 }],
+      ["security-rules", { "sast-1": by15, "sast-2": by15 }], ["warm-machines", {}],
+    ]);
+    expect(level.cards.map((c) => c.benefit.match(/%\d+|yarı/)?.[0])).toEqual(["%30", "yarı", "%30", "%15", "yarı"]);
+  });
+  it("Hazır bekleyen makineler, derleme ortamındaki beklemeyi yarıya indirir", () => {
+    for (const w of [4, 5, 6]) {
+      const wait = at(w).latencyMs - at(w, { ...after(w), "isolated-runner": 0 }).latencyMs;
+      const saved = at(w).latencyMs - at(w, after(w), { cards: ["warm-machines"] }).latencyMs;
+      expect(Math.abs(saved - wait / 2), `dalga ${w}: ${wait} ms beklemeden ${saved} ms`).toBeLessThanOrEqual(1); // yuvarlama
+    }
+  });
+  it("ön kontrol ile hazır makineler “Her bulguyu durdur” ayarında işe yaramaz, metinleri bunu söyler; ötekiler ayara bakmaz", () => {
+    const strict = (cards: string[]) => at(6, after(6), { cards, dial: "all" }).latencyMs;
+    const idle = CARDS_OF.filter((c) => strict([c]) === strict([]));
+    expect(idle).toEqual(["early-check", "warm-machines"]);
+    const all = level.dial!.options.find((o) => o.id === "all")!.label;
+    expect(level.cards.filter((c) => c.tradeoff.includes(`“${all}”`)).map((c) => c.id)).toEqual(idle);
+  });
+  it("her kart gecikmeyi azaltır; hiçbiri bir kapının yerini tutmaz", () => {
+    for (const c of CARDS_OF) expect(at(6, after(6), { cards: [c] }).latencyMs, c).toBeLessThan(at(6).latencyMs);
+    for (const w of WAVES)
+      for (const gate of GATES) if (after(w)[gate]) expect(at(w, { ...after(w), [gate]: 0 }, { cards: CARDS_OF }).survived, `${gate} ${w}`).toBe(false);
+  });
+
+  /** Kuralların istediği en az parça: geçen her tahtada bunlar vardır, yani sunulan kart bundan az olamaz. */
+  const LEAST: Build[] = WAVES.map((w) => Object.fromEntries(Object.keys(after(w)).filter((k) => k !== "redis").map((k) => [k, 1])));
+  it("hangi sırayla seçilirse seçilsin her çekilişte en az iki kart gelir, ilk dördünde üç", () => {
+    for (const [name, boards] of [["örnek", WAVES.map(after)], ["en az", LEAST]] as const)
+      for (const seed of SEEDS) {
+        const fewest = [9, 9, 9, 9, 9];
+        const draw = (w: number, picked: string[]) => {
+          if (w > 5) return;
+          const offer = cardOffer(boardOf(id, boards[w - 1]), picked, w - 1, seed);
+          fewest[w - 1] = Math.min(fewest[w - 1], offer.length);
+          for (const card of offer) draw(w + 1, [...picked, card]);
+        };
+        draw(1, []);
+        expect(fewest, `${name}, tohum ${seed}`).toEqual([3, 3, 3, 3, 2]);
+      }
+  });
+  it("oyunun kendi teklifleri de öyle; hep bölüm kartı alan da kazanır", () => {
+    for (const seed of SEEDS) {
+      const offers = WAVES.slice(0, 5).reduce<string[][]>((all, w) => {
+        const picked = all.map((offer) => offer.find((c) => CARDS_OF.includes(c))!);
+        return [...all, cardOffer(boardOf(id, after(w)), picked, w - 1, seed)];
+      }, []);
+      const picks = offers.map((offer) => offer.find((c) => CARDS_OF.includes(c))!);
+      const steps = playRun(id, run, seed, picks);
+      expect(steps.slice(0, 5).map((s) => s.run.offer), `tohum ${seed}`).toEqual(offers);
+      expect([...picks].sort(), `tohum ${seed}`).toEqual([...CARDS_OF].sort());
+      expect(steps.at(-1)!.run.phase, `tohum ${seed}`).toBe("won");
+    }
+  });
+  it("kart, parçası tahtaya gelince sunulur; ilk üçü hemen", () => {
+    const own = (build: Build) => eligibleCards(boardOf(id, build), []).filter((c) => CARDS_OF.includes(c));
+    const [early, all] = [CARDS_OF.slice(0, 3), CARDS_OF];
+    expect(WAVES.map((w) => own(after(w)))).toEqual([early, early, CARDS_OF.slice(0, 4), all, all, all]);
+    expect(level.cards.map((c) => [c.needs, c.prerequisite])).toEqual([
+      ...early.map(() => [undefined, "Gerekmez"]), [["sast"], "Tahtada Statik kod analizi (SAST)"], [["isolated-runner"], "Tahtada Yalıtılmış derleme ortamı"],
+    ]);
+  });
+  it("belgedeki yanlış planlar hangi kartlarla olursa olsun kaybeder", () => {
+    for (const cards of HANDS) {
+      for (const l of loses) expect(at(l.wave, l.build, { cards }).broken, `${l.name}: ${cards}`).not.toEqual([]); // kural bozuk: hiçbir tohum kurtarmaz
+      expect(at(1, after(1), { cards, dial: "report" }).broken, `yalnız rapor: ${cards}`).toEqual([1]);
+      const strict = boardOf(id, after(4));
+      for (const seed of SEEDS) expect(simulateOf(id, strict, 4, seed, { cards, dial: "all" }).survived, `her bulguyu durdur, tohum ${seed}: ${cards}`).toBe(false);
+    }
   });
 
   const third = (history: RunFacts["history"]) => level.stars.third.ok({ spent: 0, history, rightAnswers: 0, cards: [], dial: "", n: () => 0 });
