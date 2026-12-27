@@ -16,6 +16,8 @@ export const data: LevelData = {
   ],
   model: (s) => {
     const sy = s.n("kafka") && s.n("order-worker") ? 0 : 1;
+    // Baştan okunan olaylar yeni işlerin üstüne eklenir; "compact" kartı yalnız bu eki yarıya indirir.
+    const again = s.event === "replay" ? (s.card("compact") ? 1.3 : 1.6) : 1;
     return {
       app: s.P * (1 + 3 * s.w * sy),
       db: { reads: s.P * s.r * (1 - s.hit), writes: s.P * s.w * (s.n("outbox-relay") ? 1.4 : 1) },
@@ -25,7 +27,7 @@ export const data: LevelData = {
         kafka: s.P * s.w * 4,
         "outbox-relay": s.P * s.w,
         saga: s.P * s.w,
-        "order-worker": s.job(s.P * s.w * 2 * (s.event === "replay" ? 1.6 : 1)),
+        "order-worker": s.job(s.P * s.w * 2 * again),
         "idem-store": s.P * s.w * 3,
       },
       path: [["envoy", 1], ["app", 1 + s.w * 3 * sy], ["db", s.r * (1 - s.hit) + s.w]],

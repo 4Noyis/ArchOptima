@@ -59,7 +59,7 @@ Six teams send push messages and e-mails through you. The mail provider is slow 
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
 - ★★ Do it for $380 or less.
-- ★★★ Deliver every push message within 5 seconds in every wave.
+- ★★★ Let no push message wait longer than 5 seconds: push workers at 75% load or less in every wave.
 
 ## Target architecture
 
@@ -115,7 +115,8 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 | Symbol | Value |
 |---|---|
 | `mail` | `.6 if event="bigNewsletter" else .35` |
-| `slow` | `2 if event="providerSlow" else 1` |
+| `now` | `.35 if card(priority) else mail` |
+| `slow` | `(2 if event="providerSlow" else 1)·(.8 if card(prefetch) else 1)` |
 | `pz` | `1.8 if (event="poison" and not n(dlq)) else 1` |
 
 | Part | Load |
@@ -126,7 +127,7 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 | Nginx | `RAW` |
 | RabbitMQ | `P` |
 | Push worker | `job(P·(1-mail)·pz)` |
-| Mail worker | `job(P·mail·slow·pz)` |
+| Mail worker | `job(P·now·slow·pz)` |
 | Idempotency store | `P` |
 
 Jobs may finish after the wave: workers get 10 extra seconds to empty the queue. That is why they can be sized for half of the peak. A third of the jobs are e-mails, in the last wave 60%. During `providerSlow` a mail job takes twice as long.
@@ -137,6 +138,8 @@ Jobs may finish after the wave: workers get 10 extra seconds to empty the queue.
 - Wave 2: one queue per channel, so slow mail does not block push. (`n(rabbitmq)>=2`)
 - Wave 3: a dead-letter queue for the broken template. (`n(dlq)`)
 - Wave 4: an idempotency store, so a repeated job sends nothing. (`n(idem-store)`)
+
+A worker counts only with a link from RabbitMQ, the dead-letter queue as well. The idempotency store needs a link from a worker. A RabbitMQ without a link to a worker stops the wave.
 
 ## Reference run
 
@@ -152,7 +155,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 **Builds that lose**
 
-- **Servers send directly** (Nginx + 3× Node.js + MySQL + Push worker + Mail worker): fails in wave 2. Without queues each request waits for the provider.
+- **Servers send directly** (Nginx + Node.js + MySQL + Push worker + Mail worker): fails in wave 1. The workers get no jobs, because there is no queue between them and the servers.
 - **One shared queue** (Nginx + 2× Node.js + Redis + MySQL + RabbitMQ + Push worker + Mail worker): fails in wave 2. Slow mail jobs fill the line, and push messages wait behind them.
 
 ## Questions
@@ -193,17 +196,26 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 Level cards, offered next to the general ones:
 
-- **Priority lane**: password resets overtake newsletters.
-- **Prefetch = 1**: a worker takes one job at a time; slow jobs no longer pile up at one worker.
+- **Priority lane**: password resets overtake newsletters. The big newsletter goes out after the wave: the mail workers get 35% of the jobs in wave 5 and not 60%.
+- **Prefetch = 1**: a worker takes one job at a time; slow jobs no longer pile up at one worker. Load of the mail workers −20%.
 
 ## Ending
 
 - **Won:** Everybody got their message, exactly once. Marketing asks if twice is possible.
-- **Lost:** Messages are stuck. Find the queue that grows and ask who should empty it.
+- **Lost:** Messages got stuck, or went out twice. Look at the fullest part first. Then check: does each job have a part, and each part the right link?
 
 ## Build notes
 
-First level with an asynchronous path: jobs, workers, backlog, drain window. The providers are fixed nodes on the board.
+First level with an asynchronous path: jobs, workers, backlog, drain window. Numbers in `src/lib/game/levels/data/notification.ts`, texts in `src/lib/game/levels/notification.ts`, English in `src/i18n/en/levels/notification.json`, tests in `tests/arena/notification.test.ts`.
+
+- **Links that count.** Without `worksWith` the level could be won with both workers linked to MySQL and the dead-letter queue linked to a server. Now the workers and the dead-letter queue work only with a link from RabbitMQ, and the idempotency store only with a link from a worker. An idle part does not meet a pass rule. With `feeds` a RabbitMQ works only when it passes its jobs on to a worker: before, a second queue that wrote to MySQL and fed no worker met the rule of wave 2.
+- **Not checked.** The rule of wave 2 counts queues. It does not see whether each channel has its own: two queues that both feed both workers pass as well, and so do two queues that feed only push workers while a third one feeds the mail workers. The engine has no rule for that. The hint says what is meant: one RabbitMQ per channel, linked to its own worker.
+- **Third star.** A wave lasts 10 seconds and the queue drains for 10 more. A worker at load `u` finishes its last job 10·(2u − 1) seconds after the wave, so 75% means 5 seconds. One push worker reaches 77% in wave 3. The star asks for the second push worker one wave earlier than the reference run buys it; the total stays at $350.
+- **Cards.** The design had no numbers for the two cards. *Priority lane* saves the second mail worker of wave 5 (131% → 76% with one). *Prefetch = 1* takes 20% off the mail workers in all waves; the number is ours.
+- **Servers send directly** already loses wave 1: the first rule holds in every wave. The design said wave 2.
+- **Java.** It does the work of two Node.js servers, so it is a real server here and not a useless one. What it cannot do is replace the queue.
+- **Lost text.** It names both kinds of damage and starts with the fullest part, because a wave can be lost through a rule or through a server that is too full.
+- **Providers.** They are not on the board. The two channels are the push and the mail worker.
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M3 Asynchronous path, M4 External nodes, M6 Integrity counter, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 
