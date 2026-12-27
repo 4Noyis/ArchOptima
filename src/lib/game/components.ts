@@ -72,7 +72,7 @@ export const BOARD = { cols: 7, rows: 4 } as const;
 const CORE: Record<CoreKind, ComponentSpec> = mAll<Record<CoreKind, ComponentSpec>>({
   client: {
     kind: "client", role: "client", name: "İstemciler", short: "İstemci", roleLabel: "Trafik kaynağı", cost: 0, color: palette.umber, shape: "client", logo: "",
-    summary: "Kısa linke tıklayan kullanıcılar. Sabittir; isteklerin girdiği tek yer.", stats: "Dalga trafiğini üretir", home: [0, 2],
+    summary: "Bölümün bütün istekleri buradan gelir. Yeri sabittir; taşınmaz, satılmaz.", stats: "Dalga trafiğini üretir", home: [0, 2],
   },
   haproxy: {
     kind: "haproxy", role: "lb", name: "HAProxy", short: "HAProxy", roleLabel: "Yük dengeleyici", cost: 15, color: palette.clay, shape: "router", logo: "haproxy",
