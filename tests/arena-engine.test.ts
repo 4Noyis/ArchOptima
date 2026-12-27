@@ -331,6 +331,27 @@ describe("yalnız işini belli bir parçaya verebilirken çalışanlar (feeds)",
       expect(analyze(bare("notification", build, [...links, "rabbitmq-2>worker-push-1"])).issues).toEqual([]);
     });
   });
+  it("trafiğin önündeki CDN işini veremiyorsa hata onun eksik bağlantısını söyler, arkasındaki sunucuların yokluğunu değil", () => {
+    const build: Build = { cdn: 1, haproxy: 1, node: 1, minio: 1, mysql: 1 };
+    const path = ["client>cdn-1", "cdn-1>haproxy-1", "haproxy-1>node-1", "node-1>mysql-1"];
+    const all = (links: string[], t = tTr) => analyze(bare("video", build, links), t).issues.filter((i) => i.level === "error").map((i) => [i.nodes, i.text]);
+    feeding("video", { cdn: ["minio"] }, () => {
+      const lost = bare("video", build, path);
+      expect(all(path)).toEqual([[["cdn-1"], "Cloudflare CDN işe yaramıyor: ondan MinIO nesne deposu parçasına bağlantı çizin."]]);
+      expect(all(path, makeT(en))).toEqual([[["cdn-1"], "Cloudflare CDN does nothing yet: draw a connection from it to MinIO object storage."]]);
+      expect(analyze(lost).idle).toEqual(["minio-1"]); // sunucular boşta görünmez
+      expect(all([...path, "cdn-1>minio-1"])).toEqual([]);
+      // Arkası bütünüyle boşsa ya da sunucu gerçekten yoksa hata bunu söyler.
+      expect(all(["client>cdn-1"])).toEqual([[["cdn-1"], expect.stringMatching(/arkasında parça yok/)]]);
+      expect(all(["client>cdn-1", "cdn-1>minio-1"])).toEqual([[["cdn-1"], expect.stringMatching(/uygulama sunucusu yok/)]]);
+    });
+    // Kopukluk bir sonraki parçadaysa o söylenir, bir kez.
+    feeding("video", { cdn: ["stream-origin"], "stream-origin": ["minio"] }, () => {
+      const chain = bare("video", { ...build, "stream-origin": 1 }, [...path, "cdn-1>stream-origin-1"]);
+      expect(analyze(chain).issues.filter((i) => i.nodes.includes("cdn-1"))).toEqual([{ level: "error", text: "Yayın sunucusu işe yaramıyor: ondan MinIO nesne deposu parçasına bağlantı çizin.", nodes: ["cdn-1", "stream-origin-1"] }]);
+    });
+    feeding("video", undefined, () => expect(all(path)).toEqual([]));
+  });
   it("kuyruğa yazan servisler onu dinler de; ama kuyruğun tek yazarı kendi kendine konuşur", () => {
     const build: Build = { envoy: 1, go: 1, "ws-gateway": 2, nats: 1, cassandra: 1 };
     const path = ["client>envoy-1", "envoy-1>go-1", "envoy-1>ws-gateway-1", "envoy-1>ws-gateway-2", "go-1>cassandra-1", "nats-1>cassandra-1"];

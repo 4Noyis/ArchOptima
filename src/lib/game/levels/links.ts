@@ -209,11 +209,12 @@ const KEEPS: readonly Role[] = ["db", "replica", "cache", "store", "queue"];
 
 /**
  * İstemciden okların yönünde ulaşılan parçalar; yardımcılar bağlı oldukları parça trafikteyse sayılır.
- * Bölümün `worksWith` ve `feeds` koşulları burada uygulanır; işini veremeyen kuyruk ise boşta sayılmaz, analyzeLevel onu hata olarak bildirir.
+ * Bölümün `worksWith` ve `feeds` koşulları burada uygulanır. İşini veremeyen kuyruk ya da trafiğin önündeki parça ise boşta sayılmaz, analyzeLevel onu
+ * hata olarak bildirir: yoksa arkasındaki sunucular da boşta görünür ve hata olmayan bir eksiği söyler.
  */
 function reach(level: LevelDef, b: Board): Set<string> {
   const active = new Set([CLIENT_ID]);
-  const fits = (n: GNode, other: string) => (level.worksWith?.[n.kind]?.includes(byId(b, other)!.kind) ?? true) && (roleOf(n.kind) === "queue" || gives(level, b, n));
+  const fits = (n: GNode, other: string) => (level.worksWith?.[n.kind]?.includes(byId(b, other)!.kind) ?? true) && (["queue", "edge"].includes(roleOf(n.kind)) || gives(level, b, n));
   const follow = (id: string, helper = false) => {
     for (const n of out(b, id)) if (!active.has(n.id) && fits(n, id) && (!helper || KEEPS.includes(roleOf(n.kind)))) enter(n);
   };
@@ -282,6 +283,14 @@ export function analyzeLevel(level: LevelDef, b: Board, t: T): Topology {
   const issues: Issue[] = [];
   const err = (text: string, nodes: string[] = []) => issues.push({ level: "error", text, nodes });
   const warn = (text: string, nodes: string[] = []) => issues.push({ level: "warn", text, nodes });
+  // Zincirdeki parçaların hepsi aynı kopuk bağlantı yüzünden durur: bir kez söylenir, hepsinin üstünde görünür.
+  const said = new Map<string, string[]>();
+  const say = (report: typeof err, text: string, id: string) => {
+    if (said.has(text)) return void said.get(text)!.push(id);
+    const at = [id];
+    said.set(text, at);
+    report(text, at);
+  };
   const needs = usesOf(level);
   const active = reach(level, b);
   const live = b.nodes.filter((n) => active.has(n.id) && n.id !== CLIENT_ID);
@@ -292,7 +301,10 @@ export function analyzeLevel(level: LevelDef, b: Board, t: T): Topology {
   const apps = ofRole("app");
 
   if (!entry) err(needs.app ? t("İstemci hiçbir bileşene bağlı değil: istekler sisteme giremiyor. İstemciyi bir sunucuya ya da onun önündeki bir parçaya bağlayın.") : t("İstemci hiçbir bileşene bağlı değil: istekler sisteme giremiyor. İstemciyi kapıdaki parçaya bağlayın."), [CLIENT_ID]);
-  for (const n of edges) if (!out(b, n.id).some((z) => roleOf(z.kind) !== "control")) err(t("{name} arkasında parça yok: istekler gidecek yer bulamaz.", { name: label(b, n.id, t) }), [n.id]);
+  for (const n of edges) {
+    if (!out(b, n.id).some((z) => roleOf(z.kind) !== "control")) err(t("{name} arkasında parça yok: istekler gidecek yer bulamaz.", { name: label(b, n.id, t) }), [n.id]);
+    else if (!gives(level, b, n)) say(err, missingLink(level, b, n, t)!, n.id);
+  }
   for (const n of lbs) {
     if (out(b, n.id).some((z) => roleOf(z.kind) !== "cache")) continue;
     err(needs.app ? t("{name} arkasında sunucu yok: dağıtacak yeri olmadığı için tüm istekler düşer.", { name: label(b, n.id, t) }) : t("{name} arkasında parça yok: istekler gidecek yer bulamaz.", { name: label(b, n.id, t) }), [n.id]);
@@ -328,14 +340,6 @@ export function analyzeLevel(level: LevelDef, b: Board, t: T): Topology {
     if (queue) queueOf.set(a.id, queue);
   }
   if (needs.hit && cacheOf.size && cacheOf.size < apps.length) warn(t("Önbellek yalnız {n}/{total} sunucuya bağlı: önbellek etkisi kısmi kalır.", { n: cacheOf.size, total: apps.length }), [...new Set([...cacheOf.values()].map((c) => c.id))]);
-  // Zincirdeki parçaların hepsi aynı kopuk bağlantı yüzünden durur: bir kez söylenir, hepsinin üstünde görünür.
-  const said = new Map<string, string[]>();
-  const say = (report: typeof err, text: string, id: string) => {
-    if (said.has(text)) return void said.get(text)!.push(id);
-    const at = [id];
-    said.set(text, at);
-    report(text, at);
-  };
   for (const q of ofRole("queue")) {
     const lost = !gives(level, b, q);
     if (lost && out(b, q.id).length) {
