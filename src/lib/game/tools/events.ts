@@ -364,7 +364,7 @@ export const LEVEL_EVENTS: Record<LevelEventId, GameEvent> = mAll<Record<LevelEv
   serviceDown: {
     id: "serviceDown", icon: "☾", title: "Kargo servisi kapalı", topic: "Dayanıklılık",
     effect: "Kargo servisi dalga boyunca yanıt vermez.",
-    counter: "Olaylar Kafka'da beklesin; servis dönünce kaldığı yerden okur.",
+    counter: "Olaylar Kafka'da beklesin. Siparişin son durumunu da Redis'te tutun; kargo kapalıyken alıcı onu oradan görür.",
   },
   silentTarget: {
     id: "silentTarget", icon: "∅", title: "Susan kaynak", topic: "İzleme",

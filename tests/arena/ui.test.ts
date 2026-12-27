@@ -189,6 +189,9 @@ describe("tahta", () => {
       expect(html, kind).toMatch(/aria-label="[^"]*, çalışıyor"/);
       expect(html.replace(/style="[^"]*"/g, ""), kind).not.toMatch(/%\d|doluluk/);
     }
+    const client = draw(View, "client", { load: 212.5, capacity: Infinity, util: 0, unit: "istek/sn", note: "" });
+    if (View === Board2D) expect(client).toMatch(/aria-label="[^"]*213 istek\/sn üretir"[^]*>213 istek\/sn</);
+    expect(client.replace(/style="[^"]*"/g, "")).not.toMatch(/212/);
     const go = draw(View, "go", { load: 9, capacity: 45, util: 0.2, unit: "istek/sn", note: "" });
     expect(go).toMatch(/aria-label="[^"]*tahmini doluluk %20 \(rahat\)"/);
     expect(go).toContain(">%20<");
@@ -268,7 +271,7 @@ describe("dalga panelinin ayrıntısı", () => {
     const sc = SCENARIOS.find((s) => s.id === "blog")!;
     const f = { ...forecast(run.board, sc.waves[0], run.mods, sc.latencyGoalMs)!, writeDemand: 7, dbWrites: 3.5 };
     const view = createElement(WaveBar, { run, topo: analyze(run.board, tTr), forecast: f, playing: false, onStart: nothing, onShow: nothing, onDial: nothing });
-    expect(renderToStaticMarkup(createElement(I18nProvider, { lang: "tr", catalog: {} } as unknown as Parameters<typeof I18nProvider>[0], view))).toContain(`Veritabanı: ${f.dbReads} okuma, 3.5 yazma /sn`);
+    expect(renderToStaticMarkup(createElement(I18nProvider, { lang: "tr", catalog: {} } as unknown as Parameters<typeof I18nProvider>[0], view))).toContain(`Veritabanı: ${String(f.dbReads).replace(".", ",")} okuma, 3,5 yazma /sn`);
   });
   it("okuma payını motorun kullandığı gibi yazar: klasik bölümde en çok %95, yük modeli olanda olduğu gibi", () => {
     for (const s of SCENARIOS) {

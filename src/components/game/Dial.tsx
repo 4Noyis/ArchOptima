@@ -20,7 +20,8 @@ export function DialSetting({ dial, value, editable, forecast, onChange }: { dia
       <legend id={`${id}-title`}>{t(dial.title)}</legend>
       {dial.options.map((o) => (
         <label key={o.id}>
-          <input type="radio" name={id} value={o.id} checked={o.id === value} onChange={() => onChange(o.id)} aria-describedby={`${id}-${o.id}`} />
+          {/* Tarayıcı yalnız küçük düğmeyi görünür tutar; dar ekranda seçeneğin metni panelin altında kalırdı. */}
+          <input type="radio" name={id} value={o.id} checked={o.id === value} onChange={() => onChange(o.id)} onFocus={(e) => e.currentTarget.closest("label")?.scrollIntoView({ block: "nearest" })} aria-describedby={`${id}-${o.id}`} />
           <span>
             <b>{t(o.label)}</b>
             <small id={`${id}-${o.id}`}>{t(o.effect)}</small>

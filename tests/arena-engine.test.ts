@@ -44,6 +44,8 @@ vi.mock("../src/lib/game/levels", async (original) => {
       ...levels, video,
       ...works("notification", { "worker-push": ["rabbitmq"], "worker-mail": ["rabbitmq"], dlq: ["rabbitmq"] }),
       "office-portal": { ...levels["office-portal"], worksWith: { keepalived: ["haproxy"] }, cards: [card("spare", { grant: { server: true } })] },
+      "message-archive": { ...levels["message-archive"], feeds: { "data-service": ["scylla"] } },
+      "public-api": { ...levels["public-api"], wires: [["kong", "redis"], ["kong", "etcd"]], worksWith: { redis: ["kong"], etcd: ["kong"] } },
       ...works("supply-chain", Object.fromEntries(gates.slice(1).map((g, i) => [g, gates.slice(0, i + 1)]))),
     },
   };
@@ -103,7 +105,7 @@ describe("yük modeli", () => {
   it("sıcak kayıt: önbellek yoksa veritabanının okuma kapasitesi %15 düşer, varsa isabet 15 puan artar", () => {
     const wave = LEVELS.pastebin.data.waves.findIndex((w) => w.event === "hotKey") + 1;
     const at = (cache: number) => forecastOf("pastebin", boardOf("pastebin", { nginx: 1, node: 2, postgres: 1, minio: 1, redis: cache }), wave);
-    expect(at(0).loads["postgres-1"].note).toMatch(/\/ 55\.3 /); // 65 · 0,85
+    expect(at(0).loads["postgres-1"].note).toMatch(/\/ 55,3 /); // 65 · 0,85
     expect(at(1).loads["postgres-1"].note).toMatch(/\/ 65 /);
     expect(at(1).dbReads / at(0).dbReads).toBeCloseTo(1 - 0.75, 1); // isabet %60 + 15 puan
   });
@@ -329,6 +331,27 @@ describe("yalnız işini belli bir parçaya verebilirken çalışanlar (feeds)",
       expect(analyze(bare("notification", build, [...links, "rabbitmq-2>worker-push-1"])).issues).toEqual([]);
     });
   });
+  it("trafiğin önündeki CDN işini veremiyorsa hata onun eksik bağlantısını söyler, arkasındaki sunucuların yokluğunu değil", () => {
+    const build: Build = { cdn: 1, haproxy: 1, node: 1, minio: 1, mysql: 1 };
+    const path = ["client>cdn-1", "cdn-1>haproxy-1", "haproxy-1>node-1", "node-1>mysql-1"];
+    const all = (links: string[], t = tTr) => analyze(bare("video", build, links), t).issues.filter((i) => i.level === "error").map((i) => [i.nodes, i.text]);
+    feeding("video", { cdn: ["minio"] }, () => {
+      const lost = bare("video", build, path);
+      expect(all(path)).toEqual([[["cdn-1"], "Cloudflare CDN işe yaramıyor: ondan MinIO nesne deposu parçasına bağlantı çizin."]]);
+      expect(all(path, makeT(en))).toEqual([[["cdn-1"], "Cloudflare CDN does nothing yet: draw a connection from it to MinIO object storage."]]);
+      expect(analyze(lost).idle).toEqual(["minio-1"]); // sunucular boşta görünmez
+      expect(all([...path, "cdn-1>minio-1"])).toEqual([]);
+      // Arkası bütünüyle boşsa ya da sunucu gerçekten yoksa hata bunu söyler.
+      expect(all(["client>cdn-1"])).toEqual([[["cdn-1"], expect.stringMatching(/arkasında parça yok/)]]);
+      expect(all(["client>cdn-1", "cdn-1>minio-1"])).toEqual([[["cdn-1"], expect.stringMatching(/uygulama sunucusu yok/)]]);
+    });
+    // Kopukluk bir sonraki parçadaysa o söylenir, bir kez.
+    feeding("video", { cdn: ["stream-origin"], "stream-origin": ["minio"] }, () => {
+      const chain = bare("video", { ...build, "stream-origin": 1 }, [...path, "cdn-1>stream-origin-1"]);
+      expect(analyze(chain).issues.filter((i) => i.nodes.includes("cdn-1"))).toEqual([{ level: "error", text: "Yayın sunucusu işe yaramıyor: ondan MinIO nesne deposu parçasına bağlantı çizin.", nodes: ["cdn-1", "stream-origin-1"] }]);
+    });
+    feeding("video", undefined, () => expect(all(path)).toEqual([]));
+  });
   it("kuyruğa yazan servisler onu dinler de; ama kuyruğun tek yazarı kendi kendine konuşur", () => {
     const build: Build = { envoy: 1, go: 1, "ws-gateway": 2, nats: 1, cassandra: 1 };
     const path = ["client>envoy-1", "envoy-1>go-1", "envoy-1>ws-gateway-1", "envoy-1>ws-gateway-2", "go-1>cassandra-1", "nats-1>cassandra-1"];
@@ -372,6 +395,81 @@ describe("yalnız işini belli bir parçaya verebilirken çalışanlar (feeds)",
       expect(analyze(bare("telemetry", chain, links)).idle).toContain("collector-1");
       expect(analyze(bare("telemetry", chain, [...links, "kafka-1>influxdb-1"])).idle).toEqual([]);
     });
+  });
+});
+
+describe("yan yana duran parçalar aynı bağlantıları ister", () => {
+  /** Eksik bağlantı iletileri: "parça → hedef" biçiminde. */
+  const gaps = (b: Board, t = tTr) => analyze(b, t).issues.filter((i) => i.level === "error").flatMap((i) => i.text.match(/(?:kalır|dağıtamaz)\. (.+ → .+) bağlantısını da çizin\.$/)?.[1] ?? []);
+  const APPS3 = ["client>nginx-1", "nginx-1>node-1", "nginx-1>node-2", "nginx-1>node-3", "node-1>postgres-1", "node-2>postgres-1", "node-3>postgres-1"];
+
+  it("üç sunucudan yalnız birine bağlı MinIO dalgayı durdurur; ileti parçayı ve eksik bağlantıyı söyler", () => {
+    const build: Build = { nginx: 1, node: 3, postgres: 1, minio: 1 };
+    const one = bare("pastebin", build, [...APPS3, "node-1>minio-1"]);
+    expect(analyze(one).valid).toBe(false);
+    expect(gaps(one)).toEqual(["Node.js sunucu #2 → MinIO", "Node.js sunucu #3 → MinIO"].map((x) => x.replace("MinIO", label(one, "minio-1", tTr))));
+    const say = analyze(one).issues.find((i) => i.nodes.includes("node-2"))!;
+    expect([say.level, say.text]).toEqual(["error", `Node.js sunucu #2, işini Node.js sunucu #1 ile bölüşüyor ama ${label(one, "minio-1", tTr)} parçasına bağlı değil: ona düşen iş yarım kalır. Node.js sunucu #2 → ${label(one, "minio-1", tTr)} bağlantısını da çizin.`]);
+    const t = makeT(en);
+    expect(analyze(one, t).issues.find((i) => i.nodes.includes("node-2"))!.text).toMatch(/^Node\.js server #2 shares its work with Node\.js server #1 but is not connected to .+ Draw Node\.js server #2 → .+ as well\.$/);
+    expect(gaps(bare("pastebin", build, [...APPS3, "node-1>minio-1", "node-2>minio-1", "node-3>minio-1"]))).toEqual([]);
+    // Hiçbiri bağlı değilse bölüşülen bir iş de yoktur: parça yalnız boşta kalır.
+    expect(gaps(bare("pastebin", build, APPS3))).toEqual([]);
+  });
+  it("yük dengeleyici arkasındaki takımın her üyesine ulaşır", () => {
+    const build: Build = { haproxy: 2, node: 2, postgres: 1 };
+    const links = ["client>haproxy-1", "client>haproxy-2", "haproxy-1>node-1", "haproxy-1>node-2", "haproxy-2>node-1", "node-1>postgres-1", "node-2>postgres-1"];
+    const b = bare("office-portal", build, links);
+    expect(gaps(b)).toEqual(["HAProxy #2 → Node.js sunucu #2"]);
+    expect(analyze(b, makeT(en)).issues.find((i) => i.nodes.includes("haproxy-2"))!.text).toContain("it cannot spread the requests over everything behind it");
+    expect(gaps(bare("office-portal", build, [...links, "haproxy-2>node-2"]))).toEqual([]);
+  });
+  it("ikinci Kong da sayaçlar için aynı Redis'e bağlanır; sunucuların önbelleği yalnız uyarıdır", () => {
+    const build: Build = { nginx: 1, kong: 2, go: 1, postgres: 1, redis: 1 };
+    const links = ["client>nginx-1", "nginx-1>kong-1", "nginx-1>kong-2", "kong-1>go-1", "kong-2>go-1", "go-1>postgres-1", "kong-1>redis-1"];
+    expect(gaps(bare("public-api", build, links))).toEqual(["Kong #2 → Redis"]);
+    expect(gaps(bare("public-api", build, [...links, "kong-2>redis-1"]))).toEqual([]);
+    const cache = bare("pastebin", { nginx: 1, node: 3, postgres: 1, redis: 1 }, [...APPS3, "node-1>redis-1"]);
+    expect([gaps(cache), analyze(cache).valid]).toEqual([[], true]);
+  });
+  it("dinlemek de bağlantıdır, ayrı işlerin kuyrukları da bağlantı istemez", () => {
+    // Bir ağ geçidi yayınlar, ötekiler dinler: hepsi NATS'a bağlıdır.
+    const chat: Build = { envoy: 1, "ws-gateway": 3, node: 1, cassandra: 1, nats: 1 };
+    const room = ["client>envoy-1", ...[1, 2, 3].flatMap((i) => [`envoy-1>ws-gateway-${i}`, `ws-gateway-${i}>node-1`]), "node-1>cassandra-1", "ws-gateway-1>nats-1", "nats-1>ws-gateway-2"];
+    expect(gaps(bare("chat", chat, [...room, "nats-1>ws-gateway-3"]))).toEqual([]);
+    expect(gaps(bare("chat", chat, room)).length).toBe(1);
+    // Sunucu yayınlar, geçitlerden yalnız biri dinler: ötekiler için NATS'tan gelen bağlantı istenir.
+    const heard = [...room.filter((l) => !l.includes("nats")), "node-1>nats-1", "nats-1>ws-gateway-1"];
+    expect(gaps(bare("chat", chat, heard))).toEqual(["NATS → WebSocket ağ geçidi #2", "NATS → WebSocket ağ geçidi #3"]);
+    expect(gaps(bare("chat", chat, [...heard, "nats-1>ws-gateway-2", "nats-1>ws-gateway-3"]))).toEqual([]);
+    // E-postaların kuyruğu ile bildirimlerin kuyruğu yan yana durur; her birinin işçisi başkadır.
+    const mail = bare("notification", { node: 1, mysql: 1, rabbitmq: 2, "worker-push": 1, "worker-mail": 1 }, ["client>node-1", "node-1>mysql-1", "node-1>rabbitmq-1", "node-1>rabbitmq-2", "rabbitmq-1>worker-push-1", "rabbitmq-2>worker-mail-1"]);
+    expect(gaps(mail)).toEqual([]);
+  });
+  it("tuzak parça için bağlantı istenmez, tuzak sunucu ise yük dengeleyiciden ayrı tutulamaz", () => {
+    const loose = Object.values(LEVELS).flatMap((level) => level.data.traps.map((k) => [level, k] as const));
+    expect(loose.length).toBeGreaterThan(20);
+    for (const [level, trap] of loose) {
+      const run = finalBuild(level.id, designOf(level.id).run);
+      const full = boardOf(level.id, { ...run, [trap]: 1 });
+      // Tuzağın bütün bağlantılarından yalnız ilki kalırsa iletilerin hiçbiri tuzağı hedef göstermez.
+      const [first] = full.links.filter((l) => l.to === `${trap}-1`);
+      if (!first || SPECS[trap].role === "app") continue;
+      const b = { ...full, links: full.links.filter((l) => l.to !== `${trap}-1` || l === first) };
+      expect(gaps(b).filter((x) => x.endsWith(`→ ${label(b, `${trap}-1`, tTr)}`)), `${level.id}: ${trap}`).toEqual([]);
+    }
+    expect(LEVELS["public-api"].data.traps).toContain("java");
+    const two = ["client>nginx-1", "nginx-1>java-1", "nginx-1>java-2", "client>nginx-2", "nginx-2>java-1", "java-1>postgres-1", "java-2>postgres-1"];
+    expect(gaps(bare("public-api", { nginx: 2, java: 2, postgres: 1 }, two))).toEqual(["Nginx #2 → Java (Spring Boot) #2"]);
+  });
+  it("26 bölümün örnek koşusunda hiçbir dalgada bağlantı istenmez", () => {
+    for (const { id, data } of Object.values(LEVELS)) {
+      const total: Build = { ...data.prebuilt };
+      for (const step of designOf(id).run) {
+        for (const [k, n] of Object.entries(step)) total[k as ComponentKind] = (total[k as ComponentKind] ?? 0) + n;
+        expect(gaps(boardOf(id, total)), id).toEqual([]);
+      }
+    }
   });
 });
 
@@ -432,6 +530,34 @@ describe("bağlantı kuralları", () => {
   ])("%s: %o içinde %s → %s reddedilir", (level, build, from, to, reason, links) => {
     const check = link(level, build, from, to, links);
     expect(check.ok ? "bağlandı" : check.reason).toMatch(reason);
+  });
+
+  it("dosya parçasının reddi bağlantıyı bölümün istediği yerden (worksWith) başlatır; söylenen bağlantılar çizilebilir", () => {
+    const said = (level: string, build: Build, from: string, t = tTr) => {
+      const check = canConnect(bare(level, build), from, "minio-1", t);
+      return check.ok ? "bağlandı" : check.reason;
+    };
+    const sync: Build = { "block-server": 1, minio: 1, node: 1 };
+    const { wires, worksWith: works } = LEVELS["file-sync"];
+    expect(said("file-sync", sync, "client")).toMatch(/\. Sunucu → Blok sunucusu → MinIO nesne deposu bağlantılarını çizin\.$/);
+    try {
+      Object.assign(LEVELS["file-sync"], { wires: [["client", "block-server"]], worksWith: { "block-server": ["client"], minio: ["block-server"] } });
+      expect(said("file-sync", sync, "client")).toBe("Dosyalar MinIO nesne deposu parçasına Blok sunucusu üzerinden yazılır. İstemci → Blok sunucusu → MinIO nesne deposu bağlantılarını çizin.");
+      expect(said("file-sync", sync, "client", makeT(en))).toMatch(/^Files are written to .+ through (.+)\. Draw Client → \1 → MinIO object storage\.$/);
+      for (const [from, to] of [["client", "block-server-1"], ["block-server-1", "minio-1"]]) expect(link("file-sync", sync, from, to)).toEqual(ok);
+      LEVELS["file-sync"].worksWith = { "block-server": ["node", "go"] };
+      expect(said("file-sync", sync, "client")).toMatch(/ Node\.js sunucu ya da Go sunucu → Blok sunucusu → /);
+    } finally {
+      Object.assign(LEVELS["file-sync"], { wires, worksWith: works });
+    }
+    const { worksWith } = LEVELS.video;
+    try {
+      expect(said("video", { cdn: 1, minio: 1 }, "cdn-1")).toMatch(/: Sunucu → MinIO nesne deposu bağlantısını çizin\.$/);
+      LEVELS.video.worksWith = { minio: ["client"] };
+      expect(said("video", { cdn: 1, minio: 1 }, "cdn-1")).toMatch(/: İstemci → MinIO nesne deposu bağlantısını çizin\.$/);
+    } finally {
+      LEVELS.video.worksWith = worksWith;
+    }
   });
 
   it("dolu girişe parça ekleyen oyuncu, iletinin dediğini yapınca hep geçerli bağlantılara varır", () => {
@@ -535,7 +661,7 @@ describe("kurulum denetimi", () => {
     ["order-events", { node: 1, kafka: 1, postgres: 1 }, ["client>node-1", "node-1>kafka-1", "kafka-1>postgres-1"], /Node\.js sunucu bir veritabanına bağlı değil/], // kuyruktan okunmaz
     ["ledger", { haproxy: 1, go: 2, postgres: 2 }, ["client>haproxy-1", "haproxy-1>go-1", "haproxy-1>go-2", "go-1>postgres-1", "go-2>postgres-2"], /arasında bölünmüş.*tek bir veritabanına/],
     ["monolith-split", { facade: 1, java: 1, "module-svc": 1, mysql: 1, postgres: 1 }, ["client>facade-1", "facade-1>java-1", "facade-1>module-svc-1", "java-1>mysql-1", "module-svc-1>postgres-1"], /aralarına .+ bağlayın/],
-    ["monolith-split", { java: 1, "module-svc": 1, acl: 1, mysql: 1 }, ["client>module-svc-1", "module-svc-1>acl-1", "acl-1>java-1", "java-1>mysql-1", "module-svc-1>mysql-1"], /önlerinde yük dengeleyici yok/],
+    ["autocomplete", { cdn: 1, go: 2, postgres: 1 }, ["client>cdn-1", "cdn-1>go-1", "cdn-1>go-2", "go-1>postgres-1", "go-2>postgres-1"], /önlerinde yük dengeleyici yok/],
   ])("%s: %o, %o", (level, build, links, reason) => {
     const board = bare(level, build, links);
     expect(errors(board).join(" ")).toMatch(reason);
@@ -558,6 +684,18 @@ describe("kurulum denetimi", () => {
   it("denetim parçası trafik iletmez: yalnız ona bağlı önbellek boşta sayılır", () => {
     const links = ["client>node-1", "node-1>postgres-1", "ansible-1>node-1", "ansible-1>redis-1"];
     expect(analyze(bare("office-portal", { node: 1, postgres: 1, ansible: 1, redis: 1 }, links)).idle).toEqual(["redis-1"]);
+  });
+  it("yardımcı istek iletmez: yalnız ondan ok alan sunucu ve dengeleyici boşta kalır, yazdığı depo çalışır", () => {
+    const build: Build = { haproxy: 1, go: 2, postgres: 1, "trie-cache": 1, "trie-builder": 1 };
+    const links = ["client>haproxy-1", "haproxy-1>go-1", "go-1>postgres-1", "go-2>postgres-1", "go-1>trie-cache-1", "trie-builder-1>postgres-1"];
+    const idle = (...more: string[]) => analyze(bare("autocomplete", build, [...links, ...more])).idle;
+    expect(idle("trie-builder-1>go-2", "trie-builder-1>trie-cache-1")).toEqual(["go-2"]);
+    expect(idle("haproxy-1>go-2", "trie-builder-1>trie-cache-1")).toEqual([]);
+    // Yardımcının yazdığı depo, sunucuya bağlı olmasa da işin içindedir.
+    const fed = bare("autocomplete", { go: 1, postgres: 1, "trie-cache": 1, "trie-builder": 1 }, ["client>go-1", "go-1>postgres-1", "trie-builder-1>postgres-1", "trie-builder-1>trie-cache-1"]);
+    expect(analyze(fed).idle).toEqual([]);
+    const old = ["client>module-svc-1", "module-svc-1>acl-1", "acl-1>java-1", "java-1>mysql-1", "module-svc-1>mysql-1"];
+    expect(analyze(bare("monolith-split", { java: 1, "module-svc": 1, acl: 1, mysql: 1 }, old)).idle).toEqual(["java-1"]);
   });
   it("boşta kalan parça uyarı verir, dalgayı engellemez", () => {
     const board = bare("video", { node: 1, mysql: 1, minio: 1, cdn: 1 }, ["client>node-1", "node-1>mysql-1"]);
@@ -658,6 +796,26 @@ describe("ayar", () => {
     expect([all.dial, all.mods.dial, all.budget]).toEqual(["all", "all", r.budget]);
     expect(ahead(all, 2).loads["node-1"].util).toBeCloseTo(ahead(r, 2).loads["node-1"].util * 0.8, 10);
     expect(go(r, { type: "dial", option: "yok" })).toBe(r);
+  });
+  it("gecikmeyi ayarın bekletmesi aştırıyorsa kayıp metni en dolu parçayı değil ayarı söyler", () => {
+    const { video } = LEVELS;
+    const { data } = video;
+    const goal = data.latencyGoalMs;
+    const board = boardOf("video", { ...VIDEO, cdn: 1 });
+    const why = (dial: string, slow = 0, t = tTr) => simulate(board, { ...scenarioById("video").waves[0], struck: undefined }, 1, { ...baseMods(data.cacheHit), dial }, { exact: true, latencyGoalMs: goal - slow }, t);
+    try {
+      video.data = { ...data, rules: [], model: (s) => ({ ...data.model(s), extraMs: s.dial === "all" ? goal : s.dial === "hot" ? 30 : 10 }) };
+      const base = why("none").latencyMs;
+      expect(base).toBeLessThan(goal);
+      // En az bekleten seçenek 10 ms ekler; ayarın suçu yalnız onun üstüdür.
+      expect(why("all").why).toBe(`Parçalar yetişti ama “Hepsi” ayarı her yanıtı ${goal - 10} ms bekletti; tahmini gecikme ${why("all").latencyMs} ms ≥ ${goal} ms.`);
+      expect(why("all", 0, makeT(en)).why).toMatch(/^The parts kept up, but the setting “.+” held every answer back for \d+ ms; /);
+      // Sınırı parçalar aşıyorsa ya da ayarın payı küçükse suçlu yine en dolu parçadır.
+      for (const lost of [why("all", goal - base + 10), why("hot", goal - base - 5)]) expect([lost.survived, lost.why.startsWith("Tüm istekler işlendi ama ")]).toEqual([false, true]);
+      expect(why("none").why).toMatch(/^Kapasite ve gecikme hedefi karşılandı/);
+    } finally {
+      video.data = data;
+    }
   });
 });
 

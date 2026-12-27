@@ -72,7 +72,7 @@ describe("Sohbet Uygulaması: kurallar", () => {
     const board: Board = { ...whole, links: [...whole.links.filter((l) => l.to !== "snowflake-1"), { from: "envoy-1", to: "snowflake-1" }] };
     expect(analyze(board).idle).toEqual(["snowflake-1"]);
     expect(forecastOf(id, board, 4).broken).toEqual([1]);
-    expect(forecastOf(id, { ...board, links: [...board.links, { from: "ws-gateway-2", to: "snowflake-1" }] }, 4).broken).toEqual([]);
+    expect(forecastOf(id, { ...board, links: [...board.links, ...board.nodes.filter((n) => n.kind === "ws-gateway").map((n) => ({ from: n.id, to: "snowflake-1" }))] }, 4).broken).toEqual([]);
   });
 });
 

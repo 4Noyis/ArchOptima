@@ -24,7 +24,13 @@ export function waveNumber({ data }: LevelDef, wave: Pick<Wave, "event" | "reque
 const unitOf = (role: Role, t: T) =>
   role === "queue" ? t("mesaj/sn") : role === "worker" ? t("iş/sn") : role === "cache" || role === "store" ? t("işlem/sn") : role === "db" ? t("sorgu/sn") : role === "replica" ? t("okuma/sn") : t("istek/sn");
 
-export function simulateLevel(level: LevelDef, board: Board, topo: Topology, wave: Wave, seed: number, mods: Mods, opts: SimOptions, t: T): WaveResult {
+/** Hedefi parçalar değil ayar aştırıyorsa: seçili seçenek (çevrilmiş adıyla) ve yanıta eklediği bekleme. */
+type Held = { option: string; ms: number };
+type LevelResult = WaveResult & { held?: Held };
+/** Sonucun gecikmesinden sorumlu ayar; sorumlu bir parçaysa ya da gecikme tutuyorsa yoktur. */
+export const heldOf = (r: WaveResult): Held | undefined => (r as LevelResult).held;
+
+export function simulateLevel(level: LevelDef, board: Board, topo: Topology, wave: Wave, seed: number, mods: Mods, opts: SimOptions, t: T): LevelResult {
   const { data } = level;
   const goal = opts.latencyGoalMs ?? data.latencyGoalMs;
   const ev = eventEffect(wave.event);
@@ -142,6 +148,12 @@ export function simulateLevel(level: LevelDef, board: Board, topo: Topology, wav
   const paused = apps.filter((a) => SPECS[a.kind].gc).length / Math.max(apps.length, 1);
   const latencyMs = dead.length ? 0 : Math.round(sum(waiting) + (model.extraMs ?? 0) + ev.extraMs * inside + ev.nodeExtraMs * paused);
 
+  // Ayarın bekletmesi: en az bekleten seçeneğe göre fazlası. Onsuz hedef tutuyor ve gecikmenin çoğu buysa en dolu parça suçsuzdur.
+  const extra = (dial: string) => data.model({ ...s, dial }).extraMs ?? 0;
+  const waitMs = level.dial ? extra(s.dial) - Math.min(...level.dial.options.map((o) => extra(o.id))) : 0;
+  const option = level.dial?.options.find((o) => o.id === s.dial);
+  const held = option && latencyMs >= goal && latencyMs - waitMs < goal && waitMs > latencyMs / 2 ? { option: t(option.label), ms: Math.round(waitMs) } : undefined;
+
   const broken = data.rules.flatMap((rule, i) => ((rule.wave === 0 || rule.wave === number) && !rule.ok(s) ? [i] : []));
   const bill = data.bill && of(data.bill.kind).length && number < data.waves.length ? (typeof data.bill.perWave === "number" ? data.bill.perWave : data.bill.perWave(s)) : 0;
   const ranked = Object.entries(loads).filter(([id, l]) => id !== CLIENT_ID && !l.down).sort((x, y) => y[1].util - x[1].util);
@@ -172,11 +184,13 @@ export function simulateLevel(level: LevelDef, board: Board, topo: Topology, wav
         : t("{name} çöktü ve yedeği yok: tüm istekler düştü. Aynı türden ikinci bir parça işi devralır.", { name })
       : errors
         ? t("{name} taşıyabileceğinden fazla yük aldı (%{pct}); kapasiteyi aşan {errors} istek düştü.", { name, pct, errors })
-        : !survived
-          ? t("Tüm istekler işlendi ama {name} %{pct} dolulukta kuyruk biriktirdi; tahmini gecikme {latency} ms ≥ {goal} ms.", { name, pct, latency: latencyMs, goal })
-          : t("Kapasite ve gecikme hedefi karşılandı. En yoğun bileşen: {name} (%{pct}).", { name, pct });
+        : held
+          ? t("Parçalar yetişti ama “{option}” ayarı her yanıtı {ms} ms bekletti; tahmini gecikme {latency} ms ≥ {goal} ms.", { ...held, latency: latencyMs, goal })
+          : !survived
+            ? t("Tüm istekler işlendi ama {name} %{pct} dolulukta kuyruk biriktirdi; tahmini gecikme {latency} ms ≥ {goal} ms.", { name, pct, latency: latencyMs, goal })
+            : t("Kapasite ve gecikme hedefi karşılandı. En yoğun bileşen: {name} (%{pct}).", { name, pct });
   return {
     requests: wave.requests, peakRate: r1(s.P), served, errors, latencyMs, readDemand: r1(s.P * r), dbReads: r1(demand.reads), writeDemand: r1(s.P * s.w), dbWrites: r1(demand.writes),
-    bottleneck: { id: topId, label: name, util: topLoad.util }, loads, survived, why, event: wave.event, botLoad: r1(B), down: [...down], broken, ...(bill ? { bill } : {}),
+    bottleneck: { id: topId, label: name, util: topLoad.util }, loads, survived, why, event: wave.event, botLoad: r1(B), down: [...down], broken, ...(bill ? { bill } : {}), ...(held ? { held } : {}),
   };
 }

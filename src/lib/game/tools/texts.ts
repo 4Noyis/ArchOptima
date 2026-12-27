@@ -128,7 +128,7 @@ export const TOOL_TEXTS: Record<ToolKind, ToolText> = mAll<Record<ToolKind, Tool
   },
   collector: {
     name: "Metrik toplayıcı", short: "Toplayıcı", roleLabel: "Veri girişi",
-    summary: "Gelen ölçüm ve olayları toplar, paketler hâlinde ileri gönderir; veri göndermeyi kesen kaynağı fark eder. Topladığı veriyi saklamaz.",
+    summary: "Gelen ölçüm ve olayları toplar, paketler hâlinde ileri gönderir. Topladığı veriyi saklamaz; veri kesilirse kimseye haber vermez.",
     stats: "100 kayıt/sn",
   },
   influxdb: {
