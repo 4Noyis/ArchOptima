@@ -340,6 +340,11 @@ describe("yalnız işini belli bir parçaya verebilirken çalışanlar (feeds)",
       expect(analyze(bare("chat", build, [...path, "ws-gateway-1>nats-1", "nats-1>ws-gateway-2"])).issues).toEqual([]);
     });
   });
+  it("tahtada uygun parça yoksa önerilenler arasında tuzak bulunmaz", () => {
+    expect(LEVELS.telemetry.data.traps).toContain("postgres");
+    const board = bare("telemetry", { collector: 1 }, ["client>collector-1"]);
+    feeding("telemetry", { collector: ["influxdb", "postgres"] }, () => expect(issuesOf(board, "collector-1")).toEqual([["warn", "Metrik toplayıcı işe yaramıyor: ondan InfluxDB parçasına bağlantı çizin."]]));
+  });
   it("zincirin ilerisi kopuksa var olan bağlantı istenmez: kopan yer bir kez söylenir, bekleyen parçaların hepsinde görünür", () => {
     const build: Build = { collector: 1, kafka: 1, influxdb: 1, downsampler: 1 };
     const board = bare("telemetry", build, ["client>collector-1", "collector-1>kafka-1", "kafka-1>downsampler-1", "downsampler-1>influxdb-1"]);
