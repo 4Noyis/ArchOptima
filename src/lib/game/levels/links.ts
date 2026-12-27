@@ -188,12 +188,20 @@ function refusal(level: LevelDef, a: GNode, z: GNode, A: string, Z: string, t: T
   return t("{a} isteğin arkasında çalışır; {z} ondan iş almaz. Ondan şunlara bağlantı çıkabilir: {names}.", { a: A, z: Z, names: takers });
 }
 
+/**
+ * n parçasının işini verdiği parçalar: okların gösterdikleri. Yardımcıda yön önemsizdir.
+ * Kuyruğa yazan servis onu dinler de (yayın/abonelik); ama yalnız kendi yazdığını duyacak tek yazar dinleyici sayılmaz.
+ */
+function receivers(b: Board, n: GNode): GNode[] {
+  const from = b.links.filter((l) => l.to === n.id).map((l) => byId(b, l.from)!);
+  const back = isHelper(n.kind) ? from : roleOf(n.kind) === "queue" && from.length > 1 ? from.filter((a) => roleOf(a.kind) === "service") : [];
+  return [...out(b, n.id), ...back];
+}
+
 /** Parça işini bölümün istediği türden (`feeds`) bir parçaya verebiliyor mu? Alan parça da kendi işini verebilmelidir. */
 function gives(level: LevelDef, b: Board, n: GNode, seen: readonly string[] = []): boolean {
   const wanted = level.feeds?.[n.kind];
-  if (!wanted) return true;
-  const back = isHelper(n.kind) ? b.links.filter((l) => l.to === n.id).map((l) => byId(b, l.from)!) : [];
-  return [...out(b, n.id), ...back].some((z) => wanted.includes(z.kind) && !seen.includes(z.id) && gives(level, b, z, [...seen, n.id]));
+  return !wanted || receivers(b, n).some((z) => wanted.includes(z.kind) && !seen.includes(z.id) && gives(level, b, z, [...seen, n.id]));
 }
 
 /**
@@ -267,10 +275,18 @@ export function analyzeLevel(level: LevelDef, b: Board, t: T): Topology {
     if (queue) queueOf.set(a.id, queue);
   }
   if (needs.hit && cacheOf.size && cacheOf.size < apps.length) warn(t("Önbellek yalnız {n}/{total} sunucuya bağlı: önbellek etkisi kısmi kalır.", { n: cacheOf.size, total: apps.length }), [...new Set([...cacheOf.values()].map((c) => c.id))]);
+  // Zincirdeki parçaların hepsi aynı kopuk bağlantı yüzünden durur: bir kez söylenir, hepsinin üstünde görünür.
+  const said = new Map<string, string[]>();
+  const say = (report: typeof err, text: string, id: string) => {
+    if (said.has(text)) return void said.get(text)!.push(id);
+    const at = [id];
+    said.set(text, at);
+    report(text, at);
+  };
   for (const q of ofRole("queue")) {
     const lost = !gives(level, b, q);
     if (lost && out(b, q.id).length) {
-      err(missingLink(level, b, q, t)!, [q.id]);
+      say(err, missingLink(level, b, q, t)!, q.id);
       continue;
     }
     // Servisler aynı kuyruğa hem yazar hem ondan dinler (yayın/abonelik); ölü mektup kuyruğu ise bekleyen yerdir.
@@ -281,7 +297,7 @@ export function analyzeLevel(level: LevelDef, b: Board, t: T): Topology {
   const idle = b.nodes.filter((n) => !active.has(n.id));
   for (const n of idle) {
     const lacks = missingLink(level, b, n, t);
-    if (lacks) warn(lacks, [n.id]);
+    if (lacks) say(warn, lacks, n.id);
     else warn(isHelper(n.kind) ? t("{name} çalışan bir parçaya bağlı değil: para harcandı ama işe yaramıyor.", { name: label(b, n.id, t) }) : t("{name} trafik yolunda değil: bütçe harcandı ama yük taşımıyor.", { name: label(b, n.id, t) }), [n.id]);
   }
   return {
@@ -290,14 +306,16 @@ export function analyzeLevel(level: LevelDef, b: Board, t: T): Topology {
   };
 }
 
-/** Parça, bölümün istediği türden hiçbir parçadan iş almıyor (`worksWith`) ya da işini hiçbirine veremiyorsa (`feeds`) ne bağlanacağını söyler. */
-function missingLink(level: LevelDef, b: Board, n: GNode, t: T): string | null {
+/** Parça, bölümün istediği türden hiçbir parçadan iş almıyor (`worksWith`) ya da işini hiçbirine veremiyorsa (`feeds`) ne bağlanacağını söyler. İşini verdiği parça kendi işini veremiyorsa eksik olan onun bağlantısıdır. */
+function missingLink(level: LevelDef, b: Board, n: GNode, t: T, seen: readonly string[] = []): string | null {
   const helper = isHelper(n.kind);
   const kindAt = (id: string) => byId(b, id)!.kind;
   const sources = level.worksWith?.[n.kind];
   const lost = !!sources && !b.links.some((l) => (l.to === n.id && sources.includes(kindAt(l.from))) || (helper && l.from === n.id && sources.includes(kindAt(l.to))));
   const wanted = lost ? sources : gives(level, b, n) ? null : level.feeds![n.kind]!;
   if (!wanted) return null;
+  const next = lost ? undefined : receivers(b, n).find((z) => wanted.includes(z.kind) && !seen.includes(z.id) && !gives(level, b, z));
+  if (next) return missingLink(level, b, next, t, [...seen, n.id]);
   const present = wanted.filter((k) => b.nodes.some((x) => x.kind === k));
   const parts = present.filter((k) => k !== "client"); // istemcinin tek çıkışı çoğunlukla doludur: önce tahtadaki parçalar
   const here = parts.length ? parts : present;
