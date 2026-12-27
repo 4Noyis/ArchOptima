@@ -16,7 +16,9 @@ export const data: LevelData = {
   ],
   model: (s) => {
     const mail = s.event === "bigNewsletter" ? 0.6 : 0.35;
-    const slow = s.event === "providerSlow" ? 2 : 1;
+    // "priority" kartıyla bülten dalgadan sonra gider: e-posta işçilerine her zamanki pay kalır.
+    const now = s.card("priority") ? 0.35 : mail;
+    const slow = (s.event === "providerSlow" ? 2 : 1) * (s.card("prefetch") ? 0.8 : 1);
     const pz = s.event === "poison" && !s.n("dlq") ? 1.8 : 1;
     return {
       app: s.P,
@@ -26,7 +28,7 @@ export const data: LevelData = {
         nginx: s.RAW,
         rabbitmq: s.P,
         "worker-push": s.job(s.P * (1 - mail) * pz),
-        "worker-mail": s.job(s.P * mail * slow * pz),
+        "worker-mail": s.job(s.P * now * slow * pz),
         "idem-store": s.P,
       },
       path: [["nginx", 1], ["app", 1], ["rabbitmq", 1], ["db", 1 - s.hit]],
