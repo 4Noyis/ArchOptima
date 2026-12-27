@@ -211,11 +211,11 @@ Two paths from one client: metadata and blocks. The notifier is limited by waiti
 
 - **Links that count.** `wires` opens client → block server; the block server works only from there and only with MinIO behind it. Until the queue is there, the servers tell the notifier; RabbitMQ must have the notifier behind it.
 - **Latency reserve.** Wave 5 has 580 requests, not 600. The reference run used 94% of the latency limit; now no wave goes above 262 ms of 340 ms with any of the eight seeds.
-- **The dial works.** The load model had no dial. Now each option changes the jobs of the block server and the rows of the database. The dial starts at *The whole file*, which passes only wave 1.
+- **The dial works.** The load model had no dial. Now each option changes the jobs of the block server and the rows of the database. The dial starts at *The whole file*, which passes only wave 1 without cards.
 - **The CDN is a trap again.** `edgeShare` was 0.5, so the CDN took a part of the reads, although the files are private. It is 0 now.
 - **HAProxy and Redis** see only the metadata, because the blocks pass them by.
 - **★★★.** "Nobody loses an edit" came with every win, because wave 4 asks for a database with transactions. A queue can keep the missed week only when it runs before the laptop comes back, so the star asks for RabbitMQ in wave 2. That costs the same $330 and works without cards: all three stars in one run.
-- **MySQL** has transactions and passes the rule, but it is 96% full in wave 4 and 111% in wave 5. It wins only with the general card for indexes. The hint names PostgreSQL for this reason.
+- **MySQL** has transactions and passes the rule, but it is 96% full in wave 4 and 111% in wave 5. It wins only with the general card for indexes. The hint names PostgreSQL for this reason. It is no dead end: MySQL in wave 1, Redis already in wave 3, then in wave 4 MySQL sold for $20 and PostgreSQL bought. From there on the boards are those of the reference run, with $15 left at the end.
 - **Losing builds.** *Devices ask for changes* named wave 3, but its two Go servers were already 3% too full in wave 2. Now it has two Node.js servers, which are 154% full in wave 2, and the money of wave 2 is enough for it.
 - **Lost text.** It fits every way to lose: each part and each rule belongs to the metadata or to the blocks.
 
