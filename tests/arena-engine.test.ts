@@ -607,7 +607,7 @@ describe("kurulum denetimi", () => {
     ["order-events", { node: 1, kafka: 1, postgres: 1 }, ["client>node-1", "node-1>kafka-1", "kafka-1>postgres-1"], /Node\.js sunucu bir veritabanına bağlı değil/], // kuyruktan okunmaz
     ["ledger", { haproxy: 1, go: 2, postgres: 2 }, ["client>haproxy-1", "haproxy-1>go-1", "haproxy-1>go-2", "go-1>postgres-1", "go-2>postgres-2"], /arasında bölünmüş.*tek bir veritabanına/],
     ["monolith-split", { facade: 1, java: 1, "module-svc": 1, mysql: 1, postgres: 1 }, ["client>facade-1", "facade-1>java-1", "facade-1>module-svc-1", "java-1>mysql-1", "module-svc-1>postgres-1"], /aralarına .+ bağlayın/],
-    ["monolith-split", { java: 1, "module-svc": 1, acl: 1, mysql: 1 }, ["client>module-svc-1", "module-svc-1>acl-1", "acl-1>java-1", "java-1>mysql-1", "module-svc-1>mysql-1"], /önlerinde yük dengeleyici yok/],
+    ["autocomplete", { cdn: 1, go: 2, postgres: 1 }, ["client>cdn-1", "cdn-1>go-1", "cdn-1>go-2", "go-1>postgres-1", "go-2>postgres-1"], /önlerinde yük dengeleyici yok/],
   ])("%s: %o, %o", (level, build, links, reason) => {
     const board = bare(level, build, links);
     expect(errors(board).join(" ")).toMatch(reason);
@@ -630,6 +630,18 @@ describe("kurulum denetimi", () => {
   it("denetim parçası trafik iletmez: yalnız ona bağlı önbellek boşta sayılır", () => {
     const links = ["client>node-1", "node-1>postgres-1", "ansible-1>node-1", "ansible-1>redis-1"];
     expect(analyze(bare("office-portal", { node: 1, postgres: 1, ansible: 1, redis: 1 }, links)).idle).toEqual(["redis-1"]);
+  });
+  it("yardımcı istek iletmez: yalnız ondan ok alan sunucu ve dengeleyici boşta kalır, yazdığı depo çalışır", () => {
+    const build: Build = { haproxy: 1, go: 2, postgres: 1, "trie-cache": 1, "trie-builder": 1 };
+    const links = ["client>haproxy-1", "haproxy-1>go-1", "go-1>postgres-1", "go-2>postgres-1", "go-1>trie-cache-1", "trie-builder-1>postgres-1"];
+    const idle = (...more: string[]) => analyze(bare("autocomplete", build, [...links, ...more])).idle;
+    expect(idle("trie-builder-1>go-2", "trie-builder-1>trie-cache-1")).toEqual(["go-2"]);
+    expect(idle("haproxy-1>go-2", "trie-builder-1>trie-cache-1")).toEqual([]);
+    // Yardımcının yazdığı depo, sunucuya bağlı olmasa da işin içindedir.
+    const fed = bare("autocomplete", { go: 1, postgres: 1, "trie-cache": 1, "trie-builder": 1 }, ["client>go-1", "go-1>postgres-1", "trie-builder-1>postgres-1", "trie-builder-1>trie-cache-1"]);
+    expect(analyze(fed).idle).toEqual([]);
+    const old = ["client>module-svc-1", "module-svc-1>acl-1", "acl-1>java-1", "java-1>mysql-1", "module-svc-1>mysql-1"];
+    expect(analyze(bare("monolith-split", { java: 1, "module-svc": 1, acl: 1, mysql: 1 }, old)).idle).toEqual(["java-1"]);
   });
   it("boşta kalan parça uyarı verir, dalgayı engellemez", () => {
     const board = bare("video", { node: 1, mysql: 1, minio: 1, cdn: 1 }, ["client>node-1", "node-1>mysql-1"]);
@@ -689,7 +701,7 @@ describe("tahminin sözü, yük modeli olan bölümlerde", () => {
     }
     expect(Math.min(seen.wins, seen.loses)).toBeGreaterThan(300);
     expect(seen.close).toBeGreaterThan(20);
-  }, 60_000);
+  });
 });
 
 describe("sınır değerler", () => {

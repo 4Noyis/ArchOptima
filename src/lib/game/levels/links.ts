@@ -204,6 +204,9 @@ function gives(level: LevelDef, b: Board, n: GNode, seen: readonly string[] = []
   return !wanted || receivers(b, n).some((z) => wanted.includes(z.kind) && !seen.includes(z.id) && gives(level, b, z, [...seen, n.id]));
 }
 
+/** Yardımcının yazabileceği yerler. Yardımcı istek taşımaz: sunucuya, dengeleyiciye ya da kapıya çizilen oku onları trafiğe bağlamaz. */
+const KEEPS: readonly Role[] = ["db", "replica", "cache", "store", "queue"];
+
 /**
  * İstemciden okların yönünde ulaşılan parçalar; yardımcılar bağlı oldukları parça trafikteyse sayılır.
  * Bölümün `worksWith` ve `feeds` koşulları burada uygulanır; işini veremeyen kuyruk ise boşta sayılmaz, analyzeLevel onu hata olarak bildirir.
@@ -211,12 +214,12 @@ function gives(level: LevelDef, b: Board, n: GNode, seen: readonly string[] = []
 function reach(level: LevelDef, b: Board): Set<string> {
   const active = new Set([CLIENT_ID]);
   const fits = (n: GNode, other: string) => (level.worksWith?.[n.kind]?.includes(byId(b, other)!.kind) ?? true) && (roleOf(n.kind) === "queue" || gives(level, b, n));
-  const follow = (id: string) => {
-    for (const n of out(b, id)) if (!active.has(n.id) && fits(n, id)) enter(n);
+  const follow = (id: string, helper = false) => {
+    for (const n of out(b, id)) if (!active.has(n.id) && fits(n, id) && (!helper || KEEPS.includes(roleOf(n.kind)))) enter(n);
   };
   const enter = (n: GNode) => {
     active.add(n.id);
-    if (roleOf(n.kind) !== "control") follow(n.id); // denetim parçası trafik iletmez
+    if (roleOf(n.kind) !== "control") follow(n.id, isHelper(n.kind)); // denetim parçası hiçbir yere yazmaz
   };
   follow(CLIENT_ID);
   for (let found = true; found; ) {
