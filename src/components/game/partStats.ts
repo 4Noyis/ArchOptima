@@ -2,10 +2,10 @@ import type { T } from "@/i18n/core";
 import type { Board } from "@/lib/game/board";
 import { roleOf, SPECS, unitOf, type ComponentKind } from "@/lib/game/components";
 import { cacheHitOf, edgeHitOf, type Mods, type NodeLoad, type WaveResult } from "@/lib/game/simulation";
-import { hasLimit, rateText, shopStats } from "./HoverCard";
+import { hasLimit, idleState, rateText, shopStats } from "./HoverCard";
 import { heatLabel, toneOf, type StatusTone } from "./shared";
 
-export { hasLimit };
+export { hasLimit, idleState };
 
 /* Parça panelinin metinleri. Değerler SPECS'ten okunur: yeni bir araç eklenince burası değişmez. */
 
@@ -36,6 +36,6 @@ export function loadState(kind: ComponentKind, load: NodeLoad, t: T): { load?: s
   const text = rateText(kind, load, t);
   if (kind === "client") return { load: text };
   if (load.down) return { state: t("ARIZA · trafik yok"), tone: "bad" };
-  if (!hasLimit(load)) return { state: t("çalışıyor"), tone: "ok" };
+  if (!hasLimit(load)) return idleState(load, t);
   return { load: text, state: `${t("%{n}", { n: Math.round(load.util * 100) })} (${heatLabel(load.util, t)})`, tone: toneOf(load.util), full: load.util };
 }

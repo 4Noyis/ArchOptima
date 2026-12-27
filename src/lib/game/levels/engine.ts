@@ -9,6 +9,7 @@ import { REPLICA_SHARE, roleOf, SPECS, type ComponentKind, type Role } from "../
 import { eventEffect } from "../events";
 import type { Wave } from "../scenario";
 import { cacheHitOf, edgeHitOf, peakRate, queue, r1, type Mods, type NodeLoad, type SimOptions, type WaveResult } from "../simulation";
+import { dialParts } from "./dial";
 import { isHelper, usesOf } from "./links";
 import type { LevelDef, Sym } from "./types";
 
@@ -152,6 +153,7 @@ export function simulateLevel(level: LevelDef, board: Board, topo: Topology, wav
   const extra = (dial: string) => data.model({ ...s, dial }).extraMs ?? 0;
   const waitMs = level.dial ? extra(s.dial) - Math.min(...level.dial.options.map((o) => extra(o.id))) : 0;
   const option = level.dial?.options.find((o) => o.id === s.dial);
+  if (option?.off) for (const n of live) if (dialParts(level.dial!).includes(n.kind) && !loads[n.id].down) loads[n.id] = { ...loads[n.id], off: true };
   const held = option && latencyMs >= goal && latencyMs - waitMs < goal && waitMs > latencyMs / 2 ? { option: t(option.label), ms: Math.round(waitMs) } : undefined;
 
   const broken = data.rules.flatMap((rule, i) => ((rule.wave === 0 || rule.wave === number) && !rule.ok(s) ? [i] : []));

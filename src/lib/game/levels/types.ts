@@ -107,7 +107,7 @@ export type Dial = {
   /** Başlangıçta seçili olan (en iyisi olmamalı). */
   initial: string;
 };
-export type DialOption = { id: string; label: string; effect: string };
+export type DialOption = { id: string; label: string; effect: string; /** Bu seçenekte parça iş görmez: tahtada ve panelde “çalışıyor” yerine “kapalı” yazar. */ off?: true };
 
 /** Bölüm kartı: genel kartların yanında sunulur. Etkisi modelde `s.card(id)` ile okunur ya da `grant` ile hemen verilir. */
 export type LevelCard = {

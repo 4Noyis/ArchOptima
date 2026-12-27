@@ -14,7 +14,7 @@ export type Mods = { appBonus: number; dbRead: number; dbWrite: number; cacheHit
 /** Senaryonun temel Redis isabeti (varsayılan %65) ile başlangıç değiştiricileri. */
 export const baseMods = (cacheHit = 0.65): Mods => ({ appBonus: 0, dbRead: 0, dbWrite: 0, cacheHit, lbMsCut: 0, lbBonus: 0 });
 
-export type NodeLoad = { load: number; capacity: number; util: number; unit: string; note: string; /** Olay nedeniyle devre dışı. */ down?: boolean };
+export type NodeLoad = { load: number; capacity: number; util: number; unit: string; note: string; /** Olay nedeniyle devre dışı. */ down?: boolean; /** Oyuncu ayarını kapalı tutuyor: arızalı değil, ama iş de görmüyor. */ off?: boolean };
 export type WaveResult = {
   requests: number;
   peakRate: number;

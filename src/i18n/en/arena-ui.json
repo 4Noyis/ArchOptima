@@ -57,6 +57,7 @@
   "Sunuculara inen: {n} istek/sn": "Reaching the servers: {n} req/s",
   "Kısaca": "In short",
   "çalışıyor": "running",
+  "kapalı": "off",
   "Fatura: bu dalga geçilince −${amount} ({name})": "Bill: −${amount} after this wave ({name})",
   "Fatura: bu dalgadan sonra yok": "Bill: none after this wave",
   "Fatura: {name} tahtadayken her dalgadan sonra kesilir": "Bill: charged after each wave while {name} is on the board",

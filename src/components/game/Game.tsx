@@ -815,7 +815,7 @@ export function Inspector({
   return (
     <section className={`${styles.inspector} ${n.at[0] > 3 ? styles.inspectorLeft : ""}`} data-tour="inspector" aria-labelledby="inspect-title">
       <header>
-        <IsoIcon kind={n.kind} led={near ? COLOR.close : heat(load?.util)} className={styles.tipArt} />
+        <IsoIcon kind={n.kind} led={near ? COLOR.close : heat(load?.off ? undefined : load?.util)} className={styles.tipArt} />
         <h2 id="inspect-title">{label(run.board, id, t)}</h2>
         <button type="button" onClick={onClose} aria-label={t("Kapat")}>
           ×

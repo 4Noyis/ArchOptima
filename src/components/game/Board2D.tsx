@@ -12,7 +12,7 @@ import { PrebuiltMark, type BoardProps } from "./Prebuilt";
 import { closeParts } from "./forecast";
 import { wholeRate } from "./levelInfo";
 import { COLOR, StatusIcon, type Tone } from "./StatusIcon";
-import { hasLimit } from "./partStats";
+import { hasLimit, idleState } from "./partStats";
 import { GAME_LOGOS, gameLogo, heat, heatLabel, LINK_KIND, linkKind, linkTraffic, packetCount, PACKET_PATH, TONE_COLOR, toneOf, type LinkKind } from "./shared";
 import styles from "./game.module.css";
 
@@ -197,17 +197,17 @@ export default function Board2D(props: BoardProps) {
           const { x, y } = center(n.at);
           const load = forecast?.loads[n.id];
           const down = !!load?.down;
-          const free = !!load && !down && n.kind !== "client" && !hasLimit(load);
+          const free = load && !down && n.kind !== "client" && !hasLimit(load) ? idleState(load, t) : null;
           const util = n.kind === "client" || down || free ? undefined : load?.util;
           /** 3B görünümle aynı durum dili. */
           const nearly = near.get(n.id);
-          const tone: Tone = down || errorNodes.has(n.id) ? "bad" : idle.has(n.id) || n.kind === "client" ? "off" : nearly ? "close" : free ? "ok" : toneOf(util);
+          const tone: Tone = down || errorNodes.has(n.id) ? "bad" : idle.has(n.id) || n.kind === "client" ? "off" : nearly ? "close" : free ? free.tone : toneOf(util);
           const isSel = sel === n.id;
           const connectSrc = tool.type === "connect" && tool.from === n.id;
           const target = tool.type === "connect" && tool.from !== n.id ? canConnect(board, tool.from, n.id, t) : null;
           const canStart = editable && SOURCE_ROLES.includes(spec.role);
           const name = label(board, n.id, t);
-          const status = down ? t("olay nedeniyle arızalı, trafik almıyor") : errorNodes.has(n.id) ? t("hata var") : idle.has(n.id) ? t("boşta, trafik yolunda değil") : free ? t("çalışıyor") : util !== undefined ? t("tahmini doluluk %{pct} ({level})", { pct: Math.round(util * 100), level: heatLabel(util, t) }) : n.kind === "client" && load ? t("{n} istek/sn üretir", { n: wholeRate(load.load) }) : "";
+          const status = down ? t("olay nedeniyle arızalı, trafik almıyor") : errorNodes.has(n.id) ? t("hata var") : idle.has(n.id) ? t("boşta, trafik yolunda değil") : free ? free.state : util !== undefined ? t("tahmini doluluk %{pct} ({level})", { pct: Math.round(util * 100), level: heatLabel(util, t) }) : n.kind === "client" && load ? t("{n} istek/sn üretir", { n: wholeRate(load.load) }) : "";
           const where = t("{name}, {role}, sütun {col} satır {row}", { name, role: t(spec.roleLabel), col: n.at[0] + 1, row: n.at[1] + 1 });
           return (
             <div
@@ -248,7 +248,7 @@ export default function Board2D(props: BoardProps) {
                 <b>{shortLabel(board, n.id, t)}</b>
                 <small>
                   {(n.kind !== "client" || errorNodes.has(n.id)) && <StatusIcon tone={tone} size={13} />}
-                  {n.kind === "client" ? (load ? t("{n} istek/sn", { n: wholeRate(load.load) }) : "") : down ? t("ARIZA") : idle.has(n.id) ? t("boşta") : free ? t("çalışıyor") : util !== undefined ? <span className={tone === "close" ? styles.closePct : ""}>{t("%{n}", { n: Math.round(util * 100) })}</span> : ""}
+                  {n.kind === "client" ? (load ? t("{n} istek/sn", { n: wholeRate(load.load) }) : "") : down ? t("ARIZA") : idle.has(n.id) ? t("boşta") : free ? free.state : util !== undefined ? <span className={tone === "close" ? styles.closePct : ""}>{t("%{n}", { n: Math.round(util * 100) })}</span> : ""}
                   {tone === "close" && <span className={styles.closeWord}>{t("kıl payı")}</span>}
                 </small>
                 {n.kind !== "client" && !free && (

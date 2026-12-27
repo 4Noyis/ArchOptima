@@ -18,7 +18,7 @@ import { badge, cellMark, contactShadow, disposeScene, floorSheet, Model, packet
 import { PrebuiltMark, type BoardProps } from "./Prebuilt";
 import { closeParts } from "./forecast";
 import { COLOR, StatusIcon, type Tone } from "./StatusIcon";
-import { hasLimit } from "./partStats";
+import { hasLimit, idleState } from "./partStats";
 import { GAME_LOGOS, heatLabel, LINK_KIND, linkKind, linkTraffic, packetCount, TONE_COLOR, toneOf, type LinkKind, type ViewProps } from "./shared";
 import styles from "./board3d.module.css";
 
@@ -333,7 +333,7 @@ export default function Board3D(props: BoardProps) {
   }, [board.nodes]);
   /** 2B görünümle aynı durum: arıza ve kurulum hatası kırmızı, yolda olmayan gri, gerisi doluluğa göre. */
   const near = closeParts(forecast, t);
-  const toneFor = (n: GNode): Tone => (forecast?.loads[n.id]?.down || errorNodes.has(n.id) ? "bad" : idle.has(n.id) || n.kind === "client" ? "off" : near.has(n.id) ? "close" : toneOf(forecast?.loads[n.id]?.util));
+  const toneFor = (n: GNode): Tone => (forecast?.loads[n.id]?.down || errorNodes.has(n.id) ? "bad" : idle.has(n.id) || n.kind === "client" ? "off" : near.has(n.id) ? "close" : forecast?.loads[n.id]?.off ? "off" : toneOf(forecast?.loads[n.id]?.util));
   const pos = (id: string) => board.nodes.find((n) => n.id === id);
 
   const down = (id: string) => (e: ThreeEvent<PointerEvent>) => {
@@ -430,7 +430,7 @@ export default function Board3D(props: BoardProps) {
         {board.nodes.map((n) => {
           const load = forecast?.loads[n.id];
           const down = !!load?.down;
-          const free = !!load && !down && n.kind !== "client" && !hasLimit(load);
+          const free = load && !down && n.kind !== "client" && !hasLimit(load) ? idleState(load, t) : null;
           const util = n.kind === "client" || down || free ? undefined : load?.util;
           const sel = selection === n.id;
           const nearly = toneFor(n) === "close";
@@ -451,7 +451,7 @@ export default function Board3D(props: BoardProps) {
                 data-node={n.id}
                 className={`${styles.label} ${sel ? styles.selected : ""} ${idle.has(n.id) ? styles.idle : ""}`}
                 aria-pressed={sel}
-                aria-label={`${where}${prebuilt.has(n.id) ? `, ${t("baştan beri burada")}` : ""}${util !== undefined ? `, ${t("tahmini doluluk %{pct} ({level})", { pct: Math.round(util * 100), level: heatLabel(util, t) })}` : ""}${nearly ? `, ${near.get(n.id)}` : ""}${free ? `, ${t("çalışıyor")}` : ""}${idle.has(n.id) ? `, ${t("boşta")}` : ""}${down ? `, ${t("olay nedeniyle arızalı")}` : ""}${target && !target.ok ? `. ${t("Bağlanamaz: {reason}", { reason: target.reason })}` : ""}`}
+                aria-label={`${where}${prebuilt.has(n.id) ? `, ${t("baştan beri burada")}` : ""}${util !== undefined ? `, ${t("tahmini doluluk %{pct} ({level})", { pct: Math.round(util * 100), level: heatLabel(util, t) })}` : ""}${nearly ? `, ${near.get(n.id)}` : ""}${free ? `, ${free.state}` : ""}${idle.has(n.id) ? `, ${t("boşta")}` : ""}${down ? `, ${t("olay nedeniyle arızalı")}` : ""}${target && !target.ok ? `. ${t("Bağlanamaz: {reason}", { reason: target.reason })}` : ""}`}
                 title={target && !target.ok ? target.reason : undefined}
                 onPointerDown={(e) => e.button === 0 && onNodePointerDown(n.id, e.nativeEvent)}
                 onClick={(e) => e.detail === 0 && onNodeActivate(n.id)}

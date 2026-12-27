@@ -227,6 +227,28 @@ describe("ayarın görünüşü", () => {
       expect(scrollIntoView.mock.calls).toEqual([[{ block: "nearest" }]]);
     }
   });
+  it("kapalı ayarda parçanın paneli “kapalı” der, seçenek açılınca “çalışıyor”", () => {
+    const { run: steps } = designOf("flash-sale");
+    const board = boardOf("flash-sale", { ...steps[0], autoscaler: 1 });
+    const id = "autoscaler-1";
+    expect(analyze(board).idle).not.toContain(id);
+    const state = (option: string, t = tTr) => {
+      const load = forecastOf("flash-sale", board, 1, { dial: option }).loads[id];
+      return [loadState("autoscaler", load, t), loadText("autoscaler", load, t)];
+    };
+    expect(LEVELS["flash-sale"]!.dial!.options.map((o) => o.id)).toEqual(["off", "cpu", "schedule"]);
+    expect(state("off")).toEqual([{ state: "kapalı", tone: "off" }, "kapalı"]);
+    expect(state("off", tEn)).toEqual([{ state: "off", tone: "off" }, "off"]);
+    for (const option of ["cpu", "schedule"]) expect(state(option), option).toEqual([{ state: "çalışıyor", tone: "ok" }, "çalışıyor"]);
+    const run = { ...go(newRun(1), { type: "start", scenario: "flash-sale" }), board };
+    const panel = (option: string) => text(createElement(Inspector, { run: { ...run, dial: option }, id, editable: true, forecastLoads: forecastOf("flash-sale", board, 1, { dial: option }), tool: { type: "none" }, onConnect: nothing, onDisconnect: nothing, onMove: nothing, onSell: nothing, onStartConnect: nothing, onDial: nothing, onClose: nothing }));
+    expect(panel("off")).toMatch(/ kapalı /);
+    expect(panel("off")).not.toContain("çalışıyor");
+    expect(panel("cpu")).toContain("çalışıyor");
+    // Adı “Kapalı” olan her seçenek bunu işaretler; başka parçalar etkilenmez.
+    for (const l of Object.values(LEVELS)) for (const o of l?.dial?.options ?? []) expect(!!o.off, `${l!.id} ${o.id}`).toBe(o.label === "Kapalı");
+    expect(Object.entries(forecastOf("flash-sale", board, 1, { dial: "off" }).loads).filter(([, load]) => load.off).map(([key]) => key)).toEqual([id]);
+  });
   it("ayar birkaç türün üstünde durabilir: hangisi tahtadaysa panelinde açılır, hiçbiri yoksa hepsi yazar", () => {
     const { on } = dial;
     try {
