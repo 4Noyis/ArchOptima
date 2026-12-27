@@ -255,8 +255,8 @@ export function analyzeLevel(level: LevelDef, b: Board, t: T): Topology {
 
   const mains = live.filter((n) => isMain(level, n)).sort((x, y) => level.data.dbKinds.indexOf(x.kind) - level.data.dbKinds.indexOf(y.kind));
   if (needs.db) {
-    // Sunucu veriye doğrudan ya da bir servisin arkasından ulaşır; kuyruk yalnız yazar, okutmaz.
-    const reads = (id: string, seen: string[] = []): boolean => out(b, id).some((n) => isMain(level, n) || (roleOf(n.kind) === "service" && !seen.includes(n.id) && reads(n.id, [...seen, n.id])));
+    // Sunucu veriye doğrudan ya da bir servisin arkasından ulaşır; kuyruk yalnız yazar, okutmaz. Boşta kalan veritabanı (`worksWith`) sayılmaz.
+    const reads = (id: string, seen: string[] = []): boolean => out(b, id).some((n) => (isMain(level, n) && active.has(n.id)) || (roleOf(n.kind) === "service" && !seen.includes(n.id) && reads(n.id, [...seen, n.id])));
     for (const a of apps) if (!reads(a.id)) err(t("{name} bir veritabanına bağlı değil: veriyi kaydedemez ve okuyamaz. Sunucuyu bir veritabanına bağlayın.", { name: label(b, a.id, t) }), [a.id]);
     if (!needs.app && entry && !mains.length) err(t("Gelen veri hiçbir veritabanına ulaşmıyor: hiçbir şey kaydedilmez. Yolun sonuna bir veritabanı bağlayın."));
   }

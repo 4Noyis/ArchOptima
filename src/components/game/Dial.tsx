@@ -3,6 +3,7 @@
 import { useId } from "react";
 import { useT } from "@/i18n/context";
 import { SPECS } from "@/lib/game/components";
+import { dialParts } from "@/lib/game/levels/dial";
 import type { Dial } from "@/lib/game/levels/types";
 import type { WaveResult } from "@/lib/game/simulation";
 import { StatusIcon } from "./StatusIcon";
@@ -47,7 +48,7 @@ export function DialHint({ dial, value, placed, editable, onOpen }: { dial: Dial
         <circle cx={6} cy={11} r={2.3} />
       </svg>
       <span>
-        {t(dial.title)}: {placed ? <b>{t(dial.options.find((o) => o.id === value)!.label)}</b> : t("önce {name} gerekir", { name: t(SPECS[dial.on].name) })}{" "}
+        {t(dial.title)}: {placed ? <b>{t(dial.options.find((o) => o.id === value)!.label)}</b> : t("önce {name} gerekir", { name: dialParts(dial).map((k) => t(SPECS[k].name)).join(t(" ya da ")) })}{" "}
         {placed && editable && (
           <button type="button" className={styles.backLink} onClick={onOpen}>
             {t("değiştir")}

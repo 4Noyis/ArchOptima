@@ -16,6 +16,8 @@ export const data: LevelData = {
   ],
   model: (s) => {
     const chk = s.n("kgs") ? 0 : 1;
+    // "Ayrılmış anahtarlar" kartı: servise yüz linkte bir uğranır, kullanıcı onu beklemez.
+    const block = s.card("block");
     return {
       app: s.P,
       db: { reads: s.P * s.r * (1 - s.hit) + s.P * s.w * chk, writes: s.P * s.w },
@@ -24,11 +26,10 @@ export const data: LevelData = {
         memcached: s.P * s.r,
         haproxy: s.RAW,
         nginx: s.RAW,
-        kgs: s.P * s.w,
+        kgs: (s.P * s.w) / (block ? 100 : 1),
       },
-      path: [["haproxy", 1], ["nginx", 1], ["app", 1], ["db", s.r * (1 - s.hit) + s.w], ["kgs", s.w]],
+      path: [["haproxy", 1], ["nginx", 1], ["app", 1], ["db", s.r * (1 - s.hit) + s.w], ["kgs", block ? 0 : s.w]],
     };
   },
-  rules: [
-  ],
+  rules: [],
 };
