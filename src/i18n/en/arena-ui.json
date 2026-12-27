@@ -62,5 +62,8 @@
   "Fatura: {name} tahtadayken her dalgadan sonra kesilir": "Bill: charged after each wave while {name} is on the board",
   "Faturalar: −${total}, harcamaya dahil": "Bills: −${total}, included in the spending",
   "Fatura: −${bill}.": "Bill: −${bill}.",
-  "DALGA {n} GEÇİLDİ · +{reward} BÜTÇE · −{bill} FATURA · BİR KART SEÇ": "WAVE {n} PASSED · +{reward} BUDGET · −{bill} BILL · PICK A CARD"
+  "DALGA {n} GEÇİLDİ · +{reward} BÜTÇE · −{bill} FATURA · BİR KART SEÇ": "WAVE {n} PASSED · +{reward} BUDGET · −{bill} BILL · PICK A CARD",
+  "“{option}” ayarı her yanıtı {ms} ms bekletir: gecikme sınırı bu yüzden aşılır.": "The setting “{option}” holds every answer back for {ms} ms: that is what breaks the latency limit.",
+  "{name} bu dalgada çalışmayacak, yerini alacak parça da yok: bütün istekler düşer.": "{name} will be down in this wave and nothing can take its place: every request will be dropped.",
+  "{n} {unit}": "{n} {unit}"
 }

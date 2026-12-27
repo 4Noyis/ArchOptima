@@ -13,14 +13,17 @@ export type Dict = Record<string, string>;
  */
 export type T = (text: string, vars?: Vars) => string;
 
-const fill = (text: string, vars?: Vars) =>
+/** Kesirli sayı Türkçe metinde virgülle yazılır: 20,3. */
+const say = (value: string | number, turkish: boolean) => (turkish && typeof value === "number" ? String(value).replace(".", ",") : String(value));
+
+const fill = (text: string, vars: Vars | undefined, turkish: boolean) =>
   vars
     ? text.replace(/\{(\w+)(?:\|([^|{}]*)\|([^|{}]*))?\}/g, (m, k: string, one?: string, other?: string) =>
-        !(k in vars) ? m : one !== undefined ? (Number(vars[k]) === 1 ? one : other!) : String(vars[k]),
+        !(k in vars) ? m : one !== undefined ? (Number(vars[k]) === 1 ? one : other!) : say(vars[k], turkish),
       )
     : text;
 
-export const makeT = (dict?: Dict): T => (text, vars) => fill(dict?.[text] ?? text.replace(/##.*$/, ""), vars);
+export const makeT = (dict?: Dict): T => (text, vars) => fill(dict?.[text] ?? text.replace(/##.*$/, ""), vars, !dict);
 /** Türkçe (kaynak dil): sözlük gerekmez. */
 export const tTr: T = makeT();
 /** Tanım yerinde çevrilemeyen sabitleri işaretler; gösterilirken `t(...)` ile çevrilir. */

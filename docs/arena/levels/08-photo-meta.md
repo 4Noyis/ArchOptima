@@ -27,8 +27,8 @@ referenceRun:
   - {cassandra: 1, go: 1, minio: 1, presigner: 1}
   - {cdn: 1, rabbitmq: 1, thumbnailer: 1}
   - {haproxy: 1, node: 1, redis: 1}
-  - {go: 1}
-  - {node: 1}
+  - {go: 1, node: 1}
+  - {}
 mechanics: [M1, M2, M3, M7, M9, M11]
 sources: [azure-pattern-valet-key, primer-scaling-aws, cloudflare-what-is-cdn, system-design-interview-v1]
 ---
@@ -58,7 +58,7 @@ A photo club grew into a social network. Every upload squeezes through the same 
 **Objectives**
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $430 or less.
+- ★★ Do it for $400 or less.
 - ★★★ No picture byte passes through an application server in any wave.
 
 ## Target architecture
@@ -117,6 +117,7 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 |---|---|
 | `thr` | `(.3 if n(presigner) else 8)` |
 | `img` | `0 if n(cdn) else 1.2` |
+| `files` | `P·up·(3 if n(presigner) and dial != "minutes" else 1)` |
 
 | Part | Load |
 |---|---|
@@ -124,10 +125,10 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 | Database | reads `P·r·(1-hit)`, writes `P·w` |
 | Redis | `P·r` |
 | HAProxy | `RAW` |
-| Object storage (MinIO / S3) | `P·up·2` |
+| Object storage (MinIO / S3) | `files·2` |
 | Upload token service | `P·up` |
-| RabbitMQ | `P·up` |
-| Thumbnail worker | `job(P·up)` |
+| RabbitMQ | `files` |
+| Thumbnail worker | `job(files)` |
 
 `up` is the share of uploads. An upload through a server costs as much as 8 requests, with a token 0.3. Without a CDN each page view loads 1.2 pictures from the servers.
 
@@ -135,14 +136,15 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 
 - Always: object storage for the pictures. (`n(minio)`)
 - Wave 2: a queue and a worker for thumbnails. (`n(thumbnailer) and n(rabbitmq)`)
+- Always: an upload link with an end. (`not n(presigner) or dial != "forever"`)
 
 ## Dial
 
 **Lifetime of the upload link.** One setting, three choices. It costs nothing.
 
 - ✔ **3 minutes, one file**: a leaked link is useless soon.
-- **1 day**: works, but a leaked link is used for spam: the thumbnail load triples.
-- **No limit**: strangers fill your storage: wave 2 is lost.
+- **1 day**: works, but a leaked link is used for spam: storage, queue and thumbnail worker get three times as many pictures.
+- **No limit**: strangers fill your storage: every wave is lost while the token service is on the board.
 
 ## Reference run
 
@@ -153,12 +155,12 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 | 1 | Apache Cassandra + Go + Object storage (MinIO / S3) + Upload token service | $155 / $195 | Servers 61% | 91 ms | Go signs the link; the picture never touches the server. No garbage collection to worry about. |
 | 2 | Cloudflare CDN + RabbitMQ + Thumbnail worker | $255 / $265 | Apache Cassandra 60% | 100 ms | The CDN comes before the albums do. Thumbnails run in the background. |
 | 3 | HAProxy + Node.js + Redis | $325 / $335 | Servers 83% | 249 ms | A second server for the filter trend, and Redis for the like counts. |
-| 4 | Go | $370 / $405 | Servers 68% | 123 ms | Three servers, so two remain after the bad release. |
-| 5 | Node.js | $400 / $475 | Servers 70% | 154 ms | The celebrity picture is served by the edge. The servers only count hearts. |
+| 4 | Go + Node.js | $400 / $405 | Servers 68% | 158 ms | The first server crashes. The three others carry the load. |
+| 5 | – | $400 / $475 | Servers 70% | 154 ms | Nothing to buy. The celebrity picture is served by the edge, the servers only count hearts. |
 
 **Builds that lose**
 
-- **Uploads through the servers** (Cloudflare CDN + Nginx + 2× Go + Redis + Apache Cassandra + Object storage (MinIO / S3) + RabbitMQ + Thumbnail worker): fails in wave 3. Each upload blocks a server like eight normal requests.
+- **Uploads through the servers** (Cloudflare CDN + HAProxy + 2× Go + Redis + Apache Cassandra + Object storage (MinIO / S3) + RabbitMQ + Thumbnail worker): fails in wave 3. Each upload blocks a server like eight normal requests.
 - **No CDN** (HAProxy + 3× Go + Redis + Apache Cassandra + Object storage (MinIO / S3) + Upload token service + RabbitMQ + Thumbnail worker): fails in wave 4. The servers are busy delivering the same pictures.
 
 ## Questions
@@ -205,11 +207,21 @@ Level cards, offered next to the general ones:
 ## Ending
 
 - **Won:** The albums are safe, the hearts are counted. The club president liked my work. I did not like it back.
-- **Lost:** The likes hang in the air. Check what your servers were doing: probably carrying pictures.
+- **Lost:** The likes hang in the air. Read the reason first. Then ask yourself: are your servers still carrying pictures?
 
 ## Build notes
 
-New: a second path that does not touch the servers (client → storage, client → CDN).
+New: a second path that does not touch the servers (client → storage, client → CDN). Numbers in `src/lib/game/levels/data/photo-meta.ts`, texts in `src/lib/game/levels/photo-meta.ts`, English in `src/i18n/en/levels/photo-meta.json`, tests in `tests/arena/photo-meta.test.ts`.
+
+- **Reference run.** The crash of wave 4 takes the server that was bought first, the Go server. Three servers then leave 103% on the weakest one and every seed loses. The Node.js server of wave 5 is now bought in wave 4; the total stays $400.
+- **Links that count.** `wires` opens three arrows of the diagram: client → MinIO, CDN → MinIO, MinIO → RabbitMQ. MinIO works only with a link from the client, the token service only with one from a server, RabbitMQ only with one from MinIO or a server, and the thumbnail worker only behind RabbitMQ and with a link back to MinIO, where it puts the thumbnails.
+- **The dial.** *1 day* is comfortable until wave 3 and breaks in wave 4 at the thumbnail worker (101%). A second worker carries it, for $25. *No limit* loses every wave, not only wave 2: with one wave it would have been harmless in the others. Without the token service there are no links, so the setting does nothing.
+- **Third star.** The reference run buys the CDN in wave 2, so pictures pass through the server in wave 1. Buying CDN and token service at once needs Node.js in place of Go ($190 of $195) and ends at $385 with all three stars.
+- **★★.** The limit is the cost of the reference run (it was $430).
+- **Losing build.** *Uploads through the servers* used Nginx, which this shop does not sell. Now it is HAProxy; the wave is the same.
+- **Java.** Not a dead end: the boards of the reference run also win with Java in place of Go, for $30 more, which is over the limit of ★★. With the token service no large body reaches a server, so the reason in the trap list holds only without it.
+- **Not checked.** The game does not check that the CDN reads from MinIO. A server that reaches the database only through the token service counts as connected.
+- **Lost text.** It fits every way to lose: first the reason, then the question about the servers.
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M3 Asynchronous path, M7 Direct path, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 

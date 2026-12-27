@@ -101,7 +101,7 @@ flowchart LR
 
 | # | Name | Requests | Peak/s | Reads | Reward | Event | Effect | Answer |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Friends abroad | 90 | 9 | 40% | $40 | `regionLag` Far away users | +60 ms for every request; 500 open connections | short queues; an edge in front |
+| 1 | Friends abroad | 90 | 9 | 40% | $40 | `regionLag` Far away users | +60 ms for every request that a CDN does not answer: in this level all of them; 500 open connections | short queues; Go servers |
 | 2 | Link previews | 200 | 22 | 40% | $50 | `gcPause` Garbage collection | Node.js and Java lose 25% capacity and add 40 ms; 900 open connections | Go or Python, or spare capacity |
 | 3 | Group chats | 300 | 35 | 42% | $60 | `splitRoom` Split room | people in one room are on different gateways; 1300 open connections | pub/sub between the gateways |
 | 4 | Read receipts | 400 | 48 | 40% | $70 | `noisyNeighbor` Noisy neighbour | application servers lose 15% capacity; 1700 open connections | one more server |

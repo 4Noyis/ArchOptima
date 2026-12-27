@@ -269,7 +269,6 @@
   "Dayanıklılık": "Resilience",
   "Tahtaya ilk kurduğunuz uygulama sunucusu dalga boyunca çöker; yükünü diğerleri taşır.": "The first application server you placed is down for the whole wave; the others carry its load.",
   "Veri erişimi": "Data access",
-  "Tüm sunucuları önbelleğe bağlayın.": "Connect all servers to a cache.",
   "Çöp toplama duraklaması": "Garbage collection pause",
   "Çalışma zamanı": "Runtime",
   "Veritabanı yedeği": "Database backup",

@@ -258,7 +258,7 @@
 .targets .on { border-color: var(--blue-deep); background: var(--blue-deep); color: #fff; }
 .dial { display: grid; gap: 5px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .dial legend { margin-bottom: 5px; padding: 0; font-weight: 600; }
-.dial label { display: flex; align-items: flex-start; gap: 8px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--soft); cursor: pointer; }
+.dial label { display: flex; align-items: flex-start; gap: 8px; scroll-margin: 6px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--soft); cursor: pointer; }
 .dial label:hover { background: var(--blue-soft); }
 .dial label:has(input:checked) { border-color: var(--blue-deep); background: var(--blue-soft); }
 .dial label:has(input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; }

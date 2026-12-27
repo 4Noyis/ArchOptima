@@ -97,7 +97,7 @@ flowchart LR
 
 | # | Name | Requests | Peak/s | Reads | Reward | Event | Effect | Answer |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Airport morning | 140 | 14 | 60% | $30 | `regionLag` Far away users | +60 ms for every request; share `up` = 40% | short queues; an edge in front |
+| 1 | Airport morning | 140 | 14 | 60% | $30 | `regionLag` Far away users | +60 ms for every request that a CDN does not answer: in this level all of them; share `up` = 40% | short queues; Go servers |
 | 2 | Rush hour | 340 | 37 | 60% | $40 | `driverSwarm` Driver swarm | 75% of the requests are position updates; share `up` = 75% | a stream and a geo index |
 | 3 | Rain | 440 | 51 | 60% | $45 | `noisyNeighbor` Noisy neighbour | application servers lose 15% capacity; share `up` = 40% | one more server |
 | 4 | Friday night | 560 | 67 | 60% | $55 | `dbBackup` Database backup | database capacity −25%; share `up` = 45% | fewer reads through a cache, fewer writes through a queue |

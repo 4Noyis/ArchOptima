@@ -58,8 +58,8 @@ A small search engine wants its own index. The web is large, full of copies, and
 **Objectives**
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $300 or less.
-- ★★★ No site gets more than one request at a time.
+- ★★ Do it for $290 or less.
+- ★★★ No page is read twice: the seen set runs from the first wave on.
 
 ## Target architecture
 
@@ -124,11 +124,12 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 | URL frontier | `X·2` |
 | Fetcher | `X·dn·sl` |
 | Parser | `X` |
+| Apache Kafka | `X·.9` |
 | Seen set (Bloom filter) | `X·6` |
 | Object storage (MinIO / S3) | `X` |
-| Database | reads `U·.05`, writes `X·.9` |
+| Database | reads `U·.05`, writes `X·.9·(.5 if n(kafka) else 1)` |
 
-There are no users here: the wave is a list of pages to read. A name lookup without a cache makes a fetch 30% slower, and 120% slower when the resolver has trouble. Without the seen set, copies and mazes multiply the work.
+There are no users here: the wave is a list of pages to read. A name lookup without a cache makes a fetch 30% slower, and 120% slower when the resolver has trouble. Without the seen set, copies and mazes multiply the work. Kafka between the parsers and the index writes the documents in batches.
 
 **Pass rules.** Besides capacity and latency the wave needs:
 
@@ -157,7 +158,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 ### Entry question
 
-> The last batch holds 58 requests per second. Each request is a page that you must read.  
+> The last wave holds 58 requests per second. Each request is a page that you must read.  
 > You have $170, 5 waves, and a 900 ms limit per page.  
 > A big news site has 200 pages on your list. How do you fetch them?
 
@@ -179,7 +180,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 ### Checkpoint after wave 3
 
-> A calendar page links to "next day". And that one, too. When do you stop?
+> A calendar page links to “next day”. And that one, too. When do you stop?
 
 | Answer | Good | Reply |
 |---|---|---|
@@ -191,17 +192,24 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 Level cards, offered next to the general ones:
 
-- **Crawl by importance**: the same index quality with 20% fewer pages.
-- **Contact page**: sites that would block you allow you: slow sites have no effect.
+- **Crawl by importance**: unimportant pages are skipped: 20% fewer pages for every part.
+- **Contact page**: sites know who you are and do not block you, so no page is tried again: fetcher load −15%, and the wait for a page falls with it.
 
 ## Ending
 
 - **Won:** The index is full, and nobody sent a letter. That is the best result a crawler can have.
-- **Lost:** The crawler is stuck. Look: is it waiting, or is it reading the same thing again?
+- **Lost:** The crawler is stuck. Read the reason: is a link missing, is it waiting somewhere, or is it reading the same page again?
 
 ## Build notes
 
-No incoming traffic: the client node becomes the seed list, and the wave is a batch of pages. The goal counts milliseconds per page. "Path" of a token is a loop: new links go back to the frontier.
+No incoming traffic: the client node becomes the seed list, and the wave is a batch of pages. The goal counts milliseconds per page. "Path" of a token is a loop: new links go back to the frontier. Numbers in `src/lib/game/levels/data/web-crawler.ts`, texts in `src/lib/game/levels/web-crawler.ts`, English in `src/i18n/en/levels/web-crawler.json`, tests in `tests/arena/web-crawler.test.ts`.
+
+- **The loop on the board.** `wires` opens seen set → frontier. The chain counts only in its order: the fetcher works for the frontier, the parser for the fetcher, and the seen set only when it sends the new links back to the frontier. Pages may go to MinIO from the fetcher or from the parser.
+- **Contact page.** It removed the slow site of wave 1, but the first card comes after wave 1. Now it saves repeated fetches in every wave.
+- **★★★.** "One request per site" came with every win, because each wave asks for a frontier. The motto of the level is a better star: the seen set must run from wave 1. That needs one fetcher with a DNS cache instead of two fetchers, exactly the $170 of wave 1, and ends at the same $290: all three stars in one run, without cards.
+- **Kafka** had no load and no effect in the model, although the shop promises half of the writes. Now it carries the documents and halves the writes of the index. The level does not need it.
+- **★★** is the cost of the reference run.
+- **Lost text.** It fits every way to lose: a missing part, a full part or a high latency, and the calendar.
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M3 Asynchronous path, M5 Failure of any role, M6 Integrity counter, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 

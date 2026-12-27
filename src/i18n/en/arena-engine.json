@@ -12,8 +12,8 @@
   "{z} istek beklemez, kendi başına çalışır. Bağlantıyı ondan başlatın.": "{z} does not wait for requests; it works on its own. Start the connection from it.",
   "{who} {z} parçasına doğrudan bağlanamaz; istekler önce kapıdaki parçaya varır. Kapıda durabilenler: {names}.": "{who} cannot connect to {z} directly; requests reach the part at the door first. These can stand at the door: {names}.",
   "Dosya {z} parçasına doğrudan gidebilir, ama izni sunucudan alınır. Tahtadaki bu çizgi yalnız istekleri gösterir: {z} ve {permit} parçalarını sunucuya bağlayın.": "The file can go straight to {z}, but the permission comes from the server. This line on the board only shows requests: connect {z} and {permit} to the server.",
-  "Dosyalar {who} ile {z} arasında doğrudan gidip gelir, sunuculara uğramaz. Tahtadaki bu çizgi yalnız istekleri gösterir: {z} parçasını sunucuya bağlayın.": "Files travel directly between {who} and {z}, without passing the servers. This line on the board only shows requests: connect {z} to the server.",
-  "Dosyalar {z} parçasına {via} üzerinden yazılır. {via} parçasını sunucuya, {z} parçasını da {via} arkasına bağlayın.": "Files are written to {z} through {via}. Connect {via} to the server and {z} behind {via}.",
+  "Dosyalar {who} ile {z} arasında doğrudan gidip gelir, sunuculara uğramaz. Tahtadaki bu çizgi yalnız istekleri gösterir: {from} → {z} bağlantısını çizin.": "Files travel directly between {who} and {z}, without passing the servers. This line on the board only shows requests: draw {from} → {z}.",
+  "Dosyalar {z} parçasına {via} üzerinden yazılır. {from} → {via} → {z} bağlantılarını çizin.": "Files are written to {z} through {via}. Draw {from} → {via} → {z}.",
   "Ters yön: {z} trafiğin girişinde durur. Bağlantıyı istemciden ona doğru çizin.": "Wrong direction: {z} stands at the entrance of the traffic. Draw the connection from the client to it.",
   "{a} istek başlatmaz. Ondan şunlara bağlantı çıkabilir: {names}.": "{a} does not start requests. These can be connected from it: {names}.",
   "{a} bir kopyadır: kopyaladığı parçayı izler. Ondan bağlantı çıkmaz.": "{a} is a copy: it follows the part it copies. Nothing can be connected from it.",
@@ -30,6 +30,7 @@
   "Veri {names} arasında bölünmüş: birine yazılan kayıt ötekinde yok. Trafiği tek bir veritabanına bağlayın.": "The data is split between {names}: a record written to one is missing in the other. Connect the traffic to a single database.",
   "{name} kuyruğunu boşaltan parça yok: mesajlar birikir, kimse işlemez. Arkasına şunlardan birini bağlayın: {names}.": "Nothing empties the queue {name}: messages pile up and nobody processes them. Connect one of these behind it: {names}.",
   "{name} çalışan bir parçaya bağlı değil: para harcandı ama işe yaramıyor.": "{name} is not connected to a working part: the money is spent, but it does nothing.",
+  "{name} işe yaramıyor: onunla çalışan parça artık bu bölümde yok.": "{name} does nothing: this level no longer has a part that works with it.",
   "{name} işe yaramıyor: onu {names} parçasına bağlayın.": "{name} does nothing yet: connect it to {names}.",
   "{name} işe yaramıyor: ona {names} parçasından bağlantı çizin.": "{name} does nothing yet: draw a connection to it from {names}.",
   "{name} işe yaramıyor: ondan {names} parçasına bağlantı çizin.": "{name} does nothing yet: draw a connection from it to {names}.",
@@ -39,5 +40,8 @@
   "{n} parça yükü eşit paylaşıyor": "{n} parts share the load equally",
   "Bu bölümün yükü buradan geçmiyor": "The load of this level does not pass through here",
   "{name} çöktü ve yedeği yok: tüm istekler düştü. Aynı türden ikinci bir parça işi devralır.": "{name} crashed and there is no spare: all requests were dropped. A second part of the same kind takes over the work.",
-  "Fatura: −${bill}.": "Bill: −${bill}."
+  "Fatura: −${bill}.": "Bill: −${bill}.",
+  "{name}, {to} parçasına bağlı değil: istekleri arkasındaki bütün parçalara dağıtamaz. {name} → {to} bağlantısını da çizin.": "{name} is not connected to {to}: it cannot spread the requests over everything behind it. Draw {name} → {to} as well.",
+  "{name}, işini {mate} ile bölüşüyor ama {to} parçasına bağlı değil: ona düşen iş yarım kalır. {start} → {end} bağlantısını da çizin.": "{name} shares its work with {mate} but is not connected to {to}: its part of the work stays unfinished. Draw {start} → {end} as well.",
+  "Parçalar yetişti ama “{option}” ayarı her yanıtı {ms} ms bekletti; tahmini gecikme {latency} ms ≥ {goal} ms.": "The parts kept up, but the setting “{option}” held every answer back for {ms} ms; estimated latency {latency} ms ≥ {goal} ms."
 }

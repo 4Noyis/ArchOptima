@@ -39,12 +39,12 @@ const CORE_EVENTS: Record<CoreEventId, GameEvent> = mAll<Record<CoreEventId, Gam
   serverCrash: {
     id: "serverCrash", icon: "⚠", title: "Sunucu arızası", topic: "Dayanıklılık",
     effect: "Tahtaya ilk kurduğunuz uygulama sunucusu dalga boyunca çöker; yükünü diğerleri taşır.",
-    counter: "Yük dengeleyicinin arkasında bir yedek sunucu. Tek sunucuyla bütün istekler düşer.",
+    counter: "Yük dengeleyicinin arkasında yedek sunucu bulundurun; biri çökünce kalanlar bütün yükü taşıyabilmeli. Tek sunucuyla bütün istekler düşer.",
   },
   hotKey: {
     id: "hotKey", icon: "♨", title: "Herkes aynı kaydı istiyor", topic: "Veri erişimi",
     effect: "Tek bir kayıt milyonlarca kez okunuyor. Önbelleğe bağlı sunucularda isabet 15 puan artar; önbellek yoksa veritabanının okuma kapasitesi %15 düşer.",
-    counter: "Tüm sunucuları önbelleğe bağlayın.",
+    counter: "Tüm sunucuları önbelleğe bağlayın. Kaydı önbellekten başka bir parça tutuyorsa orada boş kapasite bırakın.",
   },
   gcPause: {
     id: "gcPause", icon: "⧗", title: "Çöp toplama duraklaması", topic: "Çalışma zamanı",
@@ -54,7 +54,7 @@ const CORE_EVENTS: Record<CoreEventId, GameEvent> = mAll<Record<CoreEventId, Gam
   dbBackup: {
     id: "dbBackup", icon: "⛁", title: "Veritabanı yedeği", topic: "Operasyon",
     effect: "Yedekleme işi diski meşgul eder: veritabanı okuma ve yazma kapasitesi %25 düşer.",
-    counter: "Okumaları önbellek ya da okuma replikasıyla azaltın ve boş kapasite bırakın; sorgu optimizasyonu kartı da yardımcı olur.",
+    counter: "Veritabanında yedek sürerken de yetecek boş yer bırakın. Önbellek, okuma replikası ve sorgu optimizasyonu kartı yer açar; biri yetmezse ikincisini ekleyin.",
   },
   noisyNeighbor: {
     id: "noisyNeighbor", icon: "≋", title: "Gürültülü komşu", topic: "Altyapı",
@@ -64,7 +64,7 @@ const CORE_EVENTS: Record<CoreEventId, GameEvent> = mAll<Record<CoreEventId, Gam
   regionLag: {
     id: "regionLag", icon: "◎", title: "Bölgeler arası ağ gecikmesi", topic: "Ağ",
     effect: "Kullanıcıların bir kısmı uzak bölgeden geliyor: CDN'in yanıtlamadığı her isteğe +60 ms eklenir.",
-    counter: "Parçaları fazla doldurmayın; Go sunucular ve açık tutulan bağlantılar kartı da süreyi kısaltır.",
+    counter: "Parçaları fazla doldurmayın; dolu parça isteği bekletir. Go sunucular da süreyi kısaltır.",
   },
 });
 

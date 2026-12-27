@@ -10,15 +10,18 @@ import { ROLE_COLOR } from "../../src/components/game/isoModels";
 import { I18nProvider } from "../../src/i18n/context";
 import { en } from "../../src/i18n/en";
 import { makeT, tTr } from "../../src/i18n/core";
-import type { Board } from "../../src/lib/game/board";
-import { hasCapacity, SHOP_GROUPS, SPECS, unitOf, type ComponentKind, type Role } from "../../src/lib/game/components";
+import { analyze, canConnect, type Board } from "../../src/lib/game/board";
+import { hasCapacity, roleOf, SHOP_GROUPS, SPECS, unitOf, type ComponentKind, type Role } from "../../src/lib/game/components";
 import { EVENTS, type EventId } from "../../src/lib/game/events";
-import type { LevelData } from "../../src/lib/game/levels/types";
+import { LEVELS } from "../../src/lib/game/levels";
+import type { Build, LevelData } from "../../src/lib/game/levels/types";
+import { newRun, reduceRun } from "../../src/lib/game/run";
 import { catalogOf, SCENARIOS, TUTORIAL } from "../../src/lib/game/scenario";
 import { simulate, type NodeLoad } from "../../src/lib/game/simulation";
 import { LEVEL_EVENTS } from "../../src/lib/game/tools/events";
 import { TOOL_NUMBERS, type ToolKind } from "../../src/lib/game/tools/numbers";
 import type { Catalog } from "../../src/lib/schema";
+import { boardOf, designOf, finalBuild, forecastOf } from "./kit";
 
 const tEn = makeT(en);
 const LANGS = [["tr", tTr], ["en", tEn]] as const;
@@ -127,6 +130,28 @@ describe("olay metinleri", () => {
       for (const [l, t] of LANGS) expect(new Set(ids.map((e) => t(EVENTS[e].title))).size, `${s.id} ${l}`).toBe(ids.length);
     }
     expect(Object.values(EVENTS).filter((e) => [...e.icon].length !== 1 || e.icon === "•" || /\p{Emoji_Presentation}/u.test(e.icon)).map((e) => e.id)).toEqual([]);
+  });
+  it("ilk dalganın olayı kart önermez: kart ilk dalgadan sonra gelir", () => {
+    const first = [...new Set(SHOPS.map((s) => s.events[0]))];
+    expect(first).toEqual(expect.arrayContaining(["regionLag", "campaign"]));
+    expect(first.filter((e) => /\bkart/i.test(EVENTS[e].counter) || /\bcard/i.test(tEn(EVENTS[e].counter)))).toEqual([]);
+  });
+  /** Dalgadan önceki örnek kurulum + yalnız önerilen alım: dalga geçiliyor mu? `says`, önerinin bunu söyleyen kısmı. */
+  it.each<[EventId, string, number, Build, boolean, RegExp]>([
+    ["dbBackup", "global-launch", 4, { replica: 1 }, false, /biri yetmezse ikincisini/],
+    ["dbBackup", "global-launch", 4, { replica: 2 }, true, /Önbellek, okuma replikası/],
+    ["dbBackup", "global-launch", 4, { redis: 1 }, true, /Önbellek, okuma replikası/],
+    ["dbBackup", "nearby", 4, { replica: 1 }, true, /Önbellek, okuma replikası/],
+    ["serverCrash", "url-shortener", 4, { node: 1 }, false, /kalanlar bütün yükü taşıyabilmeli/],
+    ["serverCrash", "url-shortener", 4, { node: 2, kgs: 1 }, true, /kalanlar bütün yükü taşıyabilmeli/],
+    ["serviceDown", "order-events", 3, {}, false, /Redis'te tutun/],
+    ["serviceDown", "order-events", 3, { redis: 1 }, true, /Redis'te tutun/],
+  ])("%s önerisi ölçülenle aynı şeyi söyler: %s %i. dalga, %o", (event, id, wave, bought, wins, says) => {
+    const board = finalBuild(id, designOf(id).run.slice(0, wave - 1));
+    for (const [k, n] of Object.entries(bought) as [ComponentKind, number][]) board[k] = (board[k] ?? 0) + n;
+    expect(SHOPS.find((s) => s.id === id)!.events[wave - 1]).toBe(event);
+    expect(forecastOf(id, boardOf(id, board), wave).survived).toBe(wins);
+    expect(EVENTS[event].counter).toMatch(says);
   });
   it("karşı önlem, olayın geçtiği bir bölümde satılmayan aracı adıyla önermez", () => {
     // Marka adları harfi harfine aranır ("Go", "Kafka'da"); diğer adlar büyük-küçük harfe bakmadan.
@@ -266,6 +291,71 @@ describe("ayrıntı kartının durum rengi", () => {
   it("çöken parça kırmızıdır; kapasitesi olan parçanın rengi doluluğundan gelir", () => {
     expect(status("etcd", { load: 0, util: 0, down: true })).toBe("bad ARIZA · trafik yok");
     expect([0.3, 0.7, 1.2].map((util) => status("encoder", { load: 1, util }).split(" ")[0])).toEqual(["ok", "warn", "bad"]);
+  });
+});
+
+describe("sunucunun veritabanı bağlantısı", () => {
+  /** Örnek koşunun son tahtası, verilen bağlantılar olmadan. */
+  const without = (id: string, cut: (from: Role, to: ComponentKind) => boolean): Board => {
+    const board = boardOf(id, finalBuild(id, designOf(id).run));
+    const kind = (key: string) => board.nodes.find((n) => n.id === key)!.kind;
+    return { ...board, links: board.links.filter((l) => !cut(roleOf(kind(l.from)), kind(l.to))) };
+  };
+  const starts = (b: Board) => analyze(b).valid;
+  const mains = (id: string) => LEVELS[id]!.data.dbKinds;
+
+  it("yanındaki servis veritabanına yazsa da sunucu kendi bağlantısını ister", () => {
+    const own = Object.keys(LEVELS).filter((id) => LEVELS[id]).flatMap((id) => {
+      const board = without(id, () => false);
+      const bare = without(id, (from, to) => from === "app" && mains(id).includes(to));
+      expect(starts(board), id).toBe(true);
+      return bare.links.length < board.links.length ? [[id, starts(bare)] as const] : [];
+    });
+    expect(own.map(([id]) => id)).toEqual(expect.arrayContaining(["chat", "order-events"])); // geçit, kimlik üretici ve saga da veritabanına yazar
+    expect(own.filter(([, valid]) => valid)).toEqual([]);
+  });
+  it("işi veritabanını okumak olan servis sunucunun yerine geçer; onun da bağlı olması gerekir", () => {
+    expect(LEVELS["message-archive"]!.feeds).toEqual({ "data-service": ["scylla"] });
+    expect(starts(without("message-archive", (from) => from === "service"))).toBe(false);
+  });
+});
+
+describe("satılan ve geri alınamayan parça", () => {
+  const OLD = Object.entries(LEVELS).flatMap(([id, l]) => (Object.keys(l?.data.prebuilt ?? {}) as ComponentKind[]).filter((k) => !l!.data.catalog.includes(k)).map((k) => [id, k] as const));
+  /** Oyuncunun yaptığı gibi: eski MySQL satılır, sonra bağlantılar elle çizilir. */
+  const sold = (build: Build, links: string[]): Board => {
+    const run = reduceRun(reduceRun(newRun(1), { type: "start", scenario: "monolith-split", seed: 1 }, tTr), { type: "remove", id: "mysql-1" }, tTr);
+    expect(run.board.nodes.map((n) => n.id)).toEqual(["client", "java-1"]);
+    return { ...run.board, nodes: [...run.board.nodes, ...boardOf("monolith-split", { ...build, java: 0, mysql: 0 }).nodes.filter((n) => n.kind !== "client")], links: links.map((l) => l.split(">")).map(([from, to]) => ({ from, to })) };
+  };
+  const said = (b: Board, t = tTr) => analyze(b, t).issues.map((i) => [i.level, i.text]);
+  const OPEN = ["client>facade-1", "facade-1>module-svc-1", "module-svc-1>postgres-1"];
+  const NEW: Build = { facade: 1, "module-svc": 1, postgres: 1 };
+
+  it("eşitleyiciye tahtada da katalogda da olmayan MySQL önerilmez; parçanın kalmadığı söylenir", () => {
+    const board = sold({ ...NEW, "cdc-sync": 1 }, [...OPEN, "cdc-sync-1>postgres-1"]);
+    const texts = (t = tTr) => said(board, t).filter(([, text]) => text.startsWith(t(SPECS["cdc-sync"].name)));
+    expect(texts()).toEqual([["warn", "Veri eşitleme (CDC) işe yaramıyor: onunla çalışan parça artık bu bölümde yok."]]);
+    expect(texts(tEn)[0][1]).toMatch(/does nothing: this level no longer has a part that works with it\.$/);
+    // MySQL tahtada duruyorsa ona bağlanır; katalogdaki parça ise tahtada olmasa da önerilir.
+    expect(said({ ...boardOf("monolith-split", { mysql: 1, "cdc-sync": 1 }), links: [] })).toContainEqual(["warn", "Veri eşitleme (CDC) işe yaramıyor: onu MySQL parçasına bağlayın."]);
+    expect(said(sold({ acl: 1 }, []))).toContainEqual(["warn", expect.stringMatching(/işe yaramıyor: onu Ayrılmış servis parçasına bağlayın\.$/)]);
+  });
+  it("veritabanı satılan Java için “veritabanına bağlayın” önerisi yine doğrudur: ayrılmış servisin PostgreSQL'i onu da taşır", () => {
+    const errors = (links: string[]) => said(sold(NEW, [...OPEN, "facade-1>java-1", ...links])).filter(([level]) => level === "error").map(([, text]) => text);
+    expect(errors([])).toEqual([expect.stringMatching(/Sunucuyu bir veritabanına bağlayın\.$/)]);
+    expect(errors(["java-1>postgres-1"])).toEqual([]);
+  });
+  it("hiçbir bölümde uyarı ya da ret nedeni, elde kalmayan parçayı adıyla önermez", () => {
+    expect(OLD).toContainEqual(["monolith-split", "mysql"]);
+    for (const [id, gone] of OLD) {
+      const { catalog, prebuilt } = LEVELS[id]!.data;
+      const all = boardOf(id, Object.fromEntries([...new Set([...catalog, ...(Object.keys(prebuilt!) as ComponentKind[])])].map((k) => [k, k === gone ? 0 : 1])));
+      const ids = all.nodes.map((n) => n.id);
+      const texts = [all, { ...all, links: [] }].flatMap((b) => [...said(b).map(([, text]) => text), ...ids.flatMap((a) => ids.filter((z) => z !== a).map((z) => canConnect(b, a, z, tTr)).flatMap((c) => (c.ok ? [] : [c.reason])))]);
+      expect(texts.length).toBeGreaterThan(20);
+      expect(texts.filter((text) => text.includes(SPECS[gone].name)), `${id}: ${gone}`).toEqual([]);
+    }
   });
 });
 

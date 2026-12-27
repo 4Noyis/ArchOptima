@@ -6,6 +6,7 @@ import type { T } from "@/i18n/core";
 import { hasCapacity, SPECS, unitOf, type ComponentKind } from "@/lib/game/components";
 import type { NodeLoad } from "@/lib/game/simulation";
 import { IsoIcon } from "./IsoIcon";
+import { wholeRate } from "./levelInfo";
 import { StatusIcon, type Tone } from "./StatusIcon";
 import { gameLogo, heatLabel, toneOf } from "./shared";
 import styles from "./game.module.css";
@@ -32,11 +33,14 @@ export const shopSummary = (kind: ComponentKind, hit: number, t: T) =>
 /** Parçanın dolacak bir sınırı var mı? Katalogdan değil yükten okunur: okuma replikasının sınırı, kopyası olduğu veritabanından gelir. */
 export const hasLimit = (load: NodeLoad) => [load.load, load.util, load.capacity].every(Number.isFinite);
 
+/** Parçanın yükü ve birimi. İstemcinin hızı, dalga çubuğundaki gibi tam sayıdır. */
+export const rateText = (kind: ComponentKind, load: NodeLoad, t: T) => t("{n} {unit}", { n: kind === "client" ? wholeRate(load.load) : load.load, unit: unitOf(kind, t) || load.unit });
+
 /** Tahtadaki parçanın durumu: yük ve doluluk; dolacak sınırı olmayan parçada yalnız çalıştığı. */
 export function loadText(kind: ComponentKind, load: NodeLoad, t: T): string {
   if (load.down) return t("ARIZA · trafik yok");
   if (!hasLimit(load)) return t("çalışıyor");
-  return `${load.load} ${unitOf(kind, t) || load.unit} · ${t("%{n}", { n: Math.round(load.util * 100) })} (${heatLabel(load.util, t)})`;
+  return `${rateText(kind, load, t)} · ${t("%{n}", { n: Math.round(load.util * 100) })} (${heatLabel(load.util, t)})`;
 }
 
 const WIDTH = 270;

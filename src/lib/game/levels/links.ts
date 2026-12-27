@@ -156,6 +156,13 @@ function taken(level: LevelDef, b: Board, a: GNode, z: GNode, next: GNode[], t: 
 /** Dosyaların sunuculara uğramadan gidip geldiği parçalar. */
 const FILES: readonly ComponentKind[] = ["minio", "block-server", "stream-origin"];
 
+/** Bu türe bağlantı nereden çizilir? Bölüm `worksWith` ile söylediyse oradan (istemci varsa ondan), yoksa sunucudan. */
+function sourceOf(level: LevelDef, kind: ComponentKind, t: T): string {
+  const from = level.worksWith?.[kind] ?? [];
+  if (from.includes("client")) return t("İstemci");
+  return from.filter((k) => level.data.catalog.includes(k) && !level.data.traps.includes(k)).map((k) => t(SPECS[k].name)).join(t(" ya da ")) || t("Sunucu");
+}
+
 /** Rolleri uymayan bağlantı için oyuncuya gösterilen neden. */
 function refusal(level: LevelDef, a: GNode, z: GNode, A: string, Z: string, t: T): string {
   const ra = roleOf(a.kind);
@@ -165,14 +172,13 @@ function refusal(level: LevelDef, a: GNode, z: GNode, A: string, Z: string, t: T
   if (ra === "client" || ra === "edge") {
     const who = ra === "client" ? t("İstemci") : A;
     const sold = kindsOf(level);
+    const direct = () => t("Dosyalar {who} ile {z} arasında doğrudan gidip gelir, sunuculara uğramaz. Tahtadaki bu çizgi yalnız istekleri gösterir: {from} → {z} bağlantısını çizin.", { who, z: Z, from: sourceOf(level, z.kind, t) });
     if (FILES.includes(z.kind) && sold.includes("block-server") && ra === "client")
-      return z.kind === "minio"
-        ? t("Dosyalar {z} parçasına {via} üzerinden yazılır. {via} parçasını sunucuya, {z} parçasını da {via} arkasına bağlayın.", { z: Z, via: t(SPECS["block-server"].name) })
-        : t("Dosyalar {who} ile {z} arasında doğrudan gidip gelir, sunuculara uğramaz. Tahtadaki bu çizgi yalnız istekleri gösterir: {z} parçasını sunucuya bağlayın.", { who, z: Z });
+      return z.kind === "minio" ? t("Dosyalar {z} parçasına {via} üzerinden yazılır. {from} → {via} → {z} bağlantılarını çizin.", { z: Z, via: t(SPECS["block-server"].name), from: sourceOf(level, "block-server", t) }) : direct();
     if (FILES.includes(z.kind) && sold.includes("presigner"))
       return z.kind === "minio" && ra === "client"
         ? t("Dosya {z} parçasına doğrudan gidebilir, ama izni sunucudan alınır. Tahtadaki bu çizgi yalnız istekleri gösterir: {z} ve {permit} parçalarını sunucuya bağlayın.", { z: Z, permit: t(SPECS.presigner.name) })
-        : t("Dosyalar {who} ile {z} arasında doğrudan gidip gelir, sunuculara uğramaz. Tahtadaki bu çizgi yalnız istekleri gösterir: {z} parçasını sunucuya bağlayın.", { who, z: Z });
+        : direct();
     if (usesOf(level).app) return t("{who} {z} katmanına doğrudan bağlanamaz: yetki denetimi atlanır, kimlik bilgileri istemcide kalır. Arada bir uygulama sunucusu olmalı.", { who, z: Z });
     const doors = level.data.catalog.filter((k) => DOORS.includes(roleOf(k)) && SPECS[k].capacity && !level.data.traps.includes(k)).sort((x, y) => DOORS.indexOf(roleOf(x)) - DOORS.indexOf(roleOf(y)));
     return t("{who} {z} parçasına doğrudan bağlanamaz; istekler önce kapıdaki parçaya varır. Kapıda durabilenler: {names}.", { who, z: Z, names: names(doors.slice(0, 3), t) });
@@ -204,19 +210,23 @@ function gives(level: LevelDef, b: Board, n: GNode, seen: readonly string[] = []
   return !wanted || receivers(b, n).some((z) => wanted.includes(z.kind) && !seen.includes(z.id) && gives(level, b, z, [...seen, n.id]));
 }
 
+/** Yardımcının yazabileceği yerler. Yardımcı istek taşımaz: sunucuya, dengeleyiciye ya da kapıya çizilen oku onları trafiğe bağlamaz. */
+const KEEPS: readonly Role[] = ["db", "replica", "cache", "store", "queue"];
+
 /**
  * İstemciden okların yönünde ulaşılan parçalar; yardımcılar bağlı oldukları parça trafikteyse sayılır.
- * Bölümün `worksWith` ve `feeds` koşulları burada uygulanır; işini veremeyen kuyruk ise boşta sayılmaz, analyzeLevel onu hata olarak bildirir.
+ * Bölümün `worksWith` ve `feeds` koşulları burada uygulanır. İşini veremeyen kuyruk ya da trafiğin önündeki parça ise boşta sayılmaz, analyzeLevel onu
+ * hata olarak bildirir: yoksa arkasındaki sunucular da boşta görünür ve hata olmayan bir eksiği söyler.
  */
 function reach(level: LevelDef, b: Board): Set<string> {
   const active = new Set([CLIENT_ID]);
-  const fits = (n: GNode, other: string) => (level.worksWith?.[n.kind]?.includes(byId(b, other)!.kind) ?? true) && (roleOf(n.kind) === "queue" || gives(level, b, n));
-  const follow = (id: string) => {
-    for (const n of out(b, id)) if (!active.has(n.id) && fits(n, id)) enter(n);
+  const fits = (n: GNode, other: string) => (level.worksWith?.[n.kind]?.includes(byId(b, other)!.kind) ?? true) && (["queue", "edge"].includes(roleOf(n.kind)) || gives(level, b, n));
+  const follow = (id: string, helper = false) => {
+    for (const n of out(b, id)) if (!active.has(n.id) && fits(n, id) && (!helper || KEEPS.includes(roleOf(n.kind)))) enter(n);
   };
   const enter = (n: GNode) => {
     active.add(n.id);
-    if (roleOf(n.kind) !== "control") follow(n.id); // denetim parçası trafik iletmez
+    if (roleOf(n.kind) !== "control") follow(n.id, isHelper(n.kind)); // denetim parçası hiçbir yere yazmaz
   };
   follow(CLIENT_ID);
   for (let found = true; found; ) {
@@ -231,10 +241,62 @@ function reach(level: LevelDef, b: Board): Set<string> {
   return active;
 }
 
+/** İşi bölüşen roller. Kuyruk ve depo sayılmaz: yan yana iki kuyruk ayrı işler için olabilir (e-postaların kendi kuyruğu). */
+const SHARING: readonly Role[] = ["lb", "app", "worker", "service", "gate"];
+/** Aynı yükü eşit bölüşen parçalar; engine.ts ile aynı ayrım: sunucuların hepsi birlikte, ötekiler kendi türüyle. */
+const mates = (a: GNode, z: GNode) => (roleOf(a.kind) === "app" ? roleOf(z.kind) === "app" : a.kind === z.kind);
+/** Yük dengeleyicinin istekleri dağıttığı takım: üyelerinin hepsine ulaşmalıdır, birine değil. */
+const spreads = (a: GNode, z: GNode) => roleOf(a.kind) === "lb" && ["app", "service"].includes(roleOf(z.kind));
+/**
+ * from türündeki her parça to türüne ayrı ayrı bağlanmalı mı? Bölüm `worksWith` ile to parçasının kiminle çalıştığını söylediyse yalnız onlar bağlanır.
+ * Önbelleğin etkisi zaten ona bağlı sunucuların payı kadardır; bölüm onu sayaç ya da akış deposu olarak kullanıyorsa bunu `worksWith` ile söyler.
+ * Ana veritabanının kendi hatası ve `feeds` alanı var; yük taşımayan yardımcı kimseyle iş bölüşmez; tuzak parçaya bağlantı önerilmez.
+ */
+function owed(level: LevelDef, from: GNode, to: GNode): boolean {
+  if (spreads(from, to)) return true;
+  const meant = level.worksWith?.[to.kind];
+  if (isHelper(to.kind) || isMain(level, to) || roleOf(to.kind) === "replica" || level.data.traps.includes(to.kind)) return false;
+  return roleOf(to.kind) === "cache" ? roleOf(from.kind) !== "app" && !!meant?.includes(from.kind) : !meant || meant.includes(from.kind);
+}
+
+type Gap = { from: GNode; to: GNode; mate: GNode; /** Çizilecek bağlantı: dinleyenin eksiği kuyruktan ona gelir. */ link: readonly [GNode, GNode] };
+/**
+ * Motor, yan yana duran parçalara işi eşit böler ve arkalarındaki parçayı bir kez sayar. Öyleyse birinin bağlı olduğu türe ötekiler de bağlı olmalıdır;
+ * yoksa üç sunucudan yalnız birine bağlı bir MinIO hepsi için çalışmış sayılır. Çizilemeyen bağlantı istenmez.
+ */
+function gapsOf(level: LevelDef, b: Board, live: readonly GNode[], t: T): Gap[] {
+  const gaps: Gap[] = [];
+  /** Bağlantının yönü önemsizdir: kuyruğa yazmak yerine onu dinleyen de bağlıdır. */
+  const touches = (n: GNode) => b.links.flatMap((l) => (l.from === n.id ? [byId(b, l.to)!] : l.to === n.id ? [byId(b, l.from)!] : []));
+  for (const from of live.filter((n) => SHARING.includes(roleOf(n.kind)) && !isHelper(n.kind))) {
+    /** Türe doğrudan ya da bir servisin veya kapının arkasından varılıyor mu? */
+    const reaches = (n: GNode, kind: ComponentKind, seen: readonly GNode[]): boolean =>
+      touches(n).some((z) => z.kind === kind || (["service", "gate"].includes(roleOf(z.kind)) && !mates(from, z) && !seen.includes(z) && reaches(z, kind, [...seen, z])));
+    /** Kuyruktan yalnız ötekinin aldığı iş: dört geçitten yalnız biri NATS'ı dinliyorsa ötekilerin kullanıcıları bir şey duymaz. */
+    const heard = (mate: GNode) => live.filter((q) => roleOf(q.kind) === "queue" && b.links.some((l) => l.from === q.id && l.to === mate.id));
+    for (const mate of live.filter((n) => mates(from, n))) {
+      for (const q of heard(mate)) if (owed(level, from, q) && !reaches(from, q.kind, []) && !gaps.some((g) => g.from === from && g.to.kind === q.kind) && canConnectLevel(level, b, q, from, t).ok) gaps.push({ from, to: q, mate, link: [q, from] });
+      for (const to of out(b, mate.id).filter((z) => live.includes(z) && owed(level, from, z))) {
+        const lacking = spreads(from, to) ? live.filter((z) => mates(to, z) && !touches(from).includes(z)) : reaches(from, to.kind, []) ? [] : [to];
+        for (const z of lacking) if (!gaps.some((g) => g.from === from && (g.to === z || !spreads(from, z) && g.to.kind === z.kind)) && canConnectLevel(level, b, from, z, t).ok) gaps.push({ from, to: z, mate, link: [from, z] });
+      }
+    }
+  }
+  return gaps;
+}
+
 export function analyzeLevel(level: LevelDef, b: Board, t: T): Topology {
   const issues: Issue[] = [];
   const err = (text: string, nodes: string[] = []) => issues.push({ level: "error", text, nodes });
   const warn = (text: string, nodes: string[] = []) => issues.push({ level: "warn", text, nodes });
+  // Zincirdeki parçaların hepsi aynı kopuk bağlantı yüzünden durur: bir kez söylenir, hepsinin üstünde görünür.
+  const said = new Map<string, string[]>();
+  const say = (report: typeof err, text: string, id: string) => {
+    if (said.has(text)) return void said.get(text)!.push(id);
+    const at = [id];
+    said.set(text, at);
+    report(text, at);
+  };
   const needs = usesOf(level);
   const active = reach(level, b);
   const live = b.nodes.filter((n) => active.has(n.id) && n.id !== CLIENT_ID);
@@ -245,7 +307,10 @@ export function analyzeLevel(level: LevelDef, b: Board, t: T): Topology {
   const apps = ofRole("app");
 
   if (!entry) err(needs.app ? t("İstemci hiçbir bileşene bağlı değil: istekler sisteme giremiyor. İstemciyi bir sunucuya ya da onun önündeki bir parçaya bağlayın.") : t("İstemci hiçbir bileşene bağlı değil: istekler sisteme giremiyor. İstemciyi kapıdaki parçaya bağlayın."), [CLIENT_ID]);
-  for (const n of edges) if (!out(b, n.id).some((z) => roleOf(z.kind) !== "control")) err(t("{name} arkasında parça yok: istekler gidecek yer bulamaz.", { name: label(b, n.id, t) }), [n.id]);
+  for (const n of edges) {
+    if (!out(b, n.id).some((z) => roleOf(z.kind) !== "control")) err(t("{name} arkasında parça yok: istekler gidecek yer bulamaz.", { name: label(b, n.id, t) }), [n.id]);
+    else if (!gives(level, b, n)) say(err, missingLink(level, b, n, t)!, n.id);
+  }
   for (const n of lbs) {
     if (out(b, n.id).some((z) => roleOf(z.kind) !== "cache")) continue;
     err(needs.app ? t("{name} arkasında sunucu yok: dağıtacak yeri olmadığı için tüm istekler düşer.", { name: label(b, n.id, t) }) : t("{name} arkasında parça yok: istekler gidecek yer bulamaz.", { name: label(b, n.id, t) }), [n.id]);
@@ -255,15 +320,21 @@ export function analyzeLevel(level: LevelDef, b: Board, t: T): Topology {
 
   const mains = live.filter((n) => isMain(level, n)).sort((x, y) => level.data.dbKinds.indexOf(x.kind) - level.data.dbKinds.indexOf(y.kind));
   if (needs.db) {
-    // Sunucu veriye doğrudan ya da bir servisin arkasından ulaşır; kuyruk yalnız yazar, okutmaz. Boşta kalan veritabanı (`worksWith`) sayılmaz.
-    const reads = (id: string, seen: string[] = []): boolean => out(b, id).some((n) => (isMain(level, n) && active.has(n.id)) || (roleOf(n.kind) === "service" && !seen.includes(n.id) && reads(n.id, [...seen, n.id])));
-    for (const a of apps) if (!reads(a.id)) err(t("{name} bir veritabanına bağlı değil: veriyi kaydedemez ve okuyamaz. Sunucuyu bir veritabanına bağlayın.", { name: label(b, a.id, t) }), [a.id]);
+    // Boşta kalan veritabanı (`worksWith`) sayılmaz.
+    const stores = (n: GNode) => out(b, n.id).some((z) => isMain(level, z) && active.has(z.id));
+    // Servis veriyi ancak işi buysa (`feeds`) sunucunun yerine okur: izin ya da blok servisi kendi kaydını yazar. Kuyruk ise yalnız yazar, okutmaz.
+    const opens = (n: GNode) => roleOf(n.kind) === "service" && !!level.feeds?.[n.kind]?.some((k) => level.data.dbKinds.includes(k)) && stores(n);
+    for (const a of apps) if (!stores(a) && !out(b, a.id).some(opens)) err(t("{name} bir veritabanına bağlı değil: veriyi kaydedemez ve okuyamaz. Sunucuyu bir veritabanına bağlayın.", { name: label(b, a.id, t) }), [a.id]);
     if (!needs.app && entry && !mains.length) err(t("Gelen veri hiçbir veritabanına ulaşmıyor: hiçbir şey kaydedilmez. Yolun sonuna bir veritabanı bağlayın."));
   }
   if (mains.length > 1) {
     const mixed = level.data.dbRing ? mains.some((n) => n.kind !== mains[0].kind) : !synced(b, mains);
     const all = { names: mains.map((n) => label(b, n.id, t)).join(t(" ve ")) };
     if (mixed) err(level.data.catalog.includes(SYNC) && !level.data.dbRing ? t("Veri {names} arasında bölünmüş: birine yazılan kayıt ötekinde yok. İkisini birlikte tutmak için aralarına {sync} bağlayın.", { ...all, sync: t(SPECS[SYNC].name) }) : t("Veri {names} arasında bölünmüş: birine yazılan kayıt ötekinde yok. Trafiği tek bir veritabanına bağlayın.", all), mains.map((n) => n.id));
+  }
+  for (const { from, to, mate, link } of gapsOf(level, b, live, t)) {
+    const words = { name: label(b, from.id, t), to: label(b, to.id, t), mate: label(b, mate.id, t), start: label(b, link[0].id, t), end: label(b, link[1].id, t) };
+    err(spreads(from, to) ? t("{name}, {to} parçasına bağlı değil: istekleri arkasındaki bütün parçalara dağıtamaz. {name} → {to} bağlantısını da çizin.", words) : t("{name}, işini {mate} ile bölüşüyor ama {to} parçasına bağlı değil: ona düşen iş yarım kalır. {start} → {end} bağlantısını da çizin.", words), [from.id]);
   }
 
   const cacheOf = new Map<string, GNode>();
@@ -275,14 +346,6 @@ export function analyzeLevel(level: LevelDef, b: Board, t: T): Topology {
     if (queue) queueOf.set(a.id, queue);
   }
   if (needs.hit && cacheOf.size && cacheOf.size < apps.length) warn(t("Önbellek yalnız {n}/{total} sunucuya bağlı: önbellek etkisi kısmi kalır.", { n: cacheOf.size, total: apps.length }), [...new Set([...cacheOf.values()].map((c) => c.id))]);
-  // Zincirdeki parçaların hepsi aynı kopuk bağlantı yüzünden durur: bir kez söylenir, hepsinin üstünde görünür.
-  const said = new Map<string, string[]>();
-  const say = (report: typeof err, text: string, id: string) => {
-    if (said.has(text)) return void said.get(text)!.push(id);
-    const at = [id];
-    said.set(text, at);
-    report(text, at);
-  };
   for (const q of ofRole("queue")) {
     const lost = !gives(level, b, q);
     if (lost && out(b, q.id).length) {
@@ -319,8 +382,11 @@ function missingLink(level: LevelDef, b: Board, n: GNode, t: T, seen: readonly s
   const present = wanted.filter((k) => b.nodes.some((x) => x.kind === k));
   const parts = present.filter((k) => k !== "client"); // istemcinin tek çıkışı çoğunlukla doludur: önce tahtadaki parçalar
   const here = parts.length ? parts : present;
-  const sold = wanted.filter((k) => !level.data.traps.includes(k)); // tahtada yoksa tuzak parça önerilmez
-  const words = { name: label(b, n.id, t), names: (here.length ? here : sold.length ? sold : wanted).slice(-3).map((k) => t(SPECS[k].name)).join(t(" ya da ")) };
+  const sold = wanted.filter((k) => level.data.catalog.includes(k)); // baştan duran ama satılmış parça geri gelmez
+  const fair = sold.filter((k) => !level.data.traps.includes(k)); // tahtada yoksa tuzak parça önerilmez
+  const found = here.length ? here : fair.length ? fair : sold;
+  if (!found.length) return t("{name} işe yaramıyor: onunla çalışan parça artık bu bölümde yok.", { name: label(b, n.id, t) });
+  const words = { name: label(b, n.id, t), names: found.slice(-3).map((k) => t(SPECS[k].name)).join(t(" ya da ")) };
   if (helper) return t("{name} işe yaramıyor: onu {names} parçasına bağlayın.", words);
   return lost ? t("{name} işe yaramıyor: ona {names} parçasından bağlantı çizin.", words) : t("{name} işe yaramıyor: ondan {names} parçasına bağlantı çizin.", words);
 }
