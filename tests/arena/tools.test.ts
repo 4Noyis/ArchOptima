@@ -10,10 +10,12 @@ import { ROLE_COLOR } from "../../src/components/game/isoModels";
 import { I18nProvider } from "../../src/i18n/context";
 import { en } from "../../src/i18n/en";
 import { makeT, tTr } from "../../src/i18n/core";
-import type { Board } from "../../src/lib/game/board";
+import { analyze, canConnect, type Board } from "../../src/lib/game/board";
 import { hasCapacity, SHOP_GROUPS, SPECS, unitOf, type ComponentKind, type Role } from "../../src/lib/game/components";
 import { EVENTS, type EventId } from "../../src/lib/game/events";
+import { LEVELS } from "../../src/lib/game/levels";
 import type { Build, LevelData } from "../../src/lib/game/levels/types";
+import { newRun, reduceRun } from "../../src/lib/game/run";
 import { catalogOf, SCENARIOS, TUTORIAL } from "../../src/lib/game/scenario";
 import { simulate, type NodeLoad } from "../../src/lib/game/simulation";
 import { LEVEL_EVENTS } from "../../src/lib/game/tools/events";
@@ -289,6 +291,45 @@ describe("ayrıntı kartının durum rengi", () => {
   it("çöken parça kırmızıdır; kapasitesi olan parçanın rengi doluluğundan gelir", () => {
     expect(status("etcd", { load: 0, util: 0, down: true })).toBe("bad ARIZA · trafik yok");
     expect([0.3, 0.7, 1.2].map((util) => status("encoder", { load: 1, util }).split(" ")[0])).toEqual(["ok", "warn", "bad"]);
+  });
+});
+
+describe("satılan ve geri alınamayan parça", () => {
+  const OLD = Object.entries(LEVELS).flatMap(([id, l]) => (Object.keys(l?.data.prebuilt ?? {}) as ComponentKind[]).filter((k) => !l!.data.catalog.includes(k)).map((k) => [id, k] as const));
+  /** Oyuncunun yaptığı gibi: eski MySQL satılır, sonra bağlantılar elle çizilir. */
+  const sold = (build: Build, links: string[]): Board => {
+    const run = reduceRun(reduceRun(newRun(1), { type: "start", scenario: "monolith-split", seed: 1 }, tTr), { type: "remove", id: "mysql-1" }, tTr);
+    expect(run.board.nodes.map((n) => n.id)).toEqual(["client", "java-1"]);
+    return { ...run.board, nodes: [...run.board.nodes, ...boardOf("monolith-split", { ...build, java: 0, mysql: 0 }).nodes.filter((n) => n.kind !== "client")], links: links.map((l) => l.split(">")).map(([from, to]) => ({ from, to })) };
+  };
+  const said = (b: Board, t = tTr) => analyze(b, t).issues.map((i) => [i.level, i.text]);
+  const OPEN = ["client>facade-1", "facade-1>module-svc-1", "module-svc-1>postgres-1"];
+  const NEW: Build = { facade: 1, "module-svc": 1, postgres: 1 };
+
+  it("eşitleyiciye tahtada da katalogda da olmayan MySQL önerilmez; parçanın kalmadığı söylenir", () => {
+    const board = sold({ ...NEW, "cdc-sync": 1 }, [...OPEN, "cdc-sync-1>postgres-1"]);
+    const texts = (t = tTr) => said(board, t).filter(([, text]) => text.startsWith(t(SPECS["cdc-sync"].name)));
+    expect(texts()).toEqual([["warn", "Veri eşitleme (CDC) işe yaramıyor: onunla çalışan parça artık bu bölümde yok."]]);
+    expect(texts(tEn)[0][1]).toMatch(/does nothing: this level no longer has a part that works with it\.$/);
+    // MySQL tahtada duruyorsa ona bağlanır; katalogdaki parça ise tahtada olmasa da önerilir.
+    expect(said({ ...boardOf("monolith-split", { mysql: 1, "cdc-sync": 1 }), links: [] })).toContainEqual(["warn", "Veri eşitleme (CDC) işe yaramıyor: onu MySQL parçasına bağlayın."]);
+    expect(said(sold({ acl: 1 }, []))).toContainEqual(["warn", expect.stringMatching(/işe yaramıyor: onu Ayrılmış servis parçasına bağlayın\.$/)]);
+  });
+  it("veritabanı satılan Java için “veritabanına bağlayın” önerisi yine doğrudur: ayrılmış servisin PostgreSQL'i onu da taşır", () => {
+    const errors = (links: string[]) => said(sold(NEW, [...OPEN, "facade-1>java-1", ...links])).filter(([level]) => level === "error").map(([, text]) => text);
+    expect(errors([])).toEqual([expect.stringMatching(/Sunucuyu bir veritabanına bağlayın\.$/)]);
+    expect(errors(["java-1>postgres-1"])).toEqual([]);
+  });
+  it("hiçbir bölümde uyarı ya da ret nedeni, elde kalmayan parçayı adıyla önermez", () => {
+    expect(OLD).toContainEqual(["monolith-split", "mysql"]);
+    for (const [id, gone] of OLD) {
+      const { catalog, prebuilt } = LEVELS[id]!.data;
+      const all = boardOf(id, Object.fromEntries([...new Set([...catalog, ...(Object.keys(prebuilt!) as ComponentKind[])])].map((k) => [k, k === gone ? 0 : 1])));
+      const ids = all.nodes.map((n) => n.id);
+      const texts = [all, { ...all, links: [] }].flatMap((b) => [...said(b).map(([, text]) => text), ...ids.flatMap((a) => ids.filter((z) => z !== a).map((z) => canConnect(b, a, z, tTr)).flatMap((c) => (c.ok ? [] : [c.reason])))]);
+      expect(texts.length).toBeGreaterThan(20);
+      expect(texts.filter((text) => text.includes(SPECS[gone].name)), `${id}: ${gone}`).toEqual([]);
+    }
   });
 });
 

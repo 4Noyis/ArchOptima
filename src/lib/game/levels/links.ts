@@ -370,8 +370,11 @@ function missingLink(level: LevelDef, b: Board, n: GNode, t: T, seen: readonly s
   const present = wanted.filter((k) => b.nodes.some((x) => x.kind === k));
   const parts = present.filter((k) => k !== "client"); // istemcinin tek çıkışı çoğunlukla doludur: önce tahtadaki parçalar
   const here = parts.length ? parts : present;
-  const sold = wanted.filter((k) => !level.data.traps.includes(k)); // tahtada yoksa tuzak parça önerilmez
-  const words = { name: label(b, n.id, t), names: (here.length ? here : sold.length ? sold : wanted).slice(-3).map((k) => t(SPECS[k].name)).join(t(" ya da ")) };
+  const sold = wanted.filter((k) => level.data.catalog.includes(k)); // baştan duran ama satılmış parça geri gelmez
+  const fair = sold.filter((k) => !level.data.traps.includes(k)); // tahtada yoksa tuzak parça önerilmez
+  const found = here.length ? here : fair.length ? fair : sold;
+  if (!found.length) return t("{name} işe yaramıyor: onunla çalışan parça artık bu bölümde yok.", { name: label(b, n.id, t) });
+  const words = { name: label(b, n.id, t), names: found.slice(-3).map((k) => t(SPECS[k].name)).join(t(" ya da ")) };
   if (helper) return t("{name} işe yaramıyor: onu {names} parçasına bağlayın.", words);
   return lost ? t("{name} işe yaramıyor: ona {names} parçasından bağlantı çizin.", words) : t("{name} işe yaramıyor: ondan {names} parçasına bağlantı çizin.", words);
 }

@@ -30,6 +30,7 @@
   "Veri {names} arasında bölünmüş: birine yazılan kayıt ötekinde yok. Trafiği tek bir veritabanına bağlayın.": "The data is split between {names}: a record written to one is missing in the other. Connect the traffic to a single database.",
   "{name} kuyruğunu boşaltan parça yok: mesajlar birikir, kimse işlemez. Arkasına şunlardan birini bağlayın: {names}.": "Nothing empties the queue {name}: messages pile up and nobody processes them. Connect one of these behind it: {names}.",
   "{name} çalışan bir parçaya bağlı değil: para harcandı ama işe yaramıyor.": "{name} is not connected to a working part: the money is spent, but it does nothing.",
+  "{name} işe yaramıyor: onunla çalışan parça artık bu bölümde yok.": "{name} does nothing: this level no longer has a part that works with it.",
   "{name} işe yaramıyor: onu {names} parçasına bağlayın.": "{name} does nothing yet: connect it to {names}.",
   "{name} işe yaramıyor: ona {names} parçasından bağlantı çizin.": "{name} does nothing yet: draw a connection to it from {names}.",
   "{name} işe yaramıyor: ondan {names} parçasına bağlantı çizin.": "{name} does nothing yet: draw a connection from it to {names}.",
