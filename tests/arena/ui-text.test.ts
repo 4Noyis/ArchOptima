@@ -159,6 +159,19 @@ describe("tahmin ve kurallar", () => {
     expect(bar).not.toContain(weather.rules[0].why);
     expect(bar).toContain("Hasar 1 geç kalan");
   });
+  it("tahmin satırı olmuş bir arızayı anlatmaz, olacağı söyler; beklemenin nedeni ayarsa onu söyler", () => {
+    const parts = ([["node"], ["postgres"]] as ComponentKind[][]).map(([kind]): Action => ({ type: "place", kind }));
+    const run = { ...go({ ...go(newRun(1), { type: "start", scenario: "office-portal" }), budget: 500 }, ...parts, { type: "connect", from: "client", to: "node-1" }, { type: "connect", from: "node-1", to: "postgres-1" }), waveIndex: 1 };
+    const say = (forecast: WaveResult | null, r: Run = run) => html(createElement(WaveBar, { run: r, topo: analyze(r.board, tTr), forecast, playing: false, onStart: nothing, onShow: nothing, onDial: nothing })).match(/<p id="run-why"[^]*?<\/p>/)![0];
+    const crash = forecastFor(run, 1, tTr)!;
+    expect([crash.broken, crash.why]).toEqual([[0], tTr(LEVELS["office-portal"]!.rules[0].why)]); // sonuç metni
+    expect(say(crash)).toContain("Node.js sunucu bu dalgada çalışmayacak, yerini alacak parça da yok: bütün istekler düşer.");
+    expect(say(crash)).not.toContain(crash.why);
+    const calm = forecastFor({ ...run, waveIndex: 0 }, 0, tTr)!;
+    const held = { ...calm, survived: false, errors: 0, latencyMs: 9999, held: { option: "5 dakika", ms: 400 } } as WaveResult;
+    expect(say(held)).toContain("“5 dakika” ayarı her yanıtı 400 ms bekletir: gecikme sınırı bu yüzden aşılır.");
+    expect(say({ ...held, held: undefined } as WaveResult)).toContain("Darboğaz: ");
+  });
 });
 
 describe("ayarın görünüşü", () => {

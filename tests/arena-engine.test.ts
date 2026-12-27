@@ -747,6 +747,26 @@ describe("ayar", () => {
     expect(ahead(all, 2).loads["node-1"].util).toBeCloseTo(ahead(r, 2).loads["node-1"].util * 0.8, 10);
     expect(go(r, { type: "dial", option: "yok" })).toBe(r);
   });
+  it("gecikmeyi ayarın bekletmesi aştırıyorsa kayıp metni en dolu parçayı değil ayarı söyler", () => {
+    const { video } = LEVELS;
+    const { data } = video;
+    const goal = data.latencyGoalMs;
+    const board = boardOf("video", { ...VIDEO, cdn: 1 });
+    const why = (dial: string, slow = 0, t = tTr) => simulate(board, { ...scenarioById("video").waves[0], struck: undefined }, 1, { ...baseMods(data.cacheHit), dial }, { exact: true, latencyGoalMs: goal - slow }, t);
+    try {
+      video.data = { ...data, rules: [], model: (s) => ({ ...data.model(s), extraMs: s.dial === "all" ? goal : s.dial === "hot" ? 30 : 10 }) };
+      const base = why("none").latencyMs;
+      expect(base).toBeLessThan(goal);
+      // En az bekleten seçenek 10 ms ekler; ayarın suçu yalnız onun üstüdür.
+      expect(why("all").why).toBe(`Parçalar yetişti ama “Hepsi” ayarı her yanıtı ${goal - 10} ms bekletti; tahmini gecikme ${why("all").latencyMs} ms ≥ ${goal} ms.`);
+      expect(why("all", 0, makeT(en)).why).toMatch(/^The parts kept up, but the setting “.+” held every answer back for \d+ ms; /);
+      // Sınırı parçalar aşıyorsa ya da ayarın payı küçükse suçlu yine en dolu parçadır.
+      for (const lost of [why("all", goal - base + 10), why("hot", goal - base - 5)]) expect([lost.survived, lost.why.startsWith("Tüm istekler işlendi ama ")]).toEqual([false, true]);
+      expect(why("none").why).toMatch(/^Kapasite ve gecikme hedefi karşılandı/);
+    } finally {
+      video.data = data;
+    }
+  });
 });
 
 describe("kartlar", () => {
