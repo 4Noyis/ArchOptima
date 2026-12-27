@@ -20,7 +20,7 @@ catalog:
   decoys: [java, rollouts]
 waves:
   - {requests: 300, seconds: 10, readShare: 0.78, spike: 1, reward: 35, event: campaign, label: "Day one"}
-  - {requests: 400, seconds: 10, readShare: 0.78, spike: 1.05, reward: 35, event: legacyPatch, label: "The old code changes a field"}
+  - {requests: 410, seconds: 10, readShare: 0.78, spike: 1.05, reward: 35, event: legacyPatch, label: "The old code changes a field"}
   - {requests: 490, seconds: 10, readShare: 0.78, spike: 1.1, reward: 35, event: dataDrift, label: "Two prices for one book"}
   - {requests: 570, seconds: 10, readShare: 0.78, spike: 1.1, reward: 35, event: facadeCrash, label: "The front door jams", down_facade: 1}
   - {requests: 650, seconds: 10, readShare: 0.78, spike: 1.1, reward: 35, event: coldCache, label: "Holiday season"}
@@ -104,7 +104,7 @@ Already on the board: Java (Spring Boot) + MySQL. The player did not pay for it.
 | # | Name | Requests | Peak/s | Reads | Reward | Event | Effect | Answer |
 |---|---|---|---|---|---|---|---|---|
 | 1 | Day one | 300 | 30 | 78% | $35 | `campaign` Campaign links | write share +10 points | a database that takes writes; a cache does not help |
-| 2 | The old code changes a field | 400 | 42 | 78% | $35 | `legacyPatch` Legacy patch | the old system renames a field | a translation layer |
+| 2 | The old code changes a field | 410 | 43 | 78% | $35 | `legacyPatch` Legacy patch | the old system renames a field | a translation layer |
 | 3 | Two prices for one book | 490 | 54 | 78% | $35 | `dataDrift` Data drift | old and new database disagree | change data capture and a constant comparison |
 | 4 | The front door jams | 570 | 63 | 78% | $35 | `facadeCrash` Facade crash | one facade is down | a second facade and keepalived |
 | 5 | Holiday season | 650 | 72 | 78% | $35 | `coldCache` Cold cache | cache hit rate −25 points | spare database capacity, or the warm-up card |
@@ -116,7 +116,7 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 
 | Symbol | Value |
 |---|---|
-| `sh` | `(1 if event="legacyOff" else (.5 if n(postgres) else 1))` |
+| `sh` | `(1 if event="legacyOff" else (.5 if n(postgres) and n(mysql) else 1))` |
 
 | Part | Load |
 |---|---|
@@ -125,12 +125,14 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 | Strangler facade | `RAW` |
 | Redis | `P·r` |
 
-At the start the old application (65 req/s) and its MySQL carry everything. In the last wave they are switched off, and only the new services and PostgreSQL count.
+At the start the old application (65 req/s) and its MySQL carry everything. While both databases run, each carries half. In the last wave they are switched off, and only the new services and PostgreSQL count.
 
 **Pass rules.** Besides capacity and latency the wave needs:
 
 - Wave 1: a facade in front of the old system. (`n(facade)`)
 - Wave 2: a first service, and a layer that translates between old and new. (`n(module-svc) and n(acl)`)
+- Wave 2: the checkout does not move first. (`not n(facade) or dial != "checkout"`)
+- Always: the new system is not written all at once. (`not n(module-svc) or dial != "all"`)
 - Wave 3: a new database that follows the old one. (`n(postgres) and n(cdc-sync)`)
 - Wave 4: a second facade that takes over. (`n(facade)>=2 and n(keepalived)`)
 - Wave 6: new services that carry everything without the old system. (`n(module-svc)>=2 and n(postgres)`)
@@ -139,9 +141,9 @@ At the start the old application (65 req/s) and its MySQL carry everything. In t
 
 **What moves first.** One setting, three choices. It costs nothing.
 
-- **The checkout**: the most money, the most links to the rest: wave 2 is lost.
+- **The checkout**: it earns the most money, but it also has the most links to the rest: wave 2 is lost.
 - ✔ **The product catalog**: many reads, few links, easy to compare.
-- **Everything at once**: that is a rewrite: nothing is ready until wave 6.
+- **Everything at once**: that is a rewrite: the new service is not ready in any wave.
 
 ## Reference run
 
@@ -150,7 +152,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 | Wave | Buy | Spent / available | Fullest part | Latency | Why |
 |---|---|---|---|---|---|
 | 1 | Strangler facade | $25 / $115 | MySQL 73% | 147 ms | The facade changes nothing yet. That is its job today. |
-| 2 | Anti-corruption layer + Extracted service + Redis | $95 / $150 | MySQL 60% | 94 ms | The first route moves. When the old code renames a field, only the translation layer notices. |
+| 2 | Anti-corruption layer + Extracted service + Redis | $95 / $150 | MySQL 62% | 96 ms | The first route moves. When the old code renames a field, only the translation layer notices. |
 | 3 | Data sync (CDC) + PostgreSQL | $175 / $185 | Servers 60% | 97 ms | Both databases show the same price again, because every change is copied and compared. |
 | 4 | Strangler facade + keepalived (virtual IP) | $210 / $220 | Servers 70% | 123 ms | The facade crashes, and the second one takes its address. |
 | 5 | nothing | $210 / $255 | Servers 79% | 193 ms | Cold cache, high season. The new side carries more routes every week. |
@@ -165,8 +167,8 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 ### Entry question
 
-> The old shop handles 78 requests per second in high season. It must be gone after the last wave.  
-> You have $115, 6 waves, and a 460 ms limit.  
+> The old shop handles 78 requests per second in high season. It is one Java server with its MySQL, and both already stand on your board.  
+> You have $115, 6 waves, and a 460 ms limit. The old system goes off in the last wave.  
 > How do you replace a system that must not stop?
 
 | Answer | Good | Reply |
@@ -199,8 +201,8 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 Level cards, offered next to the general ones:
 
-- **Shadow reads**: the new service answers in silence and is compared: data drift is found one wave earlier.
-- **Two teams, two backlogs**: one free new service.
+- **Shadow reads**: the new service answers in silence and is compared with the old one. No effect on the numbers.
+- **Two teams, two backlogs**: one free extracted service.
 
 ## Ending
 
@@ -209,7 +211,16 @@ Level cards, offered next to the general ones:
 
 ## Build notes
 
-The board starts with the monolith in place. The facade gets a slider per route: 0% → 100% new.
+Built: numbers in `src/lib/game/levels/data/monolith-split.ts`, texts in `src/lib/game/levels/monolith-split.ts`, English in `src/i18n/en/levels/monolith-split.json`, tests in `tests/arena/monolith-split.test.ts`.
+
+- **Start.** The Java server and its MySQL stand on the board, connected to the clients. The first question says so. Selling them brings no money, and MySQL is not in the shop: without it the data sync has nothing to copy, and wave 3 is lost.
+- **Dial.** The level starts with *The checkout*. The sentences of the design are now pass rules: *The checkout* loses wave 2, *Everything at once* loses every wave that has an extracted service. The slider per route (0% to 100% new) is not built: servers share the requests by their size.
+- **Two databases.** The load is halved only while both run. The first design also halved it when the old one was already sold, so the new database looked half empty.
+- **Links** (`wires`, `worksWith`, `feeds`). The extracted service may use both databases, first MySQL and then its own PostgreSQL. PostgreSQL counts only when the extracted service uses it, and the data sync only between MySQL and PostgreSQL. The translation layer belongs to the extracted service and keepalived to the facades. A facade counts only between the clients and a server.
+- **Wave 2 has 410 requests** instead of 400. With 400 a board that had cut off the Java server looked ready (456 of 460 ms) and lost one of the three traffic variations. Now the forecast shows it in red.
+- **Kinds of damage.** No facade, or a system that is still being written: `late`. A renamed field or two prices: `wrong`. A checkout that stops the shop, a facade without a stand-in, or a new side that is too small: `down`.
+- **Cards.** *Two teams, two backlogs* puts a free extracted service on the board. *Shadow reads* has no effect on the numbers; its text no longer promises that drift is found one wave earlier.
+- **Third star.** Neither a Java server nor MySQL may be connected in wave 5. PostgreSQL alone is then 99% full, so it needs the card for a warm cache (161 ms) or for query tuning (233 ms), and the second extracted service one wave early. The data sync is idle from then on and can be sold.
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M5 Failure of any role, M6 Integrity counter, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 
