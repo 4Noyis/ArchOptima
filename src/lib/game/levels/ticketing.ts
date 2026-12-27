@@ -12,7 +12,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
   waves: ["Ön kayıt", "Karaborsa botları", "Aceleci parmaklar", "Bir sunucu bayıldı", "Kapılar açıldı"],
 
   dial: {
-    on: "idem-store",
+    on: ["postgres", "mysql"],
     title: "Çifte satışa karşı koruma",
     initial: "none",
     options: [
@@ -25,9 +25,9 @@ export const level: LevelDef | null = mAll<LevelDef>({
   rules: [
     { damage: "duplicate", hint: "Cassandra koltuğu, siparişi ve ödemeyi tek işlemde yazamaz: sunuculara bağlı bir PostgreSQL ya da MySQL gerek.", why: "Koltuk, sipariş ve ödeme ayrı ayrı yazıldı. Arada kalan bir an yetti: 14B iki kişiye satıldı." },
     { damage: "duplicate", hint: "Aynı satın alma iki kez gelecek: ikincisini tanımak için sunuculara bağlı bir Idempotency deposu gerek.", why: "Beş alıcıdan biri iki kez bastı, iki istek de işlendi. Aynı kişi aynı koltuğu iki kez ödedi." },
-    { damage: "duplicate", hint: "Çifte satışa karşı koruma yok: iki alıcı aynı koltuğu alabilir. Ayarı Idempotency deposunda değiştir.", why: "İki alıcı aynı anda baktı, koltuk ikisine de boş göründü. İkisi de ödedi, ikisi de haklı." },
+    { damage: "duplicate", hint: "Çifte satışa karşı koruma yok: iki alıcı aynı koltuğu alabilir. Ayarı veritabanında değiştir.", why: "İki alıcı aynı anda baktı, koltuk ikisine de boş göründü. İkisi de ödedi, ikisi de haklı." },
     { damage: "down", hint: "Kapı açılınca alıcıları sıraya alacak bir bekleme odası gerek; istekler sunuculara onun içinden geçerek gitmeli.", why: "Kapı açıldı, herkes aynı anda içeri girdi. Sıra yoktu, satış da olmadı." },
-    { damage: "duplicate", hint: "Çifte satışa karşı koruma yok: iki alıcı aynı koltuğu alabilir. Ayarı Idempotency deposunda değiştir.", why: "Kapı açılınca aynı koltuğa onlarca kişi birden baktı, hepsine boş göründü. Birden çok kişi ödedi." },
+    { damage: "duplicate", hint: "Çifte satışa karşı koruma yok: iki alıcı aynı koltuğu alabilir. Ayarı veritabanında değiştir.", why: "Kapı açılınca aynı koltuğa onlarca kişi birden baktı, hepsine boş göründü. Birden çok kişi ödedi." },
   ],
 
   // Çizimdeki yol: HAProxy botları süzer, bekleme odası alıcıları sıraya alır, sunucular onun arkasında durur.

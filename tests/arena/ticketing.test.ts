@@ -4,6 +4,7 @@ import { analyze, canConnect, CLIENT_ID, type Board } from "@/lib/game/board";
 import type { ComponentKind } from "@/lib/game/components";
 import type { Build, RunFacts } from "@/lib/game/levels/types";
 import { level as built } from "@/lib/game/levels/ticketing";
+import { newRun, reduceRun } from "@/lib/game/run";
 import { boardOf, checkLevel, designOf, finalBuild, forecastOf, playRun, SEEDS, simulateOf } from "./kit";
 
 checkLevel(built);
@@ -57,6 +58,14 @@ describe("Konser Bileti Satışı: ayar", () => {
     expect(level.dial?.initial).toBe("none");
     expect([1, 2, 3, 4, 5].map((w) => at(w, after(w), { dial: "none" }).broken)).toEqual([[], [], [2], [], [4]]);
     expect([1, 2, 3, 4, 5].map((w) => at(w, after(w), { dial: "optimistic" }).broken)).toEqual([[], [], [], [], []]);
+  });
+  it("ayar hangi veritabanı alınırsa onun üstünde durur, ilk dalgadan beri açıktır", () => {
+    for (const kind of ["postgres", "mysql"] as const) {
+      const start = reduceRun(newRun(1), { type: "start", scenario: id });
+      expect(reduceRun(start, { type: "dial", option: "unique" }).dial, "veritabanı yokken kilitli").toBe("none");
+      expect(reduceRun(reduceRun(start, { type: "place", kind }), { type: "dial", option: "unique" }).dial, kind).toBe("unique");
+    }
+    for (const i of [2, 4]) expect(level.rules[i].hint).toContain("Ayarı veritabanında değiştir");
   });
   it("iyimser kilit satış gününe kadar ucuzdur, o gün yazmaları üç katına çıkarır", () => {
     expect(util(3, "postgres-1", after(3), { dial: "optimistic" })).toBeCloseTo(postgres(46.8 * 0.78, 46.8 * 0.22 * 0.8), 5);

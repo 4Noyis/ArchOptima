@@ -148,8 +148,8 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 | Wave | Buy | Spent / available | Fullest part | Latency | Why |
 |---|---|---|---|---|---|
-| 1 | Node.js + PostgreSQL | $90 / $95 | Servers 44% | 96 ms | One server and a database with real transactions. |
-| 2 | HAProxy + Node.js | $135 / $140 | PostgreSQL 63% | 155 ms | HAProxy stops most of the scalpers. Two servers handle the rest. |
+| 1 | Node.js + PostgreSQL | $90 / $95 | Servers 44% | 97 ms | One server and a database with real transactions. |
+| 2 | HAProxy + Node.js | $135 / $140 | PostgreSQL 66% | 159 ms | HAProxy stops most of the scalpers. Two servers handle the rest. |
 | 3 | Idempotency store + Seat hold (TTL lock) | $170 / $195 | PostgreSQL 79% | 297 ms | The hold keeps a seat for five minutes. The second click finds its own reservation. |
 | 4 | 2× Node.js + Redis | $255 / $265 | Servers 72% | 188 ms | Four servers, so three remain after the crash. Redis serves the seat map. |
 | 5 | Waiting room | $285 / $345 | PostgreSQL 85% | 213 ms | The waiting room lets 26 buyers per second in. The database never notices the crowd. |
@@ -209,7 +209,7 @@ Level cards, offered next to the general ones:
 
 Built: numbers in `src/lib/game/levels/data/ticketing.ts`, texts in `src/lib/game/levels/ticketing.ts`, English in `src/i18n/en/levels/ticketing.json`, tests in `tests/arena/ticketing.test.ts`.
 
-- **Dial.** It stands on the idempotency store, not on the database: the engine puts a dial on one kind of part, and this level sells two databases that can win. The store is needed in wave 3 anyway, which is the first wave in which the dial matters. The level starts with *None*, so the 10% extra writes begin in wave 3; in the table waves 1 and 2 are without them. The sentences of the design are now pass rules and numbers.
+- **Dial.** It stands on the database, on PostgreSQL as well as on MySQL, and is open from wave 1. The level starts with *None*. The table is played with the unique constraint from the first wave. The sentences of the design are now pass rules and numbers.
 - **Optimistic lock: writes ×3** on sale day instead of ×2. The text says that most attempts fail, and ×2 would be exactly half. With ×2 two cards for the database were enough to win with the wrong setting.
 - **Links** (`wires`). HAProxy to the waiting room and the waiting room to the servers, so the diagram can be built as it is drawn. The waiting room in front of HAProxy works, too. The waiting room is needed on the way only once: a server that HAProxy also reaches directly is not punished.
 - **Cassandra** loses every wave. The build in the list costs $175, and wave 3 is the first wave in which that much money is there. The text no longer says that Cassandra cannot write "only if the seat is free": for a single row it can. What it lacks is a transaction over the seat, the order and the payment.
