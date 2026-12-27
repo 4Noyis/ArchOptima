@@ -19,8 +19,10 @@ export const data: LevelData = {
   model: (s) => {
     const c = s.n("redis") ? 0.55 : 1; // değişmeyen kod ve katman yeniden taranmaz
     const P = s.P * (s.dial === "all" ? 1.25 : 1); // yanlış alarma takılan değişiklik hattan bir daha geçer
+    const asks = (["sast", "sca", "image-scan"] as const).filter((k) => s.n(k) > 0).length; // her tarayıcı önce eski sonuca bakar
     return {
       parts: {
+        redis: P * asks,
         "secret-scan": P,
         sast: P * c,
         sca: P * c * (s.card("pinned-versions") ? 0.7 : 1),
@@ -37,13 +39,13 @@ export const data: LevelData = {
     { wave: 0, ok: (s) => s.n("secret-scan") === 0 || s.dial !== "report" }, // a report stops nothing
     { wave: 2, ok: (s) => s.n("sca") > 0 }, // a check of the libraries
     { wave: 2, ok: (s) => s.n("image-scan") > 0 }, // a check of the image
-    { wave: 3, ok: (s) => s.n("sast") > 0 }, // a code analysis
     { wave: 3, ok: (s) => s.n("sca") > 0 && s.n("image-scan") > 0 }, // the earlier gates stay
-    { wave: 4, ok: (s) => s.n("isolated-runner") > 0 }, // an isolated runner without secrets for unknown code
+    { wave: 3, ok: (s) => s.n("sast") > 0 }, // a code analysis
     { wave: 4, ok: (s) => s.n("sast") > 0 && s.n("sca") > 0 && s.n("image-scan") > 0 }, // the earlier gates stay
+    { wave: 4, ok: (s) => s.n("isolated-runner") > 0 }, // an isolated runner without secrets for unknown code
+    { wave: 5, ok: (s) => s.n("sast") > 0 && s.n("sca") > 0 && s.n("image-scan") > 0 && s.n("isolated-runner") > 0 }, // the earlier gates stay
     { wave: 5, ok: (s) => s.n("admission") > 0 }, // a door that checks the signature
     { wave: 5, ok: (s) => s.n("admission") === 0 || s.n("signer") > 0 }, // a signature it can check
-    { wave: 5, ok: (s) => s.n("sast") > 0 && s.n("sca") > 0 && s.n("image-scan") > 0 && s.n("isolated-runner") > 0 }, // the earlier gates stay
     { wave: 6, ok: (s) => s.n("sast") > 0 && s.n("sca") > 0 && s.n("image-scan") > 0 && s.n("isolated-runner") > 0 && s.n("signer") > 0 && s.n("admission") > 0 }, // nobody skips a gate on the busy day
   ],
 };

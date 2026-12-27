@@ -27,25 +27,25 @@ export const level: LevelDef | null = mAll<LevelDef>({
     { damage: "unsafe", hint: "Tarayıcılar yalnız rapor yazıyor, hiçbir şeyi durdurmuyor. Sır tarayıcıdaki ayarı değiştir.", why: "Rapor doğruydu, ayrıntılıydı ve okunmadı. Bulunan sorun yayına girdi." },
     { damage: "unsafe", hint: "Kütüphanelerden birinin bilinen bir açığı var: Sır tarayıcının arkasına bir Bağımlılık taraması (SCA) gerek.", why: "Açığı olan kütüphane yayına girdi. Açık, herkesin okuyabildiği bir listede duruyordu." },
     { damage: "unsafe", hint: "Açık, imajdaki sistem paketlerinde de olabilir: Bağımlılık taramasının (SCA) arkasına bir İmaj taraması gerek.", why: "İmajın içindeki sistem paketlerine kimse bakmadı. Eski bir paket imajla birlikte yayına girdi." },
-    { damage: "unsafe", hint: "Kütüphane taraması kendi yazdığın koda bakmaz: Sır tarayıcının arkasına bir Statik kod analizi (SAST) gerek.", why: "Kendi kodundaki açığı okuyan olmadı. Biri arama kutusuna SQL yazdı, müşteri tablosu yanıt verdi." },
     { damage: "unsafe", hint: "Önceki kapılar yerinde kalmalı: Bağımlılık taraması (SCA) ve İmaj taraması bugün de çalışmalı.", why: "Önceki kapılardan biri çalışmıyordu. Dün durdurduğu sorun bugün geçti." },
-    { damage: "unsafe", hint: "Bir yabancı derleme betiğini değiştiriyor: kod taramalarıyla İmaj taraması arasına bir Yalıtılmış derleme ortamı gerek.", why: "Yabancının betiği senin derleme makinende çalıştı. Kod temizdi, ama makinedeki anahtarlar artık onda." },
+    { damage: "unsafe", hint: "Kütüphane taraması kendi yazdığın koda bakmaz: Sır tarayıcının arkasına bir Statik kod analizi (SAST) gerek.", why: "Kendi kodundaki açığı okuyan olmadı. Biri arama kutusuna SQL yazdı, müşteri tablosu yanıt verdi." },
     { damage: "unsafe", hint: "Önceki kapılar yerinde kalmalı: Statik kod analizi (SAST), Bağımlılık taraması (SCA) ve İmaj taraması bugün de çalışmalı.", why: "Önceki kapılardan biri çalışmıyordu. Dün durdurduğu sorun bugün geçti." },
+    { damage: "unsafe", hint: "Bir yabancı derleme betiğini değiştiriyor: kod taramalarıyla İmaj taraması arasına bir Yalıtılmış derleme ortamı gerek.", why: "Yabancının betiği senin derleme makinende çalıştı. Kod temizdi, ama makinedeki anahtarlar artık onda." },
+    { damage: "unsafe", hint: "Önceki kapılar yerinde kalmalı: üç tarama ve Yalıtılmış derleme ortamı bugün de çalışmalı.", why: "Önceki kapılardan biri çalışmıyordu. Dün durdurduğu sorun bugün geçti." },
     { damage: "unsafe", hint: "Depodaki imaj değiştirildi ve girişte imzaya bakan yok: hattın sonuna bir Kabul politikası gerek.", why: "Kümeye senin derlemediğin bir imaj girdi. Girişte imzaya bakan yoktu." },
     { damage: "unsafe", hint: "Kabul politikası imzaya bakar, ama imza atan yok: ondan önce, İmaj taramasının arkasına bir İmzalayıcı gerek.", why: "Girişteki denetim bakacak bir imza bulamadı. Değiştirilmiş imaj ötekilerden ayırt edilemedi." },
-    { damage: "unsafe", hint: "Önceki kapılar yerinde kalmalı: üç tarama ve Yalıtılmış derleme ortamı bugün de çalışmalı.", why: "Önceki kapılardan biri çalışmıyordu. Dün durdurduğu sorun bugün geçti." },
     { damage: "unsafe", hint: "Yoğun günde kapı atlanmaz: üç tarama, Yalıtılmış derleme ortamı, İmzalayıcı ve Kabul politikası çalışmalı.", why: "Acele yüzünden bir kapı atlandı. Saldırgan da tatil öncesini bekliyordu." },
   ],
 
-  // Hattın sırası: önce kaynak kod, sonra derleme, sonra imaj, en sonda imza ve giriş. SCA derlemenin önünde ya da arkasında durabilir.
+  // Hattın sırası: önce sırlar, sonra kod ve kütüphaneler, sonra derleme, sonra imaj, en sonda imza ve giriş.
   worksWith: {
     "secret-scan": ["client"],
     sast: ["secret-scan", "sca"],
-    sca: ["secret-scan", "sast", "isolated-runner"],
-    "isolated-runner": ["secret-scan", "sast", "sca"],
-    "image-scan": ["sast", "sca", "isolated-runner"],
-    signer: ["sca", "isolated-runner", "image-scan"],
-    admission: ["isolated-runner", "image-scan", "signer"],
+    sca: ["secret-scan", "sast"],
+    "isolated-runner": ["sast", "sca"],
+    "image-scan": ["sca", "isolated-runner"],
+    signer: ["isolated-runner", "image-scan"],
+    admission: ["image-scan", "signer"],
     redis: ["sast", "sca", "image-scan"],
   },
   // Derlenen imaj yoluna devam etmeli; yoksa taranan imaj başka bir makineden gelmiştir.
@@ -68,12 +68,12 @@ export const level: LevelDef | null = mAll<LevelDef>({
     },
   ],
 
-  stars: { spent: 265, third: { text: "Hiçbir dalgada bir değişiklik 400 ms'den uzun beklemesin", ok: (f) => f.history.every((h) => h.latencyMs <= 400) } },
+  stars: { spent: 265, third: { text: "Hiçbir dalgada bir değişiklik 420 ms'den (gerçekte 7 dakika) uzun beklemesin", ok: (f) => f.history.every((h) => h.latencyMs <= 420) } },
 
   story: {
     intro: [
       { text: "Soru: son dalgada saniyede 50 istek gelecek. Her istek, kırk ekipten birinin kod değişikliği." },
-      { text: "Bütçen $60. 6 dalga gelecek, sınır 490 ms. Buradaki 1 ms, gerçek hatta 1 saniye." },
+      { text: "Bütçen $60. 6 dalga gelecek, sınır 490 ms. Buradaki bir milisaniye, gerçek hatta bir saniye." },
       { text: "Hangi denetim başa gelir?", mood: "idea" },
     ],
     answers: [
@@ -102,6 +102,6 @@ export const level: LevelDef | null = mAll<LevelDef>({
       },
     ],
     won: { text: "Yayına giren her şey, girmesi gerektiği için girdi. Yabancıya da kibarca “hayır, teşekkürler” dendi.", mood: "happy" },
-    lost: { text: "Hat işini yapamadı. Sorunu hangi kapı durdurmalıydı?", mood: "worried" },
+    lost: { text: "Hat işini yapamadı. Ya bir sorun kapıdan geçti ya da sağlam değişiklikler kapıda kaldı.", mood: "worried" },
   },
 });
