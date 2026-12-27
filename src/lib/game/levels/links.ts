@@ -231,6 +231,46 @@ function reach(level: LevelDef, b: Board): Set<string> {
   return active;
 }
 
+/** İşi bölüşen roller. Kuyruk ve depo sayılmaz: yan yana iki kuyruk ayrı işler için olabilir (e-postaların kendi kuyruğu). */
+const SHARING: readonly Role[] = ["lb", "app", "worker", "service", "gate"];
+/** Aynı yükü eşit bölüşen parçalar; engine.ts ile aynı ayrım: sunucuların hepsi birlikte, ötekiler kendi türüyle. */
+const mates = (a: GNode, z: GNode) => (roleOf(a.kind) === "app" ? roleOf(z.kind) === "app" : a.kind === z.kind);
+/** Yük dengeleyicinin istekleri dağıttığı takım: üyelerinin hepsine ulaşmalıdır, birine değil. */
+const spreads = (a: GNode, z: GNode) => roleOf(a.kind) === "lb" && ["app", "service"].includes(roleOf(z.kind));
+/**
+ * from türündeki her parça to türüne ayrı ayrı bağlanmalı mı? Bölüm `worksWith` ile to parçasının kiminle çalıştığını söylediyse yalnız onlar bağlanır.
+ * Önbelleğin etkisi zaten ona bağlı sunucuların payı kadardır; bölüm onu sayaç ya da akış deposu olarak kullanıyorsa bunu `worksWith` ile söyler.
+ * Ana veritabanının kendi hatası ve `feeds` alanı var; yük taşımayan yardımcı kimseyle iş bölüşmez; tuzak parçaya bağlantı önerilmez.
+ */
+function owed(level: LevelDef, from: GNode, to: GNode): boolean {
+  if (spreads(from, to)) return true;
+  const meant = level.worksWith?.[to.kind];
+  if (isHelper(to.kind) || isMain(level, to) || roleOf(to.kind) === "replica" || level.data.traps.includes(to.kind)) return false;
+  return roleOf(to.kind) === "cache" ? roleOf(from.kind) !== "app" && !!meant?.includes(from.kind) : !meant || meant.includes(from.kind);
+}
+
+type Gap = { from: GNode; to: GNode; mate: GNode };
+/**
+ * Motor, yan yana duran parçalara işi eşit böler ve arkalarındaki parçayı bir kez sayar. Öyleyse birinin bağlı olduğu türe ötekiler de bağlı olmalıdır;
+ * yoksa üç sunucudan yalnız birine bağlı bir MinIO hepsi için çalışmış sayılır. Çizilemeyen bağlantı istenmez.
+ */
+function gapsOf(level: LevelDef, b: Board, live: readonly GNode[], t: T): Gap[] {
+  const gaps: Gap[] = [];
+  /** Bağlantının yönü önemsizdir: kuyruğa yazmak yerine onu dinleyen de bağlıdır. */
+  const touches = (n: GNode) => b.links.flatMap((l) => (l.from === n.id ? [byId(b, l.to)!] : l.to === n.id ? [byId(b, l.from)!] : []));
+  for (const from of live.filter((n) => SHARING.includes(roleOf(n.kind)) && !isHelper(n.kind))) {
+    /** Türe doğrudan ya da bir servisin veya kapının arkasından varılıyor mu? */
+    const reaches = (n: GNode, kind: ComponentKind, seen: readonly GNode[]): boolean =>
+      touches(n).some((z) => z.kind === kind || (["service", "gate"].includes(roleOf(z.kind)) && !mates(from, z) && !seen.includes(z) && reaches(z, kind, [...seen, z])));
+    for (const mate of live.filter((n) => mates(from, n)))
+      for (const to of out(b, mate.id).filter((z) => live.includes(z) && owed(level, from, z))) {
+        const lacking = spreads(from, to) ? live.filter((z) => mates(to, z) && !touches(from).includes(z)) : reaches(from, to.kind, []) ? [] : [to];
+        for (const z of lacking) if (!gaps.some((g) => g.from === from && (g.to === z || !spreads(from, z) && g.to.kind === z.kind)) && canConnectLevel(level, b, from, z, t).ok) gaps.push({ from, to: z, mate });
+      }
+  }
+  return gaps;
+}
+
 export function analyzeLevel(level: LevelDef, b: Board, t: T): Topology {
   const issues: Issue[] = [];
   const err = (text: string, nodes: string[] = []) => issues.push({ level: "error", text, nodes });
@@ -264,6 +304,10 @@ export function analyzeLevel(level: LevelDef, b: Board, t: T): Topology {
     const mixed = level.data.dbRing ? mains.some((n) => n.kind !== mains[0].kind) : !synced(b, mains);
     const all = { names: mains.map((n) => label(b, n.id, t)).join(t(" ve ")) };
     if (mixed) err(level.data.catalog.includes(SYNC) && !level.data.dbRing ? t("Veri {names} arasında bölünmüş: birine yazılan kayıt ötekinde yok. İkisini birlikte tutmak için aralarına {sync} bağlayın.", { ...all, sync: t(SPECS[SYNC].name) }) : t("Veri {names} arasında bölünmüş: birine yazılan kayıt ötekinde yok. Trafiği tek bir veritabanına bağlayın.", all), mains.map((n) => n.id));
+  }
+  for (const { from, to, mate } of gapsOf(level, b, live, t)) {
+    const words = { name: label(b, from.id, t), to: label(b, to.id, t), mate: label(b, mate.id, t) };
+    err(spreads(from, to) ? t("{name}, {to} parçasına bağlı değil: istekleri arkasındaki bütün parçalara dağıtamaz. {name} → {to} bağlantısını da çizin.", words) : t("{name}, işini {mate} ile bölüşüyor ama {to} parçasına bağlı değil: ona düşen iş yarım kalır. {name} → {to} bağlantısını da çizin.", words), [from.id]);
   }
 
   const cacheOf = new Map<string, GNode>();

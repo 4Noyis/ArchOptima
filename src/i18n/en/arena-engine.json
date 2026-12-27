@@ -39,5 +39,8 @@
   "{n} parça yükü eşit paylaşıyor": "{n} parts share the load equally",
   "Bu bölümün yükü buradan geçmiyor": "The load of this level does not pass through here",
   "{name} çöktü ve yedeği yok: tüm istekler düştü. Aynı türden ikinci bir parça işi devralır.": "{name} crashed and there is no spare: all requests were dropped. A second part of the same kind takes over the work.",
-  "Fatura: −${bill}.": "Bill: −${bill}."
+  "Fatura: −${bill}.": "Bill: −${bill}.",
+  "{name}, {to} parçasına bağlı değil: istekleri arkasındaki bütün parçalara dağıtamaz. {name} → {to} bağlantısını da çizin.": "{name} is not connected to {to}: it cannot spread the requests over everything behind it. Draw {name} → {to} as well.",
+  "{name}, işini {mate} ile bölüşüyor ama {to} parçasına bağlı değil: ona düşen iş yarım kalır. {name} → {to} bağlantısını da çizin.": "{name} shares its work with {mate} but is not connected to {to}: its part of the work stays unfinished. Draw {name} → {to} as well.",
+  "Parçalar yetişti ama “{option}” ayarı her yanıtı {ms} ms bekletti; tahmini gecikme {latency} ms ≥ {goal} ms.": "The parts kept up, but the setting “{option}” held every answer back for {ms} ms; estimated latency {latency} ms ≥ {goal} ms."
 }

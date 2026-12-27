@@ -3,6 +3,7 @@
 import { useT } from "@/i18n/context";
 import { label, type Topology } from "@/lib/game/board";
 import { EVENTS } from "@/lib/game/events";
+import { heldOf } from "@/lib/game/levels/engine";
 import { starsOf } from "@/lib/game/levels/stars";
 import { scenarioOf, type Run } from "@/lib/game/run";
 import { classicReads, outlookOf, type WaveResult } from "@/lib/game/simulation";
@@ -44,6 +45,14 @@ export default function WaveBar({ run, topo, forecast, playing, onStart, onShow,
   const dropped = gauge(!!shown?.errors, worst && worst.errors > 0);
   const harm = gauge(broken.length > 0, worst && !!worst.broken?.length);
   const say: Tone = outlook === "wins" ? "ok" : outlook === "close" ? "close" : "bad";
+  /** Tahmini kaybettiren tek neden, henüz olmamış bir şey gibi söylenir; olup biteni anlatan `why` yalnız sonuçta yazar. */
+  const losing = (f: WaveResult) => {
+    const held = f.errors ? undefined : heldOf(f);
+    if (held) return t("“{option}” ayarı her yanıtı {ms} ms bekletir: gecikme sınırı bu yüzden aşılır.", held);
+    if (!f.errors && !slow) return t("Kapasite yetiyor, ama yukarıdaki eksik dalgayı kaybettirir.");
+    if (f.down.length && f.errors === f.requests) return t("{name} bu dalgada çalışmayacak, yerini alacak parça da yok: bütün istekler düşer.", { name: f.bottleneck.label });
+    return t("Darboğaz: {name} ({pct})", { name: f.bottleneck.label, pct: pct(f.bottleneck.util) });
+  };
   const near = <span className={styles.srOnly}>{t("kıl payı")}</span>;
   return (
     <section className={styles.wave} data-tour="wavePanel" aria-label={t("Dalga kontrolü")}>
@@ -126,12 +135,8 @@ export default function WaveBar({ run, topo, forecast, playing, onStart, onShow,
           t("Hazır: bu dalga geçer görünüyor.")
         ) : outlook === "close" ? (
           closeText(forecast, t)
-        ) : forecast && !forecast.errors && !slow ? (
-          t("Kapasite yetiyor, ama yukarıdaki eksik dalgayı kaybettirir.")
-        ) : forecast?.down.length && forecast.errors === forecast.requests ? (
-          forecast.why
         ) : (
-          forecast && t("Darboğaz: {name} ({pct})", { name: forecast.bottleneck.label, pct: pct(forecast.bottleneck.util) })
+          forecast && losing(forecast)
         )}
       </p>
       <details className={styles.waveMore}>

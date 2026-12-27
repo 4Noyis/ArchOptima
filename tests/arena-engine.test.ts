@@ -44,6 +44,7 @@ vi.mock("../src/lib/game/levels", async (original) => {
       ...levels, video,
       ...works("notification", { "worker-push": ["rabbitmq"], "worker-mail": ["rabbitmq"], dlq: ["rabbitmq"] }),
       ...works("office-portal", { keepalived: ["haproxy"] }),
+      "public-api": { ...levels["public-api"], wires: [["kong", "redis"], ["kong", "etcd"]], worksWith: { redis: ["kong"], etcd: ["kong"] } },
       ...works("supply-chain", Object.fromEntries(gates.slice(1).map((g, i) => [g, gates.slice(0, i + 1)]))),
     },
   };
@@ -372,6 +373,77 @@ describe("yalnız işini belli bir parçaya verebilirken çalışanlar (feeds)",
       expect(analyze(bare("telemetry", chain, links)).idle).toContain("collector-1");
       expect(analyze(bare("telemetry", chain, [...links, "kafka-1>influxdb-1"])).idle).toEqual([]);
     });
+  });
+});
+
+describe("yan yana duran parçalar aynı bağlantıları ister", () => {
+  /** Eksik bağlantı iletileri: "parça → hedef" biçiminde. */
+  const gaps = (b: Board, t = tTr) => analyze(b, t).issues.filter((i) => i.level === "error").flatMap((i) => i.text.match(/(?:kalır|dağıtamaz)\. (.+ → .+) bağlantısını da çizin\.$/)?.[1] ?? []);
+  const APPS3 = ["client>nginx-1", "nginx-1>node-1", "nginx-1>node-2", "nginx-1>node-3", "node-1>postgres-1", "node-2>postgres-1", "node-3>postgres-1"];
+
+  it("üç sunucudan yalnız birine bağlı MinIO dalgayı durdurur; ileti parçayı ve eksik bağlantıyı söyler", () => {
+    const build: Build = { nginx: 1, node: 3, postgres: 1, minio: 1 };
+    const one = bare("pastebin", build, [...APPS3, "node-1>minio-1"]);
+    expect(analyze(one).valid).toBe(false);
+    expect(gaps(one)).toEqual(["Node.js sunucu #2 → MinIO", "Node.js sunucu #3 → MinIO"].map((x) => x.replace("MinIO", label(one, "minio-1", tTr))));
+    const say = analyze(one).issues.find((i) => i.nodes.includes("node-2"))!;
+    expect([say.level, say.text]).toEqual(["error", `Node.js sunucu #2, işini Node.js sunucu #1 ile bölüşüyor ama ${label(one, "minio-1", tTr)} parçasına bağlı değil: ona düşen iş yarım kalır. Node.js sunucu #2 → ${label(one, "minio-1", tTr)} bağlantısını da çizin.`]);
+    const t = makeT(en);
+    expect(analyze(one, t).issues.find((i) => i.nodes.includes("node-2"))!.text).toMatch(/^Node\.js server #2 shares its work with Node\.js server #1 but is not connected to .+ Draw Node\.js server #2 → .+ as well\.$/);
+    expect(gaps(bare("pastebin", build, [...APPS3, "node-1>minio-1", "node-2>minio-1", "node-3>minio-1"]))).toEqual([]);
+    // Hiçbiri bağlı değilse bölüşülen bir iş de yoktur: parça yalnız boşta kalır.
+    expect(gaps(bare("pastebin", build, APPS3))).toEqual([]);
+  });
+  it("yük dengeleyici arkasındaki takımın her üyesine ulaşır", () => {
+    const build: Build = { haproxy: 2, node: 2, postgres: 1 };
+    const links = ["client>haproxy-1", "client>haproxy-2", "haproxy-1>node-1", "haproxy-1>node-2", "haproxy-2>node-1", "node-1>postgres-1", "node-2>postgres-1"];
+    const b = bare("office-portal", build, links);
+    expect(gaps(b)).toEqual(["HAProxy #2 → Node.js sunucu #2"]);
+    expect(analyze(b, makeT(en)).issues.find((i) => i.nodes.includes("haproxy-2"))!.text).toContain("it cannot spread the requests over everything behind it");
+    expect(gaps(bare("office-portal", build, [...links, "haproxy-2>node-2"]))).toEqual([]);
+  });
+  it("ikinci Kong da sayaçlar için aynı Redis'e bağlanır; sunucuların önbelleği yalnız uyarıdır", () => {
+    const build: Build = { nginx: 1, kong: 2, go: 1, postgres: 1, redis: 1 };
+    const links = ["client>nginx-1", "nginx-1>kong-1", "nginx-1>kong-2", "kong-1>go-1", "kong-2>go-1", "go-1>postgres-1", "kong-1>redis-1"];
+    expect(gaps(bare("public-api", build, links))).toEqual(["Kong #2 → Redis"]);
+    expect(gaps(bare("public-api", build, [...links, "kong-2>redis-1"]))).toEqual([]);
+    const cache = bare("pastebin", { nginx: 1, node: 3, postgres: 1, redis: 1 }, [...APPS3, "node-1>redis-1"]);
+    expect([gaps(cache), analyze(cache).valid]).toEqual([[], true]);
+  });
+  it("dinlemek de bağlantıdır, ayrı işlerin kuyrukları da bağlantı istemez", () => {
+    // Bir ağ geçidi yayınlar, ötekiler dinler: hepsi NATS'a bağlıdır.
+    const chat: Build = { envoy: 1, "ws-gateway": 3, node: 1, cassandra: 1, nats: 1 };
+    const room = ["client>envoy-1", ...[1, 2, 3].flatMap((i) => [`envoy-1>ws-gateway-${i}`, `ws-gateway-${i}>node-1`]), "node-1>cassandra-1", "ws-gateway-1>nats-1", "nats-1>ws-gateway-2"];
+    expect(gaps(bare("chat", chat, [...room, "nats-1>ws-gateway-3"]))).toEqual([]);
+    expect(gaps(bare("chat", chat, room)).length).toBe(1);
+    // E-postaların kuyruğu ile bildirimlerin kuyruğu yan yana durur; her birinin işçisi başkadır.
+    const mail = bare("notification", { node: 1, mysql: 1, rabbitmq: 2, "worker-push": 1, "worker-mail": 1 }, ["client>node-1", "node-1>mysql-1", "node-1>rabbitmq-1", "node-1>rabbitmq-2", "rabbitmq-1>worker-push-1", "rabbitmq-2>worker-mail-1"]);
+    expect(gaps(mail)).toEqual([]);
+  });
+  it("tuzak parça için bağlantı istenmez, tuzak sunucu ise yük dengeleyiciden ayrı tutulamaz", () => {
+    const loose = Object.values(LEVELS).flatMap((level) => level.data.traps.map((k) => [level, k] as const));
+    expect(loose.length).toBeGreaterThan(20);
+    for (const [level, trap] of loose) {
+      const run = finalBuild(level.id, designOf(level.id).run);
+      const full = boardOf(level.id, { ...run, [trap]: 1 });
+      // Tuzağın bütün bağlantılarından yalnız ilki kalırsa iletilerin hiçbiri tuzağı hedef göstermez.
+      const [first] = full.links.filter((l) => l.to === `${trap}-1`);
+      if (!first || SPECS[trap].role === "app") continue;
+      const b = { ...full, links: full.links.filter((l) => l.to !== `${trap}-1` || l === first) };
+      expect(gaps(b).filter((x) => x.endsWith(`→ ${label(b, `${trap}-1`, tTr)}`)), `${level.id}: ${trap}`).toEqual([]);
+    }
+    expect(LEVELS["public-api"].data.traps).toContain("java");
+    const two = ["client>nginx-1", "nginx-1>java-1", "nginx-1>java-2", "client>nginx-2", "nginx-2>java-1", "java-1>postgres-1", "java-2>postgres-1"];
+    expect(gaps(bare("public-api", { nginx: 2, java: 2, postgres: 1 }, two))).toEqual(["Nginx #2 → Java (Spring Boot) #2"]);
+  });
+  it("26 bölümün örnek koşusunda hiçbir dalgada bağlantı istenmez", () => {
+    for (const { id, data } of Object.values(LEVELS)) {
+      const total: Build = { ...data.prebuilt };
+      for (const step of designOf(id).run) {
+        for (const [k, n] of Object.entries(step)) total[k as ComponentKind] = (total[k as ComponentKind] ?? 0) + n;
+        expect(gaps(boardOf(id, total)), id).toEqual([]);
+      }
+    }
   });
 });
 
