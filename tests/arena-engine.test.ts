@@ -14,7 +14,7 @@ import type { Build, LevelCard, LevelDef } from "../src/lib/game/levels/types";
 import { newRun, reduceRun, refundFor, scenarioOf, type Action, type Run } from "../src/lib/game/run";
 import { scenarioById } from "../src/lib/game/scenario";
 import { baseMods, forecast, outlookOf, simulate } from "../src/lib/game/simulation";
-import { boardOf, designOf, expectFeeds, expectWorksWith, finalBuild, forecastOf, playRun, simulateOf } from "./arena/kit";
+import { boardOf, cardDoes, designOf, expectFeeds, expectWorksWith, finalBuild, forecastOf, playRun, simulateOf } from "./arena/kit";
 
 /** Metni yazılmamış bölümler + ayarı, kartları ve ek bağlantısı olan bir video bölümü. */
 vi.mock("../src/lib/game/levels", async (original) => {
@@ -43,7 +43,7 @@ vi.mock("../src/lib/game/levels", async (original) => {
     LEVELS: {
       ...levels, video,
       ...works("notification", { "worker-push": ["rabbitmq"], "worker-mail": ["rabbitmq"], dlq: ["rabbitmq"] }),
-      ...works("office-portal", { keepalived: ["haproxy"] }),
+      "office-portal": { ...levels["office-portal"], worksWith: { keepalived: ["haproxy"] }, cards: [card("spare", { grant: { server: true } })] },
       ...works("supply-chain", Object.fromEntries(gates.slice(1).map((g, i) => [g, gates.slice(0, i + 1)]))),
     },
   };
@@ -678,11 +678,11 @@ describe("kartlar", () => {
   });
   it("yalnız bölüme uyan genel kartlar sunulur", () => {
     const of = (level: string) => eligibleCards(boardOf(level, finalBuild(level, [])), []);
-    expect(of("release-day")).toEqual(["funding", "freeServer", "appTune", "dbTune", "cacheWarm", "lbTune"]);
+    expect(of("release-day")).toEqual(["funding", "freeServer", "appTune", "dbTune", "cacheWarm"]);
     expect(of("monolith-split")).toEqual(["funding", "appTune", "dbTune"]); // Node.js satılmıyor
     expect(eligibleCards(boardOf("supply-chain", { "secret-scan": 1, redis: 1 }), [])).toEqual(["funding"]);
     expect(eligibleCards(boardOf("telemetry", { collector: 1, influxdb: 1, redis: 1 }), [])).toEqual(["funding", "dbTune"]);
-    expect(eligibleCards(boardOf("ledger", { haproxy: 1, go: 1, postgres: 1, redis: 1, "psp-adapter": 1 }), [])).toEqual(["funding", "appTune", "dbTune", "lbTune"]); // model önbelleği okumuyor
+    expect(eligibleCards(boardOf("ledger", { haproxy: 1, go: 1, postgres: 1, redis: 1, "psp-adapter": 1 }), [])).toEqual(["funding", "appTune", "dbTune"]); // Node.js satılmıyor, model önbelleği okumuyor
   });
   const offered = (card: CardId, b = board): Run => ({ ...start("video"), board: b, phase: "cards", offer: [card] });
   it("alınan kart modelde görünür ve bir kez alınır", () => {
@@ -692,6 +692,10 @@ describe("kartlar", () => {
     const again = { ...r, phase: "cards" as const, offer: ["light"] };
     expect(go(again, { type: "pick", card: "light" })).toBe(again);
   });
+  it("bölüm sınaması, hiçbir sayıyı değiştirmeyen ve para da vermeyen kartı yakalar", () => {
+    const { video } = LEVELS;
+    expect(video.cards.map((c) => [c.id, cardDoes("video", c)])).toEqual([["light", true], ["edge", false], ["gift", true]]);
+  });
   it("hemen verilenler: para ve bedava parça", () => {
     const before = offered("gift");
     const r = go(before, { type: "pick", card: "gift" });
@@ -700,6 +704,51 @@ describe("kartlar", () => {
     expect([part.kind, part.paid, refundFor(r, part.id)]).toEqual(["encoder", 0, 0]);
     const both = go({ ...r, phase: "cards", offer: ["light"] }, { type: "pick", card: "light" });
     expect(both.mods.cards).toEqual(["gift", "light"]); // önceki kart da etkisini korur
+  });
+});
+
+describe("bedava sunucu", () => {
+  /** Parçaları oyundaki gibi satın alır (hazır parçalar bedavadır), sonra kartı seçer. */
+  const buy = (level: string, ...kinds: ComponentKind[]) => go({ ...start(level), budget: 1000 }, ...kinds.map((kind): Action => ({ type: "place", kind })));
+  const given = (r: Run, card: CardId = "freeServer") => go({ ...r, phase: "cards", offer: [card] }, { type: "pick", card });
+  const kindOf = (r: Run, card?: CardId) => given(r, card).board.nodes.at(-1)!.kind;
+  it("satın alınan en güçlü sunucunun türünde gelir", () => {
+    expect(kindOf(buy("flash-sale", "node", "node", "go"))).toBe("go");
+    expect(kindOf(buy("flash-sale", "go", "node", "node"))).toBe("go");
+    expect(kindOf(buy("flash-sale", "node"))).toBe("node");
+  });
+  it("Java'nın tuzak olduğu bölümde de kural aynı: Java alana Java gelir", () => {
+    expect(LEVELS["flash-sale"].data.traps).toContain("java");
+    expect(kindOf(buy("flash-sale", "java", "node"))).toBe("java");
+  });
+  it("satın alınmış sunucu yoksa Node.js gelir; hazır ve bedava gelenler sayılmaz", () => {
+    expect(kindOf(buy("release-day"))).toBe("node"); // hazır iki Node.js
+    const onlyGift = go(given(buy("flash-sale", "go")), { type: "remove", id: "go-1" });
+    expect(onlyGift.board.nodes.map((n) => [n.kind, n.paid])).toEqual([["client", 0], ["go", 0]]);
+    expect(kindOf(onlyGift)).toBe("node");
+  });
+  it("bölümün kendi bedava sunucusu da aynı kurala uyar", () => {
+    expect([kindOf(buy("office-portal", "node", "java"), "spare"), kindOf(buy("office-portal", "node"), "spare"), kindOf(buy("office-portal"), "spare")]).toEqual(["java", "node", "node"]);
+  });
+  it("bölümün kendi bedava sunucusu varsa genel kart sunulmaz; o kart alındıktan sonra da", () => {
+    const { board } = buy("office-portal", "node");
+    expect(eligibleCards(board, [])).toEqual(expect.arrayContaining(["funding", "spare"]));
+    for (const picked of [[], ["spare"]]) expect(eligibleCards(board, picked)).not.toContain("freeServer");
+    expect(eligibleCards(buy("flash-sale", "node").board, [])).toContain("freeServer");
+  });
+  it("sunulduğu her bölümde, satılan hangi sunucular alınırsa alınsın, gelen tür o bölümde satılır", () => {
+    for (const [id, { data }] of Object.entries(LEVELS)) {
+      const apps = data.catalog.filter((k) => SPECS[k].role === "app");
+      for (const kinds of [[], ...apps.map((k) => [k]), apps]) {
+        const r = buy(id, ...kinds);
+        if (eligibleCards(r.board, []).includes("freeServer")) expect(data.catalog, `${id}: ${kinds}`).toContain(kindOf(r));
+      }
+    }
+  });
+  it("bildirim gelen türü söyler", () => {
+    const pick = (lang?: Parameters<typeof reduceRun>[2]) => reduceRun({ ...buy("flash-sale", "go"), phase: "cards", offer: ["freeServer"] }, { type: "pick", card: "freeServer" }, lang).notice!.text;
+    expect(pick()).toBe("Kart: Hibe sunucu. Go sunucu #2 tahtaya geldi; şimdi bağlantılarını kurun.");
+    expect(pick(makeT(en))).toBe("Card: Donated server. Go server #2 is on the board; now connect it.");
   });
 });
 

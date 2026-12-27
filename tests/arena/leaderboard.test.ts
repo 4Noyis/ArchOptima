@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { wholeRate } from "@/components/game/levelInfo";
 import { analyze, type Board } from "@/lib/game/board";
 import { SPECS, type ComponentKind } from "@/lib/game/components";
+import { starsOf } from "@/lib/game/levels/stars";
 import type { Build, RunFacts } from "@/lib/game/levels/types";
 import { level as built } from "@/lib/game/levels/leaderboard";
 import { boardOf, checkLevel, designOf, finalBuild, forecastOf, playRun, SEEDS, simulateOf } from "./kit";
@@ -120,7 +121,13 @@ describe("Skor Tablosu: kartlar ve yıldızlar", () => {
     expect([fake("zset-1", 0.45), fake("zset-1", 0.46), fake("zset-replica-1", 0.46)]).toEqual([true, false, false]);
     expect(level.stars.third.text).toContain("%45");
   });
-  it("ikinci yıldızın sınırı örnek kurulumun $20 üstünde", () => expect(level.stars.spent - playRun(id, run).at(-1)!.run.spent).toBe(20));
+  it("örnek kurulum ilk 10 kartıyla her tohumda üç yıldız alır", () => {
+    for (const seed of SEEDS)
+      for (const cards of [[undefined, "top10"]]) {
+        const { run: r } = playRun(id, run, seed, cards).at(-1)!;
+        expect(starsOf(r), `${cards.at(-1)}, tohum ${seed}`).toEqual([true, true, true]);
+      }
+  });
 });
 
 it("Skor Tablosu: giriş, son dalganın sayılarını söyler", () => {

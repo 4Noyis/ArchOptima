@@ -58,7 +58,7 @@ Machines in forty factories report temperature, speed and errors. Almost nobody 
 **Objectives**
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $175 or less.
+- ★★ Do it for $155 or less.
 - ★★★ No query takes more than 120 ms in any wave.
 
 ## Target architecture

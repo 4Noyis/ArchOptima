@@ -55,7 +55,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
     },
   ],
 
-  stars: { spent: 290, third: { text: "Son dalgada konum indeksinin yarısı boş kalsın: ikinci bir konsere de yer olsun (en çok %50 dolu)", ok: (f) => halfFree(f.history[4]) } },
+  stars: { spent: 265, third: { text: "Son dalgada konum indeksinin yarısı boş kalsın: ikinci bir konsere de yer olsun (en çok %50 dolu)", ok: (f) => halfFree(f.history[4]) } },
 
   story: {
     intro: [

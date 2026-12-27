@@ -45,7 +45,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
     },
   ],
 
-  stars: { spent: 365, third: { text: "Hiçbir mesajın sırası bozulmasın (ikinci ağ geçidinden sonra kimlik üretici her dalgada çalışsın)", ok: (f) => f.history.every(inOrder) } },
+  stars: { spent: 345, third: { text: "Hiçbir mesajın sırası bozulmasın (ikinci ağ geçidinden sonra kimlik üretici her dalgada çalışsın)", ok: (f) => f.history.every(inOrder) } },
 
   story: {
     intro: [

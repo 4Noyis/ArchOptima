@@ -58,7 +58,7 @@ The season final is live. Every goal changes a score, and every player refreshes
 **Objectives**
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $390 or less.
+- ★★ Do it for $370 or less.
 - ★★★ No sorted set is ever more than 45% full.
 
 ## Target architecture

@@ -58,7 +58,7 @@ A company runs its own HR portal in the basement. The auditors will pull one plu
 **Objectives**
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $285 or less.
+- ★★ Do it for $270 or less.
 - ★★★ Survive wave 5 with the database below 60% load.
 
 ## Target architecture
@@ -183,7 +183,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 Level cards, offered next to the general ones:
 
 - **Fire drill**: the switch to the healthy part costs no latency (0 instead of 30 ms in waves 2, 4 and 5).
-- **Spare parts**: one free Node.js server with a clean setup. The hand-made change of wave 3 does not slow it, even without Ansible.
+- **Spare parts**: one free server with a clean setup, of the type of the strongest server you bought (Node.js if you bought none). The hand-made change of wave 3 does not slow it, even without Ansible. The general card *Donated server* gives the same, so it is not offered in this level.
 
 ## Ending
 
@@ -200,7 +200,7 @@ Changed when the level was built:
 
 - **Switching over.** A crash now costs 30 ms until the traffic has moved to the part that is left. The card *Fire drill* takes these 30 ms away; before, a crash had no latency of its own and the card could do nothing.
 - **Wave 2.** The spike is 1.05 instead of 1.1 (25 requests per second instead of 26). With the 30 ms the reference run would have reached 443 of 450 ms with some seeds; now it stays at 335 ms or less.
-- **Third star.** Every build that wins has 66% database load in wave 5, so *below 75%* came for free. *Below 60%* takes *Index + query tuning* (54%), *Cache warm-up* (49%) or a read replica next to the standby (52%).
+- **Third star.** Every build that wins has 66% database load in wave 5, so *below 75%* came for free. *Below 60%* takes *Index + query tuning* (54%), *Cache warm-up* (49%) or a read replica next to the standby (52%). The replica costs $35 more than the reference run and breaks ★★, so all three stars take a card.
 - **Spare parts.** Without Ansible, only the other servers do the extra work of wave 3: with three servers that is +40% instead of +60%.
 - **Connections.** keepalived works only on HAProxy, Ansible only on a server, the standby only on PostgreSQL (`worksWith`).
 - **Texts.** *One part will fail every day* was not true for waves 1 and 3. The reply about sessions said *one third of the office*, but the player has two servers there.

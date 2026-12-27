@@ -3,9 +3,10 @@ import { analyze, canConnect, type Board } from "@/lib/game/board";
 import { applyMods, eligibleCards } from "@/lib/game/cards";
 import { SPECS, type ComponentKind } from "@/lib/game/components";
 import { level as built } from "@/lib/game/levels/global-launch";
+import { starsOf } from "@/lib/game/levels/stars";
 import type { Build, RunFacts } from "@/lib/game/levels/types";
 import { baseMods } from "@/lib/game/simulation";
-import { boardOf, checkLevel, forecastOf } from "./kit";
+import { boardOf, checkLevel, designOf, forecastOf, playRun, SEEDS } from "./kit";
 
 checkLevel(built);
 
@@ -154,8 +155,8 @@ describe("Küresel Lansman: yıldızlar", () => {
     expect(third(FULL, applyMods(baseMods(data.cacheHit), "appTune"))).toBe(true);
     expect(level.stars.third.ok({ spent: 0, history: [], rightAnswers: 0, cards: [], dial: "", n: () => 0 })).toBe(false);
   });
-  it("ikinci yıldızın sınırı örnek kurulumun üstündedir", () => {
-    const cost = (Object.entries(FULL) as [ComponentKind, number][]).reduce((sum, [k, n]) => sum + SPECS[k].cost * n, 0);
-    expect([cost, level.stars.spent]).toEqual([435, 455]);
+  it("örnek kurulum tatbikat kartıyla her tohumda üç yıldız alır", () => {
+    for (const seed of SEEDS)
+      expect(starsOf(playRun("global-launch", designOf("global-launch").run, seed, [undefined, undefined, "drill"]).at(-1)!.run), `tohum ${seed}`).toEqual([true, true, true]);
   });
 });

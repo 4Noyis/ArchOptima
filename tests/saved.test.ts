@@ -50,6 +50,11 @@ describe("origin/main kaydı", () => {
     expect(now.run).toMatchObject({ ...kept, history: kept.history.map((h) => ({ latencyMs: h.latencyMs, survived: h.survived })), answered: {}, dial: "", notice: null });
     expect(draw(now)).toContain("Kişisel Blog");
   });
+  it("kart ekranı hibe sunucunun kuralını ve gelecek türü söyler", () => {
+    const screen = draw(openSave(old.cards, tTr)!);
+    expect(screen).toContain("Satın alınan en güçlü sunucunun aynısı ücretsiz gelir. Hiç yoksa Node.js gelir.");
+    expect(screen).toContain("Node.js sunucu gelir; bağlayınca işe yarar.");
+  });
   it("açılan koşu oynanmaya devam eder", () => {
     let { run } = openSave(old.second, tTr)!;
     for (let i = 0; i < 20 && run.phase !== "won" && run.phase !== "lost"; i++)
@@ -110,6 +115,18 @@ describe("bozuk kayıt", () => {
     const build = openSave(today.build, tTr)!.run;
     expect(build.mods.cards).toEqual(["stale"]);
     expect(run(today.build, "mods", "history")).toEqual(build);
+  });
+  it("artık sunulmayan kart: onu almış koşu etkisiyle açılır ve sürer, bekleyen teklifte yerine başka kart gelir", () => {
+    const { picked, mods } = old.second.run;
+    const taken = openSave({ ...old.second, run: { ...old.second.run, picked: ["lbTune"], mods: { ...mods, lbMsCut: 4, lbBonus: 150 } } }, tTr)!;
+    expect(picked).toHaveLength(1);
+    expect([taken.run.picked, taken.run.mods.lbMsCut, taken.run.mods.lbBonus]).toEqual([["lbTune"], 4, 150]);
+    expect(run({ ...old.second, run: { ...old.second.run, picked: ["lbTune"] } }, "mods")!.mods).toMatchObject({ lbMsCut: 4, lbBonus: 150 });
+    expect(draw(taken)).toContain("Kişisel Blog");
+    expect(go(improve(taken.run), { type: "test" }).history).toHaveLength(2);
+    const waiting = openSave({ ...old.cards, run: { ...old.cards.run, offer: ["funding", "lbTune", "dbTune"] } }, tTr)!.run;
+    expect(new Set(waiting.offer).size).toBe(3);
+    expect(waiting.offer).not.toContain("lbTune");
   });
   it("uydurulamayan eksikte oyun bölüm listesinden başlar", () => {
     for (const f of ["scenario", "phase", "seed", "waveIndex", "budget", "spent", "earned", "board", "tested", "picked"]) expect(run(old.lost, f), f).toBeUndefined();

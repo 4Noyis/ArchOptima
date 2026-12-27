@@ -40,7 +40,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
     },
   ],
 
-  stars: { spent: 175, third: { text: "Sorgular hiçbir dalgada 120 ms'yi geçmesin", ok: (f) => f.history.every((h) => h.latencyMs <= 120) } },
+  stars: { spent: 155, third: { text: "Sorgular hiçbir dalgada 120 ms'yi geçmesin", ok: (f) => f.history.every((h) => h.latencyMs <= 120) } },
 
   story: {
     intro: [

@@ -288,7 +288,7 @@ Everything the [levels](README.md) use: 92 tools, 80 events, 11 mechanics. All n
 
 ## Cards
 
-The six cards of today stay: funding (+$50), a free server, application tuning, query tuning, cache warm-up, balancer tuning. A level only offers the ones that fit its board. In addition:
+Five general cards: funding (+$50), a free server of the type of the strongest server the player bought (Node.js if there is none), application tuning, query tuning, cache warm-up. A level only offers the ones that fit its board. A card that changes no number gives $20. In addition:
 
 | Level | Card | Effect |
 |---|---|---|
@@ -296,19 +296,17 @@ The six cards of today stay: funding (+$50), a free server, application tuning, 
 | [1. Personal Blog](levels/01-blog.md) | Longer cache life | +10 points hit rate, but edits show up later |
 | [2. Weather API](levels/02-weather-api.md) | Stale while refresh | the edge may serve an old answer while it loads a new one; cold cache has half the effect |
 | [3. Pastebin](levels/03-pastebin.md) | Compression | bodies in the database weigh 1.5 instead of 2 |
-| [3. Pastebin](levels/03-pastebin.md) | Index + query tuning | database +15 reads, +8 writes per second |
-| [4. Office Portal](levels/04-office-portal.md) | Fire drill | next failure event costs no latency |
-| [4. Office Portal](levels/04-office-portal.md) | Spare parts | one free Node.js server, already set up by Ansible |
-| [5. URL Shortener](levels/05-url-shortener.md) | HAProxy keep-alive | balancer latency 6 → 2 ms, +150 req/s |
-| [5. URL Shortener](levels/05-url-shortener.md) | Reserved key block | servers keep 100 keys in memory; the key generator may be down for one wave |
-| [6. Public API](levels/06-public-api.md) | Dark launch | see for one wave what the limiter would have blocked, without blocking it |
+| [4. Office Portal](levels/04-office-portal.md) | Fire drill | the switch to the healthy part costs no latency |
+| [4. Office Portal](levels/04-office-portal.md) | Spare parts | one free server with a clean setup, of the type of the strongest server the player bought; replaces the general free server |
+| [5. URL Shortener](levels/05-url-shortener.md) | Reserved key block | servers keep 100 keys in memory: the key generator gets 1% of its load; +$20 |
+| [6. Public API](levels/06-public-api.md) | Dark launch | the limit was tried out first: 5% of the flood gets through, not 10% |
 | [6. Public API](levels/06-public-api.md) | Retry-After header | retry storms are half as strong |
 | [7. Notification Hub](levels/07-notification.md) | Priority lane | password resets overtake newsletters |
 | [7. Notification Hub](levels/07-notification.md) | Prefetch = 1 | a worker takes one job at a time; slow jobs no longer pile up at one worker |
 | [8. Photo Sharing](levels/08-photo-meta.md) | Lazy thumbnails | thumbnails are made on the first view; the thumbnail load halves |
 | [8. Photo Sharing](levels/08-photo-meta.md) | Batch likes | likes are written in groups: database writes −30% |
 | [9. News Feed](levels/09-news-feed.md) | Active users only | fan-out skips people who were away for 30 days: deliveries −40% |
-| [9. News Feed](levels/09-news-feed.md) | Feed length 200 | Redis needs less memory; reads cost the same |
+| [9. News Feed](levels/09-news-feed.md) | Feed length 200 | the feeds of more users fit into Redis: +5 points hit rate |
 | [10. Concert Tickets](levels/10-ticketing.md) | Verified fan list | bots −50% before they reach the balancer |
 | [10. Concert Tickets](levels/10-ticketing.md) | Seat map snapshot | the seat map may be 2 seconds old: +15 points hit rate |
 | [11. Chat App](levels/11-chat.md) | Reconnect with jitter | reconnect storms are spread over 5 seconds: one gateway fewer is needed |
@@ -318,7 +316,7 @@ The six cards of today stay: funding (+$50), a free server, application tuning, 
 | [13. Device Telemetry](levels/13-telemetry.md) | Drop unused labels | cardinality has no effect |
 | [13. Device Telemetry](levels/13-telemetry.md) | Batch size 500 | writes to the store −20% |
 | [14. Leaderboard](levels/14-leaderboard.md) | Top 10 in memory | servers keep the top 10 for one second: sorted set reads −40% |
-| [14. Leaderboard](levels/14-leaderboard.md) | Season archive | old seasons move out: database +15 reads per second |
+| [14. Leaderboard](levels/14-leaderboard.md) | Season archive | old seasons move out: database reads −20% |
 | [15. Search Suggestions](levels/15-autocomplete.md) | Wait 50 ms between letters | fast typers send fewer requests: −30% |
 | [15. Search Suggestions](levels/15-autocomplete.md) | Longer TTL on the edge | suggestions may be an hour old: `edgeShare` 0.6 → 0.8 |
 | [16. Video Platform](levels/16-video.md) | Encode on demand | rare videos get only one quality: encoder load −30% |
@@ -335,13 +333,13 @@ The six cards of today stay: funding (+$50), a free server, application tuning, 
 | [21. The Trusted Pipeline](levels/21-supply-chain.md) | Trusted base image | the image scan has half as much to do |
 | [22. Payment System](levels/22-ledger.md) | Second pair of eyes | reconciliation runs every hour: lost confirmations are found in the same wave |
 | [22. Payment System](levels/22-ledger.md) | Provider discount | the second adapter is $10 cheaper |
-| [23. Order Events](levels/23-order-events.md) | Schema registry | a changed event cannot break its readers: next bad release has no effect |
+| [23. Order Events](levels/23-order-events.md) | Schema registry | a changed event cannot break its readers; +$20 |
 | [23. Order Events](levels/23-order-events.md) | Compacted topic | a replay reads only the last state of each order: replay load −50% |
-| [24. Ad Click Counter](levels/24-ad-clicks.md) | Checkpoints every second | aggregator crash has no effect |
-| [24. Ad Click Counter](levels/24-ad-clicks.md) | Split the hot ad | one very popular ad is counted by several workers |
-| [25. Message Archive](levels/25-message-archive.md) | Hinted handoff | a neighbour keeps the writes for a node that is down: node failures cost no repair time |
-| [25. Message Archive](levels/25-message-archive.md) | Repair at night | copies are compared in quiet hours: stale reads are impossible in the next wave |
-| [26. The Strangler](levels/26-monolith-split.md) | Shadow reads | the new service answers in silence and is compared: data drift is found one wave earlier |
+| [24. Ad Click Counter](levels/24-ad-clicks.md) | Checkpoints every second | the work of a crashed aggregator continues where it stopped; the others get no extra load |
+| [24. Ad Click Counter](levels/24-ad-clicks.md) | Split the hot ad | one very popular ad is counted by several workers; +$20 |
+| [25. Message Archive](levels/25-message-archive.md) | Hinted handoff | a neighbour keeps the writes for a node that is down; +$20 |
+| [25. Message Archive](levels/25-message-archive.md) | Repair at night | copies are compared in quiet hours, and old ones are renewed; +$20 |
+| [26. The Strangler](levels/26-monolith-split.md) | Shadow reads | the new service answers in silence and is compared with the old one; +$20 |
 | [26. The Strangler](levels/26-monolith-split.md) | Two teams, two backlogs | one free new service |
 | [27. Global Launch](levels/27-global-launch.md) | Region drill | the switch was practiced: region failure costs no latency |
 | [27. Global Launch](levels/27-global-launch.md) | Follow the sun | backups run when the region sleeps: backup has no effect |

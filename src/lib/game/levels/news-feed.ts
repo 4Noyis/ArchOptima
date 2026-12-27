@@ -44,15 +44,15 @@ export const level: LevelDef | null = mAll<LevelDef>({
       prerequisite: "Tahtada yayma işçisi",
     },
     {
-      id: "feed200", category: "Önbellek", icon: "≣", needs: ["redis"],
+      id: "feed200", category: "Önbellek", icon: "≣", needs: ["redis"], cacheHit: 0.05,
       title: "Akış uzunluğu 200",
-      benefit: "Her akışta en çok 200 gönderi kimliği durur; Redis daha az bellek harcar.",
-      tradeoff: "Okuma sayısı aynı kalır: dalgaların yükünü değiştirmez.",
+      benefit: "Her akışta en çok 200 gönderi kimliği durur. Redis'e daha çok kullanıcının akışı sığar: önbellek isabeti +5 puan.",
+      tradeoff: "Akışında 200 gönderiden geriye inen kullanıcı, veritabanını bekler.",
       prerequisite: "Tahtada Redis",
     },
   ],
 
-  stars: { spent: 340, third: { text: "Ünlünün geldiği dalgada her gönderi, dalga bitmeden akışlara ulaşsın (yayma işçileri en çok %50 dolu)", ok: (f) => doneInWave(f.history[3]) } },
+  stars: { spent: 310, third: { text: "Ünlünün geldiği dalgada her gönderi, dalga bitmeden akışlara ulaşsın (yayma işçileri en çok %50 dolu)", ok: (f) => doneInWave(f.history[3]) } },
 
   story: {
     intro: [

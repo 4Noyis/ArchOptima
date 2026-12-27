@@ -36,22 +36,22 @@ export const level: LevelDef | null = mAll<LevelDef>({
 
   cards: [
     {
-      id: "handoff", category: "Veri", icon: "⇋", needs: ["scylla"],
+      id: "handoff", category: "Veri", icon: "⇋", needs: ["scylla"], grant: { budget: 20 },
       title: "Komşuya emanet (hinted handoff)",
-      benefit: "Komşu düğüm, kapalı düğümün yazmalarını saklar ve dönünce ona verir.",
-      tradeoff: "Yazma yine aynı sayıda kopyayı bekler.",
+      benefit: "Komşu düğüm, kapalı düğümün yazmalarını saklar ve dönünce ona verir. +$20 bütçe.",
+      tradeoff: "Yazma yine aynı sayıda kopyayı bekler. Dalgaların yükü aynı kalır.",
       prerequisite: "Tahtada ScyllaDB düğümü",
     },
     {
-      id: "repair", category: "Veri", icon: "☾", needs: ["scylla"],
+      id: "repair", category: "Veri", icon: "☾", needs: ["scylla"], grant: { budget: 20 },
       title: "Gece onarımı",
-      benefit: "Kopyalar sakin saatlerde karşılaştırılır, eski kalan yenilenir.",
-      tradeoff: "Gün içinde ağdan kopan bir düğüme yetişemez.",
+      benefit: "Kopyalar sakin saatlerde karşılaştırılır, eski kalan yenilenir. +$20 bütçe.",
+      tradeoff: "Gün içinde ağdan kopan bir düğüme yetişemez. Dalgaların yükü aynı kalır.",
       prerequisite: "Tahtada ScyllaDB düğümü",
     },
   ],
 
-  stars: { spent: 475, third: { text: "Halkadaki hiçbir düğüm %80'i aşmasın", ok: (f) => f.history.every((h) => Object.entries(h.loads).every(([part, l]) => !part.startsWith("scylla") || l.util <= 0.8)) } },
+  stars: { spent: 445, third: { text: "Halkadaki hiçbir düğüm %80'i aşmasın", ok: (f) => f.history.every((h) => Object.entries(h.loads).every(([part, l]) => !part.startsWith("scylla") || l.util <= 0.8)) } },
 
   story: {
     intro: [

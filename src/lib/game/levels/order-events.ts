@@ -35,9 +35,9 @@ export const level: LevelDef | null = mAll<LevelDef>({
 
   cards: [
     {
-      id: "schema", category: "Veri", icon: "≡", needs: ["kafka"],
+      id: "schema", category: "Veri", icon: "≡", needs: ["kafka"], grant: { budget: 20 },
       title: "Şema kaydı",
-      benefit: "Biçimi değişen bir olay, onu okuyan servisleri bozamaz.",
+      benefit: "Biçimi değişen bir olay, onu okuyan servisleri bozamaz. +$20 bütçe.",
       tradeoff: "Bu bölümde biçimi değişen olay yok: dalgaların yükünü değiştirmez.",
       prerequisite: "Tahtada Kafka",
     },
@@ -50,7 +50,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
     },
   ],
 
-  stars: { spent: 370, third: { text: "Her sipariş, dalga bitmeden “yola çıktı” ya da “parası iade edildi” desin (sipariş işçileri en çok %50 dolu)", ok: (f) => f.history.every(doneInWave) } },
+  stars: { spent: 350, third: { text: "Her sipariş, dalga bitmeden “yola çıktı” ya da “parası iade edildi” desin (sipariş işçileri en çok %50 dolu)", ok: (f) => f.history.every(doneInWave) } },
 
   story: {
     intro: [

@@ -202,7 +202,6 @@ describe("dalga ve kart döngüsü", () => {
     r.offer.forEach((c) => expect(eligibleCards(r.board, r.picked)).toContain(c));
     expect(cardOffer(r.board, r.picked, 0, 1)).toEqual(r.offer);
     expect(eligibleCards(r.board, [])).not.toContain("cacheWarm"); // Redis yokken sunulmaz
-    expect(eligibleCards(r.board, [])).not.toContain("lbTune");
   });
   it("kart etkileri tahtaya, bütçeye ve kapasiteye yansır", () => {
     const base = go(wire(go(started(), { type: "place", kind: "node" }, { type: "place", kind: "sqlite" })), { type: "test" });
@@ -220,6 +219,19 @@ describe("dalga ve kart döngüsü", () => {
     expect(tuned.waveIndex).toBe(1);
     expect(tuned.phase).toBe("build");
     expect(go(tuned, { type: "pick", card: "funding" })).toBe(tuned); // kart aşaması dışında seçilmez
+  });
+  it("hibe sunucu, satın alınan en güçlü sunucunun türünde gelir", () => {
+    const last = (...kinds: ComponentKind[]) => {
+      const nodes = kinds.map((kind, i) => ({ id: `${kind}-${i}`, kind, at: [i, 0] as [number, number], boughtWave: 0, paid: SPECS[kind].cost }));
+      const board = { ...initialBoard(), nodes: [...initialBoard().nodes, ...nodes] };
+      return go({ ...started(), board, phase: "cards", offer: ["freeServer"] }, { type: "pick", card: "freeServer" }).board.nodes.at(-1)!.kind;
+    };
+    expect([last("node", "go", "python"), last("java", "go"), last("python"), last("postgres")]).toEqual(["go", "java", "python", "node"]);
+  });
+  it("\"Açık tutulan bağlantılar\" sunulmaz; yerine başka kart gelir", () => {
+    const board = wire(go({ ...started(), budget: 500 }, { type: "place", kind: "haproxy" }, { type: "place", kind: "node" }, { type: "place", kind: "sqlite" })).board;
+    expect(eligibleCards(board, [])).toEqual(["funding", "freeServer", "appTune", "dbTune"]);
+    for (let seed = 1; seed <= 40; seed++) expect(new Set(cardOffer(board, [], 1, seed)).size).toBe(3);
   });
   it("teklifte olmayan kart seçilemez; kayıpta kart yok ve aynı tohumla sıfırlanır", () => {
     let r = go(wire(go(started(), { type: "place", kind: "node" }, { type: "place", kind: "sqlite" })), { type: "test" });

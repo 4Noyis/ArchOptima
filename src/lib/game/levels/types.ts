@@ -120,7 +120,10 @@ export type LevelCard = {
   prerequisite: string;
   /** Kartın sunulması için tahtada bulunması gereken parçalardan en az biri. */
   needs?: readonly ComponentKind[];
-  grant?: { budget?: number; part?: ComponentKind };
+  /** `server`: "Hibe sunucu" ile aynı kural (giftServer): satın alınan en güçlü sunucunun türünde bir sunucu. Bölüm Node.js satmalı; "Hibe sunucu" o bölümde sunulmaz. */
+  grant?: { budget?: number; part?: ComponentKind; server?: true };
+  /** Önbellek isabetine eklenen pay: 0.05 = 5 puan. Ekranda yazan isabet de artar. */
+  cacheHit?: number;
 };
 
 /** Koşu bitince yıldızları hesaplamak için. */

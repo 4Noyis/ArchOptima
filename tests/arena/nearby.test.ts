@@ -116,12 +116,13 @@ describe("Yakındaki Araçlar: kart ve yıldız", () => {
     expect(own({ node: 1, postgres: 1 })).toEqual(["moving"]);
     expect(own({ node: 1, postgres: 1, "geo-index": 1 })).toEqual(["split", "moving"]);
   });
-  it("üçüncü yıldız: örnek koşuda indeks %84 dolu; MySQL ile ikinci indekse de para yeter ve üç yıldız gelir", () => {
+  it("üçüncü yıldız: örnek koşuda indeks %84 dolu; ikinci indeks yıldızı getirir ama ikincisini götürür, kart ikisini de bırakır", () => {
     const half = [{ ...run[0], postgres: 0, mysql: 1 }, ...run.slice(1, 4), { ...run[4], "geo-index": 1 }];
-    const end = (steps: readonly Build[], seed: number) => playRun(id, steps, seed).at(-1)!.run;
+    const end = (steps: readonly Build[], seed: number, cards?: string[]) => playRun(id, steps, seed, cards).at(-1)!.run;
     for (const seed of SEEDS) {
       expect(starsOf(end(run, seed))).toEqual([true, true, false]);
-      expect(starsOf(end(half, seed))).toEqual([true, true, true]);
+      expect(starsOf(end(half, seed))).toEqual([true, false, true]);
+      expect(starsOf(end(run, seed, ["split"]))).toEqual([true, true, true]);
     }
     expect([end(run, 1).spent, end(half, 1).spent]).toEqual([265, 275]);
     expect(level.stars.third.text).toContain("%50");

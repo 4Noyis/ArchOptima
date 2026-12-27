@@ -58,7 +58,7 @@ Phones ask the server for new messages every second. Most of the time the answer
 **Objectives**
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $365 or less.
+- ★★ Do it for $345 or less.
 - ★★★ No message arrives out of order: from the second gateway on, the ID generator runs in every wave.
 
 ## Target architecture

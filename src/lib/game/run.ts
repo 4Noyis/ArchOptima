@@ -200,16 +200,17 @@ export function reduceRun(run: Run, action: Action, lang: T | number = tTr): Run
     case "pick": {
       if (run.phase !== "cards" || !run.offer.includes(action.card) || !eligibleCards(run.board, run.picked).includes(action.card)) return run;
       const { level } = scenarioOf(run);
-      const grant = grantOf(action.card, level);
+      const { part, budget: gift = 0 } = grantOf(action.card, run.board);
       let { board } = run;
       const waveIndex = run.waveIndex + 1;
-      const gift = grant.budget ?? 0;
-      if (grant.part) {
-        const at = freeCell(board, SPECS[grant.part].home)!;
-        board = { ...board, nodes: [...board.nodes, { id: nextId(board, grant.part), kind: grant.part, at, boughtWave: waveIndex, paid: 0 }] };
-      }
       const card = cardOf(action.card, level);
-      return { ...run, board, budget: run.budget + gift, earned: run.earned + gift, mods: applyMods(run.mods, action.card, level), waveIndex, phase: "build", offer: [], picked: [...run.picked, action.card], notice: { tone: "info", text: t("Kart: {title}. {benefit}", { title: t(card.title), benefit: t(card.benefit) }) } };
+      let text = t("Kart: {title}. {benefit}", { title: t(card.title), benefit: t(card.benefit) });
+      if (part) {
+        const id = nextId(board, part);
+        board = { ...board, nodes: [...board.nodes, { id, kind: part, at: freeCell(board, SPECS[part].home)!, boughtWave: waveIndex, paid: 0 }] };
+        text = t("Kart: {title}. {name} tahtaya geldi; şimdi bağlantılarını kurun.", { title: t(card.title), name: label(board, id, t) });
+      }
+      return { ...run, board, budget: run.budget + gift, earned: run.earned + gift, mods: applyMods(run.mods, action.card, level), waveIndex, phase: "build", offer: [], picked: [...run.picked, action.card], notice: { tone: "info", text } };
     }
   }
 }

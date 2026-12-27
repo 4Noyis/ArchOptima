@@ -10,7 +10,7 @@ import type { Build, Sym } from "@/lib/game/levels/types";
 import { level as built } from "@/lib/game/levels/weather-api";
 import { newRun, reduceRun, type Action } from "@/lib/game/run";
 import { baseMods, simulate } from "@/lib/game/simulation";
-import { boardOf } from "./kit";
+import { boardOf, designOf, playRun, SEEDS } from "./kit";
 
 /** Beklenen sayılar elle hesaplandı: docs/arena/README.md → "How the numbers work". */
 const level = built!;
@@ -101,9 +101,9 @@ describe("Hava Durumu API'si: ayar", () => {
 });
 
 describe("Hava Durumu API'si: kural", () => {
-  it("bir saatlik saklama yalnız fırtına uyarısını (3. dalga) kaybettirir", () => {
-    expect([1, 2, 3, 4, 5].map((w) => broken(w, FULL, { dial: "1h" }).length)).toEqual([0, 0, 1, 0, 0]);
-    expect(level.rules[broken(3, FULL, { dial: "1h" })[0]].damage).toBe("late");
+  it("bir saatlik saklama fırtına uyarısından (3. dalga) sona kadar her dalgayı kaybettirir", () => {
+    expect([1, 2, 3, 4, 5].map((w) => broken(w, FULL, { dial: "1h" }).length)).toEqual([0, 0, 1, 1, 1]);
+    for (const w of [3, 4, 5]) expect(level.rules[broken(w, FULL, { dial: "1h" })[0]].damage).toBe("late");
   });
   it("kısa sürede ya da CDN'siz tahtada kural bozulmaz", () => {
     expect(broken(3, FULL, { dial: "10s" })).toEqual([]);
@@ -140,13 +140,17 @@ describe("Hava Durumu API'si: kart ve yıldız", () => {
     expect(offers(["go", "sqlite", "redis", "cdn"])).not.toContain(false);
     expect(offers(["go", "sqlite", "cdn"], ["stale"])).not.toContain(true);
   });
-  it("üçüncü yıldız tek uygulama sunucusu ister; ikinci yıldızın bütçesi örnek koşuya yeter", () => {
+  it("üçüncü yıldız tek uygulama sunucusu ister", () => {
     const ok = (build: Build) => level.stars.third.ok({ spent: 0, history: [], rightAnswers: 0, cards: [], dial: "60s", n: (k) => build[k] ?? 0 });
     expect([FULL, { node: 1 }, { go: 2 }, { go: 1, node: 1 }].map(ok)).toEqual([true, true, false, false]);
-    const cost = SPECS.go.cost + SPECS.sqlite.cost + SPECS.cdn.cost + SPECS.redis.cost;
-    expect(cost).toBe(130);
-    expect(level.stars.spent).toBe(195);
   });
+});
+
+it("Hava Durumu API'si: tek sunuculu örnek kurulum, 60 saniyeyle ve her tohumda üç yıldız alır", () => {
+  for (const seed of SEEDS) {
+    const { run } = playRun("weather-api", designOf("weather-api").run, seed).at(-1)!;
+    expect([run.dial, run.spent, starsOf(run)]).toEqual(["60s", 130, [true, true, true]]);
+  }
 });
 
 describe("Hava Durumu API'si: bağlanmamış parça", () => {

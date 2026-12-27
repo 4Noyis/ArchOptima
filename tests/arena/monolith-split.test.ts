@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { wholeRate } from "@/components/game/levelInfo";
 import { analyze, type Board } from "@/lib/game/board";
 import { roleOf, SPECS, type ComponentKind } from "@/lib/game/components";
+import { starsOf } from "@/lib/game/levels/stars";
 import type { Build, RunFacts } from "@/lib/game/levels/types";
 import { level as built } from "@/lib/game/levels/monolith-split";
+import { autoWire } from "@/lib/game/levels/wiring";
 import { newRun, reduceRun, refundFor, type Run } from "@/lib/game/run";
 import { baseMods } from "@/lib/game/simulation";
 import { boardOf, checkLevel, designOf, finalBuild, forecastOf, playRun, SEEDS, simulateOf } from "./kit";
@@ -163,7 +165,7 @@ describe("Monoliti Bölmek: kartlar ve yıldızlar", () => {
   it("\"Gölge okumalar\" sayıları ve kuralları değiştirmez, \"İki ekip\" bir ayrılmış servis verir", () => {
     for (const w of [2, 3, 6]) expect(at(w, after(w), { cards: ["shadow"] }).loads).toEqual(at(w).loads);
     expect(at(3, { ...after(3), "cdc-sync": 0, mysql: 0, "module-svc": 2 }, { cards: ["shadow"] }).broken).toEqual([4]);
-    expect(level.cards.map((c) => c.grant?.part)).toEqual([undefined, "module-svc"]);
+    expect(level.cards.map((c) => c.grant)).toEqual([{ budget: 20 }, { part: "module-svc" }]);
     expect(level.cards[1].benefit).toContain(`${SPECS["module-svc"].capacity} istek/sn`);
   });
   const third = (history: RunFacts["history"]) => level.stars.third.ok({ spent: 0, history, rightAnswers: 0, cards: [], dial: "", n: () => 0 });
@@ -186,7 +188,17 @@ describe("Monoliti Bölmek: kartlar ve yıldızlar", () => {
     expect(survived({})).not.toContain(true);
     for (const setup of [{ warm: true }, { dbRead: tuned.dbRead, dbWrite: tuned.dbWrite }]) expect(survived(setup)).not.toContain(false);
   });
-  it("ikinci yıldızın sınırı örnek kurulumun $20 üstünde", () => expect(level.stars.spent - playRun(id, run).at(-1)!.run.spent).toBe(20));
+  it("sorgu kartıyla, eski sistem 5. dalgadan önce satılır ve ikinci servis bir dalga erken alınırsa $245'e üç yıldız", () => {
+    for (const seed of SEEDS) {
+      let r: Run = { ...playRun(id, run.slice(0, 4), seed, ["dbTune"]).at(-1)!.run, phase: "build", waveIndex: 4, offer: [] };
+      for (const old of r.board.nodes.filter((n) => n.kind === "java" || n.kind === "mysql")) r = reduceRun(r, { type: "remove", id: old.id });
+      r = reduceRun(r, { type: "place", kind: "module-svc" });
+      r = reduceRun({ ...r, board: autoWire(level, r.board) }, { type: "test" });
+      expect(r.history.at(-1)!.survived, `tohum ${seed}`).toBe(true);
+      r = reduceRun({ ...r, phase: "build", waveIndex: 5, offer: [] }, { type: "test" });
+      expect([r.phase, r.spent, starsOf(r)], `tohum ${seed}`).toEqual(["won", 245, [true, true, true]]);
+    }
+  });
 });
 
 it("Monoliti Bölmek: giriş, son dalganın sayılarını söyler; mağazada tek veritabanı var", () => {

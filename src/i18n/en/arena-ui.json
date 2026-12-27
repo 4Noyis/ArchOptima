@@ -52,7 +52,6 @@
   "Baştan beri burada": "Here from the start",
   "baştan beri burada": "here from the start",
   "bölüme özel": "this level only",
-  "Parçayı bağlayınca işe yarar.": "It helps once you connect the part.",
   "Bütçe tek seferlik kurgu $ birimidir; bu turda alınan bileşen tam, önceki turlardan kalan yarı fiyatına satılır. Her dalga {seconds} sn; tepe hız = istek/sn × tepe çarpanı. Yük dengeleyici trafiği bağlı sunuculara eşit (round-robin) böler; o yoksa istemci yalnız tek sunucuya gidebilir. Veritabanında okuma ve yazma aynı kapasiteyi paylaşır. Gecikme = taban + her bileşende doluluğa bağlı kuyruk eğrisi; ölçülmüş p95 değildir. Gerçek benchmark, yük testi veya üretim tavsiyesi değildir.": "The budget is a one-off fictional $ unit; a component bought this round sells at full price, one from earlier rounds at half price. Each wave lasts {seconds} s; peak rate = req/s × spike multiplier. The load balancer splits traffic evenly (round-robin) across connected servers; without one the client can reach only one server. Reads and writes share the same database capacity. Latency = base + a utilization-dependent queue curve at each component; it is not a measured p95. This is not a real benchmark, load test or production advice.",
   "Verinin önbelleğe uygunluğu senaryoya göre değişir; burada %{hit}.": "How cacheable the data is varies by scenario; here it is {hit}%.",
   "Sunuculara inen: {n} istek/sn": "Reaching the servers: {n} req/s",

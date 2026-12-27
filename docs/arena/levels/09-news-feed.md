@@ -58,7 +58,7 @@ Every user sees a different front page. A star with millions of followers just j
 **Objectives**
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $340 or less.
+- ★★ Do it for $310 or less.
 - ★★★ In the wave the star joins, get every post into the feeds before the wave ends: fan-out workers at 50% load or less.
 
 ## Target architecture
@@ -199,7 +199,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 Level cards, offered next to the general ones:
 
 - **Active users only**: fan-out skips people who were away for 30 days: deliveries −40%, for the workers and for Redis.
-- **Feed length 200**: Redis needs less memory; reads cost the same. No effect on the load of a wave.
+- **Feed length 200**: a feed keeps at most 200 post IDs, so the feeds of more users fit into Redis: cache hit rate +5 points.
 
 ## Ending
 
@@ -213,12 +213,12 @@ Needs a multiplier on the async path (deliveries per post) and `edgeShare = 0`, 
 - **+20% reads.** The model used a factor of 1.1 while the dial said +20%. Now both say 1.2. The reference run still wins: PostgreSQL 93% in wave 5 (before: 88%), 278 ms (before: 218 ms), at most 319 ms with the spike of the worst seed.
 - **The dial.** *Push* is free until wave 4 and even saves reads; then the same worker would need 605%. *Pull* loses in wave 2 at the latest. So the dial is a decision about the star, and the question after wave 3 prepares it.
 - **Links that count.** The queue, the worker, the graph and Redis make one pipeline. Without `worksWith` and `feeds` they could stand on the board side by side, and a worker that wrote its copies nowhere won the level. Redis is now part of the rule of wave 2, so the cold cache of wave 3 always hits a part that is there.
-- **Third star.** A wave lasts 10 seconds, so a worker at 50% finishes its last copy when the wave ends. The reference run has 76% in wave 4. A second fan-out worker ($335 in total, still ★★) or the card *Active users only* (45%) wins the star. Star posts are not copied in the hybrid mode, so the old wording could not be measured.
+- **Third star.** A wave lasts 10 seconds, so a worker at 50% finishes its last copy when the wave ends. The reference run has 76% in wave 4. A second fan-out worker ($335 in total, too much for ★★) or the card *Active users only* (45%) wins the star. All three stars in one run take the card. Star posts are not copied in the hybrid mode, so the old wording could not be measured.
 - **CDN in front** already loses wave 2: PostgreSQL needs 228%, and the pipeline is missing. The design said wave 3.
 - **Cassandra first** is tight but no dead end: its 40 reads per second need the whole pipeline in wave 1 ($220 of $220). Wave 1 pays $45 and wave 4 $35 (not $40 each), so exactly HAProxy and a second Node.js are affordable in wave 2. With $40 the run was lost there without a word.
 - **Read replica.** It does help PostgreSQL in the last wave (93% to 80% for the fullest part). It does not save the pull build: 235% becomes 130% in wave 2, and the pipeline is still missing.
 - **Lost text.** It starts with the fullest part, which can also be a server, and names the two numbers behind it: reads (pull) and copies (push).
-- **Feed length 200** has no effect on the numbers, as designed. The card says so.
+- **Feed length 200** had no effect in the design. The memory of Redis is limited, so shorter feeds mean more feeds in it: hit rate 65% → 70%. The number on the screen rises too (`cacheHit` of the card).
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M3 Asynchronous path, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 
