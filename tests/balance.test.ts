@@ -15,7 +15,7 @@ import { newRun, reduceRun, refundFor, type Run } from "@/lib/game/run";
 import { SCENARIOS } from "@/lib/game/scenario";
 import { baseMods, classicReads, forecast, outlookOf, peakRate, simulate, type Mods } from "@/lib/game/simulation";
 import { CHECKPOINT_REWARD } from "@/lib/game/story";
-import { boardOf, byHand, cheapestPlan, CLASSIC, dice, LEVEL_DATA, LEVEL_IDS, levelPasses, levelRun, levelWave, planOf, playPlan, randomCase, type Parts } from "../scripts/balance";
+import { boardOf, byHand, cheapestPlan, CLASSIC, compareLevels, dice, LEVEL_DATA, LEVEL_IDS, levelPasses, levelPlayer, levelRun, levelWave, planOf, playPlan, randomCase, threeStars, type Parts } from "../scripts/balance";
 
 const cases = (n: number, seed = 1) => {
   const rand = dice(seed);
@@ -290,6 +290,21 @@ describe("yeni 26 bölüm", () => {
     expect(plan.some((step) => step.cdn)).toBe(true);
     expect(spent - parts).toBe(12); // 3. ve 4. dalgadan sonra, "Popüler dersler" ayarıyla $6
   });
+  it("motor, rastgele tahtada, kartta ve ayarda ayrı hesapla aynı sonucu verir", () => {
+    const { boards, carded, dialed, differ } = compareLevels(60);
+    expect(differ).toEqual([]);
+    expect(Math.min(boards, carded, 4 * dialed)).toBeGreaterThan(300);
+  });
+  it("hesabın kazanır dediği alım oyunda da kazanır; işe yarayan kartı alan, yalnız sıradaki dalgaya bakan oyuncu her bölümü bitirir", () => {
+    for (const id of ids) for (const seed of [1, 2]) expect(levelPlayer(id, "smart", seed), `${id}, tohum ${seed}`).toMatchObject({ won: true, surprise: undefined });
+  }, 60_000);
+  // global-launch'ta aynı arama 10 saniye sürer; onun yıldızları tests/arena/global-launch.test.ts içinde. ad-clicks iki kart, monolith-split satış ister (kendi sınamaları).
+  it("üç yıldız tek koşuda alınabilir: kartsız ya da tek kartla, gerçek oyunda", () => {
+    for (const id of ids.filter((x) => !["global-launch", "ad-clicks", "monolith-split"].includes(x))) {
+      const { checked, cards } = threeStars(id);
+      expect(checked || (cards.length > 0 && cards.every((c) => c.checked)), id).toBe(true);
+    }
+  }, 60_000);
   it("bedava parça geçme kuralına sayılır: monolith-split'te hediye servis en ucuz planı da ucuzlatır", () => {
     expect(cheapestPlan("monolith-split", { twist: { free: { "module-svc": 1 } } })!.spent).toBeLessThan(cheapestPlan("monolith-split")!.spent);
   });

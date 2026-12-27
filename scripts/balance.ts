@@ -1,7 +1,7 @@
 /**
  * Mimari Arenası denge ölçümleri: docs/arena/balance-report.md içindeki sayıların kaynağı.
  *
- *   npx tsx scripts/balance.ts                  engine, cards, prices ve levels (4 süreçle, boş bir makinede iki dakikadan az)
+ *   npx tsx scripts/balance.ts                  engine, cards, prices ve levels (4 süreçle birkaç dakika; en uzunu levels)
  *   npx tsx scripts/balance.ts ideas            önerilen kart kuralları (bir dakikadan az)
  *   npx tsx scripts/balance.ts cards prices     yalnız istenenler
  *
@@ -1081,7 +1081,7 @@ function nextBuy(r: Run, loose = 0, rand: () => number = () => 0): Buy | null {
 }
 const partsOf = (r: Run): Parts => r.board.nodes.reduce<Parts>((a, n) => (n.kind === "client" ? a : { ...a, [n.kind]: (a[n.kind] ?? 0) + 1 }), {});
 export type CardChoice = "none" | "first" | "smart";
-export type LevelPlay = { won: boolean; spent: number; waves: number; /** Hesap kazanır dedi, oyun kazandırmadı: oyunun söylediği neden. Hiç olmamalı. */ surprise?: string; seats: { offer: CardId[]; pick: CardId }[] };
+export type LevelPlay = { won: boolean; spent: number; waves: number; /** Kaybettiyse sıradaki dalga için eksik para ($); 60'tan çoksa boş. */ short?: number; /** Hesap kazanır dedi, oyun kazandırmadı: oyunun söylediği neden. Hiç olmamalı. */ surprise?: string; seats: { offer: CardId[]; pick: CardId }[] };
 /**
  * Oyuncu yalnız sıradaki dalgaya bakar, doğru ayarı seçer, parayla aldığını satmaz, soruları atlar. `loose`: gereksiz harcaması (nextBuy).
  * Kart: hiç almaz, ilk sunulanı alır ya da sıradaki dalgayı en ucuza getireni alır. Teklif, hediye ve dalga sonucu oyunun kendisindendir.
@@ -1102,7 +1102,10 @@ export function levelPlayer(id: string, cards: CardChoice, seed = 1, loose = 0):
   for (;;) {
     r = useful(r);
     const buy = nextBuy(r, loose, rand);
-    if (!buy) return end(r, false);
+    if (!buy) {
+      const dear = nextBuy({ ...r, budget: r.budget + 60 });
+      return { ...end(r, false), short: dear ? dear.cost - r.budget : undefined };
+    }
     r = go(buy.run, { type: "test" });
     if (r.phase === "won") return end(r, true);
     if (r.phase !== "question" && r.phase !== "cards") return end(r, false, `${id} dalga ${r.waveIndex + 1}, ${partsText([partsOf(r)])}: ${r.notice?.text}`);
@@ -1159,28 +1162,23 @@ function engineJob(part: number) {
   return out;
 }
 
-/**
- * Yeni bölümlerin motoru: levelWave ile rastgele tahtalarda, kartlarda ve ayarlarda karşılaştırılır. Sonra örnek ve en ucuz planlar gerçek oyunda
- * 8 tohumla oynanır; kaybetmesi gereken kurulumların hiçbir tohumda kazanmadığına bakılır.
- */
-function modelJob() {
-  /** `tidy`: boşta parça bırakan tahtayı atla. Oyun boşta parçayla başlatır ama levelWave onu da çalışıyor sayar. */
-  const real = (id: string, parts: Parts, i: number, seed: number, twist: Twist = {}, tidy = false) => {
-    const board = buildBoard(LEVELS[id], Object.fromEntries(kindsIn(parts)));
-    const topo = analyze(board);
-    const sc = scenarioById(id);
-    const mods: Mods = { ...modsOf(id, twist.cards), edgeShare: LEVEL_DATA[id].edgeShare, dial: twist.dial ?? bestDial(id), cards: [...(twist.cards ?? [])] };
-    return topo.valid && !(tidy && topo.idle.length) ? simulate(board, sc.waves[i], seed, mods, { latencyGoalMs: sc.latencyGoalMs }) : null;
-  };
+/** Bir kurulumun bir dalgası oyunun motorunda. `tidy`: boşta parça bırakan tahta sayılmaz. Tahta geçersizse null. */
+function inGame(id: string, parts: Parts, i: number, seed: number, twist: Twist = {}, tidy = false): WaveResult | null {
+  const board = buildBoard(LEVELS[id], Object.fromEntries(kindsIn(parts)));
+  const topo = analyze(board);
+  const sc = scenarioById(id);
+  const mods: Mods = { ...modsOf(id, twist.cards), edgeShare: LEVEL_DATA[id].edgeShare, dial: twist.dial ?? bestDial(id), cards: [...(twist.cards ?? [])] };
+  return topo.valid && !(tidy && topo.idle.length) ? simulate(board, sc.waves[i], seed, mods, { latencyGoalMs: sc.latencyGoalMs }) : null;
+}
+/** Yeni bölümlerin motoru levelWave ile karşılaştırılır: örnek koşunun çevresinden rastgele tahtalar, rastgele kartlar ve ayarlar. */
+export function compareLevels(perLevel: number) {
   const rand = dice(7);
-  const seeds = range(8);
-  const out = { boards: 0, carded: 0, dialed: 0, differ: [] as string[], plans: [] as { id: string; name: string; lost: string[] }[], survivors: [] as string[] };
+  const out = { boards: 0, carded: 0, dialed: 0, differ: [] as string[] };
   for (const id of LEVEL_IDS) {
     const d = LEVEL_DATA[id];
-    const { run, loses } = planOf(id);
-    const whole = run.reduce((sum, step) => plus(sum, step), { ...d.prebuilt } as Parts);
+    const whole = planOf(id).run.reduce((sum, step) => plus(sum, step), { ...d.prebuilt } as Parts);
     const [cards, dials] = [cardsIn(id), LEVELS[id].dial?.options.map((o) => o.id) ?? []];
-    for (let t = 0; t < 400; t++) {
+    for (let t = 0; t < perLevel; t++) {
       const b: Parts = {};
       for (const k of (Object.keys(whole) as ComponentKind[]).sort(() => rand() - 0.5)) { const n = whole[k]! + (rand() < 0.25 ? -1 : rand() < 0.3 ? 1 : 0); if (n > 0) b[k] = n; }
       if (rand() < 0.4) { const k = d.catalog[Math.floor(rand() * d.catalog.length)]; b[k] = (b[k] ?? 0) + 1; }
@@ -1188,7 +1186,7 @@ function modelJob() {
       const i = Math.floor(rand() * d.waves.length);
       const seed = 1 + Math.floor(rand() * 8);
       const twist: Twist = { cards: cards.filter(() => rand() < 0.25), ...(dials.length && rand() < 0.3 ? { dial: dials[Math.floor(rand() * dials.length)] } : {}) };
-      const e = real(id, b, i, seed, twist, true);
+      const e = inGame(id, b, i, seed, twist, true); // oyun boşta parçayla da başlar, ama levelWave onu çalışıyor sayar
       if (!e) continue;
       const mine = levelWave(id, b, i, { variation: variationOf(seed, d.waves[i].requests), twist });
       out.boards++;
@@ -1197,12 +1195,22 @@ function modelJob() {
       if (e.survived !== levelPasses(id, mine) || (mine.util !== 9 && e.latencyMs && (Math.abs(e.bottleneck.util - mine.util) > 1e-6 || Math.abs(e.latencyMs - mine.latency) > 1)))
         out.differ.push(`${id} dalga ${i + 1} ${JSON.stringify(b)} ${JSON.stringify(twist)}: oyun ${pct(e.bottleneck.util)} ${e.latencyMs} ms, hesap ${pct(mine.util)} ${mine.latency} ms`);
     }
-    const cheap = cheapestPlan(id, { upTo: levelRun(id, run).spent })!.plan;
-    for (const [name, plan] of [["örnek", run], ["en ucuz", cheap]] as [string, Parts[]][])
-      out.plans.push({ id, name, lost: seeds.flatMap((seed) => { const r = playPlan(id, plan, seed); return r.phase === "won" ? [] : [`tohum ${seed}, dalga ${r.waveIndex + 1}: ${r.notice?.text}`]; }) });
-    for (const l of loses) { const alive = seeds.filter((seed) => real(id, l.build, l.wave - 1, seed)?.survived); if (alive.length) out.survivors.push(`"${l.name}" (${id}): tohum ${alive.join(", ")}`); }
   }
   return out;
+}
+/** Karşılaştırmanın yanında: örnek ve en ucuz planlar gerçek oyunda 8 tohumla oynanır, kaybetmesi gereken kurulumların hiçbir tohumda kazanmadığına bakılır. */
+function modelJob() {
+  const seeds = range(8);
+  const plans: { id: string; name: string; lost: string[] }[] = [];
+  const survivors: string[] = [];
+  for (const id of LEVEL_IDS) {
+    const { run, loses } = planOf(id);
+    const cheap = cheapestPlan(id, { upTo: levelRun(id, run).spent })!.plan;
+    for (const [name, plan] of [["örnek", run], ["en ucuz", cheap]] as [string, Parts[]][])
+      plans.push({ id, name, lost: seeds.flatMap((seed) => { const r = playPlan(id, plan, seed); return r.phase === "won" ? [] : [`tohum ${seed}, dalga ${r.waveIndex + 1}: ${r.notice?.text}`]; }) });
+    for (const l of loses) { const alive = seeds.filter((seed) => inGame(id, l.build, l.wave - 1, seed)?.survived); if (alive.length) survivors.push(`"${l.name}" (${id}): tohum ${alive.join(", ")}`); }
+  }
+  return { ...compareLevels(400), plans, survivors };
 }
 
 type Effect = { size: number[]; full: number[]; ms: number[] };
@@ -1338,7 +1346,7 @@ const LOOSE = 20;
 const GAMES = 40;
 const CHOICES = ["none", "first", "smart"] as const;
 /** Üç yıldız tek koşuda: kartsız en ucuz plan; sınırı aşıyorsa hangi tek kart yetiyor? Bulunan planlar gerçek oyunda 8 tohumla doğrulanır. */
-function threeStars(id: string) {
+export function threeStars(id: string) {
   const limit = LEVELS[id].stars.spent;
   const also = thirdOf(id);
   const checked = (plan: readonly Parts[], cards: (CardId | undefined)[] = []) => range(8).every((seed) => !!starsOf(playPlan(id, plan, seed, cards))?.every(Boolean));
@@ -1460,7 +1468,17 @@ function printLevels(rows: ReturnType<typeof levelsJob>[]) {
 
   console.log(`Yalnız sıradaki dalgaya bakan oyuncu, gerçek oyunda ${GAMES} tohum. Tutumlu: hep en ucuz alım. Savruk: ondan en çok $${LOOSE} pahalı, rastgele bir alım.\n`);
   const head = ["tutumlu: kartsız", "ilk kart", "işe yarayan kart", "savruk: kartsız", "ilk kart", "işe yarayan kart"];
-  table(["bölüm", "zorluk", ...head], rows.map((r) => [r.id, r.tier, ...won([r])]));
+  /** Kartsız kaybedilen oyunlar: en çok hangi dalgada, ortanca kaç dolar eksik. */
+  const missing = (r: Row) => {
+    const lost = [...r.tight.none, ...r.loose.none].filter((x) => !x.won);
+    if (!lost.length) return "-";
+    const waves = lost.map((x) => x.waves + 1);
+    const worst = [...new Set(waves)].sort((a, b) => waves.filter((w) => w === b).length - waves.filter((w) => w === a).length)[0];
+    const short = lost.filter((x) => x.waves + 1 === worst).map((x) => x.short ?? Infinity).sort((a, b) => a - b);
+    const mid = short[short.length >> 1];
+    return `${worst}. dalga, ${mid === Infinity ? "$60'tan çok" : `$${mid}`}`;
+  };
+  table(["bölüm", "zorluk", ...head, "kartsız en çok nerede kaybeder, eksik para"], rows.map((r) => [r.id, r.tier, ...won([r]), missing(r)]));
   table(["zorluk", "bölüm", ...head], [...TIER_ORDER.map((t) => [t, rows.filter((r) => r.tier === t)] as const), ["hepsi", rows] as const].filter(([, rs]) => rs.length).map(([t, rs]) => [t, rs.length, ...won(rs)]));
   const games = PLAYERS.flatMap((p) => CHOICES.map((c) => rows.flatMap((r) => r[p][c].map((x) => ({ ...x, limit: r.limit })))));
   console.log(`${games.flat().length} oyun; hesabın kazanır deyip oyunun kaybettirdiği dalga: ${games.flat().filter((x) => x.surprise).length}.`);
