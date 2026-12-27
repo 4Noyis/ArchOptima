@@ -103,7 +103,7 @@ flowchart LR
 | 2 | Link sharing | 220 | 23 | 70% | $40 | `bots` Bot scan | +35% traffic from bots | a filter at the entrance: CDN 80%, HAProxy 70%, Envoy 50%, Nginx 40% |
 | 3 | Social media wave | 400 | 44 | 80% | $50 | `coldCache` Cold cache | cache hit rate −25 points | spare database capacity, or the warm-up card |
 | 4 | Bulk creation | 650 | 78 | 70% | $60 | `serverCrash` Server crash | the first application server is down | one more server than the load needs |
-| 5 | Viral peak | 900 | 112 | 85% | – | `hotKey` Hot key | hit rate +15 points with a cache; without one the database loses 15% of its reads | connect all servers to the cache |
+| 5 | Viral peak | 900 | 113 | 85% | – | `hotKey` Hot key | hit rate +15 points with a cache; without one the database loses 15% of its reads | connect all servers to the cache |
 
 ## Load model
 
@@ -146,7 +146,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 ### Entry question
 
-> The link service went viral: 112 requests per second. One server will crash on the way.  
+> The link service went viral: 113 requests per second. One server will crash on the way.  
 > You have $140, 5 waves, and a 500 ms limit.  
 > A Node.js server carries 30. How do you grow?
 
@@ -162,7 +162,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 | Answer | Good | Reply |
 |---|---|---|
-| Take a ready key from a pool | ✔ | Good. The pool made sure of it before the request arrived. |
+| Take a ready key from a pool | ✔ | Good. The key generation service sets the code aside in advance, so nobody asks the database whether it is free. |
 | Let only one server create links |  | It works until that server is the one that crashes. |
 | Pick a random code and hope |  | Hope is not a constraint. You need at least a check. |
 
@@ -180,17 +180,28 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 Level cards, offered next to the general ones:
 
-- **HAProxy keep-alive**: balancer latency 6 → 2 ms, +150 req/s.
-- **Reserved key block**: servers keep 100 keys in memory; the key generator may be down for one wave.
+- **Reserved key block**: servers keep 100 keys in memory. A new link does not wait for the key generator, and the generator gets one percent of its load. Offered once the key generator is on the board.
+
+The general card *Keep-alive connections* (balancer −4 ms, +150 requests per second) is offered here as well.
 
 ## Ending
 
 - **Won:** The link went viral and the system did not blink. Marketing will take the credit.
-- **Lost:** Links led nowhere for a while. Check which wave broke, and what its topic was.
+- **Lost:** The service could not carry this wave. Look again at what its topic was.
 
 ## Build notes
 
-The current engine covers it except for `kgs`, a small service that only the write class passes through.
+Numbers in `src/lib/game/levels/data/url-shortener.ts`, texts in `src/lib/game/levels/url-shortener.ts`, English in `src/i18n/en/levels/url-shortener.json`, tests in `tests/arena/url-shortener.test.ts`.
+
+The current engine covers it except for `kgs`, a small service that only the write class passes through. It decides wave 4: without it Cassandra is at 128%, with it at 69%.
+
+Changed when the level was built:
+
+- **Peak of wave 5.** 900 / 10 × 1.25 = 112.5. The game shows 113, so the design says 113 too.
+- **Cards.** *HAProxy keep-alive* had the numbers of the general card *Keep-alive connections*, so the general card is enough. *Reserved key block* promised that the key generator may be down for one wave, but nothing in this level takes it down. Now it saves the wait for a key: about 1 ms and most of the load on the generator.
+- **Third star.** The key generator must be connected in waves 2 to 5. Bought in wave 2 instead of wave 4 it fits the budget ($160 of $170) and the total stays $280.
+- **Connections.** The key generator works only when a server is connected to it, and the servers must link to the database themselves, because they read the links (`worksWith`).
+- **Ending.** *Links led nowhere* was not true when a wave is lost because of its latency.
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 

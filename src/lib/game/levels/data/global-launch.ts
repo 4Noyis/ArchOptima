@@ -23,21 +23,25 @@ export const data: LevelData = {
     const rb = s.n("region-b") && s.n("geo-dns") ? 1 : 0;
     const sp = !rb || s.event === "regionDown" ? 1 : 0.5;
     const far = rb ? 0 : s.event === "oceanLag" ? 90 : 35;
+    // Kapanan bölgenin kullanıcıları ötekine geçene kadar bekler; "Bölge tatbikatı" kartı geçişi hazırlar.
+    const move = s.event === "regionDown" && !s.card("drill") ? 30 : 0;
+    // "Güneşi takip et" kartı: yedeğin aldığı dörtte bir geri gelir, iş aynı dolulukta kalır.
+    const night = s.event === "dbBackup" && s.card("sun") ? 0.75 : 1;
     return {
       app: (R + W) * sp,
-      db: { reads: R * (1 - s.hit) * (s.n("x-repl") && rb && s.event !== "regionDown" ? 0.55 : 1), writes: W * (s.n("kafka") ? 0.5 : 1) },
+      db: { reads: R * (1 - s.hit) * (s.n("x-repl") && rb && s.event !== "regionDown" ? 0.55 : 1) * night, writes: W * (s.n("kafka") ? 0.5 : 1) * night },
       parts: {
         redis: R * sp,
         cdn: s.RAW,
-        haproxy: (s.U * (1 - s.r * s.edge) + s.U * (s.event === "bots" ? 0.35 : 0) * 0.2) * sp,
+        haproxy: (s.U * (1 - s.r * s.edge) + (s.RAW - s.U) * (s.n("cdn") ? 0.2 : 1)) * sp,
         kafka: W,
       },
       path: [["cdn", 1], ["haproxy", 1 - s.r * s.edge], ["app", 1 - s.r * s.edge], ["db", s.r * (1 - s.edge) * (1 - s.hit) + s.w]],
-      extraMs: far,
+      extraMs: far + move,
     };
   },
   rules: [
     { wave: 3, ok: (s) => s.n("region-b") > 0 && s.n("geo-dns") > 0 }, // a second region, and a DNS that sends users to the closest one
-    { wave: 6, ok: (s) => s.n("x-repl") > 0 }, // a copy of the data in the other region
+    { wave: 6, ok: (s) => s.n("region-b") > 0 && s.n("geo-dns") > 0 && s.n("x-repl") > 0 }, // a second region that still stands, with a copy of the data
   ],
 };
