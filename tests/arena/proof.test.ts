@@ -1,101 +1,26 @@
 /**
- * Motorun kanıtı: docs/arena içindeki 26 tasarımın hepsi gerçek motorda, gerçek bütçeyle oynanır ve tasarım
- * hesaplanırken kullanılan bağımsız betiğin sonuçlarıyla (proof.json) karşılaştırılır.
- * Yazılmış bölüm kendi tanımıyla ve kendi tasarım dosyasıyla, yazılmamış olan yer tutucu metinlerle sınanır; bölüm ajanı bu dosyaya dokunmaz.
+ * 26 tasarımın hepsine birden bakan sınamalar: hepsi oyunda mı, sınama takımı değişen kuralı yakalıyor mu, sorular metin kurallarına uyuyor mu?
  */
 import fs from "node:fs";
-import { describe, expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { BOARD } from "../../src/lib/game/components";
 import { analyze } from "../../src/lib/game/board";
 import { LEVEL_ORDER, LEVELS } from "../../src/lib/game/levels";
 import type { Build } from "../../src/lib/game/levels/types";
 import { SCENARIOS } from "../../src/lib/game/scenario";
-import { boardOf, designOf, expectIntro, expectLoses, expectNumbers, expectRows, expectRules, expectWins, finalBuild, forecastOf, playRun, SEEDS, simulateOf, TOLERANCE, type Losing, type Row } from "./kit";
-import { STAND_IN } from "./proof-levels";
-import json from "./proof.json";
+import { boardOf, designOf, expectIntro, expectRules, expectWins, finalBuild, forecastOf, playRun, SEEDS } from "./kit";
 
-vi.mock("../../src/lib/game/levels", async (original) => {
-  const real = await original<typeof import("../../src/lib/game/levels")>();
-  return { ...real, LEVELS: { ...(await (await import("./proof-levels")).standIns()), ...real.LEVELS } };
-});
+const ids = LEVEL_ORDER.filter((id) => id in LEVELS);
 
-const proof = json as unknown as Record<string, { run: Build[]; rows: (Omit<Row, "top"> & { top: string })[]; loses: Losing[] }>;
-
-/**
- * Motorun tasarımla uyuşmadığı örnek kurulumlar. Motor bölüme göre eğilmez; aynı parçalar başka sırayla alınınca her tohumda kazanılır.
- * Yazılmış bölümde istisna geçmez: tasarım düzeltilmeden bölüm yazılamaz. Düzeltilince "istisnalar" sınaması buradaki satırın silinmesini ister.
- *  - release-day: tohum sapması (ani yükselme ±0,02) gecikmeyi hedefin üstüne çıkarır.
- */
-/** `rows`: düzeltilmiş kurulumun `wave` dalgasından sonrası (doluluk, en dolu parça, gecikme, harcama); scripts/balance.ts içindeki ikinci hesaptan. */
-const REORDERED: Record<string, { wave: number; run: Build[]; rows: [util: number, top: Row["top"], latency: number, spent: number][] }> = {
-  "release-day": { wave: 3, run: [{ rollouts: 1 }, { readiness: 1 }, { "feature-flags": 1, node: 1 }, { "canary-analysis": 1 }, { node: 1 }], rows: [[0.587, "app", 133, 80], [0.754, "app", 212, 100], [0.822, "postgres", 212, 130]] },
-};
-/** Yalnız bu tohumlarda kıl payı kazanan "kaybeden" kurulumlar. Şu an yok. */
-const NARROW: Record<string, { id: string; name: string; seeds: number[] }> = {};
-
-const ids = LEVEL_ORDER.filter((id) => id in proof);
-const isStandIn = (id: string) => LEVELS[id].blurb === STAND_IN;
-
-it("kanıt dosyası 26 bölümün hepsini içerir ve hepsi oyuna yüklenir", () => {
+it("26 tasarımın hepsi yazılmış ve oyuna yüklenir", () => {
   expect(ids).toHaveLength(26);
-  expect(Object.keys(proof).sort()).toEqual([...ids].sort());
+  const designs = fs.readdirSync("docs/arena/levels").filter((f) => !/^0[01]-/.test(f)).map((f) => f.slice(3, -3)); // öğretici ile blog ortak motorla oynanır
+  expect(designs.sort()).toEqual([...ids].sort());
   expect(SCENARIOS.filter((s) => s.level).map((s) => s.id).sort()).toEqual([...ids].sort());
 });
 
-describe.each(ids)("%s", (id) => {
-  const doc = designOf(id);
-  const fix = isStandIn(id) ? REORDERED[id] : undefined;
-
-  it("sayılar, dalgalar ve mağaza tasarım dosyasındakiyle aynı", () => {
-    expectNumbers(LEVELS[id]);
-    if (!isStandIn(id)) return;
-    expect(proof[id].run).toEqual(doc.run);
-    expect(proof[id].rows.map((r) => ({ ...r, top: r.top === "servers" ? "app" : r.top }))).toEqual(doc.rows);
-    expect(proof[id].loses).toEqual(doc.loses);
-  });
-
-  it("geçme kuralları tasarımla aynı dalgada, aynı formülle; parça eksilince dalga kaybedilir", () => {
-    // Tek istisna: flash-sale'de birden çok sunucu zaten ancak pod yönlendiriciyle bağlanabilir, ilk kural oyunda hiç bozulamaz.
-    expect(expectRules(LEVELS[id])).toEqual(id === "flash-sale" ? ["flash-sale 1"] : []);
-  });
-
-  it("örnek kurulum her tohumda kazanır; bütün parçalar bağlı", () => expectWins(id, fix?.run ?? doc.run));
-
-  it("doluluk, gecikme ve para tasarımdaki tabloyla aynı", () => {
-    if (!fix) return expectRows(id, doc.run, doc.rows);
-    // Tasarımın kurulumu yalnız kaybettiği dalgada tablodan ayrılabilir; ondan sonraki dalgalar da satır satır aynı.
-    doc.rows.forEach((row, i) => {
-      if (i + 1 === fix.wave) return;
-      const f = forecastOf(id, boardOf(id, finalBuild(id, doc.run.slice(0, i + 1))), i + 1);
-      expect(Math.abs(f.bottleneck.util - row.util), `${id} dalga ${i + 1} doluluk: motor ${f.bottleneck.util.toFixed(3)}, belge ${row.util}`).toBeLessThanOrEqual(TOLERANCE.util);
-      expect(Math.abs(f.latencyMs - row.latency), `${id} dalga ${i + 1} gecikme: motor ${f.latencyMs}, belge ${row.latency}`).toBeLessThanOrEqual(TOLERANCE.latency);
-    });
-    // Düzeltilmiş kurulum baştan sona.
-    expect(fix.rows).toHaveLength(doc.rows.length - fix.wave + 1);
-    const later = fix.rows.map(([util, top, latency, spent], i) => ({ util, top, latency, spent, available: doc.rows[fix.wave - 1 + i].available }));
-    expectRows(id, fix.run, [...doc.rows.slice(0, fix.wave - 1), ...later]);
-  });
-
-  it.each(doc.loses.map((l) => [l.name, l] as const))("kaybeden kurulum: %s", (name, lose) => {
-    const narrow = isStandIn(id) ? (NARROW[`${id}/${name}`]?.seeds ?? []) : [];
-    expectLoses(id, lose, SEEDS.filter((s) => !narrow.includes(s)));
-  });
-});
-
-describe("istisnalar yalnız gerektiği sürece durur", () => {
-  it.each(Object.entries(REORDERED))("%s: tasarımdaki sıra hâlâ kaybediyor", (id, { wave }) => {
-    const lost = SEEDS.filter((seed) => {
-      const { run } = playRun(id, designOf(id).run, seed).at(-1)!;
-      return run.phase === "lost" && run.waveIndex === wave - 1;
-    });
-    expect(lost.length, `${id} tasarımı artık ${wave}. dalgada kaybetmiyor: REORDERED içindeki satırını silin`).toBeGreaterThan(0);
-  });
-  it.each(Object.values(NARROW))("$id: “$name” hâlâ bazı tohumlarda kazanıyor", ({ id, name, seeds }) => {
-    const lose = designOf(id).loses.find((l) => l.name === name);
-    const wins = lose ? SEEDS.filter((seed) => simulateOf(id, boardOf(id, lose.build), lose.wave, seed).survived) : [];
-    expect(wins, `${id} “${name}” artık başka tohumlarda kazanıyor ya da hiç kazanmıyor: NARROW içindeki satırı düzeltin ya da silin`).toEqual(seeds);
-  });
-});
+// Bölümlerin tek tek sınamaları (kit.ts → checkLevel) tests/arena-levels.test.ts içinde koşar; burada yalnız hepsine birden bakılır.
+it.each(ids)("%s: her geçme kuralını oyunda bozan bir tahta var", (id) => expect(expectRules(LEVELS[id])).toEqual([]));
 
 it("autocomplete: üçüncü yıldızın sınırı örnek kurulumdan fazlasını ister, ama kartsız ulaşılır", () => {
   const limit = Number(/^- ★★★ Stay under (\d+) ms/m.exec(fs.readFileSync("docs/arena/levels/15-autocomplete.md", "utf8"))![1]);
@@ -155,7 +80,7 @@ it("7×4 tahta, en kalabalık örnek kuruluma ve birkaç fazla parçaya yeter", 
 it("tahmin, modelin her parçasını tahtada gösterir", () => {
   for (const id of ids) {
     const doc = designOf(id);
-    const { run } = playRun(id, (isStandIn(id) && REORDERED[id]?.run) || doc.run).at(-1)!;
+    const { run } = playRun(id, doc.run).at(-1)!;
     const f = forecastOf(id, run.board, doc.waves.length);
     expect(Object.keys(f.loads).sort(), id).toEqual([...analyze(run.board).active].sort());
   }

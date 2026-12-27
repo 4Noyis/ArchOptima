@@ -15,28 +15,33 @@ export const data: LevelData = {
     { requests: 800, readShare: 0.7, spike: 1.4, reward: 0, event: "serverCrash" },
   ],
   model: (s) => {
-    const O = s.U * (1 - s.r * s.edge) + s.B;
+    const peak = s.card("virtual-queue") ? 0.8 : 1; // sıra numarası alan alıcılar tepeyi düşürür
+    const U = s.U * peak;
+    const O = U * (1 - s.r * s.edge) + s.B * peak;
     const iso = s.n("pod-router") ? 1 : 0;
     const nz = iso ? 0 : s.event === "noisyShop" ? s.x("noise") : 0.25;
-    const asg = s.n("autoscaler") ? 1 : 0;
+    // Ölçekleyici sunucu yükünün %30'unu karşılar; provadan sonra kaç sunucu gerektiği bilinir ve %40'a çıkar.
+    const scaled = s.n("autoscaler") && s.dial !== "off" ? (s.card("rehearsal") ? 0.6 : 0.7) : 1;
     const q = s.n("rabbitmq") && s.n("order-worker") ? 1 : 0;
     return {
-      app: O * (1 + nz) * (asg ? 0.7 : 1),
-      db: { reads: O * s.r * (1 - s.hit) * (1 + nz) * (iso ? 0.5 : 1), writes: s.U * s.w * (q ? 0.35 : 1) * (1 + nz) * (iso ? 0.5 : 1) },
+      app: O * (1 + nz) * scaled,
+      db: { reads: O * s.r * (1 - s.hit) * (1 + nz) * (iso ? 0.5 : 1), writes: U * s.w * (q ? 0.35 : 1) * (1 + nz) * (iso ? 0.5 : 1) },
       parts: {
         redis: O * s.r,
-        cdn: s.RAW,
-        "pod-router": s.RAW,
-        "stock-counter": s.U * s.w,
-        rabbitmq: s.U * s.w,
-        "order-worker": s.job(s.U * s.w),
+        cdn: s.RAW * peak,
+        "pod-router": s.RAW * peak,
+        "stock-counter": U * s.w,
+        rabbitmq: U * s.w,
+        "order-worker": s.job(U * s.w),
       },
       path: [["cdn", 1], ["pod-router", 1 - s.r * s.edge], ["app", 1 - s.r * s.edge], ["stock-counter", s.w], ["db", (1 - s.r * s.edge) * (1 - s.hit)]],
     };
   },
   rules: [
-    { wave: 0, ok: (s) => !(s.n("node") + s.n("go") + s.n("java") > 1 && s.n("pod-router") === 0) }, // a router in front of two or more servers
-    { wave: 4, ok: (s) => s.n("stock-counter") > 0 }, // one atomic counter for the stock
-    { wave: 5, ok: (s) => s.n("pod-router") > 0 }, // separate pods, so other shops stay online
+    { wave: 2, ok: (s) => s.n("pod-router") > 0 }, // coşan mağaza kendi podunda kalsın
+    { wave: 4, ok: (s) => s.n("stock-counter") > 0 }, // stoğu tek adımda azaltan sayaç
+    { wave: 5, ok: (s) => s.n("rabbitmq") > 0 && s.n("order-worker") > 0 }, // çöken sunucu kabul edilmiş siparişi götürmesin
+    { wave: 5, ok: (s) => s.n("pod-router") > 0 }, // öteki mağazalar açık kalsın
+    { wave: 5, ok: (s) => s.n("autoscaler") === 0 || s.dial !== "cpu" }, // sunucular indirimden önce hazır olsun
   ],
 };

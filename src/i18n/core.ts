@@ -16,6 +16,9 @@ export type T = (text: string, vars?: Vars) => string;
 /** Kesirli sayı Türkçe metinde virgülle yazılır: 20,3. */
 const say = (value: string | number, turkish: boolean) => (turkish && typeof value === "number" ? String(value).replace(".", ",") : String(value));
 
+/** Bir ondalıklı geri sayım: “2,0”, İngilizcede “2.0”. Tam sayıda da ondalık yazılır, yoksa yazı her saniye daralır. */
+export const tenths = (value: number, lang: Lang) => (lang === "tr" ? value.toFixed(1).replace(".", ",") : value.toFixed(1));
+
 const fill = (text: string, vars: Vars | undefined, turkish: boolean) =>
   vars
     ? text.replace(/\{(\w+)(?:\|([^|{}]*)\|([^|{}]*))?\}/g, (m, k: string, one?: string, other?: string) =>

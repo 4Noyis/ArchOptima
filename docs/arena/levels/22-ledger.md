@@ -58,8 +58,8 @@ You take payments for a marketplace. The payment provider is good, but not alway
 **Objectives**
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $360 or less.
-- ★★★ The books match after every wave, without a manual fix.
+- ★★ Do it for $350 or less.
+- ★★★ Compare the books before a message goes missing, too: the reconciliation job works from wave 2 on.
 
 ## Target architecture
 
@@ -95,7 +95,7 @@ flowchart LR
 
 **Traps.** They are in the shop, they look useful, and they do not solve this level:
 
-- **Apache Cassandra** ($75, 40 reads/s · 110 writes/s): Very fast, and "take from A, give to B" are two writes that may not both happen.
+- **Apache Cassandra** ($75, 40 reads/s · 110 writes/s): Very fast, but “take from A” and “give to B” are two lines, and it has no transaction around both.
 - **Redis** ($25, 600 ops/s): It would show a balance from a minute ago. Buyers pay with the current one.
 - **Java (Spring Boot)** ($60, 65 req/s · 45 ms · GC): Fewer boxes for the same load. A pause for garbage collection in the middle of a payment is not worth it.
 
@@ -116,6 +116,7 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 | Symbol | Value |
 |---|---|
 | `rt` | `1.4 if event in ("pspTimeout","pspOutage") else 1` |
+| `r` | ·`.8` with the card *Second pair of eyes* and a reconciliation job: `P` and `RAW` lose the same reads |
 
 | Part | Load |
 |---|---|
@@ -132,18 +133,22 @@ Each payment is two entries in the ledger, one for each side. A balance check co
 
 - Always: a connection to a payment provider. (`n(psp-adapter)`)
 - Always: a database with transactions. (`not n(cassandra)`)
-- Wave 2: a queue for retries, and one key per payment. (`n(idem-store) and n(rabbitmq)`)
+- Wave 2: one key per payment, kept before the first try. (`n(idem-store)`)
+- Wave 2: a queue for retries. (`n(rabbitmq)`)
+- Wave 2: ask again with the same key. (`dial == "same-key"`)
 - Wave 3: a job that compares both books. (`n(recon)`)
-- Wave 4: a breaker, a second provider and a place for failed payments. (`n(breaker) and n(psp-adapter)>=2 and n(dlq)`)
+- Wave 4: a breaker for the provider that is down. (`n(breaker)`)
+- Wave 4: a second provider. (`n(psp-adapter)>=2`)
+- Wave 4: a place for payments that cannot be sent. (`n(dlq)`)
 - Wave 5: a standby database. (`n(standby)`)
 
 ## Dial
 
 **After a timeout.** One setting, three choices. It costs nothing.
 
-- **Do nothing**: the buyer pays again: double payments in wave 2.
-- **Retry with a new key**: the provider sees two payments: wave 2 is lost.
-- ✔ **Retry with the same key**: the provider answers with the first result.
+- **Do nothing**: the buyer does not know what happened and pays again, with another key: wave 2 is lost.
+- **Retry with a new key**: the provider sees two different payments and charges both: wave 2 is lost.
+- ✔ **Retry with the same key**: the provider knows the key, does not start a second payment and returns the result of the first.
 
 ## Reference run
 
@@ -152,7 +157,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 | Wave | Buy | Spent / available | Fullest part | Latency | Why |
 |---|---|---|---|---|---|
 | 1 | Go + PostgreSQL + Payment executor | $135 / $150 | Servers 27% | 54 ms | One API, one ledger, one provider. Two entries per payment from the first day. |
-| 2 | Idempotency store + RabbitMQ | $175 / $200 | Servers 49% | 78 ms | No answer from the provider. The queue tries again with the same key, and the provider says: "already done". |
+| 2 | Idempotency store + RabbitMQ | $175 / $200 | Servers 49% | 78 ms | No answer from the provider. The queue tries again with the same key, and the provider returns the first result. |
 | 3 | Reconciliation job | $195 / $255 | Servers 74% | 150 ms | A confirmation never arrived. The comparison finds one payment that only one side knows. |
 | 4 | Circuit breaker + Dead-letter queue + Go + HAProxy + Payment executor | $305 / $315 | PostgreSQL 72% | 139 ms | The breaker opens after a few failures. Provider B takes over, and what cannot be sent waits in the dead letters. |
 | 5 | Standby database | $350 / $380 | PostgreSQL 84% | 215 ms | The disk fails and the standby takes over, with every entry. |
@@ -200,8 +205,8 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 Level cards, offered next to the general ones:
 
-- **Second pair of eyes**: reconciliation runs every hour: lost confirmations are found in the same wave.
-- **Provider discount**: the second adapter is $10 cheaper.
+- **Second pair of eyes**: reconciliation runs every hour, so buyers ask “where is my money” less often: 20% fewer read requests. Needs a reconciliation job.
+- **Provider discount**: the second provider takes $20 off its connection. The money is added at once. Needs a payment executor.
 
 ## Ending
 
@@ -210,7 +215,18 @@ Level cards, offered next to the general ones:
 
 ## Build notes
 
-Integrity counter for money: lost, double, unexplained. External providers are fixed nodes with their own state.
+Built: numbers in `src/lib/game/levels/data/ledger.ts`, texts in `src/lib/game/levels/ledger.ts`, English in `src/i18n/en/levels/ledger.json`, tests in `tests/arena/ledger.test.ts`.
+
+- **One rule, one part.** The rules of wave 2 and wave 4 named two and three parts at once. They are split, so that each missing part has its own hint and its own reason for the loss. Together they ask for the same as before.
+- **Dial.** It stands on the payment executor, the part that calls the provider. The level starts with *Do nothing*. A new rule in wave 2 asks for the same key; from wave 3 on the setting changes nothing, because only wave 2 has calls without an answer. In wave 4 provider A answers with an error, and an error is not a "maybe".
+- **Key in two places.** The provider recognizes the key, but the key must survive on our side, too: a payment that is tried again later, by another server, needs the key of the first try. This is why the idempotency store and the dial are both needed.
+- **Links.** The reconciliation job works only when it is connected to the payment executor *and* to PostgreSQL, because it compares two books. RabbitMQ must give the payments to a payment executor. The dead-letter queue takes them from RabbitMQ or from an executor. A server gets its requests from the buyers or from HAProxy.
+- **One breaker.** In a real system each provider has its own breaker. On the board one breaker part stands for all of them; one link to an executor is enough.
+- **Providers.** They are not drawn. Each payment executor is the connection to one provider: the first to A, the second to B.
+- **Third star.** Without matching books the wave is lost anyway. The star asks for foresight: the reconciliation job already in wave 2 ($195 of $200). The reference run buys it in wave 3; the price at the end is the same.
+- **Card "Second pair of eyes".** The design had no number. Hourly reconciliation does not replace the rule of wave 3. It saves questions about payments, so it lowers the reads.
+- **Card "Provider discount".** $20 instead of $10: even a card without any effect gives $20 now, and a discount should not be the worst card of the game.
+- **Kinds of damage.** Paid twice: `duplicate`. Books that do not match: `wrong`. Forgotten payments and a lost ledger: `lost`. No way to pay: `down`.
 
 Mechanics: M1 Per-level catalog, M3 Asynchronous path, M4 External nodes, M5 Failure of any role, M6 Integrity counter, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 

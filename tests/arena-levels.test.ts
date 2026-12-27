@@ -46,7 +46,7 @@ Object.values(LEVELS).forEach(checkLevel);
 
 describe("senaryo listesi", () => {
   it("eski 14 senaryonun hepsi duruyor; kimlikler benzersiz ve tasarımdaki listede", () => {
-    expect(SCENARIOS.length).toBeGreaterThanOrEqual(14);
+    expect(SCENARIOS.length).toBe(27);
     expect(new Set(SCENARIOS.map((s) => s.id)).size).toBe(SCENARIOS.length);
     expect(SCENARIOS.filter((s) => !(LEVEL_ORDER as readonly string[]).includes(s.id))).toEqual([]);
     expect(SCENARIOS.map((s) => s.id)).toContain(URL_SHORTENER.id);
@@ -56,7 +56,7 @@ describe("senaryo listesi", () => {
     expect([...tiers].sort((a, b) => a - b)).toEqual(tiers);
     for (const t of TIER_ORDER) {
       const inTier = SCENARIOS.filter((s) => s.tier === t);
-      expect(inTier.length, t).toBeGreaterThanOrEqual(1); // yazılan bölüm kademe değiştirebilir; 26 bölüm bitince yeniden 3
+      expect(inTier.length, t).toBeGreaterThanOrEqual(3);
       expect(inTier.map((s) => s.stars)).toEqual(inTier.map((_, i) => i + 1));
     }
   });

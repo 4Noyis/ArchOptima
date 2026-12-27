@@ -60,15 +60,15 @@ Forty teams push code all day. Every change must reach production, except for th
 **Objectives**
 
 - ★ Pass all 6 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $280 or less.
-- ★★★ No false alarm blocks a good change for longer than one wave.
+- ★★ Do it for $265 or less.
+- ★★★ No change waits longer than 420 ms (7 minutes in real life) in any wave.
 
 ## Target architecture
 
 ```mermaid
 flowchart LR
-  G[Git] --> S1{Secret scan} --> S2{SAST} --> R[Isolated runner: build]
-  R --> S3{SCA} --> S4{Image scan} --> SG[Signer] --> REG[(Registry)]
+  G[Git] --> S1{Secret scan} --> S2{SAST} --> S3{SCA} --> R[Isolated runner: build]
+  R --> S4{Image scan} --> SG[Signer] --> REG[(Registry)]
   REG --> AD{Admission check} --> K[Cluster]
   SC[(Scan result cache)] -.-> S2 & S3 & S4
 ```
@@ -115,6 +115,8 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 |---|---|
 | `c` | `.55 if n(redis) else 1` |
 
+With *Block everything* `P` is 25% higher at every gate.
+
 | Part | Load |
 |---|---|
 | Secret scanner | `P` |
@@ -124,24 +126,31 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 | Isolated build runner | `P` |
 | Signer (cosign) | `P` |
 | Admission policy | `P` |
+| Redis | `P` for each kind of scanner on the board |
 
 Each change passes every gate. The scan cache skips code and layers that did not change (45% less work for the three scanners).
 
 **Pass rules.** Besides capacity and latency the wave needs:
 
-- Wave 1: a secret scan before the code is merged. (`n(secret-scan)`)
-- Wave 2: a check of libraries and of the image. (`n(sca) and n(image-scan)`)
+- Always: a secret scan before the code is merged. (`n(secret-scan)`)
+- Always: a finding stops the change. (`not n(secret-scan) or dial != "report"`)
+- Wave 2: a check of the libraries. (`n(sca)`)
+- Wave 2: a check of the image. (`n(image-scan)`)
+- Wave 3: the earlier gates are still there. (`n(sca) and n(image-scan)`)
 - Wave 3: a code analysis. (`n(sast)`)
+- Wave 4: the earlier gates are still there. (`n(sast) and n(sca) and n(image-scan)`)
 - Wave 4: an isolated runner without secrets for unknown code. (`n(isolated-runner)`)
-- Wave 5: a signature, and a door that checks it. (`n(signer) and n(admission)`)
+- Wave 5: the earlier gates are still there. (`n(sast) and n(sca) and n(image-scan) and n(isolated-runner)`)
+- Wave 5: a door that checks the signature. (`n(admission)`)
+- Wave 6: nobody skips a gate on the busy day. (`n(sast) and n(sca) and n(image-scan) and n(isolated-runner) and n(signer) and n(admission)`)
 
 ## Dial
 
 **What happens with a finding.** One setting, three choices. It costs nothing.
 
-- **Report only**: fast, and nothing is stopped: wave 1 is lost.
-- ✔ **Block serious findings**: the serious ones stop, the small ones become a ticket.
-- **Block everything**: false alarms stop one change in five: throughput −20%.
+- **Report only**: nobody waits, and nothing is stopped. The problem goes live with its report: every wave is lost, the first one already.
+- ✔ **Block serious findings**: the dangerous ones stop, the small ones become a ticket.
+- **Block everything**: false alarms block, too. Some changes go through the pipeline again, and every gate carries 25% more: wave 4 is lost.
 
 ## Reference run
 
@@ -159,21 +168,21 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 **Builds that lose**
 
 - **Three code scanners** (Secret scanner + 2× SAST scan + Dependency scan (SCA) + Image scan): fails in wave 4. The code is clean. The build script is not, and it runs next to your keys.
-- **Sign, but do not check** (Secret scanner + SAST scan + Dependency scan (SCA) + Image scan + Isolated build runner + Signer (cosign)): fails in wave 5. A signature nobody reads is decoration.
+- **Sign, but do not check** (Secret scanner + 2× SAST scan + Dependency scan (SCA) + Image scan + Redis + 2× Isolated build runner + Signer (cosign)): fails in wave 5. A signature nobody reads is decoration.
 
 ## Questions
 
 ### Entry question
 
-> The last rush brings 50 requests per second. Each request is a code change from one of forty teams.  
-> You have $60, 6 waves, and a 490 ms limit per change.  
+> The last wave brings 50 requests per second. Each request is a code change from one of forty teams.  
+> You have $60, 6 waves, and a 490 ms limit. One millisecond here is one second in a real pipeline.  
 > Which check comes first?
 
 | Answer | Good | Reply |
 |---|---|---|
 | The one that takes the longest |  | Then each typo waits for it. |
 | The fast one that finds leaked keys | ✔ | Yes. Quick, and a leaked key is the most urgent of all findings. |
-| The one after the deployment |  | That one is called "incident". |
+| The one after the deployment |  | That one is called “incident”. |
 
 ### Checkpoint after wave 3
 
@@ -199,17 +208,27 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 Level cards, offered next to the general ones:
 
-- **Pinned versions**: dependencies only change by review: SCA load −30%.
-- **Trusted base image**: the image scan has half as much to do.
+- **Pinned versions**: libraries only change after a review: SCA load −30%. Needs a dependency scan.
+- **Trusted base image**: all teams use the same small base image: the image scan has half as much to do. Needs an image scan.
 
 ## Ending
 
-- **Won:** Everything that arrived in production was meant to. The stranger got a polite "no, thank you".
-- **Lost:** Something passed that should not have. Which gate would have seen it?
+- **Won:** Everything that arrived in production was meant to. The stranger got a polite “no, thank you”.
+- **Lost:** The pipeline did not do its job. Either a problem got through a gate, or good changes got stuck at one.
 
 ## Build notes
 
-The tokens are code changes, not requests. Damage counter: bad changes that reach the cluster. Capacity and lead time work as before.
+Built: numbers in `src/lib/game/levels/data/supply-chain.ts`, texts in `src/lib/game/levels/supply-chain.ts`, English in `src/i18n/en/levels/supply-chain.json`, tests in `tests/arena/supply-chain.test.ts`. The tokens are code changes, not requests. All damage is `unsafe`: a bad change that reaches the cluster.
+
+- **The gates stay.** In the design each gate was only asked for in its own wave, and wave 6 had no rule. Unlinking the slow gates would have won the rush for nothing. Now the earlier gates must keep running, and wave 6 asks for all of them. This rule comes first in its wave: without the image scan the build runner has nobody to hand its image to, and the player should read about the missing scan.
+- **Order.** Secrets first, then code and libraries (in any order), then the build, the image, the signature and the door. Each gate only works behind one that may stand before it (`worksWith`). The design had the library scan after the build. It now comes before, so a library with a known hole never enters the build. The runner must hand its image on (`feeds`), otherwise the scanned image was built somewhere else.
+- **Signer and door.** The admission policy only works behind a signer. Without one, or in front of it, it has no signature to look at: it stands idle, and the wave is lost. The rule for the door covers both cases, so the level needs no rule of its own for the signer in wave 5.
+- **Dial.** It stands on the secret scanner, the only gate that is there in every wave, and holds for all scanners. The level starts with *Report only*, so wave 1 asks for a decision.
+- **Scan cache.** The model counts Redis for all three scanners. So as soon as one scanner is linked to it, every scanner on the board needs its own link; otherwise the wave does not start.
+- **Third star.** The engine does not count false alarms per change. The star asks for 420 ms or less in every wave. Without cards this costs $285 (two runners and a second image scan already in wave 4, the second SAST scan in wave 5, a second dependency scan in wave 6). With both level cards the reference run for $265 is enough.
+- **Second star.** $265 is the reference run and also the cheapest way to win.
+- **Losing build.** *Sign, but do not check* now has two SAST scans, the cache and two runners. With one of each it was already too slow in wave 4 for five of eight seeds.
+- **Dead ends.** A secret scanner ($15) wins wave 1 and leaves $45. Whoever spends the whole budget on parts that are not needed yet still wins with one right answer or the general card with money.
 
 Mechanics: M1 Per-level catalog, M6 Integrity counter, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 

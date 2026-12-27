@@ -10,7 +10,7 @@ import { scenarioOf, type Run } from "@/lib/game/run";
 import { classicReads, outlookOf, type WaveResult } from "@/lib/game/simulation";
 import { billOf, billText } from "./bill";
 import { BrokenRules, DAMAGE_WORD, DamageIcon } from "./Damage";
-import { wholeRate } from "./levelInfo";
+import { splitsReads, wholeRate } from "./levelInfo";
 import { DialHint } from "./Dial";
 import { closeText } from "./forecast";
 import { Goals } from "./Stars";
@@ -32,6 +32,7 @@ export default function WaveBar({ run, topo, forecast, playing, onStart, onShow,
   const slow = !!shown && shown.latencyMs >= sc.latencyGoalMs;
   const pct = (u: number) => t("%{n}", { n: Math.round(u * 100) });
   const { level } = sc;
+  const facts = { n: wave.requests, seconds: wave.seconds, reward: `$${wave.reward}` };
   /** Bu dalgada tutmayan kurallar ve verdikleri zarar. */
   const broken = shown?.broken ?? [];
   const damage = level ? [...new Set(broken.map((i) => level.rules[i].damage))] : [];
@@ -148,12 +149,18 @@ export default function WaveBar({ run, topo, forecast, playing, onStart, onShow,
               <b>{t("Karşı önlem:")}</b> {t(event.counter)}
             </p>
           )}
-          <p>{t("{n} istek · {seconds} sn · %{read} okuma · ödül {reward}", { n: wave.requests, seconds: wave.seconds, read: Math.round((level ? wave.readShare : classicReads(wave.readShare)) * 100), reward: `$${wave.reward}` })}</p>
+          <p>
+            {splitsReads(level)
+              ? t("{n} istek · {seconds} sn · %{read} okuma · ödül {reward}", { ...facts, read: Math.round((level ? wave.readShare : classicReads(wave.readShare)) * 100) })
+              : t("{n} istek · {seconds} sn · ödül {reward}", facts)}
+          </p>
           {building && forecast && (
             <p>
-              {t("Veritabanı: {reads} okuma, {writes} yazma /sn", { reads: forecast.dbReads, writes: forecast.dbWrites })}
-              {forecast.botLoad > 0 && ` · ${t("Süzülmeyen bot: {n}/sn", { n: forecast.botLoad })}`}
-              {forecast.down.length > 0 && ` · ${t("Arızalı")}: ${forecast.down.map((id) => label(run.board, id, t)).join(", ")}`}
+              {[
+                splitsReads(level) && t("Veritabanı: {reads} okuma, {writes} yazma /sn", { reads: forecast.dbReads, writes: forecast.dbWrites }),
+                forecast.botLoad > 0 && t("Süzülmeyen bot: {n}/sn", { n: forecast.botLoad }),
+                forecast.down.length > 0 && `${t("Arızalı")}: ${forecast.down.map((id) => label(run.board, id, t)).join(", ")}`,
+              ].filter(Boolean).join(" · ")}
             </p>
           )}
           {building && issues.filter((i) => i !== error).map((i) => (

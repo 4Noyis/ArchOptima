@@ -189,6 +189,12 @@ describe("tahta", () => {
       expect(html, kind).toMatch(/aria-label="[^"]*, çalışıyor"/);
       expect(html.replace(/style="[^"]*"/g, ""), kind).not.toMatch(/%\d|doluluk/);
     }
+    // Ayarı kapalı parça: çalışmaz, ama arızalı da değildir; işareti gri çizgidir.
+    const off = draw(View, "autoscaler", { load: 0, capacity: Infinity, util: 0, unit: "", note: "", off: true });
+    expect(off).toMatch(/aria-label="[^"]*, kapalı"/);
+    expect(off).not.toMatch(/çalışıyor|arızalı|ARIZA|%\d/);
+    expect(off).toContain('d="M5.4 8h5.2"');
+    if (View === Board2D) expect(off).toContain("kapalı</small>");
     const client = draw(View, "client", { load: 212.5, capacity: Infinity, util: 0, unit: "istek/sn", note: "" });
     if (View === Board2D) expect(client).toMatch(/aria-label="[^"]*213 istek\/sn üretir"[^]*>213 istek\/sn</);
     expect(client.replace(/style="[^"]*"/g, "")).not.toMatch(/212/);
@@ -278,6 +284,7 @@ describe("dalga panelinin ayrıntısı", () => {
       const run = go(newRun(1), { type: "start", scenario: s.id });
       s.waves.forEach((w, waveIndex) => {
         const html = renderToStaticMarkup(createElement(I18nProvider, { lang: "tr", catalog: {} } as unknown as Parameters<typeof I18nProvider>[0], createElement(WaveBar, { run: { ...run, waveIndex }, topo: analyze(run.board, tTr), forecast: null, playing: false, onStart: nothing, onShow: nothing, onDial: nothing })));
+        if (s.id === "supply-chain") return expect(html).not.toContain("okuma"); // veritabanı yok, pay da yok (ui-text.test.ts)
         expect(html, `${s.id} ${waveIndex + 1}`).toContain(`%${Math.round((s.level ? w.readShare : Math.min(0.95, w.readShare)) * 100)} okuma`);
       });
     }

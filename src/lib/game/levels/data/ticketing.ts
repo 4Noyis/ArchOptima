@@ -15,23 +15,29 @@ export const data: LevelData = {
     { requests: 560, readShare: 0.5, spike: 1.6, reward: 0, event: "onSale" },
   ],
   model: (s) => {
-    const buy = s.n("waiting-room") ? Math.min(s.P * s.w, 26) : s.P * s.w;
-    const res = buy * (s.n("seat-hold") ? 0.8 : 1.3) * 1.1;
+    const bots = s.card("fan-list") ? 0.5 : 1; // botların yarısı kapıya varmadan elenir
+    const P = s.U + s.B * bots;
+    const hit = s.hit && s.card("seat-map") ? Math.min(0.95, s.hit + 0.15) : s.hit;
+    // İyimser kilit çakışınca baştan dener; satış günü üç denemeden ikisi boşa gider.
+    const lock = s.dial === "unique" ? 1.1 : s.dial === "optimistic" && s.event === "onSale" ? 3 : 1;
+    const buy = s.n("waiting-room") ? Math.min(P * s.w, 26) : P * s.w;
     return {
-      app: s.P * (s.n("waiting-room") ? 0.75 : 1),
-      db: { reads: s.P * s.r * (1 - s.hit), writes: res },
+      app: P * (s.n("waiting-room") ? 0.75 : 1),
+      db: { reads: P * s.r * (1 - hit), writes: buy * (s.n("seat-hold") ? 0.8 : 1.3) * lock },
       parts: {
-        redis: s.P * s.r,
-        haproxy: s.RAW,
+        redis: P * s.r,
+        haproxy: s.U + (s.RAW - s.U) * bots,
         "seat-hold": buy,
         "idem-store": buy,
       },
-      path: [["haproxy", 1], ["app", 1], ["db", s.r * (1 - s.hit) + s.w], ["seat-hold", s.w]],
+      path: [["haproxy", 1], ["app", 1], ["db", s.r * (1 - hit) + s.w], ["seat-hold", s.w]],
     };
   },
   rules: [
-    { wave: 0, ok: (s) => s.n("cassandra") === 0 }, // a database with transactions and unique constraints
-    { wave: 3, ok: (s) => s.n("idem-store") > 0 }, // an idempotency store against double clicks
-    { wave: 5, ok: (s) => s.n("waiting-room") > 0 }, // a waiting room for the opening minute
+    { wave: 0, ok: (s) => s.n("cassandra") === 0 }, // koltuk, sipariş ve ödeme tek işlemde yazılsın
+    { wave: 3, ok: (s) => s.n("idem-store") > 0 }, // çift tıklamayı tanıyan depo
+    { wave: 3, ok: (s) => s.dial !== "none" }, // aynı koltuğu iki alıcıya yazmayan koruma
+    { wave: 5, ok: (s) => s.n("waiting-room") > 0 }, // kapı açılınca alıcıları sıraya alan oda
+    { wave: 5, ok: (s) => s.dial !== "none" }, // aynı koruma satış gününde de
   ],
 };

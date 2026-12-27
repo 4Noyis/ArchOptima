@@ -57,6 +57,7 @@
   "Sunuculara inen: {n} istek/sn": "Reaching the servers: {n} req/s",
   "Kısaca": "In short",
   "çalışıyor": "running",
+  "kapalı": "off",
   "Fatura: bu dalga geçilince −${amount} ({name})": "Bill: −${amount} after this wave ({name})",
   "Fatura: bu dalgadan sonra yok": "Bill: none after this wave",
   "Fatura: {name} tahtadayken her dalgadan sonra kesilir": "Bill: charged after each wave while {name} is on the board",
@@ -65,5 +66,6 @@
   "DALGA {n} GEÇİLDİ · +{reward} BÜTÇE · −{bill} FATURA · BİR KART SEÇ": "WAVE {n} PASSED · +{reward} BUDGET · −{bill} BILL · PICK A CARD",
   "“{option}” ayarı her yanıtı {ms} ms bekletir: gecikme sınırı bu yüzden aşılır.": "The setting “{option}” holds every answer back for {ms} ms: that is what breaks the latency limit.",
   "{name} bu dalgada çalışmayacak, yerini alacak parça da yok: bütün istekler düşer.": "{name} will be down in this wave and nothing can take its place: every request will be dropped.",
-  "{n} {unit}": "{n} {unit}"
+  "{n} {unit}": "{n} {unit}",
+  "{n} istek · {seconds} sn · ödül {reward}": "{n} requests · {seconds} s · reward {reward}"
 }

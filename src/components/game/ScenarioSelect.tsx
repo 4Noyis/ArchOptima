@@ -11,7 +11,7 @@ import { classicReads, peakRate } from "@/lib/game/simulation";
 import { SCENARIOS, TIERS, TUTORIAL, type Scenario, type Tier } from "@/lib/game/scenario";
 import avatar from "./assets/narrator.webp";
 import styles from "./game.module.css";
-import { newTools, shownHit, trackOf, wholeRate } from "./levelInfo";
+import { newTools, shownHit, splitsReads, trackOf, wholeRate } from "./levelInfo";
 import { starCount, useBestStars, useCleared, type StarRow } from "./progress";
 import { goalsOf, Star } from "./Stars";
 
@@ -186,9 +186,11 @@ function ScenarioCard({ s, done, recommended, last, tierSize, best, onStart }: {
         <span>
           <b>&lt; {s.latencyGoalMs}</b> ms
         </span>
-        <span>
-          <b>{t("%{n}", { n: write })}</b> {t("yazma")}
-        </span>
+        {splitsReads(s.level) && (
+          <span>
+            <b>{t("%{n}", { n: write })}</b> {t("yazma")}
+          </span>
+        )}
         {hit > 0 && (
           <span>
             <b>{t("%{n}", { n: Math.round(hit * 100) })}</b> {t("önbellek")}

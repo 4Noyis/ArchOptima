@@ -21,6 +21,7 @@ import { simulate, type NodeLoad } from "../../src/lib/game/simulation";
 import { LEVEL_EVENTS } from "../../src/lib/game/tools/events";
 import { TOOL_NUMBERS, type ToolKind } from "../../src/lib/game/tools/numbers";
 import type { Catalog } from "../../src/lib/schema";
+import { plus } from "./design";
 import { boardOf, designOf, finalBuild, forecastOf } from "./kit";
 
 const tEn = makeT(en);
@@ -81,12 +82,9 @@ describe("araç metinleri", () => {
   });
   it("birden çok alınan aracın adı sıra numarasıyla da sığar", () => {
     // Tasarımın çözümlerinde ve tuzaklarında iki ya da daha çok alınanlar; ayrıca kapasitesi olan her işçi.
-    type Proof = Record<string, { run: Record<string, number>[]; loses: { build: Record<string, number> }[] }>;
-    const proof = JSON.parse(fs.readFileSync(path.join(process.cwd(), "tests/arena/proof.json"), "utf8")) as Proof;
     const many = new Set<string>(TOOLS.filter((k) => SPECS[k].role === "worker" && hasCapacity(k)));
-    for (const { run, loses } of Object.values(proof)) {
-      const total: Record<string, number> = {};
-      for (const step of run) for (const [k, n] of Object.entries(step)) total[k] = (total[k] ?? 0) + n;
+    for (const { run, loses } of Object.keys(LEVELS).map(designOf)) {
+      const total = run.reduce<Build>((sum, step) => plus(sum, step), {});
       for (const build of [total, ...loses.map((l) => l.build)]) for (const [k, n] of Object.entries(build)) if (n > 1) many.add(k);
     }
     expect(many.size).toBeGreaterThan(20);
@@ -317,6 +315,39 @@ describe("sunucunun veritabanı bağlantısı", () => {
   it("işi veritabanını okumak olan servis sunucunun yerine geçer; onun da bağlı olması gerekir", () => {
     expect(LEVELS["message-archive"]!.feeds).toEqual({ "data-service": ["scylla"] });
     expect(starts(without("message-archive", (from) => from === "service"))).toBe(false);
+  });
+});
+
+describe("yan yana duran parçaların bağlantıları", () => {
+  const errors = (b: Board) => analyze(b).issues.filter((i) => i.level === "error").map((i) => [i.nodes, i.text]);
+  const reference = (id: string) => boardOf(id, finalBuild(id, designOf(id).run));
+  const without = (b: Board, from: string, to: string): Board => {
+    const links = b.links.filter((l) => l.from !== from || l.to !== to);
+    expect(links.length, `${from} > ${to}`).toBe(b.links.length - 1);
+    return { ...b, links };
+  };
+  it("sunucular türleri ayrı olsa da işi bölüşür: Go bağlıyken Node.js bağlı değilse dalga başlamaz", () => {
+    const board = reference("photo-meta");
+    expect(board.links).toContainEqual({ from: "go-1", to: "presigner-1" });
+    expect(errors(board)).toEqual([]);
+    expect(errors(without(board, "node-1", "presigner-1"))).toEqual([[["node-1"], expect.stringMatching(/^Node\.js sunucu #1, işini Go sunucu( #1)? ile bölüşüyor ama Yükleme izni servisi parçasına bağlı değil: .* → Yükleme izni servisi bağlantısını da çizin\.$/)]]);
+  });
+  it("bir servisin arkasından varılan parça da bağlı sayılır", () => {
+    const board = reference("file-sync");
+    const cut = without(board, "node-1", "rabbitmq-1");
+    // node-1 kuyruğa iki servisin arkasından varır: blok sunucusu ve değişiklik bildirici.
+    const closed = (b: Board, from: string, kind: string): Board => ({ ...b, links: b.links.filter((l) => l.from !== from || !l.to.startsWith(kind)) });
+    const oneWay = closed(cut, "rabbitmq-1", "block-server");
+    for (const b of [cut, oneWay]) expect(errors(b)).toEqual([]);
+    // İkinci yol da kapanınca kuyruğun bağlantısı istenir.
+    expect(errors(closed(oneWay, "node-1", "sync-notifier"))).toContainEqual([["node-1"], expect.stringMatching(/^Node\.js sunucu #1, .* RabbitMQ parçasına bağlı değil/)]);
+  });
+  it("kuyruğun işi bir türe gitmiyorsa, birine çizilen bağlantı eşinden istenmez", () => {
+    const links = ["client>envoy-1", "envoy-1>node-1", "node-1>cassandra-1", "node-1>nats-1", "node-1>ws-gateway-1", "node-1>ws-gateway-2", "node-1>snowflake-1", "node-1>snowflake-2", "nats-1>ws-gateway-1", "nats-1>ws-gateway-2", "nats-1>snowflake-2"];
+    const chat = (drawn: string[]): Board => ({ ...boardOf("chat", { envoy: 1, node: 1, "ws-gateway": 2, nats: 1, cassandra: 1, snowflake: 2 }), links: drawn.map((l) => l.split(">")).map(([from, to]) => ({ from, to })) });
+    expect(errors(chat(links))).toEqual([]);
+    // Ağ geçidi ise mesajları NATS'tan duyar: biri dinliyorsa öteki de dinlemeli.
+    expect(errors(chat(links.filter((l) => l !== "nats-1>ws-gateway-2")))).toEqual([[["ws-gateway-2"], expect.stringMatching(/NATS → WebSocket ağ geçidi #2 bağlantısını da çizin\.$/)]]);
   });
 });
 

@@ -16,7 +16,7 @@ drainSeconds: 0
 prebuilt: {haproxy: 1, node: 2, redis: 1, postgres: 1}
 catalog:
   new: [rollouts, canary-analysis, feature-flags, readiness, green-env]
-  known: [haproxy, node, go, redis, postgres, java]
+  known: [haproxy, node, go, redis, java]
   decoys: [java, green-env]
 waves:
   - {requests: 250, seconds: 10, readShare: 0.8, spike: 1, reward: 15, event: badBuild, label: "Release 1: new checkout"}
@@ -25,10 +25,10 @@ waves:
   - {requests: 590, seconds: 10, readShare: 0.8, spike: 1.15, reward: 30, event: memoryLeak, label: "Release 4: image preview"}
   - {requests: 690, seconds: 10, readShare: 0.8, spike: 1.2, reward: 0, event: mondayNoise, label: "Release 5: harmless, on a loud Monday"}
 referenceRun:
-  - {rollouts: 1}
+  - {node: 1, rollouts: 1}
   - {readiness: 1}
   - {feature-flags: 1}
-  - {canary-analysis: 1, node: 1}
+  - {canary-analysis: 1}
   - {node: 1}
 mechanics: [M1, M5, M9, M11]
 sources: [google-sre-workbook, fowler-canary, fowler-blue-green, fowler-feature-toggles, k8s-probes, argo-rollouts-docs, github-kubernetes-2017, netflix-kayenta]
@@ -59,8 +59,8 @@ You inherit a healthy system and a list of five releases. At least two of them a
 **Objectives**
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
-- ★★ Do it for $140 or less.
-- ★★★ No user sees more than one broken page.
+- ★★ Do it for $130 or less.
+- ★★★ Compare all five versions with the old one: canary analysis works from the first wave on.
 
 ## Target architecture
 
@@ -82,7 +82,7 @@ flowchart LR
 
 ## Catalog
 
-Already on the board: HAProxy + 2× Node.js + Redis + PostgreSQL. The player did not pay for it.
+Already on the board: HAProxy + 2× Node.js + Redis + PostgreSQL. The player did not pay for it, so selling it brings no money. PostgreSQL is not in the shop: the part panel says that it cannot be bought back.
 
 | Tool | Cost | Numbers | Role | |
 |---|---|---|---|---|
@@ -94,7 +94,6 @@ Already on the board: HAProxy + 2× Node.js + Redis + PostgreSQL. The player did
 | Node.js | $30 | 30 req/s · 55 ms · GC | Common and cheap; garbage collection can slow it. |  |
 | Go | $45 | 45 req/s · 35 ms | Low base time, no GC penalty in this game. |  |
 | Redis | $25 | 600 ops/s | Shared in-memory store: cache, sessions, counters. |  |
-| PostgreSQL | $60 | 65 reads/s · 40 writes/s | Strong relational database with transactions and constraints. |  |
 
 **Traps.** They are in the shop, they look useful, and they do not solve this level:
 
@@ -131,18 +130,20 @@ The load grows slowly. What changes is the version. During `slowStart` new serve
 **Pass rules.** Besides capacity and latency the wave needs:
 
 - Wave 1: a way to release to a few users, or to switch back at once. (`n(rollouts) or n(green-env)`)
+- Wave 1: not half of the users at once. (`not n(rollouts) or dial != "50"`)
 - Wave 2: a readiness check, so a cold server gets no traffic. (`n(readiness)`)
 - Wave 3: a flag that turns the new column on after both versions can read it. (`n(feature-flags)`)
 - Wave 4: a comparison that sees a slow leak. (`n(canary-analysis)`)
+- Wave 4: a canary that is long enough to show the leak. (`not n(rollouts) or dial == "5"`)
 - Wave 5: a comparison with the control group, so that a loud Monday is not blamed on the release. (`n(canary-analysis)`)
 
 ## Dial
 
 **First step of the canary.** One setting, three choices. It costs nothing.
 
-- **1% for 1 minute**: nearly no risk, but too few requests to see a slow leak: wave 4 is lost.
-- ✔ **5% for 10 minutes**: enough requests to compare, little damage.
-- **50% for 1 minute**: a quick answer, and half of the users get the bug.
+- **1% for 1 minute**: if the version is broken, almost nobody sees it. But the few requests of one minute do not show a slow leak: wave 4 is lost.
+- ✔ **5% for 10 minutes**: enough requests to compare. If the version is broken, 95% of the users do not see it.
+- **50% for 1 minute**: a quick answer. But if the version is broken, half of the users see it: wave 1 is lost. One minute is too short for a leak, too: wave 4 is lost.
 
 ## Reference run
 
@@ -150,16 +151,16 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 | Wave | Buy | Spent / available | Fullest part | Latency | Why |
 |---|---|---|---|---|---|
-| 1 | Canary controller (Argo Rollouts) | $25 / $65 | Servers 42% | 94 ms | The new checkout reaches 5% of the users, fails, and is rolled back. |
-| 2 | Readiness probe | $35 / $80 | Servers 63% | 138 ms | The new framework needs three seconds to start. The readiness check holds the traffic back until then. |
-| 3 | Feature flags | $50 / $100 | Servers 88% | 370 ms | Both versions can read both columns. The flag turns the new one on. |
-| 4 | Canary analysis + Node.js | $100 / $125 | Servers 75% | 212 ms | The canary uses more memory than the control group after ten minutes. Rolled back, nobody noticed. |
+| 1 | Node.js + Canary controller (Argo Rollouts) | $55 / $65 | Servers 28% | 81 ms | The new checkout reaches 5% of the users, fails, and is rolled back. The third server is for the waves to come. |
+| 2 | Readiness probe | $65 / $80 | Servers 42% | 98 ms | The new framework needs three seconds to start. The readiness check holds the traffic back until then. |
+| 3 | Feature flags | $80 / $100 | Servers 59% | 133 ms | Both versions can read both columns. The flag turns the new one on. |
+| 4 | Canary analysis | $100 / $125 | Servers 75% | 212 ms | The canary uses more memory than the control group after ten minutes. Rolled back, nobody noticed. |
 | 5 | Node.js | $130 / $155 | PostgreSQL 82% | 212 ms | Errors go up everywhere, in both groups. So it is not the release. It goes live. |
 
 **Builds that lose**
 
 - **Release to everybody** (Node.js): fails in wave 1. The new checkout fails for one in five. All customers get to try it.
-- **Canary without analysis** (Node.js + Canary controller (Argo Rollouts) + Readiness probe + Feature flags): fails in wave 4. The leak needs an hour to show. Nobody was looking.
+- **Canary without analysis** (Node.js + Canary controller (Argo Rollouts) + Readiness probe + Feature flags): fails in wave 4. The leak grows slowly. Nobody was looking.
 
 ## Questions
 
@@ -187,29 +188,40 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 ### Checkpoint after wave 2
 
-> The next release renames a database column. The old version still runs. What first?
+> The next release splits the name column in two. The old version still runs. What first?
 
 | Answer | Good | Reply |
 |---|---|---|
 | Stop everything for an hour |  | It works. It also is an outage. |
-| Rename it, quickly |  | For the old version the column is gone. So are its users. |
-| Add the new column, let both versions work, remove the old one later | ✔ | Good. Three boring steps, and you can always go back. |
+| Split it, quickly |  | For the old version the column is gone. So are its users. |
+| Add the new columns, let both versions work, remove the old one last | ✔ | Good. Three boring steps, and you can always go back. |
 
 ## Cards
 
 Level cards, offered next to the general ones:
 
-- **Smaller releases**: each version contains half as many changes: damage per bug −50%.
-- **Error budget**: one failed canary per day costs nothing.
+- **Smaller releases**: each version contains half as many changes, so a bug is found sooner: +$20.
+- **Error budget**: one failed canary per day is normal, and nobody is called in at night for it: +$20. Needs a canary controller.
 
 ## Ending
 
 - **Won:** Five releases, two rolled back, zero headlines. Boring is the highest praise for a release day.
-- **Lost:** The bug reached everybody. How many people had to see it before you did?
+- **Lost:** The release day went wrong. How many people saw it before you did?
 
 ## Build notes
 
-The board starts prebuilt. Each wave carries a version with a hidden defect. Damage = share of users × error rate; more than 2% lost requests loses the wave.
+Built: numbers in `src/lib/game/levels/data/release-day.ts`, texts in `src/lib/game/levels/release-day.ts`, English in `src/i18n/en/levels/release-day.json`, tests in `tests/arena/release-day.test.ts`. The board starts prebuilt.
+
+- **Reference run.** The first extra server comes in wave 1, not in wave 4. With two servers wave 3 had 370 ms on average, and three of eight seeds lost it. The price stays $130.
+- **Dial.** The level starts with *50% for 1 minute*, which loses wave 1: the new version fails for 20% of its users, half of the users have it, so every tenth person cannot pay. A canary of one minute, large or small, does not show the leak of wave 4. *1%* wins waves 1 to 3, so the safest first step is not the best one. The dial counts only while the canary controller works.
+- **Links.** The canary controller splits the traffic at HAProxy, so it must be connected to it. Canary analysis must be connected to the controller (`wires`): without a canary there is nothing to compare. Readiness probe and feature flags belong to the servers.
+- **Green environment.** It satisfies wave 1. It has no canary, so canary analysis finds nothing to compare and wave 4 is lost.
+- **Leak.** The texts said "after ten minutes" and "an hour" for the same leak. It now grows slowly and shows within ten minutes.
+- **Column.** Wave 3 splits the name column, so the question after wave 2 talks about the same change and no longer about a new name.
+- **Dead ends.** Every first purchase that wins wave 1 leaves a way to win without cards, the green environment too (sell it in wave 3 for half the price). HAProxy ($15) and Redis ($25) can be bought back after a sale. PostgreSQL ($60) could not be paid again, so it is not in the shop and the panel warns before the sale.
+- **Third star.** The engine does not count broken pages per user. The star asks for the comparison in all five releases, which is what keeps that number low. The reference run buys the analysis in wave 4; with the third server in wave 3 instead of wave 1 it is possible in wave 1 for the same $130.
+- **Cards.** Both level cards change no load and no latency in this model, so they give $20 (owner's rule for all levels).
+- **Kinds of damage.** A broken or unreachable shop: `down`. Damaged names and a good release that is rolled back: `wrong`.
 
 Mechanics: M1 Per-level catalog, M5 Failure of any role, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 

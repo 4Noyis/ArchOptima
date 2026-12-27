@@ -5,7 +5,8 @@
  * Bilerek gri: yalnız oyun mantığı denenir, sanat sonra gelecek. Kurallar src/lib/game/live/engine.ts içinde.
  */
 import { useEffect, useReducer, useRef, useState } from "react";
-import { useT } from "@/i18n/context";
+import { useI18n } from "@/i18n/context";
+import { tenths } from "@/i18n/core";
 import { useHandoff } from "@/i18n/handoff";
 import { averageSeconds, byId, newLive, problem, reduce, refund, unlocked, type Live, type Node, type PartKind, type Pos, type Target } from "@/lib/game/live/engine";
 import { CLIENT_NAME, GOALS, MAX_HEARTS, MAX_LEVEL, PARTS, upgradeCost, WAVES, WHY, WON, type Kind, type ReqKind } from "@/lib/game/live/level";
@@ -74,7 +75,7 @@ function nearLink(s: Live, p: Pos, skip?: string) {
 const nearNode = (s: Live, p: Pos, skip?: string) => s.nodes.find((n) => n.id !== skip && Math.hypot(px(n).x - p.x, px(n).y - p.y) < 48);
 
 export default function LiveGame() {
-  const t = useT();
+  const { lang, t } = useI18n();
   const [s, dispatch] = useReducer(reduce, undefined, newLive);
   const [met, setMet] = useState(-1); // Mimar'ın anlattığı son dalga
   const [sel, setSel] = useState<Selected>(null);
@@ -245,7 +246,7 @@ export default function LiveGame() {
                   <Dot key={r.id} kind={r.kind} x={-27 + (i % 6) * 11} y={-42 - Math.floor(i / 6) * 11} z={0.62} />
                 ))}
                 {n.kind !== "client" && n.level > 1 && Array.from({ length: n.level }, (_, i) => <circle key={i} cx={-6 * (n.level - 1) + i * 12} cy={R + 8} r="3.5" className={css.level} />)}
-                {n.off > 0 && <text y={R + 22} className={css.small}>{n.off.toFixed(1)}</text>}
+                {n.off > 0 && <text y={R + 22} className={css.small}>{tenths(n.off, lang)}</text>}
                 {hurt && <text x={R + 24} y={-R + 4} className={css.minus}>−♥</text>}
                 {!hurt && (n.lost > 0 || issue?.id === n.id) && s.phase !== "won" && (
                   <g transform={`translate(${R - 4} ${-R + 4})`} className={css.badge}>
@@ -336,7 +337,7 @@ export default function LiveGame() {
               <>
                 <button className={css.key} aria-pressed={fast} aria-label={t("İki kat hız")} onClick={() => setFast(!fast)}>2×</button>
                 <button className={css.key} aria-label={paused ? t("Sürdür") : t("Duraklat")} onClick={() => setPaused(!paused)}><Glyph d={paused ? UI.play : UI.pause} /></button>
-                <button className={css.go} disabled={s.boostUsed} onClick={() => dispatch({ type: "boost" })}><Glyph d={UI.bolt} /> {s.boost > 0 ? s.boost.toFixed(1) : t("Acil güç")}</button>
+                <button className={css.go} disabled={s.boostUsed} onClick={() => dispatch({ type: "boost" })}><Glyph d={UI.bolt} /> {s.boost > 0 ? tenths(s.boost, lang) : t("Acil güç")}</button>
               </>
             )}
           </div>
