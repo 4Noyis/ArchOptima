@@ -47,7 +47,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
       title: "İndirim için sıra numarası",
       benefit: "Alıcılar numara alıp bekler: her dalgada tepe istek %20 azalır.",
       tradeoff: "Numarası gelmeyen alıcı ürünü geç görür.",
-      prerequisite: "Gerekmez",
+      prerequisite: "Yok",
     },
     {
       id: "rehearsal", category: "Kapasite", icon: "↺", needs: ["autoscaler"],

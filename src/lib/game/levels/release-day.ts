@@ -52,7 +52,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
       title: "Küçük sürümler",
       benefit: "Her sürümde yarısı kadar değişiklik var, hatayı aramak kısa sürer: bütçene $20 kalır.",
       tradeoff: "Yükü ve gecikmeyi değiştirmez, denetim parçalarının yerini tutmaz.",
-      prerequisite: "Gerekmez",
+      prerequisite: "Yok",
     },
     {
       id: "error-budget", category: "Ekonomi", icon: "✓", needs: ["rollouts"], grant: { budget: 20 },

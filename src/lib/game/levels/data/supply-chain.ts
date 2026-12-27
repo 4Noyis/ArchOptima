@@ -20,18 +20,19 @@ export const data: LevelData = {
     const c = s.n("redis") ? 0.55 : 1; // değişmeyen kod ve katman yeniden taranmaz
     const P = s.P * (s.dial === "all" ? 1.25 : 1); // yanlış alarma takılan değişiklik hattan bir daha geçer
     const asks = (["sast", "sca", "image-scan"] as const).filter((k) => s.n(k) > 0).length; // her tarayıcı önce eski sonuca bakar
+    const calm = s.dial !== "all"; // "her bulgu" düzen uyarılarını da kapsar; geliştirici ön kontrolü kapatır, hazır makineler tükenir
     return {
       parts: {
         redis: P * asks,
-        "secret-scan": P,
-        sast: P * c,
+        "secret-scan": P * (calm && s.card("early-check") ? 0.7 : 1),
+        sast: P * c * (calm && s.card("security-rules") ? 0.85 : 1),
         sca: P * c * (s.card("pinned-versions") ? 0.7 : 1),
         "image-scan": P * c * (s.card("trusted-base") ? 0.5 : 1),
         "isolated-runner": P,
         signer: P,
         admission: P,
       },
-      path: [["secret-scan", 1], ["sast", 1], ["sca", 1], ["isolated-runner", 1], ["image-scan", 1], ["signer", 1], ["admission", 1]],
+      path: [["secret-scan", 1], ["sast", 1], ["sca", 1], ["isolated-runner", calm && s.card("warm-machines") ? 0.5 : 1], ["image-scan", 1], ["signer", 1], ["admission", 1]],
     };
   },
   rules: [

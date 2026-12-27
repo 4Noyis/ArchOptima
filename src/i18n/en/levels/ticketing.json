@@ -26,7 +26,6 @@
   "Onaylı hayran listesi": "Verified fan list",
   "Botların yarısı daha kapıya varmadan elenir.": "Half of the bots are stopped before they reach the door.",
   "Yalnız botların geldiği dalgada işe yarar.": "It only helps in the wave with the bots.",
-  "Gerekmez": "None",
   "Koltuk haritası kopyası": "Seat map snapshot",
   "Koltuk haritası iki saniye eski olabilir: Redis isabeti 15 puan artar.": "The seat map may be two seconds old: the Redis hit rate goes up by 15 points.",
   "Haritada boş görünen koltuk, tıklayınca dolu çıkabilir.": "A seat that looks free on the map can turn out to be taken.",

@@ -39,7 +39,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
       title: "Onaylı hayran listesi",
       benefit: "Botların yarısı daha kapıya varmadan elenir.",
       tradeoff: "Yalnız botların geldiği dalgada işe yarar.",
-      prerequisite: "Gerekmez",
+      prerequisite: "Yok",
     },
     {
       id: "seat-map", category: "Önbellek", icon: "▦", needs: ["redis"],
