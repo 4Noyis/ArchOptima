@@ -319,7 +319,8 @@ function missingLink(level: LevelDef, b: Board, n: GNode, t: T, seen: readonly s
   const present = wanted.filter((k) => b.nodes.some((x) => x.kind === k));
   const parts = present.filter((k) => k !== "client"); // istemcinin tek çıkışı çoğunlukla doludur: önce tahtadaki parçalar
   const here = parts.length ? parts : present;
-  const words = { name: label(b, n.id, t), names: (here.length ? here : wanted).slice(-3).map((k) => t(SPECS[k].name)).join(t(" ya da ")) };
+  const sold = wanted.filter((k) => !level.data.traps.includes(k)); // tahtada yoksa tuzak parça önerilmez
+  const words = { name: label(b, n.id, t), names: (here.length ? here : sold.length ? sold : wanted).slice(-3).map((k) => t(SPECS[k].name)).join(t(" ya da ")) };
   if (helper) return t("{name} işe yaramıyor: onu {names} parçasına bağlayın.", words);
   return lost ? t("{name} işe yaramıyor: ona {names} parçasından bağlantı çizin.", words) : t("{name} işe yaramıyor: ondan {names} parçasına bağlantı çizin.", words);
 }
