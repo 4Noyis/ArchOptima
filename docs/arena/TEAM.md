@@ -15,7 +15,7 @@ Change only files you own. If you need something in another file, do not edit it
 
 | Package | Files |
 |---|---|
-| `engine` | `src/lib/game/{simulation,board,run,cards,hex}.ts`, `src/lib/game/live/**`, `src/lib/game/levels/{types,index,stars}.ts` and new engine files next to them, `src/lib/game/tools/numbers.ts`, `src/i18n/en/arena-engine.json`, the shared tests in `tests/*.ts`, `tests/arena/kit.ts`, `tests/arena/proof*` |
+| `engine` | `src/lib/game/{simulation,board,run,cards,hex}.ts`, `src/lib/game/live/**`, `src/lib/game/levels/{types,index,stars}.ts` and new engine files next to them, `src/lib/game/tools/numbers.ts`, `src/i18n/en/arena-engine.json`, the shared tests in `tests/*.ts`, `tests/arena/{kit,design}.ts`, `tests/arena/proof.test.ts` |
 | `tools` | `src/lib/game/components.ts`, `src/lib/game/events.ts`, `src/lib/game/tools/{texts,events}.ts`, `src/i18n/en/arena-tools.json`, `src/components/game/{shared.ts,isoModels.ts,IsoIcon.tsx,HoverCard.tsx,Catalog.tsx}`, `tests/arena/tools.test.ts` |
 | `ui` | the other files in `src/components/game/`, `src/i18n/en/{arena-ui,narrator}.json`, and the pilot level `weather-api` |
 | `math` | `docs/arena/balance-report.md`, `scripts/balance.ts`, `tests/balance.test.ts` |
@@ -58,16 +58,13 @@ Starts when `engine`, `tools` and `ui` are merged. `weather-api` is the example 
 
 - One commit and one push per level, so that finished levels can be reviewed while the next one is written.
 - The test of a level is `checkLevel(level)` from `tests/arena/kit.ts` plus the cases that only this level has.
-- Correct the design file and the data before you write the level. These are known (`balance-report.md`, B3, B4 and B8):
-  - The reference run loses: photo-meta (wave 4), autocomplete (wave 4), pastebin (wave 2), release-day (wave 3). The report names a tested repair for each.
-  - video: the losing build "No CDN at all" survives with three of eight seeds.
-  - photo-meta: a losing build uses Nginx, which the level does not sell. news-feed: the text of the dial says +20%, the model uses 1.1.
+- Correct the design file and the data before you write the level: the two must say the same. All 26 levels are written, and every fault that the balance report found in the first designs (B1 to B8) is closed.
 - The diagram of a level must be playable. The general connection rules refuse some of its links; open them with `wires` in the level file: Kong to Redis (public-api), Envoy to Kafka (nearby), client and CDN to MinIO and MinIO to RabbitMQ (photo-meta), client and CDN to stream-origin (video), client to block-server (file-sync), HAProxy to waiting room (ticketing), seen-set to frontier (web-crawler), stock-counter to RabbitMQ (flash-sale).
 - Say with `worksWith` in the level file which parts work only next to a certain other part, for example the workers and the dead-letter queue on RabbitMQ, keepalived on HAProxy, and the order of the release gates. Without it a level can be won with parts that do nothing.
 - Say with `feeds` in the level file which parts work only when they pass their work on to a certain part, for example `{ rabbitmq: ["worker-push", "worker-mail"] }` or a collector that must write to Kafka or to the database. A queue that feeds nothing stops the wave; any other part stands idle. Both messages name the missing link.
 - Parts that share one job (servers, load balancers, workers, services, gates) need the same links: if one of three gateways writes to NATS, the other two must, too. A missing link stops the wave, and the message names it. Two queues may still have different workers, because each may have its own job. The rule does not cover links from servers to a cache; there the hit rate already follows the share of linked servers.
 - When an event breaks a part and a stand-in takes over, mark it with `struck` in the wave, so that the board shows it.
-- After the correction, delete the row of the level in `tests/arena/proof.test.ts`. That row is the only edit allowed outside the level's own files.
+- After changing a number in a level, run `npx tsx scripts/balance.ts levels` (about 90 seconds) and update the row of the level in `balance-report.md`.
 
 ### How to write a level
 

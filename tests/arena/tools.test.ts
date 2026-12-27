@@ -21,6 +21,7 @@ import { simulate, type NodeLoad } from "../../src/lib/game/simulation";
 import { LEVEL_EVENTS } from "../../src/lib/game/tools/events";
 import { TOOL_NUMBERS, type ToolKind } from "../../src/lib/game/tools/numbers";
 import type { Catalog } from "../../src/lib/schema";
+import { plus } from "./design";
 import { boardOf, designOf, finalBuild, forecastOf } from "./kit";
 
 const tEn = makeT(en);
@@ -81,12 +82,9 @@ describe("araç metinleri", () => {
   });
   it("birden çok alınan aracın adı sıra numarasıyla da sığar", () => {
     // Tasarımın çözümlerinde ve tuzaklarında iki ya da daha çok alınanlar; ayrıca kapasitesi olan her işçi.
-    type Proof = Record<string, { run: Record<string, number>[]; loses: { build: Record<string, number> }[] }>;
-    const proof = JSON.parse(fs.readFileSync(path.join(process.cwd(), "tests/arena/proof.json"), "utf8")) as Proof;
     const many = new Set<string>(TOOLS.filter((k) => SPECS[k].role === "worker" && hasCapacity(k)));
-    for (const { run, loses } of Object.values(proof)) {
-      const total: Record<string, number> = {};
-      for (const step of run) for (const [k, n] of Object.entries(step)) total[k] = (total[k] ?? 0) + n;
+    for (const { run, loses } of Object.keys(LEVELS).map(designOf)) {
+      const total = run.reduce<Build>((sum, step) => plus(sum, step), {});
       for (const build of [total, ...loses.map((l) => l.build)]) for (const [k, n] of Object.entries(build)) if (n > 1) many.add(k);
     }
     expect(many.size).toBeGreaterThan(20);

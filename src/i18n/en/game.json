@@ -210,7 +210,7 @@
   "Tahtada önbellek": "A cache on the board",
   "İstemciler": "Clients",
   "Trafik kaynağı": "Traffic source",
-  "Kısa linke tıklayan kullanıcılar. Sabittir; isteklerin girdiği tek yer.": "Users clicking short links. Fixed in place; the only point where requests enter.",
+  "Bölümün bütün istekleri buradan gelir. Yeri sabittir; taşınmaz, satılmaz.": "Every request of the level comes from here. Fixed in place; it cannot be moved or sold.",
   "Dalga trafiğini üretir": "Generates the wave traffic",
   "Yük dengeleyici": "Load balancer",
   "Gelen istekleri arkasındaki sunuculara sırayla (round-robin) dağıtır; istek sınırlama bot yükünün %70'ini keser.": "Distributes incoming requests to the servers behind it in turn (round-robin); rate limiting cuts 70% of bot load.",

@@ -16,13 +16,20 @@ import { scenarioById } from "../src/lib/game/scenario";
 import { baseMods, forecast, outlookOf, simulate } from "../src/lib/game/simulation";
 import { boardOf, cardDoes, designOf, expectFeeds, expectWorksWith, finalBuild, forecastOf, playRun, simulateOf } from "./arena/kit";
 
-/** Metni yazılmamış bölümler + ayarı, kartları ve ek bağlantısı olan bir video bölümü. */
+/**
+ * Gerçek bölümler; yalnız kuralı sınanan birkaçı değişir. Ortak bağlantı kurallarını sınayan bölümler kendi izinleri olmadan oynanır (plain),
+ * video ise ayarın, kartın, faturanın ve kuralın her türünü taşıyan küçük bir örnektir.
+ */
 vi.mock("../src/lib/game/levels", async (original) => {
-  const levels = await (await import("./arena/proof-levels")).standIns();
+  const real = await original<{ LEVELS: Record<string, LevelDef> }>();
+  const levels = real.LEVELS;
   const card = (id: string, more: Partial<LevelCard> = {}): LevelCard => ({ id, icon: "•", category: "Kapasite", title: id, benefit: "", tradeoff: "", prerequisite: "", ...more });
+  /** Bölümün kendi bağlantı izinleri, bağımlılıkları ve kartları olmadan: yalnız ortak kurallar kalır. */
+  const plain = (id: string): LevelDef => ({ ...levels[id], wires: undefined, worksWith: undefined, feeds: undefined, cards: [] });
   const { data } = levels.video;
   const video: LevelDef = {
-    ...levels.video,
+    ...plain("video"),
+    rules: [1, 2, 3].map((n) => ({ why: `Kural ${n} sağlanmadı.`, hint: `Kural ${n}`, damage: "lost" as const })),
     wires: [["client", "minio"]],
     dial: { on: "cdn", title: "CDN'e ne gider?", initial: "none", options: [{ id: "none", label: "Hiçbiri", effect: "" }, { id: "hot", label: "Popüler", effect: "" }, { id: "all", label: "Hepsi", effect: "" }] },
     cards: [card("light"), card("edge", { needs: ["cdn"] }), card("gift", { grant: { budget: 15, part: "encoder" } })],
@@ -45,9 +52,10 @@ vi.mock("../src/lib/game/levels", async (original) => {
   const works = (id: string, worksWith: LevelDef["worksWith"]) => ({ [id]: { ...levels[id], worksWith } });
   const gates = ["client", "secret-scan", "sast", "isolated-runner", "sca", "image-scan", "signer", "admission"] as const;
   return {
-    ...(await original<object>()),
+    ...real,
     LEVELS: {
       ...levels, video,
+      "photo-meta": plain("photo-meta"), "file-sync": plain("file-sync"), autocomplete: plain("autocomplete"),
       ...works("notification", { "worker-push": ["rabbitmq"], "worker-mail": ["rabbitmq"], dlq: ["rabbitmq"] }),
       "office-portal": { ...levels["office-portal"], worksWith: { keepalived: ["haproxy"] }, cards: [card("spare", { grant: { server: true } })] },
       "message-archive": { ...levels["message-archive"], feeds: { "data-service": ["scylla"] } },
@@ -841,12 +849,12 @@ describe("kartlar", () => {
     expect(eligibleCards(board, ["light", "gift"]).filter((c) => !(c in CARDS))).toEqual([]);
   });
   it("yalnız bölüme uyan genel kartlar sunulur", () => {
-    const of = (level: string) => eligibleCards(boardOf(level, finalBuild(level, [])), []);
+    const of = (level: string) => general(eligibleCards(boardOf(level, finalBuild(level, [])), []));
     expect(of("release-day")).toEqual(["funding", "freeServer", "appTune", "dbTune", "cacheWarm"]);
     expect(of("monolith-split")).toEqual(["funding", "appTune", "dbTune"]); // Node.js satılmıyor
-    expect(eligibleCards(boardOf("supply-chain", { "secret-scan": 1, redis: 1 }), []).filter((c) => c in CARDS)).toEqual(["funding"]); // bölümün kendi kartları da var
-    expect(eligibleCards(boardOf("telemetry", { collector: 1, influxdb: 1, redis: 1 }), [])).toEqual(["funding", "dbTune"]);
-    expect(eligibleCards(boardOf("ledger", { haproxy: 1, go: 1, postgres: 1, redis: 1, "psp-adapter": 1 }), [])).toEqual(["funding", "appTune", "dbTune"]); // Node.js satılmıyor, model önbelleği okumuyor
+    expect(general(eligibleCards(boardOf("supply-chain", { "secret-scan": 1, redis: 1 }), []))).toEqual(["funding"]);
+    expect(general(eligibleCards(boardOf("telemetry", { collector: 1, influxdb: 1, redis: 1 }), []))).toEqual(["funding", "dbTune"]);
+    expect(general(eligibleCards(boardOf("ledger", { haproxy: 1, go: 1, postgres: 1, redis: 1, "psp-adapter": 1 }), []))).toEqual(["funding", "appTune", "dbTune"]); // Node.js satılmıyor, model önbelleği okumuyor
   });
   const offered = (card: CardId, b = board): Run => ({ ...start("video"), board: b, phase: "cards", offer: [card] });
   it("alınan kart modelde görünür ve bir kez alınır", () => {
