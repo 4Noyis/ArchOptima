@@ -278,6 +278,7 @@ describe("dalga panelinin ayrıntısı", () => {
       const run = go(newRun(1), { type: "start", scenario: s.id });
       s.waves.forEach((w, waveIndex) => {
         const html = renderToStaticMarkup(createElement(I18nProvider, { lang: "tr", catalog: {} } as unknown as Parameters<typeof I18nProvider>[0], createElement(WaveBar, { run: { ...run, waveIndex }, topo: analyze(run.board, tTr), forecast: null, playing: false, onStart: nothing, onShow: nothing, onDial: nothing })));
+        if (s.id === "supply-chain") return expect(html).not.toContain("okuma"); // veritabanı yok, pay da yok (ui-text.test.ts)
         expect(html, `${s.id} ${waveIndex + 1}`).toContain(`%${Math.round((s.level ? w.readShare : Math.min(0.95, w.readShare)) * 100)} okuma`);
       });
     }

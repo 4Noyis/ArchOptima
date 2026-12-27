@@ -26,6 +26,7 @@ import type { Damage, LevelDef } from "@/lib/game/levels/types";
 import { newRun, reduceRun, type Action, type Run } from "@/lib/game/run";
 import { SCENARIOS, TUTORIAL } from "@/lib/game/scenario";
 import { baseMods, type Mods, type NodeLoad, type WaveResult } from "@/lib/game/simulation";
+import { boardOf, designOf, forecastOf } from "./kit";
 
 /** Ekranda okunanlar: parça paneli, dalga çubuğu, hedefler ve bölüm kartları doğru sayıyı ve sözü yazıyor mu? */
 
@@ -48,6 +49,26 @@ describe("bölüm kartı", () => {
     const own = [TUTORIAL, ...SCENARIOS].filter((s) => s.catalog);
     expect(own.length).toBeGreaterThan(2);
     for (const s of own.slice(1)) expect([...newTools(s)].sort(), s.id).toEqual(s.catalog!.filter((k) => own.find((x) => x.catalog!.includes(k)) === s).sort());
+  });
+  it("okuma ve yazma payı yalnız veritabanı olan bölümde yazar: kartta da dalga ayrıntısında da", () => {
+    const page = text(createElement(ScenarioSelect, { current: "blog", onStart: nothing }));
+    const card = (title: string) => page.slice(page.indexOf(` ${title} `)).split("Odak: ")[0];
+    const calm = { ...forecastOf("weather-api", boardOf("weather-api", designOf("weather-api").run[0]), 1), dbReads: 0, dbWrites: 0 };
+    const bar = (id: string) => {
+      const run = go(newRun(1), { type: "start", scenario: id });
+      return text(createElement(WaveBar, { run, topo: analyze(run.board, tTr), forecast: calm, playing: false, onStart: nothing, onShow: nothing, onDial: nothing }));
+    };
+    const pipeline = LEVELS["supply-chain"]!;
+    expect(card(pipeline.title)).toMatch(/ms/);
+    expect(card(pipeline.title)).not.toMatch(/yazma|önbellek/);
+    expect(bar("supply-chain")).toContain("100 istek · 10 sn · ödül $45");
+    expect(bar("supply-chain")).not.toMatch(/okuma|yazma/);
+    for (const id of ["weather-api", "web-crawler", "blog"]) { // uygulaması olmayan ama veri yazan bölüm ve klasik bölüm
+      const s = [TUTORIAL, ...SCENARIOS].find((x) => x.id === id)!;
+      expect(card(s.title), id).toMatch(/%\d+ yazma/);
+      expect(bar(id), id).toMatch(/%\d+ okuma · ödül/);
+      expect(bar(id), id).toMatch(/Veritabanı: 0 okuma, 0 yazma \/sn/);
+    }
   });
   it("harcama tam sınırdayken hedef tutar, bir dolar fazlasında aşılır", () => {
     const line = (spent: number) => text(createElement(Goals, { level: weather, spent }));
