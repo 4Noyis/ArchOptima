@@ -28,6 +28,7 @@ import { makeT } from "../../src/i18n/core";
 import { analyze, byId, type Board } from "../../src/lib/game/board";
 import { CARDS } from "../../src/lib/game/cards";
 import { roleOf, SPECS, type ComponentKind } from "../../src/lib/game/components";
+import { dialParts } from "../../src/lib/game/levels/dial";
 import type { Build, LevelData, LevelDef, Sym } from "../../src/lib/game/levels/types";
 import { autoWire, buildBoard } from "../../src/lib/game/levels/wiring";
 import { newRun, reduceRun, scenarioOf, type Action, type Run } from "../../src/lib/game/run";
@@ -403,7 +404,7 @@ export function checkLevel(level: LevelDef | null) {
       expect(level.stars.spent).toBe(doc.spentGoal);
       expect(level.dial && { title: dict[level.dial.title], options: level.dial.options.map((o) => dict[o.label]) }).toEqual(doc.dial && { title: doc.dial.title, options: doc.dial.options });
       if (level.dial) {
-        expect([...data.catalog, ...Object.keys(data.prebuilt ?? {})]).toContain(level.dial.on);
+        expect([...data.catalog, ...Object.keys(data.prebuilt ?? {})]).toEqual(expect.arrayContaining([...dialParts(level.dial)]));
         expect(level.dial.options.map((o) => o.id)).toContain(level.dial.initial);
         expect(level.dial.initial, "başlangıçtaki seçenek en iyisi olmamalı").not.toBe(bestDial(id));
       }

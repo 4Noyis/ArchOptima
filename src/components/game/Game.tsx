@@ -10,6 +10,7 @@ import { EVENTS, type EventId } from "@/lib/game/events";
 import { BOARD, SPECS, roleOf, type ComponentKind } from "@/lib/game/components";
 import { affordable, reduceRun, refundFor, scenarioOf, type Run } from "@/lib/game/run";
 import { SCENARIOS, TUTORIAL } from "@/lib/game/scenario";
+import { dialParts } from "@/lib/game/levels/dial";
 import type { LevelDef } from "@/lib/game/levels/types";
 import { CHECKPOINT_REWARD, checkpointAfter, storyOf, WELCOME, type Quiz } from "@/lib/game/story";
 import { currentStep, TUTORIAL_STEPS } from "@/lib/game/tutorial";
@@ -363,7 +364,8 @@ export default function Game() {
 
   /** Ayarın parçasını seçer, paneli açılınca seçili seçeneğe odaklanır. */
   const openDial = () => {
-    const part = run.board.nodes.find((n) => n.kind === sc.level?.dial?.on);
+    const set = sc.level?.dial;
+    const part = set && run.board.nodes.find((n) => dialParts(set).includes(n.kind));
     if (!part) return;
     dispatch({ type: "select", id: part.id });
     setTimeout(() => {
@@ -838,7 +840,7 @@ export function Inspector({
         </p>
       )}
       {passed && <p>{passed}</p>}
-      {dial?.on === n.kind && <DialSetting dial={dial} value={run.dial} editable={editable} forecast={forecastLoads} onChange={onDial} />}
+      {dial && dialParts(dial).includes(n.kind) && <DialSetting dial={dial} value={run.dial} editable={editable} forecast={forecastLoads} onChange={onDial} />}
       {outgoing.length + incoming.length > 0 && (
         <ul className={styles.linkList}>
           {[...incoming, ...outgoing].map((l) => (

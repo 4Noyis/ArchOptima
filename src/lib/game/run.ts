@@ -6,6 +6,7 @@ import { tTr, type T } from "@/i18n/core";
 import { analyze, byId, canConnect, canOccupy, CLIENT_ID, freeCell, label, nextId, type Board, type Cell } from "./board";
 import { applyMods, cardOf, cardOffer, eligibleCards, grantOf, type CardId } from "./cards";
 import { SPECS, type ComponentKind } from "./components";
+import { dialParts } from "./levels/dial";
 import { startBoard } from "./levels/wiring";
 import { openRun } from "./saved";
 import { catalogOf, scenarioById, URL_SHORTENER, type Scenario } from "./scenario";
@@ -191,7 +192,7 @@ export function reduceRun(run: Run, action: Action, lang: T | number = tTr): Run
     }
     case "dial": {
       const dial = scenarioOf(run).level?.dial;
-      if (!dial || !editable(run) || !run.board.nodes.some((x) => x.kind === dial.on) || !dial.options.some((o) => o.id === action.option)) return run;
+      if (!dial || !editable(run) || !run.board.nodes.some((x) => dialParts(dial).includes(x.kind)) || !dial.options.some((o) => o.id === action.option)) return run;
       return { ...run, dial: action.option, mods: { ...run.mods, dial: action.option } };
     }
     case "continue":
