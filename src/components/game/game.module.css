@@ -279,6 +279,7 @@
 .pad button:nth-child(4) { grid-column: 2; grid-row: 2; }
 .sell { min-height: 36px; padding: 6px 14px; border: 1px solid var(--bad); border-radius: 7px; background: #fff; color: var(--bad); font-weight: 500; cursor: pointer; }
 .sell:hover { background: #fde8e6; }
+.keep { margin: 6px 0 0; color: var(--bad); font-size: 13px; line-height: 1.4; }
 .primary { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 18px; border: 0; border-radius: 9px; background: var(--blue-deep); color: #fff; box-shadow: 0 4px 0 #0c367d; cursor: pointer; transition: transform .1s, box-shadow .1s, background .1s; }
 .game .primary { font-size: 16px; font-weight: 600; line-height: 1.25; text-align: left; white-space: nowrap; }
 .primary:hover { background: var(--blue); }

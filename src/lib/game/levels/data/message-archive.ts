@@ -12,15 +12,16 @@ export const data: LevelData = {
     { requests: 140, readShare: 0.5, spike: 1, reward: 60, event: "campaign" },
     { requests: 250, readShare: 0.55, spike: 1.05, reward: 75, event: "hotPartition" },
     { requests: 360, readShare: 0.5, spike: 1.1, reward: 90, event: "nodeDown", dbDown: 1 },
-    { requests: 470, readShare: 0.55, spike: 1.15, reward: 100, event: "tombstones" },
+    { requests: 460, readShare: 0.55, spike: 1.15, reward: 100, event: "tombstones" },
     { requests: 600, readShare: 0.5, spike: 1.2, reward: 0, event: "netSplit", dbDown: 1 },
   ],
   model: (s) => {
     const hp = s.n("data-service") ? 1 : s.event === "hotPartition" ? 3 : 1.5;
     const ts = s.event === "tombstones" ? 1.5 : 1;
+    const ask = s.dial === "w2r2" ? 2 : 1; // bir okumanın yanıt beklediği kopya; yazma her ayarda üç kopyaya da gider
     return {
       app: s.P,
-      db: { reads: s.P * s.r * 2 * hp * ts, writes: s.P * s.w * 3 },
+      db: { reads: s.P * s.r * ask * hp * ts, writes: s.P * s.w * 3 },
       parts: {
         envoy: s.RAW,
         "data-service": s.P,
@@ -29,7 +30,10 @@ export const data: LevelData = {
     };
   },
   rules: [
-    { wave: 0, ok: (s) => s.n("scylla") >= 3 }, // at least three nodes, one for each copy
-    { wave: 2, ok: (s) => s.n("data-service") > 0 }, // a data service that merges equal requests
+    { wave: 0, ok: (s) => s.n("scylla") >= 3 }, // her kopyaya ayrı bir düğüm
+    { wave: 2, ok: (s) => s.n("data-service") > 0 }, // aynı okumaları birleştiren servis
+    { wave: 3, ok: (s) => s.n("scylla") === 0 || s.dial !== "w3r1" }, // kapalı düğümü bekleyen yazma olmasın
+    { wave: 5, ok: (s) => s.n("scylla") === 0 || s.dial !== "w1r1" }, // okuma, ağdan kopan düğümün eski verisiyle yetinmesin
+    { wave: 5, ok: (s) => s.n("scylla") === 0 || s.dial !== "w3r1" }, // ağdan kopan düğümü bekleyen yazma olmasın
   ],
 };
