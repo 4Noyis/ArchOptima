@@ -88,9 +88,9 @@ describe("Fotoğraf Paylaşımı: bağlantılar", () => {
     expect(forecastOf(id, board, 5).survived).toBe(false);
   });
   it("yeni dosyayı kuyruğa MinIO ya da sunucu bildirir; izin servisi dosyanın geldiğini bilmez", () => {
-    const from = (source: string) => cut((_, to) => to === "rabbitmq-1", { from: source, to: "rabbitmq-1" });
-    for (const source of ["minio-1", "go-1"]) expect(forecastOf(id, from(source), 2).survived, source).toBe(true);
-    expect(forecastOf(id, from("presigner-1"), 2).broken).toEqual([1]);
+    const from = (...kinds: string[]) => cut((_, to) => to === "rabbitmq-1", ...whole.nodes.filter((n) => kinds.includes(n.kind)).map((n) => ({ from: n.id, to: "rabbitmq-1" })));
+    for (const kinds of [["minio"], ["node", "go"]]) expect(forecastOf(id, from(...kinds), 2).survived, kinds.join()).toBe(true);
+    expect(forecastOf(id, from("presigner"), 2).broken).toEqual([1]);
   });
   it("küçük resim işçisi işini kuyruktan alır: doğrudan MinIO'ya bağlanırsa dalga başlamaz", () => {
     expect(analyze(cut((_, to) => to === "thumbnailer-1", { from: "minio-1", to: "thumbnailer-1" })).valid).toBe(false);
