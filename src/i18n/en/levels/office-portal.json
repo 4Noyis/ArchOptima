@@ -18,7 +18,7 @@
   "Kapasite eklemez. Çöken parçanın yine de bir yedeği olmalı.": "Adds no capacity. The part that crashes still needs a spare.",
   "Yedek parça": "Spare parts",
   "Depodan ücretsiz bir Node.js sunucu çıkar. Temiz kurulmuştur: elle yapılan ayar onu yavaşlatmaz.": "One free Node.js server from the storage room. It has a clean setup: the hand-made change does not slow it.",
-  "Bağlanmazsa boşta kalır. Satılırsa para getirmez.": "It idles until you connect it. Selling it gives no money.",
+  "Bağlanmazsa boşta kalır. Satılırsa para getirmez.": "Sits idle unless connected. Selling it earns nothing.",
   "5. dalgayı veritabanı yükü %60'ın altındayken geç": "Survive wave 5 with the database below 60% load",
   "Soru: maaş günü İK portalına saniyede 58 istek geliyor. Neredeyse her gün bir şey bozulacak.": "The HR portal gets 58 requests per second on payday. Something will break almost every day.",
   "Bütçen $130. 5 dalga gelecek, sınır 450 ms.": "You have $130, 5 waves, and a 450 ms limit.",

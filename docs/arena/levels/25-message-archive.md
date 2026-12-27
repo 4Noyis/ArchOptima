@@ -20,8 +20,8 @@ catalog:
 waves:
   - {requests: 140, seconds: 10, readShare: 0.5, spike: 1, reward: 60, event: campaign, label: "A new community"}
   - {requests: 250, seconds: 10, readShare: 0.55, spike: 1.05, reward: 75, event: hotPartition, label: "An @everyone in a big channel"}
-  - {requests: 360, seconds: 10, readShare: 0.5, spike: 1.1, reward: 90, event: nodeDown, label: "Node 2 goes dark", nodedown: 1}
-  - {requests: 470, seconds: 10, readShare: 0.55, spike: 1.15, reward: 100, event: tombstones, label: "A channel with deleted messages"}
+  - {requests: 360, seconds: 10, readShare: 0.5, spike: 1.1, reward: 90, event: nodeDown, label: "A node goes dark", nodedown: 1}
+  - {requests: 460, seconds: 10, readShare: 0.55, spike: 1.15, reward: 100, event: tombstones, label: "A channel with deleted messages"}
   - {requests: 600, seconds: 10, readShare: 0.5, spike: 1.2, reward: 0, event: netSplit, label: "The network splits", nodedown: 1}
 referenceRun:
   - {go: 1, scylla: 3}
@@ -59,7 +59,7 @@ Every message ever sent must open in a blink. A single machine cannot hold them,
 
 - ★ Pass all 5 waves: no lost request, latency under the goal, all pass rules met.
 - ★★ Do it for $475 or less.
-- ★★★ Add a node while the wave is running, and lose no request.
+- ★★★ No node of the ring is ever above 80%.
 
 ## Target architecture
 
@@ -88,7 +88,7 @@ flowchart LR
 **Traps.** They are in the shop, they look useful, and they do not solve this level:
 
 - **MongoDB** ($35, 45 reads/s · 35 writes/s): Fine while the index fits into memory. Discord left it at about 100 million messages.
-- **Redis** ($25, 600 ops/s): Old messages are read once and by one person. There is nothing to reuse.
+- **Redis** ($25, 600 ops/s): Everybody scrolls to another place in the history, so there is little to reuse. When thousands open one channel, the data service already merges the equal reads.
 - **Apache Cassandra** ($75, 40 reads/s · 110 writes/s): One big box in this shop: no ring, and its garbage collector stops the world at the worst moment.
 
 ## Waves
@@ -97,8 +97,8 @@ flowchart LR
 |---|---|---|---|---|---|---|---|---|
 | 1 | A new community | 140 | 14 | 50% | $60 | `campaign` Campaign links | write share +10 points | a database that takes writes; a cache does not help |
 | 2 | An @everyone in a big channel | 250 | 26 | 55% | $75 | `hotPartition` Hot partition | thousands read the same partition: reads ×3 | a data service that merges equal requests |
-| 3 | Node 2 goes dark | 360 | 40 | 50% | $90 | `nodeDown` Node down | one database node is gone | three copies and quorum reads |
-| 4 | A channel with deleted messages | 470 | 54 | 55% | $100 | `tombstones` Tombstones | scans over deleted rows: reads +50% | short time buckets |
+| 3 | A node goes dark | 360 | 40 | 50% | $90 | `nodeDown` Node down | one database node is gone | three copies and quorum reads |
+| 4 | A channel with deleted messages | 460 | 53 | 55% | $100 | `tombstones` Tombstones | scans over deleted rows: reads +50% | short time buckets |
 | 5 | The network splits | 600 | 72 | 50% | – | `netSplit` Network split | one node cannot reach the others | write 2, read 2 of 3 |
 
 ## Load model
@@ -109,28 +109,32 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 |---|---|
 | `hp` | `(1 if n(data-service) else (3 if event="hotPartition" else 1.5))` |
 | `ts` | `(1.5 if event="tombstones" else 1)` |
+| `ask` | `(2 if dial="w2r2" else 1)` |
 
 | Part | Load |
 |---|---|
 | Application servers | `P` |
-| Database ring | reads `P·r·2·hp·ts`, writes `P·w·3` |
+| Database ring | reads `P·r·ask·hp·ts`, writes `P·w·3` |
 | Envoy | `RAW` |
 | Data service (coalescing) | `P` |
 
-Each write goes to three nodes and each read asks two. So the ring works 2-3 times harder than one machine would, and in return a node may fail.
+Each write goes to three nodes, whatever the dial says. With *Write 2, read 2* each read asks two. So the ring works 2-3 times harder than one machine would, and in return a node may fail.
 
 **Pass rules.** Besides capacity and latency the wave needs:
 
 - Always: at least three nodes, one for each copy. (`n(scylla)>=3`)
 - Wave 2: a data service that merges equal requests. (`n(data-service)`)
+- Wave 3: no write waits for the node that is down. (`not n(scylla) or dial != "w3r1"`)
+- Wave 5: no read is satisfied with one old copy. (`not n(scylla) or dial != "w1r1"`)
+- Wave 5: no write waits for the node that is cut off. (`not n(scylla) or dial != "w3r1"`)
 
 ## Dial
 
 **Copies to wait for (three copies in total).** One setting, three choices. It costs nothing.
 
-- **Write 1, read 1**: fastest, but an old message may come back: wave 5 is lost.
-- ✔ **Write 2, read 2**: always the newest value, and one node may fail.
-- **Write 3, read 1**: fast reads, but one broken node stops all writes: wave 3 is lost.
+- **Write 1, read 1**: fastest, but when the network splits a read may bring back an old message: wave 5 is lost.
+- ✔ **Write 2, read 2**: always the newest value, and one node may fail. The ring gets twice the reads.
+- **Write 3, read 1**: fast reads, but one broken node stops all writes: waves 3 and 5 are lost.
 
 ## Reference run
 
@@ -140,8 +144,8 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 |---|---|---|---|---|---|
 | 1 | Go + 3× ScyllaDB node | $180 / $190 | Servers 31% | 52 ms | Three nodes, three copies. The smallest ring that can lose one. |
 | 2 | Data service (coalescing) | $210 / $250 | Servers 58% | 86 ms | Thousands open the same channel. The data service asks the ring once and answers everybody. |
-| 3 | Envoy + Node.js + ScyllaDB node | $310 / $325 | Servers 66% | 145 ms | Node 2 is gone. Two copies are still enough to read and to write. |
-| 4 | 2× Node.js | $370 / $415 | ScyllaDB node 90% | 160 ms | Reading over deleted rows is slow. The bucket keeps the scan short. |
+| 3 | Envoy + Node.js + ScyllaDB node | $310 / $325 | Servers 66% | 145 ms | One node is gone. Two copies are still enough to read and to write. |
+| 4 | 2× Node.js | $370 / $415 | ScyllaDB node 88% | 147 ms | Reading over deleted rows is slow. The bucket keeps the scan short. |
 | 5 | Node.js + ScyllaDB node | $445 / $515 | ScyllaDB node 90% | 168 ms | The network splits. The larger side continues, the smaller one waits and catches up. |
 
 **Builds that lose**
@@ -187,17 +191,25 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 Level cards, offered next to the general ones:
 
-- **Hinted handoff**: a neighbour keeps the writes for a node that is down: node failures cost no repair time.
-- **Repair at night**: copies are compared in quiet hours: stale reads are impossible in the next wave.
+- **Hinted handoff**: a neighbour keeps the writes for a node that is down and hands them over when it returns. A write still waits for the same number of copies.
+- **Repair at night**: copies are compared in quiet hours, and old ones are renewed. It is too late for a node that is cut off during the day.
 
 ## Ending
 
 - **Won:** One node burned, one was cut off, and nobody lost a "good morning".
-- **Lost:** The ring is broken. Count the copies that were still alive, and then the ones you were waiting for.
+- **Lost:** The archive went silent, or it remembered wrong. Follow one message from the server to the ring, then count the copies you wait for.
 
 ## Build notes
 
-New shape: a ring of equal nodes instead of one database cylinder. The number of nodes, not the type, is the purchase.
+Built: numbers in `src/lib/game/levels/data/message-archive.ts`, texts in `src/lib/game/levels/message-archive.ts`, English in `src/i18n/en/levels/message-archive.json`, tests in `tests/arena/message-archive.test.ts`.
+
+- **The ring.** Equal nodes add up their capacity (`dbRing`). The number of nodes, not the type, is the purchase. In waves 3 and 5 one node is out for the whole wave. It is the one that was bought first, so wave 3 is no longer called "Node 2 goes dark".
+- **Dial.** The level starts with *Write 3, read 1*. The sentences of the design are now pass rules. New is that *Write 3, read 1* also loses wave 5: a node is cut off there, so a write that waits for all copies cannot finish. A read that asks one copy costs the ring half as much. So *Write 1, read 1* is a cheap choice until wave 4; it only loses when the network splits.
+- **Kinds of damage.** Fewer than three nodes: `lost`. No data service in wave 2, or writes that wait for a missing node: `down`. An old copy: `wrong`.
+- **Balance.** The numbers for *Write 2, read 2* are those of the design. In wave 5 the reference run needs 168 ms; with seeds 1 to 8 at most 183 ms of 190. Wave 4 has 460 requests instead of 470: with 470 a build with one Node.js server less looked ready (186 ms) and lost one of the three traffic variations. Now it wins them all (171 ms, at most 183).
+- **Parts that need a partner** (`worksWith`, `feeds`). The data service gets its reads from the servers and must ask the ring. Connected only to Envoy it has nothing to merge.
+- **Cards.** Both have no effect on the numbers. Their texts no longer promise one ("no repair time", "stale reads are impossible"), because the pass rules would break the promise.
+- **Third star.** Nobody can add a node while a wave is running. The star now asks for a sixth node: the reference run is 88% full in wave 4 and 90% in wave 5. With one node more in each of them the ring stays at 70 and 72%, also when a node is missing, and without the last Node.js server this costs $460.
 
 Mechanics: M1 Per-level catalog, M5 Failure of any role, M6 Integrity counter, M9 Dial, M10 Zones, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 
