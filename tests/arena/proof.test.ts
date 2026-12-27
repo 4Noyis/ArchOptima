@@ -59,8 +59,7 @@ describe.each(ids)("%s", (id) => {
   });
 
   it("geçme kuralları tasarımla aynı dalgada, aynı formülle; parça eksilince dalga kaybedilir", () => {
-    // Tek istisna: flash-sale'de birden çok sunucu zaten ancak pod yönlendiriciyle bağlanabilir, ilk kural oyunda hiç bozulamaz.
-    expect(expectRules(LEVELS[id])).toEqual(id === "flash-sale" ? ["flash-sale 1"] : []);
+    expect(expectRules(LEVELS[id])).toEqual([]);
   });
 
   it("örnek kurulum her tohumda kazanır; bütün parçalar bağlı", () => expectWins(id, fix?.run ?? doc.run));
