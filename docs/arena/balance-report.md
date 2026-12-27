@@ -4,7 +4,7 @@ Question of the owner: *how much do the cards influence the game, and are the nu
 
 The proposals, the recommendation and what the owner decided are in one table [at the end](#decisions-of-the-owner).
 
-**State of the numbers: 27 December 2026, with `arena/fixes` merged.**
+**State of the numbers: 27 December 2026, with `arena/fixes` merged, before the owner's decisions were built in (commit `f02c8b3`).** The script always measures the game as it is, so on `arena/balance` it prints newer numbers. The first ones are in [After B5 and P3](#after-b5-and-p3).
 
 - **New levels:** the numbers are those of the design before round 2. The authors of the levels have changed some loads since. Run `scripts/balance.ts levels` again when all levels are merged.
 - **Current levels:** 13 levels, 390 games. `weather-api` is a new level now and left this part. Earlier versions of this report counted 14 levels and 420 games. These levels are being replaced one by one. B5, P2, P3 and P5 are measured on them. On the 26 new levels their effect is about 0 to 1 point **[own run]**.
@@ -28,6 +28,24 @@ The 26 new levels are calculated with my own second implementation of their load
 4. **Which card is best depends on the player.** For a planner "Melek yatırım" (+$50) is the best or equal best pick in 99% of the offers. An ordinary player who always takes it wins only 258 of 390 games; one who always takes "Uygulama profili" or "Önbellek ısıtma" wins 357. "Açık tutulan bağlantılar" is weak for both **[cards]**.
 5. **Some numbers around the engine were wrong.** Closed: a green forecast could still lose, every game used the same seed, and the CDN reduced writes. Still open in the design: four of the 26 new reference runs can lose, and 14 of the 51 new level cards change nothing.
 
+## After B5 and P3
+
+Both are built in on `arena/balance` **[cards]**, **[ideas]**. Current levels, 390 games of the ordinary player:
+
+| | Before | Now |
+| --- | --- | --- |
+| Wins, sensible picks | 361 (93%) | 382 (98%) |
+| Wins, always the first card | 228 (58%) | 281 (72%) |
+| Wins without cards | 60 | 60 |
+| In the same offer: only the free server wins / only funding wins | 11 / 68 | 11 / 5 |
+| Always taking the free server | 211 | 270 |
+| Planner, saver, careful | win every game | win every game |
+
+- **The rule of the free server:** it has the type of the strongest server the player has bought. Strongest means the highest capacity. Free and prebuilt servers do not count. If the player has bought none, it is Node.js. The card is offered in the same levels as before, those that sell Node.js.
+- **It can no longer hurt.** I connected the free server to 19,888 random winning boards. An extra Node.js made 87 of them lose, a server of the strongest type made none lose **[own run]**.
+- **Java as a trap needs no exception.** With the free server after wave 1, the cheapest Java plan is never cheaper than the cheapest Go plan: `video` $315 / $315, `global-launch` $365 / $360, `url-shortener` $220 / $205, `public-api` $195 / $180, `photo-meta` $340 / $325 (Java / Go) **[levels]**. In `notification`, `flash-sale` and `release-day` every Java plan with the free server costs more than $20 above the cheapest plan without cards.
+- **"Açık tutulan bağlantılar"** is no longer offered. A saved run that has it still opens and keeps the effect **[test]**.
+
 ## Who played
 
 No people took part. These are programs with fixed rules, so read the win rates as comparisons and not as predictions for real players.
@@ -43,7 +61,7 @@ No people took part. These are programs with fixed rules, so read the win rates 
 
 ## Bugs
 
-B1, B2, B6 and B7 are closed: `arena/fixes` is merged, and the tests that waited for them pass **[test]**. Their text describes the state before. B5 is accepted by the owner and comes with the package `balance`. B3, B4 and B8 are corrected by the authors of the levels.
+B1, B2, B6 and B7 are closed: `arena/fixes` is merged, and the tests that waited for them pass **[test]**. Their text describes the state before. B5 is accepted by the owner and done on `arena/balance`. B3, B4 and B8 are corrected by the authors of the levels.
 
 ### B1. A green forecast can lose (closed)
 
@@ -84,7 +102,7 @@ This confirms the finding of the engine package with a second implementation. Pl
 - **Proposal:** a pass rule for the wave that needs the CDN (see P6), or another losing build. Raising the load also works from about 105% for this build **[own run]**, but then the reference run needs a new check.
 - **Where:** level package `video`.
 
-### B5. A free server can make the farm slower
+### B5. A free server can make the farm slower (accepted, done on `arena/balance`)
 
 - **Wrong:** the balancer gives each server the same share (`simulation.ts:119`), so the weakest server decides. Three Go servers carry 135 requests per second. With a free Node.js server they carry 120. The card says "Sunucuyu bağlayınca kapasite eklenir." (`Game.tsx:663`).
 - **Evidence [engine]:** I added one connected Node.js server to 167,415 random boards with a balancer. 39,436 became slower or lost more requests. In 4,993 the fullest part became fuller, and 503 changed from a win to a loss.
@@ -477,10 +495,10 @@ Decided on 27 December 2026 (`TEAM.md`, "Balance decisions of the owner"). "Ordi
 | B6: the CDN does not reduce writes | almost nothing | cheapest plan of `global-launch` $390 → $405 | Do it | Done, merged |
 | B3: repair four reference runs | the shown solution wins | the same | Do it | With the level authors |
 | B4, B8: losing builds and a factor in three levels | text and numbers agree | none | Do it | With the level authors |
-| B5: free server of the type of the strongest paid server | 367 / 254 wins | no change in wins | Do it | **Accepted** |
+| B5: free server of the type of the strongest paid server | 367 / 254 wins | no change in wins | Do it | **Accepted**, done on `arena/balance` |
 | P1: +$20 on the empty level cards | a pick is never empty; wins change by 2 of 208 or less | up to $20 per card | Do it | **Accepted** |
 | P2: funding $50 → $30 | alone 355 / 214 wins; with B5 366 / 242, B5 without the cut 367 / 254 | still wins all; $52 less left; at $30 funding is the best pick in about 75 to 95% of the offers instead of 99% | Optional, only with B5 | **Declined**, stays $50 |
-| P3: take "Açık tutulan bağlantılar" out of the pool | 377 / 253 wins | never takes it | Do it | **Accepted** |
+| P3: take "Açık tutulan bağlantılar" out of the pool | 377 / 253 wins | never takes it | Do it | **Accepted**, done on `arena/balance` |
 | P4: second star at the cost of the reference run | with 25% reserve and without cards 65% of the wins get it (80% today) | still gets it; in 11 levels only with the cheapest plan | Do it | **Accepted** |
 | P5: question reward $10 → $20 | 359 / 239 → 372 / 266 wins, if each level has two questions | nothing needed | Optional | **Declined**, stays $10 |
 | P6: pass rule for the CDN in `video` and for one or two parts in `flash-sale` | must use the part the level teaches | cheapest plan $360 → $375 and $260 → $280 to $310 | Do it | No decision yet |

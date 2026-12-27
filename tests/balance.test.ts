@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { makeT, tTr, type T } from "@/i18n/core";
 import { en } from "@/i18n/en";
 import { analyze, type Board } from "@/lib/game/board";
-import { applyMods, cardOffer, CARD_ORDER, CARDS, eligibleCards, FUNDING, type CardId } from "@/lib/game/cards";
+import { applyMods, cardOffer, CARD_ORDER, CARDS, eligibleCards, FUNDING, giftServer, type CardId } from "@/lib/game/cards";
 import { EDGE_SHARE, QUEUE_BATCH, REPLICA_SHARE, SHOP, SPECS, type ComponentKind } from "@/lib/game/components";
 import { eventEffect, EVENTS } from "@/lib/game/events";
 import { newRun, reduceRun, refundFor, type Run } from "@/lib/game/run";
@@ -142,14 +142,15 @@ describe("kartlar", () => {
     }
   });
 
-  // B5: yük eşit bölündüğü için güçlü sunucuların yanına bağlanan bedava Node.js en zayıf halka olur.
-  it.fails("B5: hibe sunucuyu bağlamak dalgayı hiç kötüleştirmez", () => {
+  // Yük eşit bölünür: daha zayıf bir hediye en zayıf halka olur. Hep Node.js gelirken kazanan 19.888 tahtanın 87'si kaybediyordu.
+  it("hibe sunucuyu bağlamak dalgayı hiç kötüleştirmez", () => {
     for (const { build, wave, sc } of cases(1500, 9)) {
       if (!build.lb) continue;
       const mods = baseMods(sc.cacheHit);
       const without = simulate(boardOf(build), wave, 1, mods, exact);
-      const withNode = simulate(boardOf({ ...build, apps: [...build.apps, "node"], cached: build.cache && (build.cached ?? build.apps.length) + 1 }), wave, 1, mods, exact);
-      if (without.survived) expect(withNode.bottleneck.util).toBeLessThanOrEqual(without.bottleneck.util + 1e-9);
+      const gift = giftServer(boardOf(build)) as (typeof build.apps)[number];
+      const withGift = simulate(boardOf({ ...build, apps: [...build.apps, gift], cached: build.cache && (build.cached ?? build.apps.length) + 1 }), wave, 1, mods, exact);
+      if (without.survived) expect([withGift.survived, withGift.bottleneck.util <= without.bottleneck.util + 1e-9]).toEqual([true, true]);
     }
   });
 });
@@ -161,10 +162,10 @@ describe.each([["tr", tTr], ["en", makeT(en)]] as [string, T][])("metindeki say�
 
   it("kartlar", () => {
     const base: Mods = baseMods(0.6);
-    const gain = (c: CardId, key: "appBonus" | "dbRead" | "dbWrite" | "lbMsCut" | "lbBonus") => applyMods(base, c)[key] - base[key];
+    const gain = (c: CardId, key: "appBonus" | "dbRead" | "dbWrite") => applyMods(base, c)[key] - base[key];
     const expected: Record<string, number[]> = {
-      funding: [FUNDING], freeServer: [SPECS.node.capacity!], appTune: [gain("appTune", "appBonus")], dbTune: [gain("dbTune", "dbRead"), gain("dbTune", "dbWrite")],
-      cacheWarm: [pct(applyMods(baseMods(0.7), "cacheWarm").cacheHit - 0.7), pct(applyMods(baseMods(0.1), "cacheWarm").cacheHit), pct(applyMods(baseMods(0.9), "cacheWarm").cacheHit)], lbTune: [gain("lbTune", "lbMsCut"), gain("lbTune", "lbBonus")],
+      funding: [FUNDING], freeServer: [], appTune: [gain("appTune", "appBonus")], dbTune: [gain("dbTune", "dbRead"), gain("dbTune", "dbWrite")],
+      cacheWarm: [pct(applyMods(baseMods(0.7), "cacheWarm").cacheHit - 0.7), pct(applyMods(baseMods(0.1), "cacheWarm").cacheHit), pct(applyMods(baseMods(0.9), "cacheWarm").cacheHit)],
     };
     for (const c of CARD_ORDER) expect(numbers(t(CARDS[c].benefit)), c).toEqual(expected[c]);
   });
@@ -291,6 +292,13 @@ describe("yeni 26 bölüm", () => {
   });
   it("bedava parça geçme kuralına sayılır: monolith-split'te hediye servis en ucuz planı da ucuzlatır", () => {
     expect(cheapestPlan("monolith-split", { twist: { free: { "module-svc": 1 } } })!.spent).toBeLessThan(cheapestPlan("monolith-split")!.spent);
+  });
+  // Java'nın tuzak olduğu bölümlerde de hibe sunucu en güçlü sunucunun türünde gelir; tuzak bununla kârlı olmamalı.
+  // Öteki bölümlerin sayılarını scripts/balance.ts yazar ("levels").
+  it("public-api: hibe sunucuyla bile Java planı Go planından ucuza gelmez", () => {
+    const withGift = (kind: ComponentKind) => cheapestPlan("public-api", { twist: { free: { [kind]: 1 } }, strongest: kind })!.spent;
+    expect(LEVEL_DATA["public-api"].traps).toContain("java");
+    expect(withGift("java")).toBeGreaterThan(withGift("go"));
   });
   // B6'dan önce en ucuz plandı ($390). Yazmaların hepsi veritabanına inince +%2 yükte kaybeder; tuzak artık kazandırmaz.
   it("global-launch: iki Java sunuculu $390'lık plan her yükte kazanamaz", () => {

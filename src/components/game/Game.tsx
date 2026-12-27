@@ -694,12 +694,11 @@ function EventBanner({ id, label: heading }: { id: EventId; label: string }) {
 
 function CardPreview({ run, card }: { run: Run; card: Run["offer"][number] }) {
   const t = useT();
-  const sc = scenarioOf(run);
   const after = reduceRun({ ...run, offer: [card] }, { type: "pick", card }, t);
   const before = forecastFor(run, run.waveIndex + 1, t);
   const then = forecastFor(after, run.waveIndex + 1, t);
   /** Kartın verdiği parça bağlanana kadar tahmini değiştirmez. */
-  const part = sc.level?.cards.find((c) => c.id === card)?.grant?.part;
+  const gift = after.board.nodes.length > run.board.nodes.length ? after.board.nodes.at(-1) : undefined;
   const rows: [string, string, string, boolean][] = [];
   if (after.budget !== run.budget) rows.push([t("Bütçe"), money(run.budget), money(after.budget), true]);
   if (before && then) {
@@ -722,7 +721,7 @@ function CardPreview({ run, card }: { run: Run; card: Run["offer"][number] }) {
           </span>
         ))
       ) : (
-        <span className={styles.previewNone}>{card === "freeServer" ? t("Sunucuyu bağlayınca kapasite eklenir.") : part ? t("Parçayı bağlayınca işe yarar.") : !before ? t("Mimari şu an geçersiz; önce hataları giderin.") : t("Şimdiki tahtada tahmini değiştirmez.")}</span>
+        <span className={styles.previewNone}>{gift ? t("{name} gelir; bağlayınca işe yarar.", { name: t(SPECS[gift.kind].name) }) : !before ? t("Mimari şu an geçersiz; önce hataları giderin.") : t("Şimdiki tahtada tahmini değiştirmez.")}</span>
       )}
     </span>
   );

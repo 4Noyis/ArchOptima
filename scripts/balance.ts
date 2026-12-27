@@ -13,8 +13,8 @@ import { fork } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { SHOP, SPECS, type ComponentKind } from "../src/lib/game/components";
-import { analyze, CLIENT_ID, nextId, type Board, type GNode } from "../src/lib/game/board";
-import { applyMods, CARD_ORDER, cardOffer, eligibleCards, FUNDING, type CardId } from "../src/lib/game/cards";
+import { analyze, CLIENT_ID, type Board, type GNode } from "../src/lib/game/board";
+import { applyMods, CARD_ORDER, eligibleCards, FUNDING, giftServer, type CardId } from "../src/lib/game/cards";
 import { eventEffect } from "../src/lib/game/events";
 import { data as weatherApi } from "../src/lib/game/levels/data/weather-api";
 import { data as pastebin } from "../src/lib/game/levels/data/pastebin";
@@ -552,33 +552,24 @@ function stepTable(sc: Scenario, mods: Mods, i: number, variation: number): Floa
   return f;
 }
 
-/** Kartın para değeri: bölümün sonuna kadar kaç dolar az harcanır? (careful, trusting: yalnız sıradaki dalgada.) `gift`: hibe sunucunun türü. */
-export function worth(run: Run, card: CardId, style: Style = "planner", gift: ComponentKind = "node", mods = applyMods(run.mods, card)): number {
+/** Kartın para değeri: bölümün sonuna kadar kaç dolar az harcanır? (careful, trusting: yalnız sıradaki dalgada.) */
+export function worth(run: Run, card: CardId, style: Style = "planner"): number {
   if (card === "funding") return FUNDING;
   const w = run.waveIndex + 1;
-  return needed(run, w, run.mods, undefined, style) - needed(run, w, mods, card === "freeServer" ? gift : undefined, style);
+  return needed(run, w, run.mods, undefined, style) - needed(run, w, applyMods(run.mods, card), card === "freeServer" ? giftServer(run.board) : undefined, style);
 }
-/** B5 önerisi: hibe sunucu, parası verilmiş en güçlü sunucunun türünde gelir. */
-export const strongest = (r: Run): ComponentKind => r.board.nodes.filter((n) => n.paid > 0 && SPECS[n.kind].role === "app").reduce<ComponentKind>((a, n) => (SPECS[n.kind].capacity! > SPECS[a].capacity! ? n.kind : a), "node");
-/** Önerilen kart kuralları: yatırımın tutarı ve hibe sunucunun türü. `ordinary` içindeki `after` olarak kullanılır. */
-export const newRules = (o: { funding?: number; match?: boolean }) => (r: Run, card: CardId): Run => {
-  if (card === "funding") return { ...r, budget: r.budget + (o.funding ?? FUNDING) - FUNDING };
-  if (card !== "freeServer" || !o.match) return r;
-  const kind = strongest(r);
-  const gift = r.board.nodes.findLast((n) => n.kind === "node" && !n.paid)!;
-  const rest = { ...r.board, nodes: r.board.nodes.filter((n) => n !== gift) };
-  return { ...r, board: { ...rest, nodes: [...rest.nodes, { ...gift, kind, id: nextId(rest, kind) }] } };
-};
+/** Denenen kart kuralı: yatırımın tutarı. `ordinary` içindeki `after` olarak kullanılır. */
+export const newRules = (o: { funding?: number }) => (r: Run, card: CardId): Run => (card === "funding" ? { ...r, budget: r.budget + (o.funding ?? FUNDING) - FUNDING } : r);
 
 export type Seat = { run: Run; offer: CardId[]; /** Uygun her kartın oyuncunun gözüyle değeri ($). */ values: Partial<Record<CardId, number>>; picked: CardId };
 export type Played = { won: boolean; run: Run; seats: Seat[] };
-export type Options = { style: Style; seed: number; /** Hiç kart alınmaz. */ noCards?: boolean; /** Önerilen kart kuralları. */ rules?: { funding?: number; match?: boolean } };
+export type Options = { style: Style; seed: number; /** Hiç kart alınmaz. */ noCards?: boolean; /** Denenen kart kuralı. */ rules?: { funding?: number } };
 /** Bir koşuyu baştan sona oynar. Kart önünde bütün uygun kartların değerini de not eder. */
 export function play(sc: Scenario, o: Options): Played {
   const s = spaceOf(sc);
   let r = go(newRun(o.seed), { type: "start", scenario: sc.id });
   const seats: Seat[] = [];
-  const price = (run: Run, c: CardId) => (c === "funding" ? o.rules?.funding ?? FUNDING : worth(run, c, o.style, c === "freeServer" && o.rules?.match ? strongest(run) : "node"));
+  const price = (run: Run, c: CardId) => (c === "funding" ? o.rules?.funding ?? FUNDING : worth(run, c, o.style));
   while (r.phase !== "won" && r.phase !== "lost") {
     if (r.phase === "build") {
       const purse = tableOf(sc, r.mods, r.waveIndex, o.style);
@@ -651,7 +642,7 @@ function choose(r: Run, offer: CardId[], policy: Policy, after: (r: Run, card: C
   }
   return best;
 }
-export function ordinary(sc: Scenario, seed: number, policy: Policy, o: { /** Sunulsa da alınmaz. */ ban?: CardId; /** Oyunda hiç yok: çekiliş onsuz yapılır, yerine başka kart gelir. */ gone?: CardId; force?: CardId; budget?: number; /** Dalga i geçilince eklenen para (soru ödülü). */ bonus?: (wave: number) => number; /** Kartın etkisini değiştirerek denemek için: kart alındıktan sonraki koşu. */ after?: (r: Run, card: CardId) => Run; /** Baştan değil, kartı `take` olan bu andan sürdür. */ from?: { seat: Run; take: CardId } } = {}): Ordinary {
+export function ordinary(sc: Scenario, seed: number, policy: Policy, o: { /** Sunulsa da alınmaz. */ ban?: CardId; force?: CardId; budget?: number; /** Dalga i geçilince eklenen para (soru ödülü). */ bonus?: (wave: number) => number; /** Kartın etkisini değiştirerek denemek için: kart alındıktan sonraki koşu. */ after?: (r: Run, card: CardId) => Run; /** Baştan değil, kartı `take` olan bu andan sürdür. */ from?: { seat: Run; take: CardId } } = {}): Ordinary {
   let r = o.from ? { ...o.from.seat, offer: [o.from.take] } : go(newRun(seed), { type: "start", scenario: sc.id });
   r = { ...r, budget: r.budget + (o.budget ?? 0) };
   const seats: Run[] = [];
@@ -665,7 +656,6 @@ export function ordinary(sc: Scenario, seed: number, policy: Policy, o: { /** Su
     } else if (r.phase === "question") r = go(r, { type: "continue" });
     else {
       r = { ...r, budget: r.budget + (o.bonus?.(r.waveIndex) ?? 0) };
-      if (o.gone) r = { ...r, offer: cardOffer(r.board, [...r.picked, o.gone], r.waveIndex, r.seed) };
       seats.push(r);
       const offer = r.offer.filter((c) => c !== o.ban);
       const card = o.force && offer.includes(o.force) ? o.force : choose(r, offer, policy, o.after);
@@ -852,7 +842,7 @@ export type Plan = { spent: number; plan: Parts[] };
  * Son dalgayı geçen bütün kurulumlar ucuzdan pahalıya denenir; önceki dalgalar onların alt kümeleriyle geçilebiliyorsa ilk bulunan en ucuzudur.
  * Tek sınır: tek başına %35'in altında kalan parçadan bir tane daha denenmez. `twist`: `from` dalgasından itibaren (kart: 1). `must`, `ban`: bu araçlar olsun, bu araç olmasın.
  */
-export function cheapestPlan(id: string, o: { twist?: Twist; from?: number; must?: ComponentKind | ComponentKind[]; ban?: ComponentKind; upTo?: number } = {}): Plan | null {
+export function cheapestPlan(id: string, o: { twist?: Twist; from?: number; must?: ComponentKind | ComponentKind[]; ban?: ComponentKind; upTo?: number; /** 1. dalgada alınan en güçlü sunucu bu tür olsun (hibe sunucu onun türünde gelir). */ strongest?: ComponentKind } = {}): Plan | null {
   const d = LEVEL_DATA[id];
   const final = d.waves.length - 1;
   const from = o.twist ? o.from ?? 1 : Infinity;
@@ -917,7 +907,7 @@ export function cheapestPlan(id: string, o: { twist?: Twist; from?: number; must
     if (known !== undefined) return known;
     let best: Way = null;
     if (cost <= purse[i] && (i || first < 0 || now[first]) && wins(now, first, i)) {
-      if (!i) best = { bills: 0 };
+      if (!i) best = !o.strongest || strongestIn(Object.fromEntries(kinds.map((k, j) => [k, now[j]]))) === o.strongest ? { bills: 0 } : null;
       else {
         const old = [...now];
         const shrink = (j: number, left: number): boolean => {
@@ -1015,10 +1005,13 @@ export const LEVEL_CARDS: Record<string, [title: string, twist: Twist | null, gu
   "monolith-split": [["Shadow reads", null], ["Two teams, two backlogs", { free: { "module-svc": 1 } }]],
   "global-launch": [["Region drill", { calm: ["regionDown"] }, "the second region keeps half of the load"], ["Follow the sun", { calm: ["dbBackup"] }]],
 };
-/** Genel kartların yeni bölümlerdeki karşılığı (aynı sayılar). */
-export const GENERAL_TWIST: Partial<Record<CardId, Twist>> = {
-  freeServer: { free: { node: 1 } }, appTune: { appBonus: 8 }, dbTune: { dbRead: 15, dbWrite: 8 }, cacheWarm: { hit: 0.15, warm: true }, lbTune: { lbCut: 4 },
-};
+/** Genel kartların yeni bölümlerdeki karşılığı (aynı sayılar). Hibe sunucunun türü tahtaya bağlıdır: strongestIn. */
+export const GENERAL_TWIST: Partial<Record<CardId, Twist>> = { appTune: { appBonus: 8 }, dbTune: { dbRead: 15, dbWrite: 8 }, cacheWarm: { hit: 0.15, warm: true } };
+/** Parayla alınanların en güçlü sunucusu; yoksa Node.js (cards.ts giftServer'ın sayılarla yazılmışı). */
+const strongestIn = (bought: Parts): ComponentKind =>
+  (Object.entries(bought) as [ComponentKind, number][]).reduce<ComponentKind | null>((a, [k, n]) => (n > 0 && SPECS[k].role === "app" && (!a || SPECS[k].capacity! > SPECS[a].capacity!) ? k : a), null) ?? "node";
+/** Hibe sunucu bu bölümde sunulur mu: modelin sunucu yükü var ve Node.js satılıyor. */
+const givesServer = (id: string) => LEVEL_DATA[id].catalog.includes("node") && LEVEL_DATA[id].model({ wave: 1, U: 1, B: 0, P: 1, RAW: 1, r: 0.5, w: 0.5, hit: 0, edge: 0, n: () => 1, x: () => 0, job: (a) => a, dial: bestDial(id), card: () => false }).app !== undefined;
 
 /** Seçilmemesi gereken ayarların sayıya çevrilmiş hali; `null`: belge bir dalganın kaybedildiğini söyler (kural). */
 export const LEVEL_DIALS: Record<string, [option: string, twist: Twist | null][]> = {
@@ -1101,6 +1094,7 @@ export function levelPlayer(id: string, cards: "none" | "first" | "smart", seed 
   const have: Parts = { ...(d.prebuilt as Parts) };
   const rand = dice(seed * 1000 + d.number);
   const picks: string[] = [];
+  const bought: Parts = {};
   let money = d.budget;
   let spent = 0;
   let twist: Twist = {};
@@ -1108,7 +1102,7 @@ export function levelPlayer(id: string, cards: "none" | "first" | "smart", seed 
     // Pay bırakmak isteyen oyuncu, parası yetmeyince yalnız geçmeye bakar
     const add = nextBuy(id, have, i, twist, picks.join(), money, margin) ?? nextBuy(id, have, i, twist, picks.join(), money, 1);
     if (!add) return { won: false, spent, waves: i, picks };
-    for (const [k, c] of Object.entries(add) as [ComponentKind, number][]) have[k] = (have[k] ?? 0) + c;
+    for (const [k, c] of Object.entries(add) as [ComponentKind, number][]) { have[k] = (have[k] ?? 0) + c; bought[k] = (bought[k] ?? 0) + c; }
     const cost = costOf(add);
     money -= cost;
     spent += cost;
@@ -1119,10 +1113,10 @@ export function levelPlayer(id: string, cards: "none" | "first" | "smart", seed 
     if (cards === "none") continue;
     const m = d.model({ wave: 1, U: 1, B: 0, P: 1, RAW: 1, r: 0.5, w: 0.5, hit: 0, edge: 0, n: () => 1, x: () => 0, job: (a) => a, dial: bestDial(id), card: () => false });
     const max = (c: CardId, n: number) => picks.filter((p) => p === c).length < n;
-    const general = CARD_ORDER.filter((c) => c === "funding" || (c === "freeServer" ? m.app !== undefined && d.catalog.includes("node") : c === "appTune" ? m.app !== undefined && max(c, 2) : c === "dbTune" ? !!m.db && max(c, 2) : c === "cacheWarm" ? !!have.redis && !d.noCacheModel && max(c, 1) : (Object.keys(have) as ComponentKind[]).some((k) => SPECS[k].role === "lb") && max(c, 1)));
+    const general = CARD_ORDER.filter((c) => c === "funding" || (c === "freeServer" ? givesServer(id) : c === "appTune" ? m.app !== undefined && max(c, 2) : c === "dbTune" ? !!m.db && max(c, 2) : !!have.redis && !d.noCacheModel && max(c, 1)));
     const own = LEVEL_CARDS[id].filter(([title]) => !picks.includes(title));
     const mix = <X,>(xs: X[]) => xs.map((x) => [rand(), x] as const).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
-    const offer: [string, Twist][] = [...mix(own).slice(0, Math.max(own.length ? 1 : 0, 3 - general.length)).map(([t, w]) => [t, { ...w, cash: (w?.cash ?? 0) + gift(t) }] as [string, Twist]), ...mix(general).map((c) => [c, c === "funding" ? { cash: funding } : GENERAL_TWIST[c]!] as [string, Twist])].slice(0, 3);
+    const offer: [string, Twist][] = [...mix(own).slice(0, Math.max(own.length ? 1 : 0, 3 - general.length)).map(([t, w]) => [t, { ...w, cash: (w?.cash ?? 0) + gift(t) }] as [string, Twist]), ...mix(general).map((c) => [c, c === "funding" ? { cash: funding } : c === "freeServer" ? { free: { [strongestIn(bought)]: 1 } } : GENERAL_TWIST[c]!] as [string, Twist])].slice(0, 3);
     let pick = mix(offer)[0];
     if (cards === "smart") {
       // Sıradaki dalgada kaç dolar kazandırıyor? Eşitlikte para, sonra bölüm kartı.
@@ -1238,7 +1232,7 @@ async function modelJob() {
 type Effect = { size: number[]; full: number[]; ms: number[] };
 const effect = (): Effect => ({ size: [], full: [], ms: [] });
 function cardsJob(sc: Scenario) {
-  const without = (m: Mods, c: CardId): Mods => (c === "appTune" ? { ...m, appBonus: m.appBonus - 8 } : c === "dbTune" ? { ...m, dbRead: m.dbRead - 15, dbWrite: m.dbWrite - 8 } : c === "cacheWarm" ? { ...m, cacheHit: sc.cacheHit, warm: false } : c === "lbTune" ? { ...m, lbMsCut: 0, lbBonus: 0 } : m);
+  const without = (m: Mods, c: CardId): Mods => (c === "appTune" ? { ...m, appBonus: m.appBonus - 8 } : c === "dbTune" ? { ...m, dbRead: m.dbRead - 15, dbWrite: m.dbWrite - 8 } : c === "cacheWarm" ? { ...m, cacheHit: sc.cacheHit, warm: false } : m);
   const each = <X,>(f: (c: CardId) => X) => Object.fromEntries(CARD_ORDER.map((c) => [c, f(c)])) as Record<CardId, X>;
   const now = each(effect);
   const last = each(effect);
@@ -1260,7 +1254,7 @@ function cardsJob(sc: Scenario) {
     if (!u.won) continue;
     const wave = sc.waves.at(-1)!;
     for (const c of new Set(u.picks)) if (c && c !== "funding") {
-      const gift = c === "freeServer" ? u.run.board.nodes.find((n) => n.kind === "node" && n.paid === 0) : undefined;
+      const gift = c === "freeServer" ? u.run.board.nodes.find((n) => SPECS[n.kind].role === "app" && n.paid === 0) : undefined;
       if (c === "freeServer" && !gift) continue;
       const bare = gift ? rewire({ ...u.run, phase: "build", board: { ...u.run.board, nodes: u.run.board.nodes.filter((n) => n !== gift) } }).board : u.run.board;
       const before = forecast(bare, wave, without(u.run.mods, c), sc.latencyGoalMs);
@@ -1301,20 +1295,18 @@ function pairsOf(sc: Scenario, runs: Ordinary[], after?: (r: Run, card: CardId) 
   return out;
 }
 
-/** Öneriler: her biri sıradan oyuncuyla (akıllı ve ilk kart) 30 tohumda oynanır; B5 ile yatırımın planner için payı da ölçülür. */
-const IDEAS: [name: string, o: { funding?: number; match?: boolean; gone?: CardId; bonus?: number }][] = [
-  ["bugün", {}], ["B5: hibe sunucu en güçlü sunucunun türünde", { match: true }], ["yatırım $40", { funding: 40 }], ["yatırım $30", { funding: 30 }], ["açık bağlantılar oyundan çıkar", { gone: "lbTune" }],
-  ["B5 + yatırım $40", { match: true, funding: 40 }], ["B5 + yatırım $30", { match: true, funding: 30 }], ["B5 + yatırım $30 + açık bağlantılar yok", { match: true, funding: 30, gone: "lbTune" }], ["soru ödülü +$10", { bonus: 10 }], ["soru ödülü +$20", { bonus: 20 }], ["soru ödülü +$30", { bonus: 30 }],
+/** Denenen sayılar: her biri sıradan oyuncuyla (akıllı ve ilk kart) 30 tohumda oynanır; yatırımın planner için payı da ölçülür. */
+const IDEAS: [name: string, o: { funding?: number; bonus?: number }][] = [
+  ["bugün", {}], ["yatırım $40", { funding: 40 }], ["yatırım $30", { funding: 30 }], ["soru ödülü +$10", { bonus: 10 }], ["soru ödülü +$20", { bonus: 20 }], ["soru ödülü +$30", { bonus: 30 }],
 ];
-const PLANNER_IDEAS = IDEAS.filter(([, o]) => !o.gone && !o.bonus);
+const PLANNER_IDEAS = IDEAS.filter(([, o]) => !o.bonus);
 function ideasJob(sc: Scenario) {
   const seeds = range(30);
-  const options = (o: (typeof IDEAS)[number][1]) => ({ gone: o.gone, bonus: (w: number) => (w === 0 || w === 2 ? o.bonus ?? 0 : 0), after: newRules(o) });
-  const both = newRules({ match: true, funding: 30 });
+  const options = (o: (typeof IDEAS)[number][1]) => ({ bonus: (w: number) => (w === 0 || w === 2 ? o.bonus ?? 0 : 0), after: newRules(o) });
+  const both = newRules({ funding: 30 });
   const few = range(24);
   const seats = few.flatMap((seed) => play(sc, { seed, style: "planner" }).seats);
-  const offers = seats.filter((x) => x.offer.includes("funding")).map((x) => ({ x, rest: x.offer.flatMap((c) => (c === "funding" ? [] : [c === "freeServer" ? worth(x.run, c, "planner", strongest(x.run)) : x.values[c]!])) }));
-  const lb = seats.filter((x) => "lbTune" in x.values);
+  const offers = seats.filter((x) => x.offer.includes("funding")).map((x) => ({ x, rest: x.offer.flatMap((c) => (c === "funding" ? [] : [x.values[c]!])) }));
   return {
     id: sc.id,
     wins: IDEAS.map(([, o]) => (["smart", "first"] as const).map((p) => wins(seeds.map((seed) => ordinary(sc, seed, p, options(o)))))),
@@ -1322,7 +1314,6 @@ function ideasJob(sc: Scenario) {
     always: (["funding", "freeServer"] as const).map((force) => wins(seeds.map((seed) => ordinary(sc, seed, "smart", { force, after: both })))),
     pairs: pairsOf(sc, seeds.map((seed) => ordinary(sc, seed, "smart", { after: both })), both),
     offers: offers.length, best: [50, 40, 30].map((money) => offers.filter(({ rest }) => rest.every((v) => v <= money + 1e-6)).length),
-    lb: lb.map((x) => worth(x.run, "lbTune", "planner", "node", { ...applyMods(x.run.mods, "lbTune"), lbMsCut: 30 })),
   };
 }
 
@@ -1381,7 +1372,9 @@ function levelsJob(id: string) {
   const ref = Math.max(...fixed.map((x) => x.spent));
   const cheap = cheapestPlan(id, { upTo: ref })!;
   /** Kart 1. dalgadan sonra gelecekse en ucuz plan kaç dolar ucuzlar? (chat: yük dengeleyicisiz tek sunucunun yanına gelen hibe sunucu işe yaramaz, $0'a satılır.) */
-  const saves = (twist: Twist) => cheap.spent - (cheapestPlan(id, { twist, upTo: cheap.spent })?.spent ?? cheap.spent) + (twist.cash ?? 0);
+  const saves = (twist: Twist, strongest?: ComponentKind) => cheap.spent - (cheapestPlan(id, { twist, upTo: cheap.spent, strongest })?.spent ?? cheap.spent) + (twist.cash ?? 0);
+  /** Hibe sunucu, 1. dalgada alınan en güçlü sunucunun türünde gelir: her tür için en ucuz planın kazancı. */
+  const servers = givesServer(id) ? d.catalog.filter((k) => SPECS[k].role === "app").map((k) => ({ kind: k, value: saves({ free: { [k]: 1 } }, k) })) : [];
   const cards = LEVEL_CARDS[id].map(([title, twist]) => {
     const [value, on] = twist ? [saves(twist), onReference(id, good, twist)] : [0, null];
     return { title, value, on, empty: !value && (!on || (!on.saves && [on.fullest, on.part, on.ms].every((x) => Math.abs(x.by) < 0.5))) };
@@ -1402,7 +1395,7 @@ function levelsJob(id: string) {
       return { name, ok: runs.every((x) => x.ok), rows: runs[1].rows.map((x) => pct(x.util)).join(" "), top, late, cheap: cheapestPlan(id, { twist, from: 0 })?.spent ?? null, traps: (d.traps ?? []).map((k) => `${k}: ${cheapestPlan(id, { twist, from: 0, must: k })?.spent ?? "kazanamaz"}`).join(", ") };
     }),
     lessons: (LESSONS[id] ?? []).map((must) => ({ must, cheap: cheapestPlan(id, { must })?.spent ?? null })),
-    cards, general: Object.entries(GENERAL_TWIST).map(([c, tw]) => ({ title: c, value: saves(tw!) })),
+    cards, servers, general: [{ title: "freeServer", value: Math.max(0, ...servers.map((x) => x.value)) }, ...Object.entries(GENERAL_TWIST).map(([c, tw]) => ({ title: c, value: saves(tw!) }))],
     dials: (LEVEL_DIALS[id] ?? []).flatMap(([option, twist]) => { if (!twist) return []; const r = levelRun(id, good, { twist, from: 0 }); return [{ option, lost: lost(r), won: r.ok, cheap: cheapestPlan(id, { twist, from: 0 })?.spent ?? null }]; }),
     tight: players({}), roomy: players({ margin: 0.75 }), paid: players({ extra: pay }), tight30: players({ funding: 30 }), roomy30: players({ margin: 0.75, funding: 30 }), tight3020: players({ funding: 30, gift }), roomy3020: players({ margin: 0.75, funding: 30, gift }), tight20: players({ gift }), roomy20: players({ margin: 0.75, gift }),
   };
@@ -1473,10 +1466,9 @@ function printIdeas(rows: ReturnType<typeof ideasJob>[]) {
   console.log(`## Öneriler (klasik bölümler, sıradan oyuncu, ${rows.length * 30} koşu)\n`);
   table(["kural", "akıllı seçim", "ilk kart"], IDEAS.map(([name], i) => [name, sum((r) => r.wins[i][0]), sum((r) => r.wins[i][1])]));
   table(["kural", `planner kazandı /${rows.length * 24}`, "kazanınca elinde kalan"], PLANNER_IDEAS.map(([name], i) => { const x = rows.flatMap((r) => r.planner[i]); return [name, wins(x), `$${mean(x.filter((y) => y.won).map((y) => y.left)).toFixed(0)}`]; }));
-  console.log(`B5 + yatırım $30 iken her sunulduğunda alınırsa: funding ${sum((r) => r.always[0])}, freeServer ${sum((r) => r.always[1])}. Yalnız kart / yalnız yatırım kazandırdı:`);
+  console.log(`Yatırım $30 iken her sunulduğunda alınırsa: funding ${sum((r) => r.always[0])}, freeServer ${sum((r) => r.always[1])}. Yalnız kart / yalnız yatırım kazandırdı:`);
   for (const c of CARD_ORDER.slice(1)) console.log(`- ${c}: ${pairText(rows, c)}`);
-  console.log(`\nplanner, B5 ile: yatırım $50/40/30 iken en iyisi ya da ona eşit: ${[0, 1, 2].map((i) => share(sum((r) => r.best[i]), sum((r) => r.offers))).join(" / ")}`);
-  console.log(`Açık bağlantılar 4 yerine 30 ms kesseydi planner için değeri: $${mean(rows.flatMap((r) => r.lb)).toFixed(2)}\n`);
+  console.log(`\nplanner: yatırım $50/40/30 iken en iyisi ya da ona eşit: ${[0, 1, 2].map((i) => share(sum((r) => r.best[i]), sum((r) => r.offers))).join(" / ")}\n`);
 }
 function printPrices(rows: ReturnType<typeof pricesJob>[]) {
   console.log("## Fiyatlar (klasik bölümler)\n\nAraç satılmasaydı en ucuz galibiyet kaç dolar pahalı olurdu? (X: kazanılamaz)\n");
@@ -1501,7 +1493,7 @@ function printLevels(rows: ReturnType<typeof levelsJob>[]) {
   console.log(`${own.length} kart: ${own.filter((c) => c.value).length} tanesi en ucuz planda, ${own.filter((c) => c.on?.saves).length} tanesi örnek koşuda, ${pays.length} tanesi en az birinde para kazandırır.`);
   console.log(`Yalnız yükü ya da gecikmeyi düşüren ${own.length - pays.length - idle.length}: ${names(own.filter((c) => !pays.includes(c) && !idle.includes(c)))}`);
   console.log(`Hiçbir şey değiştirmeyen ${idle.length}: ${names(idle)}\n`);
-  table(["bölüm", ...rows[0].general.map((c) => c.title)], rows.map((r) => [r.id, ...r.general.map((c) => `$${c.value}`)]));
+  table(["bölüm", ...rows[0].general.map((c) => c.title), "hibe sunucunun türüne göre"], rows.map((r) => [r.id, ...r.general.map((c) => `$${c.value}`), r.servers.map((x) => `${x.kind} $${x.value}`).join(", ") || "sunulmaz"]));
   table(["bölüm", "tuzak", "tuzaklı en ucuz", "tuzaksız en ucuz", "tuzaklı plan"], rows.flatMap((r) => r.traps.map((x) => [r.id, x.kind, x.has ?? `${r.ref + 60} üstü`, x.not, x.has !== null && x.has <= r.ref ? x.plan : ""])));
   table(["bölüm", "yanlış ayar", "örnek kurulum", "en ucuz: doğru → yanlış ayar"], rows.flatMap((r) => r.dials.map((x) => [r.id, x.option, x.lost[0] ?? (x.won ? "yine kazanır" : "parası yetmez"), `${r.cheap} → ${x.cheap ?? "kazanamaz"}`])));
   table(["bölüm", "düzeltme", "örnek koşu ±%2", "doluluk", "en geç dalga, +%2", "en ucuz: bugün → sonra", "tuzakla en ucuz"], rows.flatMap((r) => r.fixes.map((x) => [r.id, x.name, x.ok ? "kazanır" : "KAYBEDER", x.rows, `${x.late} ms`, `${r.cheap} → ${x.cheap ?? "-"}`, x.traps])));

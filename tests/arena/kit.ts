@@ -440,6 +440,7 @@ export function checkLevel(level: LevelDef | null) {
       for (const c of level.cards) {
         expect(c.id in CARDS, `${c.id} genel kartla aynı adda`).toBe(false);
         for (const kind of [...(c.needs ?? []), ...(c.grant?.part ? [c.grant.part] : [])]) expect([...data.catalog, ...Object.keys(data.prebuilt ?? {})], c.id).toContain(kind);
+        if (c.grant?.server) expect(data.catalog, `${c.id}: satın alınmış sunucu yoksa Node.js gelir`).toContain("node");
       }
     });
   });
