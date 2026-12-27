@@ -30,8 +30,8 @@ const proof = json as unknown as Record<string, { run: Build[]; rows: (Omit<Row,
 const REORDERED: Record<string, { wave: number; run: Build[]; rows: [util: number, top: Row["top"], latency: number, spent: number][] }> = {
   "release-day": { wave: 3, run: [{ rollouts: 1 }, { readiness: 1 }, { "feature-flags": 1, node: 1 }, { "canary-analysis": 1 }, { node: 1 }], rows: [[0.587, "app", 133, 80], [0.754, "app", 212, 100], [0.822, "postgres", 212, 130]] },
 };
-/** Yalnız bu tohumlarda kıl payı kazanan "kaybeden" kurulumlar: video, 5. dalgada yayın kaynağı %101 dolu; −0,02 sapmayla %99,9. */
-const NARROW: Record<string, { id: string; name: string; seeds: number[] }> = { "video/No CDN at all": { id: "video", name: "No CDN at all", seeds: [1, 4, 7] } };
+/** Yalnız bu tohumlarda kıl payı kazanan "kaybeden" kurulumlar. Şu an yok. */
+const NARROW: Record<string, { id: string; name: string; seeds: number[] }> = {};
 
 const ids = LEVEL_ORDER.filter((id) => id in proof);
 const isStandIn = (id: string) => LEVELS[id].blurb === STAND_IN;
