@@ -184,6 +184,28 @@ describe("ayarın görünüşü", () => {
     expect(hint(true)).toContain(`${dial.title}: ${label} değiştir`);
     expect(hint(false)).toContain("önce Cloudflare CDN gerekir");
   });
+  it("klavyeyle gelinen seçeneğin bütünü görünür: yalnız düğmesi değil, metni de panelin içine kayar", () => {
+    type Node = { type?: unknown; props?: { children?: unknown; onFocus?: (e: unknown) => void } };
+    const inputs: NonNullable<Node["props"]>[] = [];
+    const walk = (node: unknown): void => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      const { type, props } = (node ?? {}) as Node;
+      if (type === "input") inputs.push(props!);
+      if (props) walk(props.children);
+    };
+    const Probe = () => {
+      const view = DialSetting({ dial, value: dial.initial, editable: true, forecast: null, onChange: nothing });
+      walk(view);
+      return view;
+    };
+    html(createElement(Probe));
+    expect(inputs).toHaveLength(3);
+    for (const { onFocus } of inputs) {
+      const scrollIntoView = vi.fn();
+      onFocus!({ currentTarget: { closest: (selector: string) => (selector === "label" ? { scrollIntoView } : null) } });
+      expect(scrollIntoView.mock.calls).toEqual([[{ block: "nearest" }]]);
+    }
+  });
   it("ayar birkaç türün üstünde durabilir: hangisi tahtadaysa panelinde açılır, hiçbiri yoksa hepsi yazar", () => {
     const { on } = dial;
     try {
