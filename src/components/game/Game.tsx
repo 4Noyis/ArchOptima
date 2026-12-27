@@ -875,6 +875,7 @@ export function Inspector({
           {t("Sat (+{amount})", { amount: money(refundFor(run, id)) })}
         </button>
       )}
+      {editable && n.kind !== "client" && level && !level.data.catalog.includes(n.kind) && <p className={styles.keep}>{t("Katalogda yok: satarsanız geri alamazsınız.")}</p>}
       <details className={styles.why}>
         <summary>{t("Ayrıntı")}</summary>
         <p>{shopSummary(n.kind, shownHit(scenarioOf(run), run.mods.cacheHit), t)}</p>
