@@ -416,6 +416,10 @@ describe("yan yana duran parçalar aynı bağlantıları ister", () => {
     const room = ["client>envoy-1", ...[1, 2, 3].flatMap((i) => [`envoy-1>ws-gateway-${i}`, `ws-gateway-${i}>node-1`]), "node-1>cassandra-1", "ws-gateway-1>nats-1", "nats-1>ws-gateway-2"];
     expect(gaps(bare("chat", chat, [...room, "nats-1>ws-gateway-3"]))).toEqual([]);
     expect(gaps(bare("chat", chat, room)).length).toBe(1);
+    // Sunucu yayınlar, geçitlerden yalnız biri dinler: ötekiler için NATS'tan gelen bağlantı istenir.
+    const heard = [...room.filter((l) => !l.includes("nats")), "node-1>nats-1", "nats-1>ws-gateway-1"];
+    expect(gaps(bare("chat", chat, heard))).toEqual(["NATS → WebSocket ağ geçidi #2", "NATS → WebSocket ağ geçidi #3"]);
+    expect(gaps(bare("chat", chat, [...heard, "nats-1>ws-gateway-2", "nats-1>ws-gateway-3"]))).toEqual([]);
     // E-postaların kuyruğu ile bildirimlerin kuyruğu yan yana durur; her birinin işçisi başkadır.
     const mail = bare("notification", { node: 1, mysql: 1, rabbitmq: 2, "worker-push": 1, "worker-mail": 1 }, ["client>node-1", "node-1>mysql-1", "node-1>rabbitmq-1", "node-1>rabbitmq-2", "rabbitmq-1>worker-push-1", "rabbitmq-2>worker-mail-1"]);
     expect(gaps(mail)).toEqual([]);

@@ -252,7 +252,7 @@ function owed(level: LevelDef, from: GNode, to: GNode): boolean {
   return roleOf(to.kind) === "cache" ? roleOf(from.kind) !== "app" && !!meant?.includes(from.kind) : !meant || meant.includes(from.kind);
 }
 
-type Gap = { from: GNode; to: GNode; mate: GNode };
+type Gap = { from: GNode; to: GNode; mate: GNode; /** Çizilecek bağlantı: dinleyenin eksiği kuyruktan ona gelir. */ link: readonly [GNode, GNode] };
 /**
  * Motor, yan yana duran parçalara işi eşit böler ve arkalarındaki parçayı bir kez sayar. Öyleyse birinin bağlı olduğu türe ötekiler de bağlı olmalıdır;
  * yoksa üç sunucudan yalnız birine bağlı bir MinIO hepsi için çalışmış sayılır. Çizilemeyen bağlantı istenmez.
@@ -265,11 +265,15 @@ function gapsOf(level: LevelDef, b: Board, live: readonly GNode[], t: T): Gap[] 
     /** Türe doğrudan ya da bir servisin veya kapının arkasından varılıyor mu? */
     const reaches = (n: GNode, kind: ComponentKind, seen: readonly GNode[]): boolean =>
       touches(n).some((z) => z.kind === kind || (["service", "gate"].includes(roleOf(z.kind)) && !mates(from, z) && !seen.includes(z) && reaches(z, kind, [...seen, z])));
-    for (const mate of live.filter((n) => mates(from, n)))
+    /** Kuyruktan yalnız ötekinin aldığı iş: dört geçitten yalnız biri NATS'ı dinliyorsa ötekilerin kullanıcıları bir şey duymaz. */
+    const heard = (mate: GNode) => live.filter((q) => roleOf(q.kind) === "queue" && b.links.some((l) => l.from === q.id && l.to === mate.id));
+    for (const mate of live.filter((n) => mates(from, n))) {
+      for (const q of heard(mate)) if (owed(level, from, q) && !reaches(from, q.kind, []) && !gaps.some((g) => g.from === from && g.to.kind === q.kind) && canConnectLevel(level, b, q, from, t).ok) gaps.push({ from, to: q, mate, link: [q, from] });
       for (const to of out(b, mate.id).filter((z) => live.includes(z) && owed(level, from, z))) {
         const lacking = spreads(from, to) ? live.filter((z) => mates(to, z) && !touches(from).includes(z)) : reaches(from, to.kind, []) ? [] : [to];
-        for (const z of lacking) if (!gaps.some((g) => g.from === from && (g.to === z || !spreads(from, z) && g.to.kind === z.kind)) && canConnectLevel(level, b, from, z, t).ok) gaps.push({ from, to: z, mate });
+        for (const z of lacking) if (!gaps.some((g) => g.from === from && (g.to === z || !spreads(from, z) && g.to.kind === z.kind)) && canConnectLevel(level, b, from, z, t).ok) gaps.push({ from, to: z, mate, link: [from, z] });
       }
+    }
   }
   return gaps;
 }
@@ -308,9 +312,9 @@ export function analyzeLevel(level: LevelDef, b: Board, t: T): Topology {
     const all = { names: mains.map((n) => label(b, n.id, t)).join(t(" ve ")) };
     if (mixed) err(level.data.catalog.includes(SYNC) && !level.data.dbRing ? t("Veri {names} arasında bölünmüş: birine yazılan kayıt ötekinde yok. İkisini birlikte tutmak için aralarına {sync} bağlayın.", { ...all, sync: t(SPECS[SYNC].name) }) : t("Veri {names} arasında bölünmüş: birine yazılan kayıt ötekinde yok. Trafiği tek bir veritabanına bağlayın.", all), mains.map((n) => n.id));
   }
-  for (const { from, to, mate } of gapsOf(level, b, live, t)) {
-    const words = { name: label(b, from.id, t), to: label(b, to.id, t), mate: label(b, mate.id, t) };
-    err(spreads(from, to) ? t("{name}, {to} parçasına bağlı değil: istekleri arkasındaki bütün parçalara dağıtamaz. {name} → {to} bağlantısını da çizin.", words) : t("{name}, işini {mate} ile bölüşüyor ama {to} parçasına bağlı değil: ona düşen iş yarım kalır. {name} → {to} bağlantısını da çizin.", words), [from.id]);
+  for (const { from, to, mate, link } of gapsOf(level, b, live, t)) {
+    const words = { name: label(b, from.id, t), to: label(b, to.id, t), mate: label(b, mate.id, t), start: label(b, link[0].id, t), end: label(b, link[1].id, t) };
+    err(spreads(from, to) ? t("{name}, {to} parçasına bağlı değil: istekleri arkasındaki bütün parçalara dağıtamaz. {name} → {to} bağlantısını da çizin.", words) : t("{name}, işini {mate} ile bölüşüyor ama {to} parçasına bağlı değil: ona düşen iş yarım kalır. {start} → {end} bağlantısını da çizin.", words), [from.id]);
   }
 
   const cacheOf = new Map<string, GNode>();
