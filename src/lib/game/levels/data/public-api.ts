@@ -17,20 +17,24 @@ export const data: LevelData = {
     { requests: 560, readShare: 0.7, spike: 1.1, reward: 0, event: "retryStorm", x: { ab: 2.0 } },
   ],
   model: (s) => {
-    const pas = s.n("kong") && s.n("redis") ? (s.event === "counterOutage" ? 1 : 0.1) : s.n("nginx") || s.n("kong") ? 0.6 : 1;
-    const L = s.U * (1 + s.x("ab") * pas);
+    // İstek selinin sunuculara geçen payı. Kendi başına sayan ağ geçidi (ortak depo yok ya da ayar "yerel") yarısını geçirir.
+    const shared = s.n("redis") > 0 && s.dial !== "local";
+    const pas = s.n("kong") ? (!shared ? 0.5 : s.event === "counterOutage" ? 1 : 0.1) : s.n("nginx") ? 0.6 : 1;
+    const ab = s.x("ab") * (s.event === "retryStorm" && s.n("kong") && s.card("retry") ? 0.5 : 1);
+    const L = s.U * (1 + ab * pas);
     return {
       app: L,
       db: { reads: L * s.r, writes: L * s.w },
       parts: {
-        kong: s.U * (1 + s.x("ab")),
-        redis: s.U * (1 + s.x("ab")),
-        nginx: s.U * (1 + s.x("ab")),
+        kong: s.U * (1 + ab),
+        redis: s.U * (1 + ab),
+        nginx: s.U * (1 + ab),
       },
       path: [["kong", 1], ["nginx", 1], ["app", 1], ["db", 1]],
     };
   },
   rules: [
     { wave: 3, ok: (s) => s.n("etcd") > 0 }, // rules must change while the system runs (etcd)
+    { wave: 4, ok: (s) => s.dial !== "closed" || !s.n("kong") || !s.n("redis") }, // the gateway must not reject everybody while the counters are gone
   ],
 };
