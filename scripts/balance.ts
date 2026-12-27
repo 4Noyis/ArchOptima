@@ -100,7 +100,8 @@ export function byHand(b: Build, wave: Wave, mods: Mods, variation = 0): { fulle
   const appUtil = apps.map(({ s }) => each / ((s.capacity! + mods.appBonus) * e.appCapMult * (s.gc ? e.nodeCapMult : 1)));
   util.app = Math.max(...appUtil);
   const base = apps.reduce((sum, { s }) => sum + s.baseMs! + (s.gc ? e.nodeExtraMs : 0), 0) / apps.length;
-  ms += (inside / all) * (base + Math.max(...apps.map(({ s }, i) => wait(appUtil[i], s.serviceMs!))) + e.extraMs);
+  ms += (inside / all) * (base + Math.max(...apps.map(({ s }, i) => wait(appUtil[i], s.serviceMs!))));
+  ms += e.extraMs * (b.edge === "cdn" ? inside / all : 1); // Varnish uzak bölgenin yolunu kısaltmaz
 
   // Önbellek
   const share = apps.filter((a) => a.cached).length / apps.length;
@@ -799,7 +800,9 @@ export function levelWave(id: string, have: Parts, i: number, o: { variation?: n
     if (up <= 0 && load > 0) return never;
     utils[k] = load / (SPECS[k].capacity! * up);
   }
-  let ms = (m.extraMs ?? 0) + e.extraMs + e.nodeExtraMs * paused;
+  // Bölge gecikmesini yalnız CDN'in yanıtlamadığı istekler görür.
+  const inside = n("cdn") && m.path.some(([p]) => p === "cdn") ? (m.path.find(([p]) => p === "app")?.[1] ?? 1) : 1;
+  let ms = (m.extraMs ?? 0) + e.extraMs * inside + e.nodeExtraMs * paused;
   const inFront = kinds.filter((k) => SPECS[k].role === "lb" && !m.path.some(([p]) => p === k)).map((k) => [k, m.path.find(([p]) => p === "app")?.[1] ?? 1] as const);
   for (const [k, weight] of [...m.path, ...inFront]) {
     if (k === "app") ms += weight * appMs;

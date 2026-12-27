@@ -13,7 +13,7 @@ import { EDGE_SHARE, QUEUE_BATCH, REPLICA_SHARE, SHOP, SPECS, type ComponentKind
 import { eventEffect, EVENTS } from "@/lib/game/events";
 import { newRun, reduceRun, refundFor, type Run } from "@/lib/game/run";
 import { SCENARIOS } from "@/lib/game/scenario";
-import { baseMods, peakRate, simulate, type Mods } from "@/lib/game/simulation";
+import { baseMods, classicReads, forecast, outlookOf, peakRate, simulate, type Mods } from "@/lib/game/simulation";
 import { CHECKPOINT_REWARD } from "@/lib/game/story";
 import { boardOf, byHand, cheapestPlan, CLASSIC, dice, LEVEL_DATA, levelPasses, levelRun, levelWave, PROOF, randomCase, REPAIR, starLimit, type Parts } from "../scripts/balance";
 
@@ -70,13 +70,21 @@ describe("motor", () => {
     }
   });
 
-  // B1: tahmin sapmasız yükle hesaplanır, dalga %2'ye kadar fazla gelir; kıl payı yeşil tahmin kaybedebilir.
-  it.fails("B1: tahmini kazanan kurulum hiçbir tohumda kaybetmez", () => {
-    for (const { build, wave, mods, sc } of cases(3000, 5)) {
-      const goal = { latencyGoalMs: sc.latencyGoalMs };
-      if (!simulate(boardOf(build), wave, 1, mods, { ...goal, exact: true }).survived) continue;
-      for (const seed of [1, 2, 3]) expect(simulate(boardOf(build), wave, seed, mods, goal).survived).toBe(true);
+  // B1: dalga tahminden %2'ye kadar fazla yükle gelebilir. "Kazanır" yalnız her tohumda kazanan, "kıl payı" yalnız bazılarında kaybeden kurulumdur.
+  it("B1: tahmini kazanan kurulum hiçbir tohumda kaybetmez, kıl payı olan birinde kaybeder", () => {
+    const seen = { wins: 0, close: 0, loses: 0 };
+    for (const { build, wave, mods, sc } of cases(6000, 5)) {
+      const board = boardOf(build);
+      const f = forecast(board, wave, mods, sc.latencyGoalMs)!;
+      const lost = [1, 2, 3].filter((seed) => !simulate(board, wave, seed, mods, { latencyGoalMs: sc.latencyGoalMs }).survived).length;
+      const outlook = outlookOf(f);
+      seen[outlook]++;
+      expect(outlook === "wins").toBe(lost === 0);
+      if (outlook === "close") expect(lost).toBe(1);
+      if (outlook === "loses") expect(lost).toBeGreaterThanOrEqual(2);
     }
+    expect(Math.min(seen.wins, seen.loses)).toBeGreaterThan(500);
+    expect(seen.close).toBeGreaterThan(30);
   });
 });
 
@@ -156,7 +164,7 @@ describe.each([["tr", tTr], ["en", makeT(en)]] as [string, T][])("metindeki say�
     const gain = (c: CardId, key: "appBonus" | "dbRead" | "dbWrite" | "lbMsCut" | "lbBonus") => applyMods(base, c)[key] - base[key];
     const expected: Record<string, number[]> = {
       funding: [FUNDING], freeServer: [SPECS.node.capacity!], appTune: [gain("appTune", "appBonus")], dbTune: [gain("dbTune", "dbRead"), gain("dbTune", "dbWrite")],
-      cacheWarm: [pct(applyMods(baseMods(0.7), "cacheWarm").cacheHit - 0.7), pct(applyMods(baseMods(0.1), "cacheWarm").cacheHit)], lbTune: [gain("lbTune", "lbMsCut"), gain("lbTune", "lbBonus")],
+      cacheWarm: [pct(applyMods(baseMods(0.7), "cacheWarm").cacheHit - 0.7), pct(applyMods(baseMods(0.1), "cacheWarm").cacheHit), pct(applyMods(baseMods(0.9), "cacheWarm").cacheHit)], lbTune: [gain("lbTune", "lbMsCut"), gain("lbTune", "lbBonus")],
     };
     for (const c of CARD_ORDER) expect(numbers(t(CARDS[c].benefit)), c).toEqual(expected[c]);
   });
@@ -187,19 +195,37 @@ describe("metin ve davranış", () => {
     expect(EDGE_SHARE).toBe(0.5);
   });
 
-  // B7: CDN'in yanıtladığı istekler bu gecikmeyi görmez; metin "her isteğe" diyor.
-  it.fails("B7: bölge gecikmesi metindeki gibi her isteğe eklenir", () => {
+  // B7: CDN'in yanıtladığı istekler bu gecikmeyi görmez; Varnish sunucuların yanındadır, yolu kısaltmaz.
+  it("B7: bölge gecikmesi metindeki gibi yalnız CDN'in yanıtlamadığı isteklere eklenir", () => {
+    expect(EVENTS.regionLag.effect).toContain("CDN'in yanıtlamadığı her isteğe");
     const wave = { ...CLASSIC[0].waves[0], requests: 100, spike: 1, readShare: 0.9 };
-    const board = boardOf({ edge: "cdn", lb: "haproxy", apps: ["go", "go"], db: "postgres" });
-    const at = (event?: "regionLag") => simulate(board, { ...wave, event }, 1, baseMods(0.8), exact).latencyMs;
-    const saysEach = EVENTS.regionLag.effect.includes("her isteğe sabit");
-    expect(!saysEach || Math.abs(at("regionLag") - at() - eventEffect("regionLag").extraMs) <= 1).toBe(true);
+    const added = (edge?: "cdn" | "varnish") => {
+      const board = boardOf({ edge, lb: "haproxy", apps: ["go", "go"], db: "postgres" });
+      const at = (event?: "regionLag") => simulate(board, { ...wave, event }, 1, baseMods(0.8), exact).latencyMs;
+      return at("regionLag") - at();
+    };
+    const ms = eventEffect("regionLag").extraMs;
+    expect(Math.abs(added() - ms)).toBeLessThanOrEqual(1);
+    expect(Math.abs(added("varnish") - ms)).toBeLessThanOrEqual(1);
+    expect(Math.abs(added("cdn") - ms * (1 - 0.9 * 0.8 * EDGE_SHARE))).toBeLessThanOrEqual(1);
   });
 
-  // B7: motor okuma payını en çok %95 sayar; dalga panosu bu iki bölümde %96–98 yazar. Bölümler dönüştürülünce sorun biter.
-  it("dalga panosundaki okuma payı motorun kullandığıyla aynı", () => {
-    const over = CLASSIC.filter((s) => s.waves.some((w) => w.readShare > 0.95 || w.readShare < 0.05)).map((s) => s.id);
-    expect(over.filter((id) => !["weather-api", "autocomplete"].includes(id))).toEqual([]);
+  // B7: klasik motor okuma payını %5 ile %95 arasında tutar; yük modeli olan bölümde sınır yok.
+  it("B7: dalga panosundaki okuma payı motorun kullandığıyla aynı", () => {
+    for (const s of CLASSIC)
+      for (const w of s.waves) {
+        const f = simulate(boardOf({ apps: ["go"], db: "postgres" }), { ...w, event: undefined }, 1, baseMods(s.cacheHit), exact);
+        expect(f.readDemand / (f.readDemand + f.writeDemand), `${s.id} ${w.label}`).toBeCloseTo(classicReads(w.readShare), 1);
+      }
+  });
+
+  it("B7: panelde yazan veritabanı yazması, Kafka'nın azalttığı yazmadır", () => {
+    const wave = { ...CLASSIC[0].waves[0], requests: 200, spike: 1, readShare: 0.5, event: undefined };
+    const at = (kafka: boolean) => simulate(boardOf({ apps: ["go"], db: "postgres", queues: kafka ? 1 : 0 }), wave, 1, baseMods(), exact);
+    expect([at(false).writeDemand, at(false).dbWrites]).toEqual([10, 10]);
+    expect([at(true).writeDemand, at(true).dbWrites]).toEqual([10, 10 * QUEUE_BATCH]);
+    const f = at(true);
+    expect(f.loads["postgres-1"].load).toBeCloseTo(f.dbReads + f.dbWrites, 1);
   });
 });
 
@@ -243,13 +269,12 @@ describe("yeni 26 bölüm", () => {
     const count = (k: ComponentKind) => (k === "varnish" || (k === "cdn" && !edge) ? 0 : 1);
     return d.model({ wave: 3, U: 100, B: 0, P: 100, RAW: 100, r: 0.8, w: 0.2, hit: 0.5, edge, n: count, x: () => 0, job: (a) => a, dial: "", card: () => false }).db?.writes ?? 0;
   };
-  const edgeCutsWrites = ["weather-api", "global-launch"];
   it("CDN yazmaları azaltmaz", () => {
     // autocomplete: buradaki yazma kullanıcı yazması değil, sunucuya ulaşan aramaların kaydıdır; CDN'in yanıtladığı arama kaydedilmez.
-    for (const id of ids) if (LEVEL_DATA[id].catalog.includes("cdn") && ![...edgeCutsWrites, "autocomplete"].includes(id)) expect(writes(id, 0.4), id).toBeCloseTo(writes(id, 0), 6);
+    for (const id of ids) if (LEVEL_DATA[id].catalog.includes("cdn") && id !== "autocomplete") expect(writes(id, 0.4), id).toBeCloseTo(writes(id, 0), 6);
   });
-  // B6: bu iki modelde yazmalar `O * s.w`; O, CDN'den sonra kalan yüktür.
-  it.fails.each(edgeCutsWrites)("B6: %s: CDN yazmaları azaltmaz", (id) => expect(writes(id, 0.4)).toBeCloseTo(writes(id, 0), 6));
+  // B6: bu iki modelde yazmalar eskiden CDN'den sonra kalan yükten hesaplanıyordu.
+  it.each(["weather-api", "global-launch"])("B6: %s: CDN yazmaları azaltmaz", (id) => expect(writes(id, 0.4)).toBeCloseTo(writes(id, 0), 6));
 
   it("ikinci yıldızın para sınırına örnek koşu ulaşır", () => {
     for (const id of ids) expect(starLimit(id), id).toBeGreaterThanOrEqual(levelRun(id, REPAIR[id] ?? PROOF[id].run).spent);

@@ -82,6 +82,8 @@ export function autoWire(level: LevelDef, board: Board): Board {
     const wish = of(MANAGES[c.kind] ?? "lb");
     all([c], wish.length ? wish : lbs.length ? lbs : apps.length ? apps : parts.filter((n) => roleOf(n.kind) !== "control").slice(0, 1));
   }
+  // Bölümün açtığı ek bağlantılar
+  for (const [from, to] of level.wires ?? []) all(from === "client" ? [client] : of(from), of(to));
   return b;
 }
 

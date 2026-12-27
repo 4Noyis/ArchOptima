@@ -26,6 +26,7 @@
   "Darboğaz veritabanı. Memcached ya da Redis al: sık okunanı aklında tutar, veritabanı nefes alır.": "The database is the bottleneck. Buy Memcached or Redis: it remembers popular reads so the database can breathe.",
   "Önbellek süs olarak çalışmaz: her sunucudan ona bir bağlantı çek.": "A cache doesn't work as decoration: connect every server to it.",
   "Tahmin hâlâ kırmızı. Darboğazı büyüt: bir sunucu daha ya da önbellek. İşe yaramayanı satabilirsin.": "The forecast is still red. Grow the bottleneck: another server or a cache. You can sell what isn't helping.",
+  "Kıl payı! Yük biraz fazla gelirse dalga gider. Darboğazı biraz daha büyüt: bir sunucu daha ya da önbellek.": "Close call! With slightly more load the wave is lost. Grow the bottleneck a little more: another server or a cache.",
   "Bir şey ters. Üstteki çubuktaki kırmızı yazı ne olduğunu söylüyor; onu gider, gerekirse fazlalığı sat.": "Something's off. The red text in the bar above says what; fix it, and sell the extra if you must.",
   "Başlatmadan bak: bu çubukta gelen istek, tahmini gecikme ve düşecekler yazar. Sorun çıkacaksa önce burada görünür.": "Look before you start: this bar shows incoming requests, estimated latency and drops. Trouble shows up here first."
 }

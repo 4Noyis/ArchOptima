@@ -15,8 +15,11 @@ import { SPECS, roleOf } from "@/lib/game/components";
 import { canConnect, label, linkKey, shortLabel, SOURCE_ROLES, type Cell, type GNode, type Link } from "@/lib/game/board";
 import { MODEL_HEIGHT, ROLE_COLOR } from "./isoModels";
 import { badge, cellMark, contactShadow, disposeScene, floorSheet, Model, packetMaterial } from "./scene3d";
-import { StatusIcon } from "./StatusIcon";
-import { GAME_LOGOS, heatLabel, LINK_KIND, linkKind, linkTraffic, packetCount, TONE_COLOR, toneOf, type LinkKind, type StatusTone, type ViewProps } from "./shared";
+import { PrebuiltMark, type BoardProps } from "./Prebuilt";
+import { closeParts } from "./forecast";
+import { COLOR, StatusIcon, type Tone } from "./StatusIcon";
+import { hasLimit } from "./partStats";
+import { GAME_LOGOS, heatLabel, LINK_KIND, linkKind, linkTraffic, packetCount, TONE_COLOR, toneOf, type LinkKind, type ViewProps } from "./shared";
 import styles from "./board3d.module.css";
 
 /** Altıgenin kenarı (sahne birimi). */
@@ -77,7 +80,7 @@ function HexRing({ inner, outer, y, color, pulse = false }: { inner: number; out
   );
 }
 
-function Machine({ node, selected, tone, overload, dim, target, animated, onDown, onPort, onHover }: { node: GNode; selected: boolean; tone: StatusTone; overload: boolean; dim: boolean; target: boolean | null; animated: boolean; onDown: (e: ThreeEvent<PointerEvent>) => void; /** Yalnız bağlantı başlatabilen parçalarda. */ onPort?: (e: ThreeEvent<PointerEvent>) => void; onHover: ViewProps["onHover"] }) {
+function Machine({ node, selected, tone, overload, dim, target, animated, onDown, onPort, onHover }: { node: GNode; selected: boolean; tone: Tone; overload: boolean; dim: boolean; target: boolean | null; animated: boolean; onDown: (e: ThreeEvent<PointerEvent>) => void; /** Yalnız bağlantı başlatabilen parçalarda. */ onPort?: (e: ThreeEvent<PointerEvent>) => void; onHover: ViewProps["onHover"] }) {
   const g = useRef<THREE.Group>(null);
   const spec = SPECS[node.kind];
   const at = world(node.at);
@@ -97,7 +100,7 @@ function Machine({ node, selected, tone, overload, dim, target, animated, onDown
         <Edges threshold={30} lineWidth={1.2} color={target === false ? "#a7b5c8" : "#5d7291"} />
       </mesh>
       {/* Taban halkası durumu gösterir; seçim ve hedef mavi dış halkadır */}
-      <HexRing inner={BASE - 0.2} outer={BASE - 0.07} y={PLATE + 0.006} color={TONE_COLOR[tone]} pulse={animated && overload} />
+      <HexRing inner={BASE - 0.2} outer={BASE - 0.07} y={PLATE + 0.006} color={COLOR[tone]} pulse={animated && overload} />
       {(selected || target) && <HexRing inner={BASE + 0.04} outer={BASE + (selected ? 0.24 : 0.15)} y={0.03} color="#1f6feb" />}
       <group
         ref={g}
@@ -113,7 +116,7 @@ function Machine({ node, selected, tone, overload, dim, target, animated, onDown
         }}
       >
         <group position={[0, PLATE, 0]} scale={SCALE}>
-          <Model shape={spec.shape} color={ROLE_COLOR[spec.role]} led={TONE_COLOR[tone]} dim={dim} />
+          <Model shape={spec.shape} color={ROLE_COLOR[spec.role]} led={COLOR[tone]} dim={dim} />
         </group>
         {tex && (
           <sprite position={[0, PLATE + MODEL_HEIGHT[spec.shape] * SCALE + 0.72, 0]} scale={[0.95, 0.95, 1]} renderOrder={8}>
@@ -313,8 +316,8 @@ function Rig({ apiRef, resolverRef, anchors, controls }: { apiRef: ViewProps["ap
   return null;
 }
 
-export default function Board3D(props: ViewProps) {
-  const { board, topo, forecast, selection, tool, editable, hover, dragging, playing, reducedMotion, onNodeActivate, onNodePointerDown, onPortPointerDown, onNodeKey, onBackground, onHover, resolverRef, apiRef } = props;
+export default function Board3D(props: BoardProps) {
+  const { board, topo, forecast, selection, tool, editable, hover, dragging, playing, reducedMotion, onNodeActivate, onNodePointerDown, onPortPointerDown, onNodeKey, onBackground, onHover, resolverRef, apiRef, prebuilt } = props;
   const t = useT();
   useEffect(() => disposeScene, []);
   const controls = useRef<{ target: THREE.Vector3; update: () => void; enabled: boolean } | null>(null);
@@ -329,7 +332,8 @@ export default function Board3D(props: ViewProps) {
     return m;
   }, [board.nodes]);
   /** 2B görünümle aynı durum: arıza ve kurulum hatası kırmızı, yolda olmayan gri, gerisi doluluğa göre. */
-  const toneFor = (n: GNode): StatusTone => (forecast?.loads[n.id]?.down || errorNodes.has(n.id) ? "bad" : idle.has(n.id) || n.kind === "client" ? "off" : toneOf(forecast?.loads[n.id]?.util));
+  const near = closeParts(forecast, t);
+  const toneFor = (n: GNode): Tone => (forecast?.loads[n.id]?.down || errorNodes.has(n.id) ? "bad" : idle.has(n.id) || n.kind === "client" ? "off" : near.has(n.id) ? "close" : toneOf(forecast?.loads[n.id]?.util));
   const pos = (id: string) => board.nodes.find((n) => n.id === id);
 
   const down = (id: string) => (e: ThreeEvent<PointerEvent>) => {
@@ -424,9 +428,12 @@ export default function Board3D(props: ViewProps) {
       {/* Erişilebilir etiketler: 3D nesnelerle aynı eylemler */}
       <div className={styles.labels}>
         {board.nodes.map((n) => {
-          const down = !!forecast?.loads[n.id]?.down;
-          const util = n.kind === "client" || down ? undefined : forecast?.loads[n.id]?.util;
+          const load = forecast?.loads[n.id];
+          const down = !!load?.down;
+          const free = !!load && !down && n.kind !== "client" && !hasLimit(load);
+          const util = n.kind === "client" || down || free ? undefined : load?.util;
           const sel = selection === n.id;
+          const nearly = toneFor(n) === "close";
           const target = tool.type === "connect" && tool.from !== n.id ? canConnect(board, tool.from, n.id, t) : null;
           const name = label(board, n.id, t);
           const where = t("{name}, {role}, sütun {col} satır {row}", { name, role: t(SPECS[n.kind].roleLabel), col: n.at[0] + 1, row: n.at[1] + 1 });
@@ -441,9 +448,10 @@ export default function Board3D(props: ViewProps) {
             >
               <button
                 type="button"
+                data-node={n.id}
                 className={`${styles.label} ${sel ? styles.selected : ""} ${idle.has(n.id) ? styles.idle : ""}`}
                 aria-pressed={sel}
-                aria-label={`${where}${util !== undefined ? `, ${t("tahmini doluluk %{pct} ({level})", { pct: Math.round(util * 100), level: heatLabel(util, t) })}` : ""}${idle.has(n.id) ? `, ${t("boşta")}` : ""}${down ? `, ${t("olay nedeniyle arızalı")}` : ""}${target && !target.ok ? `. ${t("Bağlanamaz: {reason}", { reason: target.reason })}` : ""}`}
+                aria-label={`${where}${prebuilt.has(n.id) ? `, ${t("baştan beri burada")}` : ""}${util !== undefined ? `, ${t("tahmini doluluk %{pct} ({level})", { pct: Math.round(util * 100), level: heatLabel(util, t) })}` : ""}${nearly ? `, ${near.get(n.id)}` : ""}${free ? `, ${t("çalışıyor")}` : ""}${idle.has(n.id) ? `, ${t("boşta")}` : ""}${down ? `, ${t("olay nedeniyle arızalı")}` : ""}${target && !target.ok ? `. ${t("Bağlanamaz: {reason}", { reason: target.reason })}` : ""}`}
                 title={target && !target.ok ? target.reason : undefined}
                 onPointerDown={(e) => e.button === 0 && onNodePointerDown(n.id, e.nativeEvent)}
                 onClick={(e) => e.detail === 0 && onNodeActivate(n.id)}
@@ -454,8 +462,10 @@ export default function Board3D(props: ViewProps) {
                 onKeyDown={(e) => onNodeKey(n.id, e)}
               >
                 {(n.kind !== "client" || errorNodes.has(n.id)) && <StatusIcon tone={toneFor(n)} size={13} />}
+                {prebuilt.has(n.id) && <PrebuiltMark size={12} />}
                 {shortLabel(board, n.id, t)}
                 {util !== undefined && <span className={styles.pct}>{t("%{n}", { n: Math.round(util * 100) })}</span>}
+                {nearly && <span className={styles.close}>{t("kıl payı")}</span>}
                 {down && <span className={styles.down}>{t("ARIZA")}</span>}
               </button>
             </div>

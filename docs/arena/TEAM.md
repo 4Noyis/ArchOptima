@@ -64,8 +64,40 @@ Starts when `engine`, `tools` and `ui` are merged. `weather-api` is the example 
   - photo-meta: a losing build uses Nginx, which the level does not sell. news-feed: the text of the dial says +20%, the model uses 1.1.
 - The diagram of a level must be playable. The general connection rules refuse some of its links; open them with `wires` in the level file: Kong to Redis (public-api), Envoy to Kafka (nearby), client and CDN to MinIO and MinIO to RabbitMQ (photo-meta), client and CDN to stream-origin (video), client to block-server (file-sync), HAProxy to waiting room (ticketing), seen-set to frontier (web-crawler), stock-counter to RabbitMQ (flash-sale).
 - Say with `worksWith` in the level file which parts work only next to a certain other part, for example the workers and the dead-letter queue on RabbitMQ, keepalived on HAProxy, and the order of the release gates. Without it a level can be won with parts that do nothing.
+- Say with `feeds` in the level file which parts work only when they pass their work on to a certain part, for example `{ rabbitmq: ["worker-push", "worker-mail"] }` or a collector that must write to Kafka or to the database. A queue that feeds nothing stops the wave; any other part stands idle. Both messages name the missing link.
+- Known gap: a queue, a store or a service counts for all servers, even if only one of three servers is linked to it. The level is still won. To be decided after round 2.
 - When an event breaks a part and a stand-in takes over, mark it with `struck` in the wave, so that the board shows it.
 - After the correction, delete the row of the level in `tests/arena/proof.test.ts`. That row is the only edit allowed outside the level's own files.
+
+### How to write a level
+
+1. Read the design file, `levels/weather-api.ts` with its English file and its test (the example), `types.ts` and the head of `tests/arena/kit.ts`.
+2. Correct the design first where the list above names a fault. If the design changes, change `data/<id>.ts` in the same way: `checkLevel` compares the two.
+3. Write `levels/<id>.ts` in Turkish. Translate the meaning, not the words. The Architect speaks in short, dry sentences with a little humour, as in `weather-api`. One idea per line, at most 190 characters, no dashes as punctuation, no text that recommends a tool the level does not sell.
+4. Every wrong answer gets a reply that says why it is wrong, without mocking the player.
+5. The peak rate in a text is rounded like the wave bar does it (`wholeRate`, .5 goes up). The designs of autocomplete, chat, global-launch, url-shortener and video round .5 down: correct them.
+6. Write `src/i18n/en/levels/<id>.json`. The English must say the same as the Turkish, in the plain style of the design file.
+7. Write `tests/arena/<id>.test.ts`: `checkLevel(level)`, two or three loads computed by hand, and every rule, card and dial option that only this level has. Break a number and see the test fail.
+8. Play the level in the browser from the first wave to a win, and once to a loss through a pass rule. Look at the English page, and at 375 px once per package.
+9. Commit and push the level. Then start the next one.
+
+### What the first reviews found
+
+Check every level against this list before handing it over.
+
+- Try to win with each required part linked to the wrong place. A rule that counts parts does not prove that they work.
+- Buy only what the wave panel recommends and test seeds 1 to 3. If that loses, change the wave or the text.
+- Ask a question before the wave that needs its answer.
+- Check each "this would not help" in the game: add the part, remove it, compare.
+- A rule hint names the part and its link ("X'e bağlı bir Y gerekir"), because the part may stand on the board without one.
+- The loss text fits every way to lose, also through a rule.
+- If an event is about a part, that part matters in that wave.
+- The design names the first wave in which a losing build loses. `expectLoses` checks only the named wave.
+- Each factor in the model is the number in the shop (Kafka: −50%).
+- The load of every part has a test, also of parts that are never full.
+- Turkish texts use “ ”.
+
+The limit of the second star (`stars.spent`) and level cards without an effect stay as designed for now. The owner decides about them; the manager changes them afterwards in all levels at once.
 
 ## Review: ten criteria
 

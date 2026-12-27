@@ -131,7 +131,7 @@ export type RunFacts = {
   rightAnswers: number;
   cards: readonly string[];
   dial: string;
-  /** Son tahtadaki parça sayısı. */
+  /** Son tahtada çalışan parça sayısı. Bağlanmamış parça sayılmaz. */
   n: (kind: ComponentKind) => number;
 };
 /** Birinci yıldız: bölümü kazanmak. İkincisi: en çok `spent` harcamak. Üçüncüsü bölüme özel. */
@@ -164,4 +164,11 @@ export type LevelDef = {
    *   { sast: ["client", "secret-scan"], sca: ["client", "secret-scan", "sast"] }
    */
   worksWith?: Partial<Record<ComponentKind, readonly ComponentKind[]>>;
+  /**
+   * Parça yalnız işini sayılan türlerden birine verebiliyorsa çalışır: ondan o türe bağlantı çıkmalı, o parça da işini verebiliyor olmalıdır.
+   *   { rabbitmq: ["worker-push", "worker-mail"], collector: ["kafka", "influxdb"], kafka: ["influxdb"] }
+   * İşini veremeyen kuyruk dalgayı başlatmaz; öteki parçalar boşta kalır (kural sağlamaz). İkisinde de oyuncuya ne bağlayacağı söylenir.
+   * Yük taşımayan yardımcıda (isHelper) yön önemsizdir.
+   */
+  feeds?: Partial<Record<ComponentKind, readonly ComponentKind[]>>;
 };

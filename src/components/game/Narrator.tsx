@@ -520,6 +520,7 @@ export function Coach({ line, step, total, onNext, onQuit }: { line: Line; step:
                     <button
                       ref={main}
                       type="button"
+                      data-next
                       className={`${css.btn} ${css.btnMain}`}
                       onClick={() => {
                         coachRefocus = true;

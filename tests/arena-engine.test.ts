@@ -13,8 +13,8 @@ import { simulateLevel } from "../src/lib/game/levels/engine";
 import type { Build, LevelCard, LevelDef } from "../src/lib/game/levels/types";
 import { newRun, reduceRun, refundFor, scenarioOf, type Action, type Run } from "../src/lib/game/run";
 import { scenarioById } from "../src/lib/game/scenario";
-import { baseMods, forecast, simulate } from "../src/lib/game/simulation";
-import { boardOf, designOf, expectWorksWith, finalBuild, forecastOf, playRun, simulateOf } from "./arena/kit";
+import { baseMods, forecast, outlookOf, simulate } from "../src/lib/game/simulation";
+import { boardOf, designOf, expectFeeds, expectWorksWith, finalBuild, forecastOf, playRun, simulateOf } from "./arena/kit";
 
 /** Metni yazılmamış bölümler + ayarı, kartları ve ek bağlantısı olan bir video bölümü. */
 vi.mock("../src/lib/game/levels", async (original) => {
@@ -175,10 +175,10 @@ describe("arızalar", () => {
     const build: Build = { envoy: 1, go: 1, node: 1, "data-service": 1, scylla: 4 };
     const board = boardOf("message-archive", build);
     // 3. dalga: 360/10·1,1 = 39,6/sn, yarısı okuma: 39,6 okuma ve 59,4 yazma, üç düğüme bölünür (35 okuma, 70 yazma)
-    const f = forecastOf("message-archive", board, 3);
+    const f = forecastOf("message-archive", board, 3, { dial: "w2r2" }); // okuma iki kopyaya gider
     expect(f.down).toEqual(["scylla-1"]);
     expect(f.loads["scylla-2"].util).toBeCloseTo((39.6 / 35 + 59.4 / 70) / 3, 10);
-    expect(forecastOf("message-archive", board, 3, { dbRead: 15, dbWrite: 8 }).loads["scylla-2"].util).toBeCloseTo(39.6 / 120 + 59.4 / 218, 10);
+    expect(forecastOf("message-archive", board, 3, { dial: "w2r2", dbRead: 15, dbWrite: 8 }).loads["scylla-2"].util).toBeCloseTo(39.6 / 120 + 59.4 / 218, 10);
   });
   it("eski sistem kapanınca hazır duran sunucu ve veritabanı türü gider", () => {
     const board = boardOf("monolith-split", { java: 1, mysql: 1, facade: 2, redis: 1, "module-svc": 2, acl: 1, "cdc-sync": 1, postgres: 1, keepalived: 1 });
@@ -223,13 +223,21 @@ describe("yedeği devralan arıza yalnız gösterilir", () => {
     expect([f.survived, f.broken, f.down]).toEqual([false, [1], ["haproxy-1"]]);
     expect(Object.values(f.loads).filter((l) => /işini bu parça/.test(l.note))).toEqual([]);
   });
+  it.each([["public-api", 4, "redis-1"], ["order-events", 2, "kafka-1"]] as const)("%s %i. dalga: %s yeniden başlar, yerine geçen yok; sonuç aynı kalır", (id, wave, hit) => {
+    const board = boardAt(id, wave);
+    const [now, before] = [forecastOf(id, board, wave), plain(id, board, wave)];
+    const { loads, down, ...rest } = now;
+    expect([down, loads[hit]]).toEqual([[hit], expect.objectContaining({ load: 0, down: true })]);
+    expect({ ...rest, down: [], loads: { ...loads, [hit]: before.loads[hit] } }).toEqual(before);
+    expect(now.survived).toBe(true);
+  });
   it("metni bir parçanın çalışmadığını söyleyen olayda tahtada arızalı parça vardır", () => {
-    // Ödeme sağlayıcısı ve kargo servisi tahtada durmaz. Yeniden başlayan Kafka (order-events 2) ve Redis (public-api 4) burada aranmaz: henüz işaretlenmediler.
+    // Ödeme sağlayıcısı ve kargo servisi tahtada durmaz.
     const outside = ["pspOutage", "serviceDown"];
     const silent: string[] = [];
     for (const { id, data } of Object.values(LEVELS))
       data.waves.forEach((w, i) => {
-        if (!/dalga boyunca (?:kapalı|çalışmaz|çöker|yanıt vermez)|kapatılır|biri çöker|ulaşamaz/.test(EVENTS[w.event].effect) || outside.includes(w.event)) return;
+        if (!/dalga boyunca (?:kapalı|çalışmaz|çöker|yanıt vermez)|kapatılır|biri çöker|ulaşamaz|yeniden başlıyor/.test(EVENTS[w.event].effect) || outside.includes(w.event)) return;
         if (!forecastOf(id, boardOf(id, finalBuild(id, designOf(id).run)), i + 1).down.length) silent.push(`${id} ${i + 1} ${w.event}`);
       });
     expect(silent).toEqual([]);
@@ -272,6 +280,73 @@ describe("yalnız belli bir parçaya bağlıyken çalışanlar (worksWith)", () 
     const wrong = bare("supply-chain", build, ["client>secret-scan-1", "secret-scan-1>signer-1", "signer-1>sast-1", "sast-1>admission-1"]);
     expect(analyze(wrong).idle).toEqual(["sast-1", "admission-1"]);
     expect(issuesOf(wrong, "sast-1")[0][1]).toMatch(/işe yaramıyor: ona Sır tarayıcı parçasından bağlantı çizin/);
+  });
+});
+
+it("hazır dizilen tahtada bölümün kendi açtığı bağlantılar da vardır (wires)", () => {
+  const has = (from: string, to: string) => boardOf("public-api", { kong: 1, go: 1, redis: 1, postgres: 1 }).links.some((l) => l.from === from && l.to === to);
+  const { wires } = LEVELS["public-api"];
+  try {
+    LEVELS["public-api"].wires = undefined;
+    expect(has("kong-1", "redis-1")).toBe(false);
+    LEVELS["public-api"].wires = [["kong", "redis"]];
+    expect([has("kong-1", "redis-1"), has("go-1", "redis-1")]).toEqual([true, true]);
+  } finally {
+    LEVELS["public-api"].wires = wires;
+  }
+});
+
+describe("yalnız işini belli bir parçaya verebilirken çalışanlar (feeds)", () => {
+  /** Alanı bölüme geçici olarak yazar. */
+  const feeding = (id: string, feeds: LevelDef["feeds"], play: () => void) => {
+    const { feeds: before } = LEVELS[id];
+    LEVELS[id].feeds = feeds;
+    try {
+      play();
+    } finally {
+      LEVELS[id].feeds = before;
+    }
+  };
+  const issuesOf = (b: Board, id: string, t = tTr) => analyze(b, t).issues.filter((i) => i.nodes.includes(id)).map((i) => [i.level, i.text]);
+  const messages: LevelDef["feeds"] = { rabbitmq: ["worker-push", "worker-mail"] };
+  const samples: LevelDef["feeds"] = { collector: ["kafka", "influxdb"], kafka: ["influxdb"] };
+
+  it("sınama takımı alanı doğrular; bölümde olmayan parçayı kabul etmez", () => {
+    feeding("notification", messages, () => expectFeeds(LEVELS.notification));
+    feeding("telemetry", samples, () => expectFeeds(LEVELS.telemetry));
+    feeding("notification", { rabbitmq: ["order-worker"] }, () => expect(() => expectFeeds(LEVELS.notification)).toThrow());
+  });
+  it("yalnız veritabanına boşalan ikinci kuyruk kurulumu durdurur, ne bağlanacağı söylenir", () => {
+    const build: Build = { node: 1, mysql: 1, rabbitmq: 2, "worker-mail": 1, "worker-push": 1 };
+    const links = ["client>node-1", "node-1>mysql-1", "node-1>rabbitmq-1", "node-1>rabbitmq-2", "rabbitmq-1>worker-mail-1", "rabbitmq-1>worker-push-1"];
+    const dummy = bare("notification", build, [...links, "rabbitmq-2>mysql-1"]);
+    feeding("notification", undefined, () => expect(analyze(dummy).valid).toBe(true));
+    feeding("notification", messages, () => {
+      expect(analyze(dummy).valid).toBe(false);
+      expect(issuesOf(dummy, "rabbitmq-2")).toEqual([["error", "RabbitMQ #2 işe yaramıyor: ondan Push işçisi ya da E-posta işçisi parçasına bağlantı çizin."]]);
+      expect(issuesOf(dummy, "rabbitmq-2", makeT(en))).toEqual([["error", "RabbitMQ #2 does nothing yet: draw a connection from it to Push worker or Mail worker."]]);
+      expect(issuesOf(bare("notification", build, links), "rabbitmq-2")[0][1]).toMatch(/kuyruğunu boşaltan parça yok/);
+      expect(analyze(bare("notification", build, [...links, "rabbitmq-2>worker-push-1"])).issues).toEqual([]);
+    });
+  });
+  it("arkası boş kuyruk için de bölümün istediği parçalar önerilir", () => {
+    const board = bare("telemetry", { collector: 1, kafka: 1, influxdb: 1, downsampler: 1 }, ["client>collector-1", "collector-1>influxdb-1", "collector-1>kafka-1"]);
+    feeding("telemetry", samples, () => expect(issuesOf(board, "kafka-1")).toEqual([["error", "Apache Kafka kuyruğunu boşaltan parça yok: mesajlar birikir, kimse işlemez. Arkasına şunlardan birini bağlayın: InfluxDB."]]));
+  });
+  it("hiçbir yere yazmayan toplayıcı boşta kalır; işini, kendisi de veremeyen bir parçaya vermek yetmez", () => {
+    feeding("telemetry", samples, () => {
+      const two: Build = { collector: 2, influxdb: 1 };
+      const path = ["client>collector-1", "client>collector-2", "collector-1>influxdb-1"];
+      const lazy = bare("telemetry", two, path);
+      expect(analyze(lazy).idle).toEqual(["collector-2"]);
+      expect(issuesOf(lazy, "collector-2")).toEqual([["warn", "Metrik toplayıcı #2 işe yaramıyor: ondan InfluxDB parçasına bağlantı çizin."]]);
+      expect(analyze(bare("telemetry", two, [...path, "collector-2>influxdb-1"])).issues).toEqual([]);
+
+      const chain: Build = { collector: 1, kafka: 1, influxdb: 1, downsampler: 1 };
+      const links = ["client>collector-1", "collector-1>kafka-1", "kafka-1>downsampler-1", "downsampler-1>influxdb-1"];
+      expect(analyze(bare("telemetry", chain, links)).idle).toContain("collector-1");
+      expect(analyze(bare("telemetry", chain, [...links, "kafka-1>influxdb-1"])).idle).toEqual([]);
+    });
   });
 });
 
@@ -490,6 +565,33 @@ describe("fatura", () => {
     const last = go(at(boardOf("video", cdn), 4, "hot"), { type: "test" });
     expect([last.phase, last.spent, "bill" in last.history[0]]).toEqual(["won", 0, false]);
     expect(forecastOf("video", boardOf("video", VIDEO), 3)).not.toHaveProperty("bill");
+  });
+});
+
+describe("tahminin sözü, yük modeli olan bölümlerde", () => {
+  it("“kazanır” her tohumda kazanan, “kıl payı” birinde kaybeden kurulumdur; 26 bölüm, her dalga", () => {
+    const seen = { wins: 0, close: 0, loses: 0 };
+    for (const level of Object.values(LEVELS)) {
+      const { run, goal } = { run: designOf(level.id).run, goal: scenarioById(level.id).latencyGoalMs };
+      scenarioById(level.id).waves.forEach((wave, i) => {
+        const build = finalBuild(level.id, run.slice(0, i + 1));
+        const variants: Build[] = [build, ...Object.keys(build).filter((k) => (build[k as ComponentKind] ?? 0) > 1).map((k) => ({ ...build, [k]: build[k as ComponentKind]! - 1 }))];
+        for (const parts of variants)
+          for (const scale of [0.9, 1, 1.05, 1.1, 1.15, 1.2, 1.3]) {
+            const board = boardOf(level.id, parts);
+            const w = { ...wave, requests: Math.round(wave.requests * scale) };
+            const mods = { ...baseMods(level.data.cacheHit), edgeShare: level.data.edgeShare };
+            const f = forecast(board, w, mods, goal);
+            if (!f) continue;
+            const lost = [1, 2, 3].filter((seed) => !simulate(board, w, seed, mods, { latencyGoalMs: goal }).survived).length;
+            const outlook = outlookOf(f);
+            seen[outlook]++;
+            expect(outlook, `${level.id} ${i + 1} ×${scale}`).toBe(lost === 0 ? "wins" : lost === 1 ? "close" : "loses");
+          }
+      });
+    }
+    expect(Math.min(seen.wins, seen.loses)).toBeGreaterThan(300);
+    expect(seen.close).toBeGreaterThan(20);
   });
 });
 

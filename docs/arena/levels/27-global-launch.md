@@ -124,21 +124,22 @@ What each part has to carry, per second. Symbols are explained in the [README](.
 
 | Symbol | Value |
 |---|---|
-| `O` | `(U·(1-r·edge)+B)` |
+| `R` | `(U·(1-edge)+B)·r` |
+| `W` | `(U+B)·w` |
 | `rb` | `1 if (n(region-b) and n(geo-dns)) else 0` |
 | `sp` | `(1 if (not rb or event="regionDown") else .5)` |
 | `far` | `(0 if rb else (90 if event="oceanLag" else 35))` |
 
 | Part | Load |
 |---|---|
-| Application servers | `O·sp` |
-| Database | reads `O·r·(1-hit)·(.55 if n(x-repl) and rb and event!="regionDown" else 1)`, writes `O·w·(.5 if n(kafka) else 1)` |
-| Redis | `O·r·sp` |
+| Application servers | `(R+W)·sp` |
+| Database | reads `R·(1-hit)·(.55 if n(x-repl) and rb and event!="regionDown" else 1)`, writes `W·(.5 if n(kafka) else 1)` |
+| Redis | `R·sp` |
 | Cloudflare CDN | `RAW` |
 | HAProxy | `(U·(1-r·edge)+U·(.35 if event="bots" else 0)·.2)·sp` |
-| Apache Kafka | `O·w` |
+| Apache Kafka | `W` |
 
-Region B mirrors the servers and the cache of region A, so each region carries half (`sp`). When one is dark, the other carries everything. Users who are far away wait 35 ms longer, during `oceanLag` 90 ms.
+The CDN answers reads only, so every write reaches the database. Region B mirrors the servers and the cache of region A, so each region carries half (`sp`). When one is dark, the other carries everything. Users who are far away wait 35 ms longer, during `oceanLag` 90 ms.
 
 **Pass rules.** Besides capacity and latency the wave needs:
 
@@ -152,12 +153,12 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 | Wave | Buy | Spent / available | Fullest part | Latency | Why |
 |---|---|---|---|---|---|
 | 1 | Go + PostgreSQL | $105 / $250 | Servers 44% | 107 ms | One region, one server, one database. Every big launch starts small. |
-| 2 | Cloudflare CDN | $155 / $290 | Servers 71% | 132 ms | The CDN stops the press bots and serves half of the front page. |
-| 3 | Geo DNS + Second region | $245 / $330 | PostgreSQL 82% | 129 ms | America wakes up. The second region is closer than any faster server could be. |
-| 4 | Redis | $270 / $370 | Servers 76% | 101 ms | The backup slows the database, so Redis answers the repeated reads. |
-| 5 | HAProxy + Node.js + Cross-region replication | $345 / $410 | Servers 76% | 142 ms | The new front page is not cached yet. The copy in region B takes half of the reads. |
-| 6 | 3× Node.js | $435 / $450 | Servers 77% | 154 ms | Region A is dark, and region B carries both continents. This is what the spare servers were for. |
-| 7 | nothing | $435 / $490 | PostgreSQL 53% | 73 ms | Nothing to buy. The capacity for the bad day is also enough for the big day. |
+| 2 | Cloudflare CDN | $155 / $290 | Servers 71% | 133 ms | The CDN stops the press bots and serves half of the front page. |
+| 3 | Geo DNS + Second region | $245 / $330 | PostgreSQL 84% | 145 ms | America wakes up. The second region is closer than any faster server could be. |
+| 4 | Redis | $270 / $370 | Servers 76% | 108 ms | The backup slows the database, so Redis answers the repeated reads. |
+| 5 | HAProxy + Node.js + Cross-region replication | $345 / $410 | Servers 76% | 152 ms | The new front page is not cached yet. The copy in region B takes half of the reads. |
+| 6 | 3× Node.js | $435 / $450 | PostgreSQL 87% | 181 ms | Region A is dark, and region B carries both continents: the spare servers hold, and the copy does all the database work. |
+| 7 | nothing | $435 / $490 | PostgreSQL 69% | 78 ms | Nothing to buy. The capacity for the bad day is also enough for the big day. |
 
 **Builds that lose**
 

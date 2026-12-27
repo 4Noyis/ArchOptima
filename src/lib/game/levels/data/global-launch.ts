@@ -17,20 +17,22 @@ export const data: LevelData = {
     { requests: 1700, readShare: 0.9, spike: 1.25, reward: 0, event: "hotKey" },
   ],
   model: (s) => {
-    const O = s.U * (1 - s.r * s.edge) + s.B;
+    // CDN yalnız okumaları yanıtlar: yazmaların hepsi sunucuya ve veritabanına iner.
+    const R = (s.U * (1 - s.edge) + s.B) * s.r;
+    const W = (s.U + s.B) * s.w;
     const rb = s.n("region-b") && s.n("geo-dns") ? 1 : 0;
     const sp = !rb || s.event === "regionDown" ? 1 : 0.5;
     const far = rb ? 0 : s.event === "oceanLag" ? 90 : 35;
     return {
-      app: O * sp,
-      db: { reads: O * s.r * (1 - s.hit) * (s.n("x-repl") && rb && s.event !== "regionDown" ? 0.55 : 1), writes: O * s.w * (s.n("kafka") ? 0.5 : 1) },
+      app: (R + W) * sp,
+      db: { reads: R * (1 - s.hit) * (s.n("x-repl") && rb && s.event !== "regionDown" ? 0.55 : 1), writes: W * (s.n("kafka") ? 0.5 : 1) },
       parts: {
-        redis: O * s.r * sp,
+        redis: R * sp,
         cdn: s.RAW,
         haproxy: (s.U * (1 - s.r * s.edge) + s.U * (s.event === "bots" ? 0.35 : 0) * 0.2) * sp,
-        kafka: O * s.w,
+        kafka: W,
       },
-      path: [["cdn", 1], ["haproxy", 1 - s.r * s.edge], ["app", 1 - s.r * s.edge], ["db", (1 - s.r * s.edge) * (s.r * (1 - s.hit) + s.w)]],
+      path: [["cdn", 1], ["haproxy", 1 - s.r * s.edge], ["app", 1 - s.r * s.edge], ["db", s.r * (1 - s.edge) * (1 - s.hit) + s.w]],
       extraMs: far,
     };
   },
