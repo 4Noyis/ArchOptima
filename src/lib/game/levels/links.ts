@@ -245,6 +245,8 @@ function reach(level: LevelDef, b: Board): Set<string> {
 const SHARING: readonly Role[] = ["lb", "app", "worker", "service", "gate"];
 /** Aynı yükü eşit bölüşen parçalar; engine.ts ile aynı ayrım: sunucuların hepsi birlikte, ötekiler kendi türüyle. */
 const mates = (a: GNode, z: GNode) => (roleOf(a.kind) === "app" ? roleOf(z.kind) === "app" : a.kind === z.kind);
+/** Türü ayrı iki kapı aynı ortak belleğe bakar: motor belleği hepsine sayar, öyleyse birinin bağlı olması ötekine yetmez. */
+const looksUp = (a: GNode, z: GNode, to: GNode) => [a, z].every((n) => roleOf(n.kind) === "gate") && roleOf(to.kind) === "cache";
 /** Yük dengeleyicinin istekleri dağıttığı takım: üyelerinin hepsine ulaşmalıdır, birine değil. */
 const spreads = (a: GNode, z: GNode) => roleOf(a.kind) === "lb" && ["app", "service"].includes(roleOf(z.kind));
 /**
@@ -269,14 +271,14 @@ function gapsOf(level: LevelDef, b: Board, live: readonly GNode[], t: T): Gap[] 
   /** Bağlantının yönü önemsizdir: kuyruğa yazmak yerine onu dinleyen de bağlıdır. */
   const touches = (n: GNode) => b.links.flatMap((l) => (l.from === n.id ? [byId(b, l.to)!] : l.to === n.id ? [byId(b, l.from)!] : []));
   for (const from of live.filter((n) => SHARING.includes(roleOf(n.kind)) && !isHelper(n.kind))) {
-    /** Türe doğrudan ya da bir servisin veya kapının arkasından varılıyor mu? */
+    /** Türe doğrudan ya da bir servisin veya kapının arkasından varılıyor mu? Kapı ortak belleğe yalnız kendi işi için bakar: arkasındakine açmaz. */
     const reaches = (n: GNode, kind: ComponentKind, seen: readonly GNode[]): boolean =>
-      touches(n).some((z) => z.kind === kind || (["service", "gate"].includes(roleOf(z.kind)) && !mates(from, z) && !seen.includes(z) && reaches(z, kind, [...seen, z])));
+      touches(n).some((z) => z.kind === kind || ((roleOf(z.kind) === "service" || (roleOf(z.kind) === "gate" && roleOf(kind) !== "cache")) && !mates(from, z) && !seen.includes(z) && reaches(z, kind, [...seen, z])));
     /** Kuyruktan yalnız ötekinin aldığı iş: dört geçitten yalnız biri NATS'ı dinliyorsa ötekilerin kullanıcıları bir şey duymaz. */
-    const heard = (mate: GNode) => live.filter((q) => roleOf(q.kind) === "queue" && b.links.some((l) => l.from === q.id && l.to === mate.id));
-    for (const mate of live.filter((n) => mates(from, n))) {
+    const heard = (mate: GNode) => live.filter((q) => roleOf(q.kind) === "queue" && mates(from, mate) && b.links.some((l) => l.from === q.id && l.to === mate.id));
+    for (const mate of live) {
       for (const q of heard(mate)) if (owed(level, from, q) && !reaches(from, q.kind, []) && !gaps.some((g) => g.from === from && g.to.kind === q.kind) && canConnectLevel(level, b, q, from, t).ok) gaps.push({ from, to: q, mate, link: [q, from] });
-      for (const to of out(b, mate.id).filter((z) => live.includes(z) && owed(level, from, z))) {
+      for (const to of out(b, mate.id).filter((z) => (mates(from, mate) || (looksUp(from, mate, z) && owed(level, mate, z))) && live.includes(z) && owed(level, from, z))) {
         const lacking = spreads(from, to) ? live.filter((z) => mates(to, z) && !touches(from).includes(z)) : reaches(from, to.kind, []) ? [] : [to];
         for (const z of lacking) if (!gaps.some((g) => g.from === from && (g.to === z || !spreads(from, z) && g.to.kind === z.kind)) && canConnectLevel(level, b, from, z, t).ok) gaps.push({ from, to: z, mate, link: [from, z] });
       }
@@ -334,7 +336,8 @@ export function analyzeLevel(level: LevelDef, b: Board, t: T): Topology {
   }
   for (const { from, to, mate, link } of gapsOf(level, b, live, t)) {
     const words = { name: label(b, from.id, t), to: label(b, to.id, t), mate: label(b, mate.id, t), start: label(b, link[0].id, t), end: label(b, link[1].id, t) };
-    err(spreads(from, to) ? t("{name}, {to} parçasına bağlı değil: istekleri arkasındaki bütün parçalara dağıtamaz. {name} → {to} bağlantısını da çizin.", words) : t("{name}, işini {mate} ile bölüşüyor ama {to} parçasına bağlı değil: ona düşen iş yarım kalır. {start} → {end} bağlantısını da çizin.", words), [from.id]);
+    if (!mates(from, mate)) err(t("{name}, {to} parçasına bağlı değil: {mate} eski sonuçlara bakar, {name} her şeyi baştan yapar. {name} → {to} bağlantısını da çizin.", words), [from.id]);
+    else err(spreads(from, to) ? t("{name}, {to} parçasına bağlı değil: istekleri arkasındaki bütün parçalara dağıtamaz. {name} → {to} bağlantısını da çizin.", words) : t("{name}, işini {mate} ile bölüşüyor ama {to} parçasına bağlı değil: ona düşen iş yarım kalır. {start} → {end} bağlantısını da çizin.", words), [from.id]);
   }
 
   const cacheOf = new Map<string, GNode>();
