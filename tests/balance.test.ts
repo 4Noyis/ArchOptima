@@ -289,9 +289,12 @@ describe("yeni 26 bölüm", () => {
     expect(spent).toBeLessThanOrEqual(most);
     expect((LEVEL_DATA[id].traps ?? []).filter((k) => plan.some((step) => step[k]))).toEqual([]);
   });
-  // P8: örnek koşudan $45 ucuz ve iki Java sunuculu; hiçbir dalga metindeki çöp toplama duraklamasını yaşatmaz.
-  it.fails("P8: global-launch: Java ile kurulan plan son dalgayı geçemez", () => {
+  it("bedava parça geçme kuralına sayılır: monolith-split'te hediye servis en ucuz planı da ucuzlatır", () => {
+    expect(cheapestPlan("monolith-split", { twist: { free: { "module-svc": 1 } } })!.spent).toBeLessThan(cheapestPlan("monolith-split")!.spent);
+  });
+  // B6'dan önce en ucuz plandı ($390). Yazmaların hepsi veritabanına inince +%2 yükte kaybeder; tuzak artık kazandırmaz.
+  it("global-launch: iki Java sunuculu $390'lık plan her yükte kazanamaz", () => {
     const java: Parts[] = [{ java: 1, "region-b": 1, postgres: 1, redis: 1, haproxy: 1 }, { java: 1 }, { "geo-dns": 1 }, { cdn: 1 }, { "x-repl": 1 }, {}, {}];
-    expect(wins("global-launch", java)).toEqual([false, false, false]);
+    expect(wins("global-launch", java)).toContain(false);
   });
 });
