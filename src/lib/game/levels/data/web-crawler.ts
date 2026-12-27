@@ -18,17 +18,20 @@ export const data: LevelData = {
     const dup = s.n("seen-set") ? 1 : s.event === "duplicatePages" ? 1.6 : s.event === "crawlTrap" ? 4 : 1.3;
     const dn = s.n("dns-cache") ? 1 : s.event === "dnsSlow" ? 2.2 : 1.3;
     const sl = s.event === "slowSite" ? 1.2 : 1;
-    const X = s.U * dup;
+    const again = s.card("contact") ? 0.85 : 1; // kim olduğunu söyleyen tarayıcı engellenmez, aynı sayfayı yeniden denemez
+    const X = s.U * dup * (s.card("importance") ? 0.8 : 1);
+    const docs = X * 0.9;
     return {
-      db: { reads: s.U * 0.05, writes: X * 0.9 },
+      db: { reads: s.U * 0.05, writes: docs * (s.n("kafka") ? 0.5 : 1) }, // Kafka belgeleri dizine toplu yazdırır
       parts: {
         frontier: X * 2,
-        fetcher: X * dn * sl,
+        fetcher: X * dn * sl * again,
         parser: X,
         "seen-set": X * 6,
         minio: X,
+        kafka: docs,
       },
-      path: [["frontier", 1], ["fetcher", 1.4 * dn * sl], ["parser", 1], ["seen-set", 1], ["minio", 1], ["db", 1]],
+      path: [["frontier", 1], ["fetcher", 1.4 * dn * sl * again], ["parser", 1], ["seen-set", 1], ["minio", 1], ["db", 1]],
     };
   },
   rules: [
