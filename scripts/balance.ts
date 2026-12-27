@@ -729,7 +729,7 @@ export type Twist = {
   users?: number; bots?: number; hit?: number; edge?: number; /** Yalnız bu olayda geçerli ek değerler. */ x?: { on: string; to: Record<string, number> };
   model?: (m: Model, s: Sym) => Model;
   appBonus?: number; dbRead?: number; dbWrite?: number; warm?: boolean; lbCut?: number;
-  free?: Parts; cash?: number; billCut?: number;
+  free?: Parts; /** Bedava sunucu: türü tahtaya bağlıdır (given). */ server?: boolean; cash?: number; billCut?: number;
   /** Yazılmış bölümün kendi kartı ve ayarı (id). */ card?: string; dial?: string;
 };
 export type Reading = { util: number; top: string; latency: number; broken: number[]; utils: Record<string, number> };
@@ -976,7 +976,7 @@ export const REPAIR: Record<string, readonly Parts[]> = {
 export const LEVEL_CARDS: Record<string, [title: string, twist: Twist | null, guess?: string][]> = {
   "weather-api": [["Stale while refresh", { card: "stale" }]],
   pastebin: [["Compression", { model: (m, s) => (s.n("minio") ? m : db(0.75, 0.75)(m)) }], ["Index + query tuning", { dbRead: 15, dbWrite: 8 }]],
-  "office-portal": [["Fire drill", { calm: ["serverCrash"] }, "the server crash has no effect"], ["Spare parts", { free: { node: 1 } }]],
+  "office-portal": [["Fire drill", { calm: ["serverCrash"] }, "the server crash has no effect"], ["Spare parts", { server: true }]],
   "url-shortener": [["HAProxy keep-alive", { lbCut: 4 }], ["Reserved key block", null]],
   "public-api": [["Dark launch", null], ["Retry-After header", { x: { on: "retryStorm", to: { ab: 1 } } }]],
   notification: [["Priority lane", { calm: ["bigNewsletter"] }, "the big newsletter has no effect"], ["Prefetch = 1", { calm: ["providerSlow"] }, "the slow provider has no effect"]],
@@ -1005,11 +1005,13 @@ export const LEVEL_CARDS: Record<string, [title: string, twist: Twist | null, gu
   "monolith-split": [["Shadow reads", null], ["Two teams, two backlogs", { free: { "module-svc": 1 } }]],
   "global-launch": [["Region drill", { calm: ["regionDown"] }, "the second region keeps half of the load"], ["Follow the sun", { calm: ["dbBackup"] }]],
 };
-/** Genel kartların yeni bölümlerdeki karşılığı (aynı sayılar). Hibe sunucunun türü tahtaya bağlıdır: strongestIn. */
-export const GENERAL_TWIST: Partial<Record<CardId, Twist>> = { appTune: { appBonus: 8 }, dbTune: { dbRead: 15, dbWrite: 8 }, cacheWarm: { hit: 0.15, warm: true } };
+/** Genel kartların yeni bölümlerdeki karşılığı (aynı sayılar). */
+export const GENERAL_TWIST: Partial<Record<CardId, Twist>> = { freeServer: { server: true }, appTune: { appBonus: 8 }, dbTune: { dbRead: 15, dbWrite: 8 }, cacheWarm: { hit: 0.15, warm: true } };
 /** Parayla alınanların en güçlü sunucusu; yoksa Node.js (cards.ts giftServer'ın sayılarla yazılmışı). */
 const strongestIn = (bought: Parts): ComponentKind =>
   (Object.entries(bought) as [ComponentKind, number][]).reduce<ComponentKind | null>((a, [k, n]) => (n > 0 && SPECS[k].role === "app" && (!a || SPECS[k].capacity! > SPECS[a].capacity!) ? k : a), null) ?? "node";
+/** Kartın bu tahtaya verdikleri: bedava sunucu türünü bulur. */
+const given = (twist: Twist, bought: Parts): Twist => (twist.server ? { ...twist, free: { [strongestIn(bought)]: 1 } } : twist);
 /** Hibe sunucu bu bölümde sunulur mu: modelin sunucu yükü var ve Node.js satılıyor. */
 const givesServer = (id: string) => LEVEL_DATA[id].catalog.includes("node") && LEVEL_DATA[id].model({ wave: 1, U: 1, B: 0, P: 1, RAW: 1, r: 0.5, w: 0.5, hit: 0, edge: 0, n: () => 1, x: () => 0, job: (a) => a, dial: bestDial(id), card: () => false }).app !== undefined;
 
@@ -1116,7 +1118,7 @@ export function levelPlayer(id: string, cards: "none" | "first" | "smart", seed 
     const general = CARD_ORDER.filter((c) => c === "funding" || (c === "freeServer" ? givesServer(id) : c === "appTune" ? m.app !== undefined && max(c, 2) : c === "dbTune" ? !!m.db && max(c, 2) : !!have.redis && !d.noCacheModel && max(c, 1)));
     const own = LEVEL_CARDS[id].filter(([title]) => !picks.includes(title));
     const mix = <X,>(xs: X[]) => xs.map((x) => [rand(), x] as const).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
-    const offer: [string, Twist][] = [...mix(own).slice(0, Math.max(own.length ? 1 : 0, 3 - general.length)).map(([t, w]) => [t, { ...w, cash: (w?.cash ?? 0) + gift(t) }] as [string, Twist]), ...mix(general).map((c) => [c, c === "funding" ? { cash: funding } : c === "freeServer" ? { free: { [strongestIn(bought)]: 1 } } : GENERAL_TWIST[c]!] as [string, Twist])].slice(0, 3);
+    const offer: [string, Twist][] = [...mix(own).slice(0, Math.max(own.length ? 1 : 0, 3 - general.length)).map(([t, w]) => [t, { ...w, cash: (w?.cash ?? 0) + gift(t) }] as [string, Twist]), ...mix(general).map((c) => [c, c === "funding" ? { cash: funding } : GENERAL_TWIST[c]!] as [string, Twist])].slice(0, 3).map(([t, w]) => [t, given(w, bought)]);
     let pick = mix(offer)[0];
     if (cards === "smart") {
       // Sıradaki dalgada kaç dolar kazandırıyor? Eşitlikte para, sonra bölüm kartı.
@@ -1375,8 +1377,9 @@ function levelsJob(id: string) {
   const saves = (twist: Twist, strongest?: ComponentKind) => cheap.spent - (cheapestPlan(id, { twist, upTo: cheap.spent, strongest })?.spent ?? cheap.spent) + (twist.cash ?? 0);
   /** Hibe sunucu, 1. dalgada alınan en güçlü sunucunun türünde gelir: her tür için en ucuz planın kazancı. */
   const servers = givesServer(id) ? d.catalog.filter((k) => SPECS[k].role === "app").map((k) => ({ kind: k, value: saves({ free: { [k]: 1 } }, k) })) : [];
+  const best = (twist: Twist) => (twist.server ? Math.max(0, ...servers.map((x) => x.value)) : saves(twist));
   const cards = LEVEL_CARDS[id].map(([title, twist]) => {
-    const [value, on] = twist ? [saves(twist), onReference(id, good, twist)] : [0, null];
+    const [value, on] = twist ? [best(twist), onReference(id, good, given(twist, good[0]))] : [0, null];
     return { title, value, on, empty: !value && (!on || (!on.saves && [on.fullest, on.part, on.ms].every((x) => Math.abs(x.by) < 0.5))) };
   });
   const seeds = range(8);
@@ -1395,7 +1398,7 @@ function levelsJob(id: string) {
       return { name, ok: runs.every((x) => x.ok), rows: runs[1].rows.map((x) => pct(x.util)).join(" "), top, late, cheap: cheapestPlan(id, { twist, from: 0 })?.spent ?? null, traps: (d.traps ?? []).map((k) => `${k}: ${cheapestPlan(id, { twist, from: 0, must: k })?.spent ?? "kazanamaz"}`).join(", ") };
     }),
     lessons: (LESSONS[id] ?? []).map((must) => ({ must, cheap: cheapestPlan(id, { must })?.spent ?? null })),
-    cards, servers, general: [{ title: "freeServer", value: Math.max(0, ...servers.map((x) => x.value)) }, ...Object.entries(GENERAL_TWIST).map(([c, tw]) => ({ title: c, value: saves(tw!) }))],
+    cards, servers, general: Object.entries(GENERAL_TWIST).map(([c, tw]) => ({ title: c, value: best(tw!) })),
     dials: (LEVEL_DIALS[id] ?? []).flatMap(([option, twist]) => { if (!twist) return []; const r = levelRun(id, good, { twist, from: 0 }); return [{ option, lost: lost(r), won: r.ok, cheap: cheapestPlan(id, { twist, from: 0 })?.spent ?? null }]; }),
     tight: players({}), roomy: players({ margin: 0.75 }), paid: players({ extra: pay }), tight30: players({ funding: 30 }), roomy30: players({ margin: 0.75, funding: 30 }), tight3020: players({ funding: 30, gift }), roomy3020: players({ margin: 0.75, funding: 30, gift }), tight20: players({ gift }), roomy20: players({ margin: 0.75, gift }),
   };

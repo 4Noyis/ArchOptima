@@ -32,9 +32,9 @@ export const level: LevelDef | null = mAll<LevelDef>({
       prerequisite: "Yok",
     },
     {
-      id: "spare", category: "Kapasite", icon: "▤", grant: { part: "node" },
+      id: "spare", category: "Kapasite", icon: "▤", grant: { server: true },
       title: "Yedek parça",
-      benefit: "Depodan ücretsiz bir Node.js sunucu çıkar. Temiz kurulmuştur: elle yapılan ayar onu yavaşlatmaz.",
+      benefit: "Satın alınan en güçlü sunucunun aynısı depodan ücretsiz çıkar. Hiç yoksa Node.js çıkar. Temiz kurulmuştur: elle yapılan ayar onu yavaşlatmaz.",
       tradeoff: "Bağlanmazsa boşta kalır. Satılırsa para getirmez.",
       prerequisite: "Tahtada boş hücre",
     },

@@ -77,10 +77,12 @@ describe("Şirket Portalı: kartlar", () => {
     const saved = data.waves.map((_, i) => at(i + 1, FULL).latencyMs - at(i + 1, FULL, { cards: ["drill"] }).latencyMs);
     expect(saved).toEqual([0, 30, 0, 30, 30]);
   });
-  it("“Yedek parça” bedava bir Node.js verir; elle yapılan ayar onu yavaşlatmaz", () => {
+  it("“Yedek parça” en güçlü sunucunun türünde bedava bir sunucu verir; elle yapılan ayar onu yavaşlatmaz", () => {
     const start = reduceRun(newRun(1), { type: "start", scenario: "office-portal" });
     const after = reduceRun({ ...start, phase: "cards", offer: ["spare"] }, { type: "pick", card: "spare" });
     expect(after.board.nodes.filter((n) => n.kind === "node").map((n) => n.paid)).toEqual([0]);
+    const java = reduceRun({ ...reduceRun(start, { type: "place", kind: "java" }), phase: "cards", offer: ["spare"] }, { type: "pick", card: "spare" });
+    expect(java.board.nodes.filter((n) => n.kind === "java").map((n) => n.paid)).toEqual([60, 0]);
     // Üç sunucunun ikisi yavaş: 1 + 0,6 × 2/3 = 1,4
     const three = { ...TWO, node: 3 };
     expect(at(3, three, { cards: ["spare"] }).loads["node-1"].util).toBeCloseTo((36.8 * 1.4) / 90, 5);

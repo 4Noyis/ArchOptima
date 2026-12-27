@@ -183,7 +183,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 Level cards, offered next to the general ones:
 
 - **Fire drill**: the switch to the healthy part costs no latency (0 instead of 30 ms in waves 2, 4 and 5).
-- **Spare parts**: one free Node.js server with a clean setup. The hand-made change of wave 3 does not slow it, even without Ansible.
+- **Spare parts**: one free server with a clean setup, of the type of the strongest server you bought (Node.js if you bought none). The hand-made change of wave 3 does not slow it, even without Ansible.
 
 ## Ending
 
