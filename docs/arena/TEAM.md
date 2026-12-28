@@ -106,6 +106,8 @@ Do these in all levels:
 
 These stay as they are: "Melek yatırım" gives $50, a question gives $10, and Java has no extra penalty in `global-launch`.
 
+Added on 28 December 2026: `office-portal` starts with $150 and `chat` with $200, $20 more than before.
+
 Authors of new levels apply 3 to 5 themselves. The package `balance` applies 1 to 4 to everything that is already written.
 
 ## Review: ten criteria

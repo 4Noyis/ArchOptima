@@ -8,7 +8,7 @@ stars: 4
 track: infrastructure
 status: new
 difficulty: {concepts: 2, paths: 0, correctness: 0, failure: 2, latency: 1, budget: 1, score: 6}
-budget: 130
+budget: 150
 latencyGoalMs: 450
 cacheHit: 0.55
 edgeShare: 0.5
@@ -41,7 +41,7 @@ sources: [haproxy-docs, twelve-factor, stackoverflow-architecture-2016, ansible-
 
 | Budget | Waves | Latency goal | Money in total | Reference run spends |
 |---|---|---|---|---|
-| $130 | 5 | 450 ms | $310 | $270 |
+| $150 | 5 | 450 ms | $330 | $270 |
 
 ## Story
 
@@ -133,11 +133,11 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 | Wave | Buy | Spent / available | Fullest part | Latency | Why |
 |---|---|---|---|---|---|
-| 1 | Node.js + PostgreSQL | $90 / $130 | Servers 50% | 105 ms | One server, one database. Everything is a single point of failure. |
-| 2 | HAProxy + Node.js + Redis | $160 / $160 | Servers 84% | 307 ms | One server dies, the other carries on, and nobody is logged out. |
-| 3 | Ansible | $170 / $200 | Servers 61% | 136 ms | The hand-made change on server 1 is overwritten by the playbook. |
-| 4 | HAProxy + keepalived (virtual IP) | $195 / $250 | Servers 77% | 239 ms | The address moves to the second balancer. |
-| 5 | Standby database + Node.js | $270 / $310 | PostgreSQL 66% | 191 ms | The standby is promoted. The third server covers payday. |
+| 1 | Node.js + PostgreSQL | $90 / $150 | Servers 50% | 105 ms | One server, one database. Everything is a single point of failure. |
+| 2 | HAProxy + Node.js + Redis | $160 / $180 | Servers 84% | 307 ms | One server dies, the other carries on, and nobody is logged out. |
+| 3 | Ansible | $170 / $220 | Servers 61% | 136 ms | The hand-made change on server 1 is overwritten by the playbook. |
+| 4 | HAProxy + keepalived (virtual IP) | $195 / $270 | Servers 77% | 239 ms | The address moves to the second balancer. |
+| 5 | Standby database + Node.js | $270 / $330 | PostgreSQL 66% | 191 ms | The standby is promoted. The third server covers payday. |
 
 **Builds that lose**
 
@@ -149,7 +149,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 ### Entry question
 
 > The HR portal gets 58 requests per second on payday. Something will break almost every day.  
-> You have $130, 5 waves, and a 450 ms limit.  
+> You have $150, 5 waves, and a 450 ms limit.  
 > Say you own three healthy servers and one load balancer. What is your weakest point?
 
 | Answer | Good | Reply |

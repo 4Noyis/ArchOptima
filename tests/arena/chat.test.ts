@@ -109,8 +109,8 @@ describe("Sohbet Uygulaması: kart ve yıldız", () => {
       expect(starsOf(end(early, seed))).toEqual([true, true, true]);
     }
     expect([end(run, 1).spent, end(early, 1).spent]).toEqual([345, 345]);
-    // İlk iki dalganın parası son dolarına kadar yeter.
-    expect(playRun(id, early)[1].run.spent).toBe(data.budget + data.waves[0].reward);
+    // İlk iki dalgada para yeter ve $20 artar.
+    expect(data.budget + data.waves[0].reward - playRun(id, early)[1].run.spent).toBe(20);
   });
 });
 

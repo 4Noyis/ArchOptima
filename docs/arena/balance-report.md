@@ -2,7 +2,7 @@
 
 Question of the owner: *how much do the cards influence the game, and are the numbers right?*
 
-**State of the numbers: 28 December 2026, all 26 levels written, branch `arena/pipeline-cards` (`bec3fa8`).** `supply-chain` got three new cards there and is measured again. The other 25 levels did not change, so their numbers are those of `c169b4f`. The owner's decisions are built in. They are in one table [at the end](#decisions-of-the-owner).
+**State of the numbers: 28 December 2026, all 26 levels written, integration branch.** `office-portal` and `chat` got $20 more start money, and all levels were measured again after that. The other 24 levels gave the same numbers as before. The owner's decisions are built in. They are in one table [at the end](#decisions-of-the-owner).
 
 **Where the numbers come from.** Each part names its source:
 
@@ -20,9 +20,9 @@ The script reads prices, loads, cards, dials and rules from the levels themselve
 
 1. **The arithmetic is right.** I calculate the load models a second way and compare them with the game: 3,096 random boards of the 26 levels, 2,479 of them with cards and 571 with a random dial setting. There is no difference **[engine]**. On 200,000 boards of the first model the winner differs in 2, both in favour of the player **[engine]**. The reason is rounding.
 2. **Every level can be won without a card.** The reference run and the cheapest plan of each level win with all eight seeds **[engine]**.
-3. **A player who buys carefully rarely needs a card.** A program that looks only at the next wave and always buys the cheapest build that wins it finishes 23 of the 26 levels without cards. If it always takes the first card, it wins 99% of its games: one level gets harder with some cards, see `chat` below **[levels]**. In the game a card comes after every wave and the player has to take one **[read]**. So "without cards" is a way to measure the cards, not a way to play.
-4. **A player who buys loosely needs them.** The same program with purchases up to $20 too dear wins 62% without cards, 89% with the first card it sees and 99% with a card that helps **[levels]**.
-5. **No level is broken.** Two are hard for their tier even with cards, `office-portal` and `chat`. Three are easy for their tier. See [Too easy or too hard](#too-easy-or-too-hard-for-the-tier).
+3. **A player who buys carefully rarely needs a card.** A program that looks only at the next wave and always buys the cheapest build that wins it finishes 23 of the 26 levels without cards. If it always takes the first card, it wins all of its games **[levels]**. In the game a card comes after every wave and the player has to take one **[read]**. So "without cards" is a way to measure the cards, not a way to play.
+4. **A player who buys loosely needs them.** The same program with purchases up to $20 too dear wins 65% without cards, 91% with the first card it sees and nearly every game with a card that helps **[levels]**.
+5. **No level is broken.** The two that were hard for their tier even with cards, `office-portal` and `chat`, now start with $20 more. Three are easy for their tier. See [Too easy or too hard](#too-easy-or-too-hard-for-the-tier).
 
 ## Win rates
 
@@ -37,14 +37,14 @@ Source: **[levels]**. Each cell is 40 games with different seeds, played in the 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `weather-api` | easy | 100% | 100% | 100% | 100% | 100% | 100% | – |
 | `pastebin` | easy | 100% | 100% | 100% | 93% | 100% | 100% | wave 4, $5 short |
-| `office-portal` | easy | 100% | 100% | 100% | 33% | 63% | 90% | wave 2, $20 short |
+| `office-portal` | easy | 100% | 100% | 100% | 100% | 100% | 100% | – |
 | `url-shortener` | easy | 0% | 100% | 100% | 0% | 90% | 100% | wave 4, $30 short |
 | `public-api` | easy | 100% | 100% | 100% | 83% | 98% | 100% | wave 3, $5 short |
 | `notification` | medium | 100% | 100% | 100% | 80% | 80% | 100% | wave 2, $5 short |
 | `photo-meta` | medium | 100% | 100% | 100% | 60% | 88% | 100% | wave 4, $15 short |
 | `news-feed` | medium | 100% | 100% | 100% | 100% | 100% | 100% | – |
 | `ticketing` | medium | 100% | 100% | 100% | 48% | 98% | 100% | wave 3, $10 short |
-| `chat` | medium | 100% | 73% | 100% | 25% | 63% | 95% | wave 5, $35 short |
+| `chat` | medium | 100% | 100% | 100% | 48% | 80% | 95% | wave 5, $20 short |
 | `nearby` | medium | 100% | 100% | 100% | 100% | 100% | 100% | – |
 | `telemetry` | medium | 100% | 100% | 100% | 98% | 93% | 100% | wave 4, $5 short |
 | `leaderboard` | hard | 100% | 100% | 100% | 75% | 100% | 100% | wave 4, $15 short |
@@ -64,24 +64,24 @@ Source: **[levels]**. Each cell is 40 games with different seeds, played in the 
 
 | Tier | Levels | Careful: no card | First card | Useful card | Wasteful: no card | First card | Useful card |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| easy | 5 | 80% | 100% | 100% | 62% | 90% | 98% |
-| medium | 7 | 100% | 96% | 100% | 73% | 89% | 99% |
+| easy | 5 | 80% | 100% | 100% | 75% | 98% | 100% |
+| medium | 7 | 100% | 100% | 100% | 76% | 91% | 99% |
 | hard | 7 | 86% | 100% | 100% | 70% | 95% | 100% |
 | expert | 7 | 86% | 100% | 100% | 44% | 84% | 100% |
-| **all** | 26 | 88% | 99% | 100% | 62% | 89% | 99% |
+| **all** | 26 | 88% | 100% | 100% | 65% | 91% | 100% |
 
 How to read it:
 
-- **Easy is not the easiest tier.** `url-shortener` and `office-portal` pull it down. The other three easy levels are at 92% for the wasteful player without cards.
-- **Medium and hard are about equal** for these players (73% and 70% without cards). Only expert is clearly harder: 44% without cards, 84% with the first card.
-- **A card can also lead to a loss.** In `chat` the careful player wins every game without cards and 73% with the first card. After a card for servers (*Donated server*, *Application profiling*) more servers become the cheapest answer to wave 2. Wave 3 needs the WebSocket gateways anyway, and then $10 are missing in wave 4 **[own run]**. The card does not make the board worse. It makes a bad plan look cheap.
+- **Easy is the easiest tier as soon as cards count:** 98% for the wasteful player with the first card. Without cards `url-shortener` pulls it down. The other four easy levels are at 94%.
+- **Medium and hard are about equal** for these players (76% and 70% without cards). Only expert is clearly harder: 44% without cards, 84% with the first card.
+- **A card can also make a bad plan look cheap.** In `chat` a card for servers (*Donated server*, *Application profiling*) makes more servers the cheapest answer to wave 2. Wave 3 needs the WebSocket gateways anyway. With the old start money of $180, $10 were then missing in wave 4, and the careful player won only 73% with the first card **[own run]**. With $200 the money is enough: 100%.
 
 ### Too easy or too hard for the tier
 
 | Level | Tier | Why | What would help |
 | --- | --- | --- | --- |
-| `office-portal` | easy, plays **harder**, also with cards | Wave 2 needs a balancer, a second server and Redis at once. After a first purchase that is $10 to $20 too dear, that money is missing. The first card gives only 63%, the lowest value of the easy tier. | $20 more start money: 33% → 100% without a card, 63% → 100% with the first card |
-| `chat` | medium, plays **harder**, also with cards | 25% without a card, 63% with the first card: the lowest values of the medium tier. | $20 more: 25% → 48% and 63% → 80%. The loss after a server card disappears (73% → 100%). |
+| `office-portal` | easy, **fits now** | Wave 2 needs a balancer, a second server and Redis at once. After a first purchase that was $10 to $20 too dear, that money was missing. | **Done:** $130 → $150. The wasteful player went from 33% to 100% without a card and from 63% to 100% with the first card. |
+| `chat` | medium, **fits now** | It had the lowest values of the medium tier, and a server card could mislead even the careful player. | **Done:** $180 → $200. Wasteful player: 25% → 48% without a card, 63% → 80% with the first card. Careful player with the first card: 73% → 100%. |
 | `url-shortener` | easy, hard **only without cards** | Without a card both programs lose every game: MySQL is the cheapest database for wave 1, fails in wave 4, and then $30 are missing for Cassandra. With the first card the careful player wins 100% and the wasteful one 90%, the average of the tier. | Nothing. Every player gets a card after each wave. |
 | `file-sync` | hard, hard **only without cards** | Without a card the careful player always loses wave 4, $15 short. With the first card this player wins 100%, the wasteful one 83%. | Nothing |
 | `supply-chain` | expert, plays **harder** with the first card | The wasteful player wins 57% with the first card, the lowest value of all levels. The first place of an offer always goes to a level card. Here there are five, so this player never takes *Angel investment* and mostly misses $5 in wave 5 **[own run]**. | It may stay: it is an expert level, *Angel investment* is in every offer, and with a useful card the rate is 100%. |
@@ -93,7 +93,7 @@ How to read it:
 - The rates and the missing money are **[levels]**. The values for more or less start money and for $30 are **[own run]**, 40 games each. With each of these start amounts the reference run still wins with eight of eight seeds.
 - `global-launch` loses the last wave without a card, but only by $5 for the careful player. For the last level of the game that fits.
 - `news-feed`, `nearby` and `weather-api` are won in every game, too. In the easy and medium tier that is fine.
-- **These are proposals.** I changed no level. The owner has been asked about the $20 for `office-portal` and `chat` and has not answered yet. The limit of ★★ would stay as it is, because it counts the money spent and not the money left.
+- The owner accepted the $20 for `office-portal` and `chat`. **The rest are proposals,** and no other level was changed. The limit of ★★ stayed as it is, because it counts the money spent and not the money left.
 
 ## The 26 levels in numbers
 
@@ -103,14 +103,14 @@ Source: **[levels]**. "+2%" is the worst load variation. "Left" and "tightest mo
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `weather-api` | easy | $130 of $290 | 55% | $35 | 74% → 75% | 33% → 34% | $130 | $130 | $130 / $130 |
 | `pastebin` | easy | $215 of $300 | 28% | $0 | 81% → 83% | 42% → 44% | $215 | $205 | $215 / $205 |
-| `office-portal` | easy | $270 of $310 | 13% | $0 | 84% → 86% | 68% → 74% | $270 | $260 | $253 / $248 |
+| `office-portal` | easy | $270 of $330 | 18% | $20 | 84% → 86% | 68% → 74% | $270 | $260 | $253 / $248 |
 | `url-shortener` | easy | $280 of $320 | 13% | $10 | 87% → 88% | 70% → 77% | $280 | $250 | $280 / $250 |
 | `public-api` | easy | $270 of $335 | 19% | $0 | 84% → 86% | 41% → 44% | $270 | $225 | $263 / $218 |
 | `notification` | medium | $350 of $420 | 17% | $10 | 79% → 80% | 54% → 57% | $350 | $350 | $316 / $316 |
 | `photo-meta` | medium | $400 of $475 | 16% | $5 | 83% → 84% | 62% → 68% | $400 | $355 | $376 / $331 |
 | `news-feed` | medium | $310 of $380 | 18% | $15 | 93% → 94% | 70% → 80% | $310 | $310 | $310 / $310 |
 | `ticketing` | medium | $285 of $345 | 17% | $5 | 85% → 85% | 66% → 70% | $285 | $255 | $263 / $248 |
-| `chat` | medium | $345 of $400 | 14% | $10 | 83% → 85% | 51% → 54% | $345 | $320 | $318 / $305 |
+| `chat` | medium | $345 of $420 | 18% | $30 | 83% → 85% | 51% → 54% | $345 | $320 | $318 / $305 |
 | `nearby` | medium | $265 of $330 | 20% | $10 | 84% → 85% | 49% → 51% | $265 | $245 | $265 / $245 |
 | `telemetry` | medium | $155 of $200 | 22% | $25 | 84% → 85% | 25% → 26% | $155 | $155 | $155 / $155 |
 | `leaderboard` | hard | $370 of $415 | 11% | $15 | 83% → 85% | 80% → 84% | $370 | $355 | $355 / $340 |
@@ -129,10 +129,10 @@ Source: **[levels]**. "+2%" is the worst load variation. "Left" and "tightest mo
 | `global-launch` | expert | $435 of $490 | 11% | $15 | 87% → 89% | 81% → 87% | $435 | $405 | $410 / $380 |
 
 - **No reference run is close to losing.** `message-archive` (96%), `supply-chain` (91%) and `order-events` (90%) use most of the latency limit. They win with every seed, but a small later change of the numbers could break them.
-- **The order of purchases matters.** In 20 of 26 levels there is a moment with $10 or less left.
+- **The order of purchases matters.** In 18 of 26 levels there is a moment with $10 or less left.
 - **`video` costs $387 at least.** An earlier version of this report said $360. That plan had no CDN, which the level now requires, and the CDN sends a bill. The tester's own search finds $387 as well.
 - **The limit for ★★ is the price of the reference run.** In 11 levels this is also the cheapest plan. There the star needs the best possible purchase, or a card.
-- Of the games they win without a card, the careful player gets ★★ in 74% and the wasteful player in 15% **[levels]**.
+- Of the games they win without a card, the careful player gets ★★ in 74% and the wasteful player in 14% **[levels]**.
 
 ## All three stars in one run
 
@@ -187,7 +187,7 @@ All 52 cards **[levels]**. The effect is the largest drop on the reference run w
 | `weather-api` | Stale while refresh | −9 (w5) | −9 (servers w5) | −12 ms (w4) | $25 | $30 | 100% |
 | `pastebin` | Compression | 0 | 0 | 0 | $0 | $0 | 10% |
 | `office-portal` | Fire drill | 0 | 0 | −30 ms (w2) | $0 | $0 | 41% |
-| `office-portal` | Spare parts | −42 (w2) | −42 (servers w2) | −181 ms (w2) | $40 | $30 | 82% |
+| `office-portal` | Spare parts | −42 (w2) | −42 (servers w2) | −181 ms (w2) | $40 | $30 | 79% |
 | `url-shortener` | Reserved key block | 0 | −8 (kgs w5) | −1 ms (w5) | $20 | $20 | 28% |
 | `public-api` | Dark launch | −2 (w3) | −5 (postgres w5) | −13 ms (w5) | $0 | $0 | 38% |
 | `public-api` | Retry-After header | −28 (w5) | −28 (kong w5) | −29 ms (w5) | $0 | $0 | 56% |
@@ -199,8 +199,8 @@ All 52 cards **[levels]**. The effect is the largest drop on the reference run w
 | `news-feed` | Feed length 200 | −9 (w5) | −9 (postgres w5) | −85 ms (w5) | $0 | $30 | 34% |
 | `ticketing` | Verified fan list | −3 (w2) | −3 (postgres w2) | −11 ms (w2) | $0 | $0 | 10% |
 | `ticketing` | Seat map snapshot | −10 (w5) | −10 (postgres w5) | −52 ms (w5) | $0 | $0 | 27% |
-| `chat` | Reconnect with jitter | 0 | −21 (ws-gateway w5) | −4 ms (w5) | $40 | $40 | 46% |
-| `chat` | Typing indicators off | 0 | −5 (cassandra w5) | −10 ms (w4) | $0 | $0 | 45% |
+| `chat` | Reconnect with jitter | 0 | −21 (ws-gateway w5) | −4 ms (w5) | $40 | $40 | 47% |
+| `chat` | Typing indicators off | 0 | −5 (cassandra w5) | −10 ms (w4) | $0 | $0 | 46% |
 | `nearby` | Split the hot cell | −20 (w5) | −42 (geo-index w5) | −13 ms (w5) | $0 | $0 | 25% |
 | `nearby` | Update only when moving | −7 (w5) | −7 (geo-index w5) | −6 ms (w5) | $0 | $0 | 41% |
 | `telemetry` | Drop unused labels | 0 | −17 (influxdb w3) | −14 ms (w3) | $0 | $0 | 5% |
@@ -265,7 +265,7 @@ What the card saves in the cheapest plan when it comes after wave 1, and how oft
 | --- | --- | --- | --- | --- | --- |
 | `weather-api` | $50 · 63% | $20 · 44% | $15 · 13% | $25 · 7% | $15 · 37% |
 | `pastebin` | $50 · 91% | $20 · 42% | $20 · 43% | $20 · 16% | $20 · 25% |
-| `office-portal` | $50 · 73% | not offered | $30 · 18% | $0 · 1% | $0 · 8% |
+| `office-portal` | $50 · 74% | not offered | $30 · 17% | $0 · 1% | $0 · 8% |
 | `url-shortener` | $50 · 63% | $45 · 47% | $15 · 8% | $25 · 23% | $0 · 22% |
 | `public-api` | $50 · 47% | $45 · 54% | $0 · 24% | $0 · 0% | not offered |
 | `notification` | $50 · 53% | $30 · 60% | $30 · 43% | $0 · 19% | $0 · 0% |
@@ -414,7 +414,7 @@ Nothing that breaks a level. No test is marked `it.fails` any more.
 | P4: limit of the second star | Closed for all levels **[test]** |
 | P6: levels without their lesson | Closed: `video` needs the CDN, `flash-sale` needs RabbitMQ and the order worker **[read]** |
 | P7: dial settings without a price | Closed **[levels]** |
-| **New:** levels that do not fit their tier | Open. The owner has been asked about $20 more for `office-portal` and `chat`: [the list](#too-easy-or-too-hard-for-the-tier) |
+| **New:** levels that do not fit their tier | Closed for `office-portal` and `chat` **[levels]**. The other levels in [the list](#too-easy-or-too-hard-for-the-tier) may stay |
 
 The stand-in levels and their file of numbers are gone. All tests run on the real levels.
 
@@ -503,7 +503,7 @@ Decided on 27 December 2026 (`TEAM.md`, "Balance decisions of the owner").
 | P6: pass rules in `video` and `flash-sale` | Do it | – | Done by the level authors |
 | P7: dial settings without a price | Do it | **Accepted** | Done |
 | P8: penalty for Java in `global-launch` | Optional | **Declined** | – |
-| **New:** $20 more start money in `office-portal` and `chat` | Do it | open: asked, no answer yet | – |
+| **New:** $20 more start money in `office-portal` and `chat` | Do it | **Accepted** (28 December 2026) | Done |
 | **New:** `web-crawler` to medium, `message-archive` to hard | Optional | open | – |
 | **New:** +$20 on *Compression* and *Batch likes* | Optional | open | – |
 

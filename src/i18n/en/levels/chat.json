@@ -20,7 +20,7 @@
   "Kimse karşısındakinin yazmakta olduğunu göremez.": "Nobody can see that the other person is typing.",
   "Hiçbir mesajın sırası bozulmasın (ikinci ağ geçidinden sonra kimlik üretici her dalgada çalışsın)": "Let no message arrive out of order (after the second gateway, run the ID generator in every wave)",
   "Soru: bir sohbet uygulaması en yoğun anda saniyede 63 istek bekliyor. On istekten altısı yeni mesaj.": "A chat app expects 63 requests per second, and six of ten are new messages.",
-  "Bütçen $180. 5 dalga gelecek, sınır 280 ms.": "You have $180, 5 waves, and a 280 ms limit.",
+  "Bütçen $200. 5 dalga gelecek, sınır 280 ms.": "You have $200, 5 waves, and a 280 ms limit.",
   "Telefon, yeni mesaj geldiğini nereden öğrensin?": "How does a phone learn about a new message?",
   "Her saniye sorar": "It asks once per second",
   "Bin telefon, saniyede bin soru. Çoğu da boşuna.": "A thousand phones, a thousand questions per second, mostly for nothing.",

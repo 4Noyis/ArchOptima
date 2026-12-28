@@ -29,7 +29,7 @@ One request path. The player finds the bottleneck and removes it.
 | [1. Personal Blog](levels/01-blog.md) ★ | Many readers, few posts. Learn why reading the same thing twice should be free. | Varnish | Foundations | 600 ms | $100 | 2 | existing id |
 | [2. Weather API](levels/02-weather-api.md) ★★ | Everybody asks the same question. Answer it before it reaches you. | – | Foundations | 400 ms | $110 | 2 | existing id |
 | [3. Pastebin](levels/03-pastebin.md) ★★★ | Big text in the database makes every query heavy. Put the body somewhere else. | Object storage (MinIO / S3), Expiry job | Foundations | 500 ms | $120 | 3 | existing id |
-| [4. Office Portal](levels/04-office-portal.md) ★★★★ | Things will break this week. Nobody in the office should notice. | keepalived (virtual IP), Standby database, Ansible | Infrastructure & delivery | 450 ms | $130 | 6 | new |
+| [4. Office Portal](levels/04-office-portal.md) ★★★★ | Things will break this week. Nobody in the office should notice. | keepalived (virtual IP), Standby database, Ansible | Infrastructure & delivery | 450 ms | $150 | 6 | new |
 | [5. URL Shortener](levels/05-url-shortener.md) ★★★★★ | Short codes must never collide, and the redirect must be quick even when a server dies. | Key generation service | Foundations | 500 ms | $140 | 6 | existing id |
 | [6. Public API](levels/06-public-api.md) ★★★★★★ | One customer's broken script must not take everybody else down. | Kong API gateway, etcd | Infrastructure & delivery | 420 ms | $155 | 6 | new |
 
@@ -43,7 +43,7 @@ A second path appears: queues, direct uploads, open connections. Work can wait.
 | [8. Photo Sharing](levels/08-photo-meta.md) ★★ | Pictures are heavy. Keep them away from your servers. | Upload token service, Thumbnail worker | Media & files | 400 ms | $195 | 7 | existing id |
 | [9. News Feed](levels/09-news-feed.md) ★★★ | Prepare each feed in advance, except for celebrities. | Fan-out worker, Neo4j | Messaging | 400 ms | $220 | 8 | existing id |
 | [10. Concert Tickets](levels/10-ticketing.md) ★★★★ | Two people, one seat, the same second. | Waiting room, Seat hold (TTL lock) | Money & orders | 450 ms | $95 | 8 | existing id |
-| [11. Chat App](levels/11-chat.md) ★★★★★ | Stop asking "anything new?" Keep the line open. | Envoy, WebSocket gateway, NATS pub/sub, ID generator | Messaging | 280 ms | $180 | 9 | existing id |
+| [11. Chat App](levels/11-chat.md) ★★★★★ | Stop asking "anything new?" Keep the line open. | Envoy, WebSocket gateway, NATS pub/sub, ID generator | Messaging | 280 ms | $200 | 9 | existing id |
 | [12. Nearby Rides](levels/12-nearby.md) ★★★★★★ | Where is the closest car, when all the cars are moving? | Geo index (geohash / H3) | Location | 320 ms | $160 | 8 | new |
 | [13. Device Telemetry](levels/13-telemetry.md) ★★★★★★★ | Thousands of small numbers per second, and one of them is important. | Metrics collector, InfluxDB, Downsampling task, Alert engine | Data & search | 500 ms | $80 | 9 | existing id |
 

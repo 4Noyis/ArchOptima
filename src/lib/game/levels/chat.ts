@@ -50,7 +50,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
   story: {
     intro: [
       { text: "Soru: bir sohbet uygulaması en yoğun anda saniyede 63 istek bekliyor. On istekten altısı yeni mesaj." },
-      { text: "Bütçen $180. 5 dalga gelecek, sınır 280 ms." },
+      { text: "Bütçen $200. 5 dalga gelecek, sınır 280 ms." },
       { text: "Telefon, yeni mesaj geldiğini nereden öğrensin?", mood: "idea" },
     ],
     answers: [

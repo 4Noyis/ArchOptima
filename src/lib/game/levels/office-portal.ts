@@ -45,7 +45,7 @@ export const level: LevelDef | null = mAll<LevelDef>({
   story: {
     intro: [
       { text: "Soru: maaş günü İK portalına saniyede 58 istek geliyor. Neredeyse her gün bir şey bozulacak." },
-      { text: "Bütçen $130. 5 dalga gelecek, sınır 450 ms." },
+      { text: "Bütçen $150. 5 dalga gelecek, sınır 450 ms." },
       { text: "Üç sağlam sunucun ve bir yük dengeleyicin var diyelim. En zayıf yerin neresi?", mood: "idea" },
     ],
     answers: [

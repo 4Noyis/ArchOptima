@@ -8,7 +8,7 @@ stars: 5
 track: messaging
 status: existing
 difficulty: {concepts: 3, paths: 1, correctness: 1, failure: 1, latency: 2, budget: 1, score: 9}
-budget: 180
+budget: 200
 latencyGoalMs: 280
 cacheHit: 0.55
 edgeShare: 0.5
@@ -41,7 +41,7 @@ sources: [slack-realtime-messaging-2023, discord-billions-messages-2017, uber-pu
 
 | Budget | Waves | Latency goal | Money in total | Reference run spends |
 |---|---|---|---|---|
-| $180 | 5 | 280 ms | $400 | $345 |
+| $200 | 5 | 280 ms | $420 | $345 |
 
 ## Story
 
@@ -142,11 +142,11 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 
 | Wave | Buy | Spent / available | Fullest part | Latency | Why |
 |---|---|---|---|---|---|
-| 1 | Apache Cassandra + Envoy + Node.js + WebSocket gateway | $170 / $180 | WebSocket gateway 62% | 97 ms | One gateway holds 500 open lines. The API server only does logins and history. |
-| 2 | WebSocket gateway | $210 / $220 | WebSocket gateway 56% | 91 ms | 900 people are more than one gateway can hold. |
-| 3 | NATS pub/sub | $230 / $270 | WebSocket gateway 81% | 75 ms | NATS carries a message from one gateway to the other. |
-| 4 | ID generator + WebSocket gateway | $280 / $330 | Servers 75% | 139 ms | IDs that contain the time keep the order, whichever gateway wrote first. |
-| 5 | Redis + WebSocket gateway | $345 / $400 | Servers 83% | 142 ms | One gateway dies. The other three have room for its people. Redis knows who is online. |
+| 1 | Apache Cassandra + Envoy + Node.js + WebSocket gateway | $170 / $200 | WebSocket gateway 62% | 97 ms | One gateway holds 500 open lines. The API server only does logins and history. |
+| 2 | WebSocket gateway | $210 / $240 | WebSocket gateway 56% | 91 ms | 900 people are more than one gateway can hold. |
+| 3 | NATS pub/sub | $230 / $290 | WebSocket gateway 81% | 75 ms | NATS carries a message from one gateway to the other. |
+| 4 | ID generator + WebSocket gateway | $280 / $350 | Servers 75% | 139 ms | IDs that contain the time keep the order, whichever gateway wrote first. |
+| 5 | Redis + WebSocket gateway | $345 / $420 | Servers 83% | 142 ms | One gateway dies. The other three have room for its people. Redis knows who is online. |
 
 **Builds that lose**
 
@@ -158,7 +158,7 @@ One way to win, bought wave by wave. No cards and no question rewards are counte
 ### Entry question
 
 > A chat app expects 63 requests per second, and six of ten are new messages.  
-> You have $180, 5 waves, and a 280 ms limit.  
+> You have $200, 5 waves, and a 280 ms limit.  
 > How does a phone learn about a new message?
 
 | Answer | Good | Reply |
