@@ -1,6 +1,6 @@
 # Mimari Arenası: level design
 
-27 levels and a tutorial for the game at `/game`. Each level teaches one architecture from the [resource library](../../resources/README.md), and each one has its own shop. **All of them are in the game.** The designs were written before the code, and tests compare the two: if a number in a level changes, its file has to change as well.
+27 levels and a tutorial for the game on the home page. Each level teaches one architecture from the [resource library](../../resources/README.md), and each one has its own shop. **All of them are in the game.** The designs were written before the code, and tests compare the two: if a number in a level changes, its file has to change as well.
 
 - **Levels:** one file each in [`levels/`](levels/)
 - **Tools, events, mechanics:** [catalog.md](catalog.md). There, ◦ marks what the first version of the game already had.

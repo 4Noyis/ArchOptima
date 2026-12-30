@@ -1,8 +1,7 @@
-import { logoFor, readableHex, type Logo } from "@/lib/logos";
+import { readableHex, type Logo } from "@/lib/logos";
 
 /** Araç/platform logosu; Simple Icons'ta yoksa marka renginde monogram. */
-export function ToolLogo({ id, logo, size = 14, className = "" }: { id?: string; logo?: Logo; size?: number; className?: string }) {
-  const l = logo ?? (id ? logoFor(id) : undefined);
+export function ToolLogo({ logo: l, size = 14, className = "" }: { logo?: Logo; size?: number; className?: string }) {
   if (!l) return null;
   const color = readableHex(l.hex);
   if (l.kind === "icon") {

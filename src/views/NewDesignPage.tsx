@@ -22,7 +22,7 @@ export function NewDesignPage({ lang }: { lang: Lang }) {
     <div className="mx-auto w-full max-w-[1600px] px-3 py-5 sm:px-5">
       <nav aria-label={t("Konum")} className="text-xs text-muted">
         <LocaleLink href="/system-design" className="underline decoration-dotted hover:text-text">
-          {t("Sistem tasarımı")}
+          {t("Tasarım masası")}
         </LocaleLink>{" "}
         / {t("Yeni")}
       </nav>

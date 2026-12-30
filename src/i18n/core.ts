@@ -33,7 +33,6 @@ export const tTr: T = makeT();
 export const m = <S extends string>(text: S): S => text;
 
 export const localeOf = (lang: Lang) => (lang === "tr" ? "tr-TR" : "en-US");
-export const upper = (s: string, lang: Lang) => s.toLocaleUpperCase(localeOf(lang));
 export const lower = (s: string, lang: Lang) => s.toLocaleLowerCase(localeOf(lang));
 
 /** Dilin adresi: Türkçe kökte, İngilizce /en altında. */
@@ -42,5 +41,3 @@ export const hrefFor = (lang: Lang, path: string) => (lang === "tr" ? path : pat
 export const barePath = (pathname: string) => pathname.replace(/^\/en(?=\/|$)/, "") || "/";
 /** İçindeki tüm metinler çevrilecek bir tanım tablosunu işaretler (çalışma zamanında etkisizdir). */
 export const mAll = <V>(table: V): V => table;
-/** Katalogla çalışan motor fonksiyonları için: kataloğun çevirisi, yoksa Türkçe. */
-export const tOf = (catalog: { t?: T }): T => catalog.t ?? tTr;

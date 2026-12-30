@@ -5,6 +5,7 @@ import type { Lang } from "@/i18n/core";
 import { LangButtons, LangSwitch } from "@/i18n/LangSwitch";
 import { LocaleLink } from "@/i18n/LocaleLink";
 import { getI18n } from "@/i18n/server";
+import { NavLinks, SiteNav } from "./SiteNav";
 import "@/app/globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin", "latin-ext"] });
@@ -17,14 +18,13 @@ const barlowCondensed = Barlow_Semi_Condensed({ variable: "--font-barlow-condens
 export function rootMetadata(lang: Lang): Metadata {
   const { t } = getI18n(lang);
   return {
-    title: t("ArchOptima — Kaynaklı mimari ve teslimat önerileri"),
-    description: t("Dillerinizi, CI/CD araçlarınızı, ortamlarınızı ve hedef altyapınızı girin; sektör kaynaklarına dayanan 3–5 mimari öneri alın."),
+    title: t("ArchOptima — Sistem mimarisini oynayarak öğren"),
+    description: t("Mimari Arenası, gerçek sistem mimarilerini öğreten bir oyun. Sunucuyu, önbelleği, kuyruğu tahtaya koy, bağla, gelen trafiği karşıla. Bölüm bitince mimarinin kaynaklarını da görürsün."),
   };
 }
 
 /** İki dilin kök düzenlerinin ortak gövdesi: app/(tr)/layout.tsx ve app/en/layout.tsx. */
 export function RootShell({ lang, Provider, children }: { lang: Lang; Provider: React.ComponentType<{ children: React.ReactNode }>; children: React.ReactNode }) {
-  const { t } = getI18n(lang);
   return (
     <html lang={lang} className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} ${barlow.variable} ${barlowCondensed.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col font-sans">
@@ -35,12 +35,9 @@ export function RootShell({ lang, Provider, children }: { lang: Lang; Provider: 
                 <span className="grid h-7 w-7 place-items-center rounded-md bg-accent font-mono text-xs font-bold text-ink shadow-paper">AO</span>
                 <span className="hidden sm:inline">ArchOptima</span>
               </LocaleLink>
-              <nav className="flex min-w-0 gap-3 overflow-x-auto whitespace-nowrap text-xs text-muted sm:gap-4 sm:text-sm">
-                <LocaleLink href="/" className="hover:text-text">{t("Planlayıcı")}</LocaleLink>
-                <LocaleLink href="/system-design" className="hover:text-text">{t("Sistem tasarımı")}</LocaleLink>
-                <LocaleLink href="/resources" className="hover:text-text">{t("Kaynak kütüphanesi")}</LocaleLink>
-                <LocaleLink href="/game" className="hover:text-text">{t("Mimari arenası")}</LocaleLink>
-              </nav>
+              <Suspense fallback={<NavLinks />}>
+                <SiteNav />
+              </Suspense>
               <div className="ml-auto flex shrink-0 items-center gap-4">
                 <a href="https://github.com/4Noyis/ArchOptima" className="hidden text-sm text-muted hover:text-text sm:inline" target="_blank" rel="noreferrer">
                   GitHub ↗

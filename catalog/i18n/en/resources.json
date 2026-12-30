@@ -258,5 +258,13 @@
   "Go ve Gin çatısıyla veri listeleyen, ekleyen ve tek kayıt döndüren küçük bir REST servisi yazma eğitimi.": "Tutorial for building a small REST service with Go and the Gin framework that lists, adds and returns single items.",
   "Yoğun yazma ve sorgu yükü için tasarlanmış açık kaynak zaman serisi veritabanı InfluxDB'nin dokümantasyonu.": "Documentation for InfluxDB, an open source time series database designed for high write and query loads.",
   "Ölçüm, etiket, alan ve zaman damgasından oluşan, InfluxDB'ye veri yazmak için kullanılan metin biçimi.": "The text format used to write data to InfluxDB, made of measurement, tags, fields and timestamp.",
-  "Obsidian'dan eklendi; özeti henüz yazılmadı.": "Added from Obsidian; no summary written yet."
+  "Obsidian'dan eklendi; özeti henüz yazılmadı.": "Added from Obsidian; no summary written yet.",
+  "Bölüm 10 – Deploying and Releasing Applications": "Chapter 10 – Deploying and Releasing Applications",
+  "Kısım VI – Integrating Information Security, Change Management, and Compliance": "Part VI – Integrating Information Security, Change Management, and Compliance",
+  "Bölüm 4 – Technical Practices": "Chapter 4 – Technical Practices",
+  "Bölüm 5 – The Four Fundamental Team Topologies": "Chapter 5 – The Four Fundamental Team Topologies",
+  "Bölüm 16 – Canarying Releases": "Chapter 16 – Canarying Releases",
+  "Bölüm 3 – Splitting the Monolith": "Chapter 3 – Splitting the Monolith",
+  "Bölüm 5 – Anatomy of the Deployment Pipeline": "Chapter 5 – Anatomy of the Deployment Pipeline",
+  "Bölüm 4 – Service Level Objectives": "Chapter 4 – Service Level Objectives"
 }

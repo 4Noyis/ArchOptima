@@ -26,7 +26,6 @@
 .game h1, .game h2, .game h3, .game b, .game strong { font-weight: 600; }
 .game button { font-size: inherit; font-weight: inherit; line-height: inherit; letter-spacing: inherit; }
 .game button:focus-visible, .game summary:focus-visible, .card:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; align-items: baseline; color: var(--color-on-mat-muted); font-size: 14px; }
 .eyebrow { margin: 0; color: var(--color-on-mat-muted); font-family: var(--cond); font-size: 15px; font-weight: 500; }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .good, .is_ok { color: var(--ok); }

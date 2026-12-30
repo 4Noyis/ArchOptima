@@ -179,7 +179,7 @@ describe("tahta", () => {
       onNodeActivate: nothing, onNodePointerDown: nothing, onPortPointerDown: nothing, onNodeKey: nothing, onBackground: nothing, onDisconnect: nothing, onHover: nothing,
       resolverRef: { current: null }, apiRef: { current: null },
     });
-    return renderToStaticMarkup(createElement(I18nProvider, { lang: "tr", catalog: {} } as unknown as Parameters<typeof I18nProvider>[0], view)).match(/<button[^>]*sütun 4 satır 3[^]*?<\/button>/)![0];
+    return renderToStaticMarkup(createElement(I18nProvider, { lang: "tr" } as unknown as Parameters<typeof I18nProvider>[0], view)).match(/<button[^>]*sütun 4 satır 3[^]*?<\/button>/)![0];
   };
   it.each([["2B", Board2D], ["3B", Board3D]] as const)("kapasitesi olmayan parça yüzde göstermez, çalışıyor der (%s)", (_, View) => {
     fakeCanvas();
@@ -206,7 +206,7 @@ describe("tahta", () => {
 
 describe("kıl payı tahmin", () => {
   const nothing = () => {};
-  const page = (lang: "tr" | "en", view: ReactElement) => renderToStaticMarkup(createElement(I18nProvider, { lang, dict: lang === "en" ? en : undefined, catalog: {} } as unknown as Parameters<typeof I18nProvider>[0], view));
+  const page = (lang: "tr" | "en", view: ReactElement) => renderToStaticMarkup(createElement(I18nProvider, { lang, dict: lang === "en" ? en : undefined } as unknown as Parameters<typeof I18nProvider>[0], view));
   /** Bölümün ilk dalgasında, yükü adım adım artırarak bulunan ilk kıl payı tahmin. */
   const closeCall = (id: string, parts: ComponentKind[], ok: (f: WaveResult) => boolean) => {
     const bought = go({ ...go(newRun(1), { type: "start", scenario: id }), budget: 999 }, ...parts.map((kind) => ({ type: "place", kind }) as const));
@@ -277,13 +277,13 @@ describe("dalga panelinin ayrıntısı", () => {
     const sc = SCENARIOS.find((s) => s.id === "blog")!;
     const f = { ...forecast(run.board, sc.waves[0], run.mods, sc.latencyGoalMs)!, writeDemand: 7, dbWrites: 3.5 };
     const view = createElement(WaveBar, { run, topo: analyze(run.board, tTr), forecast: f, playing: false, onStart: nothing, onShow: nothing, onDial: nothing });
-    expect(renderToStaticMarkup(createElement(I18nProvider, { lang: "tr", catalog: {} } as unknown as Parameters<typeof I18nProvider>[0], view))).toContain(`Veritabanı: ${String(f.dbReads).replace(".", ",")} okuma, 3,5 yazma /sn`);
+    expect(renderToStaticMarkup(createElement(I18nProvider, { lang: "tr" } as unknown as Parameters<typeof I18nProvider>[0], view))).toContain(`Veritabanı: ${String(f.dbReads).replace(".", ",")} okuma, 3,5 yazma /sn`);
   });
   it("okuma payını motorun kullandığı gibi yazar: klasik bölümde en çok %95, yük modeli olanda olduğu gibi", () => {
     for (const s of SCENARIOS) {
       const run = go(newRun(1), { type: "start", scenario: s.id });
       s.waves.forEach((w, waveIndex) => {
-        const html = renderToStaticMarkup(createElement(I18nProvider, { lang: "tr", catalog: {} } as unknown as Parameters<typeof I18nProvider>[0], createElement(WaveBar, { run: { ...run, waveIndex }, topo: analyze(run.board, tTr), forecast: null, playing: false, onStart: nothing, onShow: nothing, onDial: nothing })));
+        const html = renderToStaticMarkup(createElement(I18nProvider, { lang: "tr" } as unknown as Parameters<typeof I18nProvider>[0], createElement(WaveBar, { run: { ...run, waveIndex }, topo: analyze(run.board, tTr), forecast: null, playing: false, onStart: nothing, onShow: nothing, onDial: nothing })));
         if (s.id === "supply-chain") return expect(html).not.toContain("okuma"); // veritabanı yok, pay da yok (ui-text.test.ts)
         expect(html, `${s.id} ${waveIndex + 1}`).toContain(`%${Math.round((s.level ? w.readShare : Math.min(0.95, w.readShare)) * 100)} okuma`);
       });

@@ -20,7 +20,6 @@ import { catalogOf, SCENARIOS, TUTORIAL } from "../../src/lib/game/scenario";
 import { simulate, type NodeLoad } from "../../src/lib/game/simulation";
 import { LEVEL_EVENTS } from "../../src/lib/game/tools/events";
 import { TOOL_NUMBERS, type ToolKind } from "../../src/lib/game/tools/numbers";
-import type { Catalog } from "../../src/lib/schema";
 import { plus } from "./design";
 import { boardOf, designOf, finalBuild, forecastOf } from "./kit";
 
@@ -262,7 +261,7 @@ describe("ayrıntı kartının durum rengi", () => {
     vi.stubGlobal("document", { documentElement: { clientWidth: 1280 } });
     vi.stubGlobal("window", { innerHeight: 800 });
     const card = createElement(HoverCard, { kind, rect: { left: 0, top: 0, width: 10, height: 10 }, hit: 0.6, load: { load: 0, util: 0, capacity: 10, unit: "", note: "", ...load } });
-    const html = renderToStaticMarkup(createElement(I18nProvider, { lang: "tr", catalog: {} as Catalog } as ComponentProps<typeof I18nProvider>, card));
+    const html = renderToStaticMarkup(createElement(I18nProvider, { lang: "tr" } as ComponentProps<typeof I18nProvider>, card));
     const m = html.match(/<p class="([^"]*is_[^"]*)">(.*?)<\/p>/)!;
     return `${m[1].match(/is_(ok|warn|bad|off)/)![1]} ${m[2].replace(/<[^>]*>/g, "")}`;
   };
