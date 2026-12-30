@@ -820,7 +820,7 @@ function IndustryPanel({ template, draft, tools, resources }: { template: SdDesi
         )}
       </div>
       <LocaleLink href="/resources" className="block text-xs text-accent-deep underline decoration-dotted">
-        {t("Tüm kaynaklar → Kaynak kütüphanesi")}
+        {t("Tüm kaynaklar →")}
       </LocaleLink>
     </div>
   );

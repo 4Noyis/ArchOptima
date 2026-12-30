@@ -10,7 +10,7 @@ import { sdLogo, sdLogos } from "@/lib/sd/logos";
 
 export const galleryMetadata = (lang: Lang): Metadata => {
   const { t } = getI18n(lang);
-  return { title: t("Sistem tasarımı — ArchOptima") };
+  return { title: t("Tasarım masası — ArchOptima") };
 };
 
 export function SystemDesignGallery({ lang }: { lang: Lang }) {
@@ -21,13 +21,12 @@ export function SystemDesignGallery({ lang }: { lang: Lang }) {
   const usedBy = new Map<string, string[]>();
   designs.forEach((d) => d.nodes.forEach((n) => n.tools.forEach((id) => usedBy.set(id, [...new Set([...(usedBy.get(id) ?? []), d.id])]))));
   const industry = designs.flatMap((d) => d.seenAt.map((s) => ({ ...s, design: d }))).sort((a, b) => a.company.localeCompare(b.company, lang) || b.year - a.year);
-  const link = (id: string) => res[id];
 
   return (
     <div className="mx-auto w-full max-w-[1400px] px-4 py-8 sm:px-5">
       <header className="max-w-3xl">
         <p className="text-xs font-semibold uppercase tracking-wider text-accent-deep">{t("Çalışma zamanı mimarisi")}</p>
-        <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">{t("Sistem tasarımı")}</h1>
+        <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">{t("Tasarım masası")}</h1>
         <p className="mt-2 text-muted">
           {t("Yük dengeleyici, önbellek, veritabanı, kuyruk, işçi… Bir uygulamanın çalışırken hangi bileşenlerden oluştuğunu ve verinin nasıl aktığını tasarlayın. Sektörde yaygın {n} şablondan başlayın ya da boş tuvalde kendi tasarımınızı kurun; 2D harita ve 3D fabrika görünümü aynı modeli gösterir.", { n: designs.length })}
         </p>
@@ -46,45 +45,6 @@ export function SystemDesignGallery({ lang }: { lang: Lang }) {
           </a>
         </div>
       </header>
-
-      {/* İsimlendirme */}
-      <section aria-labelledby="naming" className="mt-8 grid gap-4 rounded-2xl bg-panel p-5 shadow-paper ring-1 ring-line md:grid-cols-2">
-        <h2 id="naming" className="font-display text-lg font-semibold md:col-span-2">
-          {t("Planlayıcı ile Sistem tasarımı arasındaki fark")}
-        </h2>
-        <div>
-          <p className="text-sm font-semibold">{t("Planlayıcı → Teslimat hattı mimarisi (CI/CD)")}</p>
-          <p className="mt-1 text-sm text-muted">
-            {t("Kodun kaynaktan derleme, test, tarama ve onaylardan geçip ortamlara nasıl taşındığı. Literatürde")} <i>{"deployment pipeline"}</i> {t("ve")} <i>{"release engineering"}</i>{" "}
-            {t('diye geçer; "system design" olarak adlandırılmaz.')}
-          </p>
-          <ul className="mt-2 space-y-0.5 text-xs">
-            {["fowler-deployment-pipeline", "google-sre-release-engineering", "c4-deployment-diagram"].map((id) => link(id) && (
-              <li key={id}>
-                <a href={link(id)!.url} target="_blank" rel="noreferrer" className="text-accent-deep underline decoration-dotted">
-                  {link(id)!.title}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <p className="text-sm font-semibold">{t("Sistem tasarımı → Çalışma zamanı mimarisi")}</p>
-          <p className="mt-1 text-sm text-muted">
-            {t('Uygulama çalışırken istekleri karşılayan bileşenler ve aralarındaki veri akışı: DNS, CDN, yük dengeleyici, servisler, önbellek, veritabanı, kuyruk. "System design" (mülakat kitapları, System Design Primer) bu anlamda kullanılır; C4\'te')} <i>{"container diagram"}</i>
-            {t("'a karşılık gelir.")}
-          </p>
-          <ul className="mt-2 space-y-0.5 text-xs">
-            {["system-design-primer", "c4-container-diagram", "bytebytego-sdi-course"].map((id) => link(id) && (
-              <li key={id}>
-                <a href={link(id)!.url} target="_blank" rel="noreferrer" className="text-accent-deep underline decoration-dotted">
-                  {link(id)!.title}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
 
       {/* Şablonlar */}
       <section id="sablonlar" aria-labelledby="templates" className="mt-10 scroll-mt-20">
