@@ -152,7 +152,7 @@ describe("parça paneli", () => {
       expect(full, kind).toMatchObject({ tone: "ok", full: 0.5 });
       for (const free of [load({ load: 0, capacity: Infinity, util: 0 }), load({ capacity: Infinity, util: 0 }), load({ load: NaN, capacity: 0, util: NaN }), load({ util: Infinity })])
         expect(loadState(kind, free, t), kind).toEqual({ state: t("çalışıyor"), tone: "ok" });
-      expect(loadState(kind, load({ load: 0, capacity: 0, util: 0, down: true }), t), kind).toEqual({ state: t("ARIZA · trafik yok"), tone: "bad" });
+      expect(loadState(kind, load({ load: 0, capacity: 0, util: 0, down: true }), t), kind).toEqual({ state: t("Arıza, trafik yok"), tone: "bad" });
     }
     expect(loadState("client", load({ load: 87, capacity: Infinity, util: 0, unit: t("istek/sn") }), t)).toEqual({ load: `87 ${t("istek/sn")}` });
   });
@@ -192,7 +192,7 @@ describe("tahta", () => {
     // Ayarı kapalı parça: çalışmaz, ama arızalı da değildir; işareti gri çizgidir.
     const off = draw(View, "autoscaler", { load: 0, capacity: Infinity, util: 0, unit: "", note: "", off: true });
     expect(off).toMatch(/aria-label="[^"]*, kapalı"/);
-    expect(off).not.toMatch(/çalışıyor|arızalı|ARIZA|%\d/);
+    expect(off).not.toMatch(/çalışıyor|arızalı|Arıza|%\d/);
     expect(off).toContain('d="M5.4 8h5.2"');
     if (View === Board2D) expect(off).toContain("kapalı</small>");
     const client = draw(View, "client", { load: 212.5, capacity: Infinity, util: 0, unit: "istek/sn", note: "" });

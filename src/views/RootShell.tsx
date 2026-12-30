@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Fraunces, Geist, Geist_Mono } from "next/font/google";
+import { Barlow, Barlow_Semi_Condensed, Fraunces, Geist, Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
 import type { Lang } from "@/i18n/core";
 import { LangButtons, LangSwitch } from "@/i18n/LangSwitch";
@@ -10,6 +10,9 @@ import "@/app/globals.css";
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin", "latin-ext"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin", "latin-ext"] });
 const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin", "latin-ext"], axes: ["opsz", "SOFT"] });
+/** Kesim matı (docs/tema.md): metin Barlow; başlık, düğme, etiket ve sayılar Barlow Semi Condensed. */
+const barlow = Barlow({ variable: "--font-barlow", weight: ["400", "500"], subsets: ["latin", "latin-ext"] });
+const barlowCondensed = Barlow_Semi_Condensed({ variable: "--font-barlow-condensed", weight: ["500", "600"], subsets: ["latin", "latin-ext"] });
 
 export function rootMetadata(lang: Lang): Metadata {
   const { t } = getI18n(lang);
@@ -23,7 +26,7 @@ export function rootMetadata(lang: Lang): Metadata {
 export function RootShell({ lang, Provider, children }: { lang: Lang; Provider: React.ComponentType<{ children: React.ReactNode }>; children: React.ReactNode }) {
   const { t } = getI18n(lang);
   return (
-    <html lang={lang} className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased`}>
+    <html lang={lang} className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} ${barlow.variable} ${barlowCondensed.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col font-sans">
         <Provider>
           <header className="sticky top-0 z-30 border-b border-line bg-ink/85 backdrop-blur">

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Oyunun 3B sahnesi: teknik zemin üstünde izometrik servis modelleri, yer hattı bağlantılar ve akan istekler.
+ * Oyunun 3B sahnesi: kesim matının üstünde karton parçalar, izometrik servis modelleri, karton şerit bağlantılar ve akan istekler.
  * Tahta, seçim, yük ve durum dili 2B görünümle aynıdır. Simülasyon görselleştirmesidir; ölçülmüş trafik değildir.
  */
 import { Edges, OrbitControls, OrthographicCamera } from "@react-three/drei";
@@ -10,38 +10,39 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useT } from "@/i18n/context";
 import { readableHex, type Logo } from "@/lib/logos";
-import { CELLS, HEX, hexAt, hexCenter, linkPath, SPAN_X, SPAN_Y, type Pt } from "@/lib/game/hex";
+import { CELLS, hexAt, hexCenter, SPAN_X, SPAN_Y, type Pt } from "@/lib/game/hex";
+import { mat } from "@/lib/theme";
 import { SPECS, roleOf } from "@/lib/game/components";
 import { canConnect, label, linkKey, shortLabel, SOURCE_ROLES, type Cell, type GNode, type Link } from "@/lib/game/board";
 import { MODEL_HEIGHT, ROLE_COLOR } from "./isoModels";
-import { badge, cellMark, contactShadow, disposeScene, floorSheet, Model, packetMaterial } from "./scene3d";
+import { SHEET, stripPath } from "./ruler";
+import { badge, cellMark, disposeScene, matSheet, Model, packetMaterial } from "./scene3d";
 import { PrebuiltMark, type BoardProps } from "./Prebuilt";
 import { closeParts } from "./forecast";
 import { COLOR, StatusIcon, type Tone } from "./StatusIcon";
 import { hasLimit, idleState } from "./partStats";
-import { GAME_LOGOS, heatLabel, LINK_KIND, linkKind, linkTraffic, packetCount, TONE_COLOR, toneOf, type LinkKind, type ViewProps } from "./shared";
+import { GAME_LOGOS, heatLabel, LINK_KIND, linkKind, linkTraffic, packetCount, toneOf, type LinkKind, type ViewProps } from "./shared";
 import styles from "./board3d.module.css";
 
 /** Altıgenin kenarı (sahne birimi). */
 const R = 1.95;
 const CX = (SPAN_X / 2) * R;
 const CZ = (SPAN_Y / 2) * R;
-const W = (SPAN_X + HEX) * R;
-const D = (SPAN_Y + 2) * R;
 /** Modelin altındaki altıgen taban plakasının yarıçapı. */
 const BASE = 1.42;
-const PLATE = 0.14;
+const PLATE = 0.26;
 /** Model ölçeği. */
 const SCALE = 1.25;
-/** Zemin plakası hücrelerden biraz taşar. */
-const SW = W + 0.9;
-const SD = D + 0.7;
+/** Zemin plakası matın kendisidir. */
+const SW = SHEET.w * R;
+const SD = SHEET.h * R;
+const MAT_DEPTH = 0.4;
 type P = { x: number; z: number };
 function world(cell: Cell): P {
   const p = hexCenter(cell);
   return { x: p.x * R - CX, z: p.y * R - CZ };
 }
-const SLOTS = CELLS.map(world);
+const CENTERS = CELLS.map(hexCenter);
 
 /** Sabit izometrik bakış: önden, üstten ve sağdan üç yüz görünür. */
 const YAW = 0.3;
@@ -57,11 +58,11 @@ const CAMERA: [number, number, number] = [30 * COS_T * SIN_Y, TARGET[1] + 30 * S
 const logoTexture = (id: string, logo: Logo) => badge(id, logo.kind === "icon" ? logo.path : undefined, logo.kind === "mono" ? logo.text : undefined, readableHex(logo.hex));
 
 /** Zemine yatık doku katmanı. */
-function Decal({ map, at, size, color, opacity = 1, order = 1 }: { map: THREE.Texture; at: [number, number, number]; size: [number, number]; color?: string; opacity?: number; order?: number }) {
+function Decal({ map, at, size, order = 1 }: { map: THREE.Texture; at: [number, number, number]; size: [number, number]; order?: number }) {
   return (
     <mesh position={at} rotation={[-Math.PI / 2, 0, 0]} renderOrder={order}>
       <planeGeometry args={size} />
-      <meshBasicMaterial map={map} color={color ?? "#ffffff"} transparent opacity={opacity} depthWrite={false} />
+      <meshBasicMaterial map={map} transparent depthWrite={false} />
     </mesh>
   );
 }
@@ -93,15 +94,16 @@ function Machine({ node, selected, tone, overload, dim, target, animated, onDown
   });
   return (
     <group position={[at.x, 0, at.z]}>
-      <Decal map={contactShadow()} at={[0.22, 0.012, 0.12]} size={[3.7, 3.7]} opacity={0.6} />
+      {/* Karton plaka: yanı ve üstü ışıktan etkilenmez, 2B'deki iki renkle aynıdır */}
       <mesh position={[0, PLATE / 2, 0]} onPointerDown={onDown}>
         <cylinderGeometry args={[BASE, BASE, PLATE, 6]} />
-        <meshLambertMaterial color={target ? "#dcebff" : "#f8fbff"} />
-        <Edges threshold={30} lineWidth={1.2} color={target === false ? "#a7b5c8" : "#5d7291"} />
+        <meshBasicMaterial attach="material-0" color={mat.foamEdge} />
+        <meshBasicMaterial attach="material-1" color={dim ? mat.foam2 : mat.foam} />
+        <meshBasicMaterial attach="material-2" color={mat.foamEdge} />
       </mesh>
-      {/* Taban halkası durumu gösterir; seçim ve hedef mavi dış halkadır */}
+      {/* Taban halkası durumu gösterir; seçim ve hedef, matın üstündeki sarı çizgidir */}
       <HexRing inner={BASE - 0.2} outer={BASE - 0.07} y={PLATE + 0.006} color={COLOR[tone]} pulse={animated && overload} />
-      {(selected || target) && <HexRing inner={BASE + 0.04} outer={BASE + (selected ? 0.24 : 0.15)} y={0.03} color="#1f6feb" />}
+      {(selected || target) && <HexRing inner={BASE + 0.03} outer={BASE + (selected ? 0.26 : 0.14)} y={0.05} color={mat.cutter} />}
       <group
         ref={g}
         onPointerDown={onDown}
@@ -126,14 +128,14 @@ function Machine({ node, selected, tone, overload, dim, target, animated, onDown
       </group>
       {/* Bağlama noktası: tutup başka bir parçaya sürüklenir */}
       {onPort && (
-        <group position={[BASE * 0.87 + 0.1, 0.22, 0]} onPointerDown={onPort} onPointerOver={() => (document.body.style.cursor = "crosshair")} onPointerOut={() => (document.body.style.cursor = "")}>
+        <group position={[BASE * 0.87, PLATE + 0.1, -BASE / 2]} onPointerDown={onPort} onPointerOver={() => (document.body.style.cursor = "crosshair")} onPointerOut={() => (document.body.style.cursor = "")}>
           <mesh>
             <sphereGeometry args={[0.25, 20, 14]} />
-            <meshBasicMaterial color="#ffffff" />
+            <meshBasicMaterial color={mat.foam} />
           </mesh>
           <mesh position={[0.06, 0.08, 0.12]}>
             <sphereGeometry args={[0.17, 20, 14]} />
-            <meshBasicMaterial color="#1f6feb" />
+            <meshBasicMaterial color={mat.petrol} />
           </mesh>
           <mesh visible={false}>
             <sphereGeometry args={[0.6, 8, 6]} />
@@ -198,21 +200,22 @@ function Stream({ path, kind, live, focus, speed, animated, count, overload }: {
   const { color, shape } = LINK_KIND[kind];
   const width = focus ? 0.24 : 0.16;
   const key = path.map((p) => `${p.x.toFixed(3)},${p.y.toFixed(3)}`).join(";");
-  const { curve, len, casing, fill, end, yaw } = useMemo(() => {
+  const { curve, len, halo, casing, fill, end, yaw } = useMemo(() => {
     const pts = smooth(key.split(";").map((k) => k.split(",").map(Number)).map(([x, y]) => new THREE.Vector3(x * R - CX, 0.1, y * R - CZ)));
     const curve = new THREE.CurvePath<THREE.Vector3>();
     for (let i = 1; i < pts.length; i++) curve.add(new THREE.LineCurve3(pts[i - 1], pts[i]));
     const end = pts[pts.length - 1];
     const before = pts[pts.length - 2];
-    return { curve, len: curve.getLength(), casing: ribbon(pts, width + 0.16), fill: ribbon(pts, width), end, yaw: Math.atan2(end.x - before.x, end.z - before.z) };
+    return { curve, len: curve.getLength(), halo: ribbon(pts, width + 0.62), casing: ribbon(pts, width + 0.3), fill: ribbon(pts, width), end, yaw: Math.atan2(end.x - before.x, end.z - before.z) };
   }, [key, width]);
   const head = useMemo(() => arrowHead(), []);
   useEffect(
     () => () => {
+      halo.dispose();
       casing.dispose();
       fill.dispose();
     },
-    [casing, fill],
+    [halo, casing, fill],
   );
   useEffect(() => () => head.dispose(), [head]);
   const packets = useRef<THREE.Group>(null);
@@ -220,27 +223,27 @@ function Stream({ path, kind, live, focus, speed, animated, count, overload }: {
   const red = Math.ceil(n * Math.min(0.6, overload));
   const opacity = live ? 1 : 0.4;
   const size = focus ? 1.2 : 1;
-  // Ok ucu bileşenin altında kaybolmasın diye biraz geride durur.
-  const tip = { x: end.x - Math.sin(yaw) * 0.26, z: end.z - Math.cos(yaw) * 0.26 };
+  /** Ok üçgeninin ucu merkezinden bu kadar ileridedir: uç plakanın kenarına değer. */
+  const reach = 0.34 * size * 1.15;
+  const tip = { x: end.x - Math.sin(yaw) * reach, z: end.z - Math.cos(yaw) * reach };
   useFrame(({ clock }) => {
     if (!packets.current) return;
     packets.current.children.forEach((c, i) => {
       const t = animated && live ? ((clock.elapsedTime * speed) / len + i / n) % 1 : (i + 0.5) / n;
       c.position.copy(curve.getPointAt(t));
-      c.position.y = 0.22;
+      c.position.y = 0.24;
       c.visible = live;
     });
   });
   return (
     <group>
-      <group position={[0, -0.07, 0]}>
-        <Flat geometry={casing} color="#ffffff" opacity={opacity} order={2} />
-      </group>
-      <group position={[0, -0.065, 0]}>
-        <Flat geometry={fill} color={color} opacity={opacity} order={3} />
-      </group>
-      <Flat geometry={head} color="#ffffff" opacity={opacity} order={5} position={[tip.x, 0.14, tip.z]} yaw={yaw} scale={size * 1.5} />
-      <Flat geometry={head} color={color} opacity={opacity} order={6} position={[tip.x, 0.145, tip.z]} yaw={yaw} scale={size * 1.05} />
+      {/* Karton şerit: altındaki koyu kopya kalınlığı, seçiliyken sarı çizgi çevresi */}
+      {focus && <Flat geometry={halo} color={mat.cutter} opacity={opacity} order={2} position={[0, -0.09, 0]} />}
+      <Flat geometry={casing} color={mat.foamEdge} opacity={opacity} order={3} position={[0, -0.08, 0]} />
+      <Flat geometry={casing} color={mat.foam} opacity={opacity} order={4} position={[0, 0.02, 0]} />
+      <Flat geometry={head} color={mat.foam} opacity={opacity} order={4} position={[tip.x, 0.122, tip.z]} yaw={yaw} scale={size * 1.55} />
+      <Flat geometry={fill} color={color} opacity={opacity} order={5} position={[0, 0.025, 0]} />
+      <Flat geometry={head} color={color} opacity={opacity} order={6} position={[tip.x, 0.128, tip.z]} yaw={yaw} scale={size * 1.15} />
       <group ref={packets}>
         {Array.from({ length: n }, (_, i) => {
           const drop = red > 0 && i % Math.max(1, Math.round(n / red)) === 0;
@@ -373,23 +376,22 @@ export default function Board3D(props: BoardProps) {
         fallback={<div className={styles.fallback}>{t("Tarayıcınız WebGL desteklemiyor; 2D görünümü kullanın.")}</div>}
       >
         <OrthographicCamera makeDefault position={CAMERA} near={-200} far={400} zoom={34} />
-        {/* Üç yüz üç ton: üst açık, ön orta, sağ koyu */}
-        <ambientLight intensity={2} />
-        <directionalLight position={[-3.5, 9, 4]} intensity={1.5} />
-        <Decal map={contactShadow()} at={[0.4, -0.62, 0.6]} size={[SW * 1.22, SD * 1.32]} opacity={0.45} order={-3} />
-        <mesh position={[0, -0.28, 0]}>
-          <boxGeometry args={[SW, 0.55, SD]} />
-          <meshLambertMaterial color="#b4c5da" />
-          <Edges lineWidth={1.4} color="#7189a8" />
+        {/* Üç yüz üç ton: üst açık, ön orta, sağ koyu. Toplamı üst yüzde 1'i aşmaz: açık renkler yanmaz */}
+        <ambientLight intensity={1.7} />
+        <directionalLight position={[-3.5, 9, 4]} intensity={1.6} />
+        <mesh position={[0, -MAT_DEPTH / 2 - 0.01, 0]}>
+          <boxGeometry args={[SW, MAT_DEPTH, SD]} />
+          <meshBasicMaterial color={mat.deep} />
+          <Edges lineWidth={1.4} color={mat.line} />
         </mesh>
-        <Decal map={floorSheet(SW, SD, SLOTS, R * 0.94)} at={[0, 0, 0]} size={[SW, SD]} order={-1} />
-        {hoverPos && <Decal map={cellMark(hover!.ok)} at={[hoverPos.x, 0.014, hoverPos.z]} size={[R * 2.02, R * 2.02]} color={hover!.ok ? "#1f6feb" : TONE_COLOR.bad} />}
+        <Decal map={matSheet(CENTERS, 0.94)} at={[0, 0, 0]} size={[SW, SD]} order={-1} />
+        {hoverPos && <Decal map={cellMark(hover!.ok)} at={[hoverPos.x, 0.014, hoverPos.z]} size={[R * 2.02, R * 2.02]} />}
         {board.links.map((l) => {
           const a = pos(l.from);
           const b = pos(l.to);
           if (!a || !b) return null;
           const tu = forecast?.loads[l.to]?.util ?? 0;
-          return <Stream key={linkKey(l)} path={linkPath(a.at, b.at, board.nodes.filter((n) => n.id !== l.from && n.id !== l.to).map((n) => n.at), (BASE * 0.92) / R)} kind={linkKind(board, l)} live={!idle.has(l.from) && !idle.has(l.to)} focus={selection === l.from || selection === l.to} speed={speed(l)} animated={!reducedMotion} count={packetCount(linkTraffic(board, forecast?.loads, l), playing)} overload={tu > 1 ? (tu - 1) / tu : 0} />;
+          return <Stream key={linkKey(l)} path={stripPath(a.at, b.at, board.nodes.filter((n) => n.id !== l.from && n.id !== l.to).map((n) => n.at), BASE / R, 0)} kind={linkKind(board, l)} live={!idle.has(l.from) && !idle.has(l.to)} focus={selection === l.from || selection === l.to} speed={speed(l)} animated={!reducedMotion} count={packetCount(linkTraffic(board, forecast?.loads, l), playing)} overload={tu > 1 ? (tu - 1) / tu : 0} />;
         })}
         {board.nodes.map((n) => {
           const target = tool.type === "connect" && tool.from !== n.id ? canConnect(board, tool.from, n.id).ok : null;
@@ -466,7 +468,7 @@ export default function Board3D(props: BoardProps) {
                 {shortLabel(board, n.id, t)}
                 {util !== undefined && <span className={styles.pct}>{t("%{n}", { n: Math.round(util * 100) })}</span>}
                 {nearly && <span className={styles.close}>{t("kıl payı")}</span>}
-                {down && <span className={styles.down}>{t("ARIZA")}</span>}
+                {down && <span className={styles.down}>{t("Arıza")}</span>}
               </button>
             </div>
           );

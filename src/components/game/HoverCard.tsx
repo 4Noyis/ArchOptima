@@ -41,7 +41,7 @@ export const rateText = (kind: ComponentKind, load: NodeLoad, t: T) => t("{n} {u
 
 /** Tahtadaki parçanın durumu: yük ve doluluk; dolacak sınırı olmayan parçada yalnız çalıştığı. */
 export function loadText(kind: ComponentKind, load: NodeLoad, t: T): string {
-  if (load.down) return t("ARIZA · trafik yok");
+  if (load.down) return t("Arıza, trafik yok");
   if (!hasLimit(load)) return idleState(load, t).state;
   return `${rateText(kind, load, t)} · ${t("%{n}", { n: Math.round(load.util * 100) })} (${heatLabel(load.util, t)})`;
 }

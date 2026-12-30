@@ -1,4 +1,5 @@
 import { roleOf, SPECS, type ComponentKind } from "@/lib/game/components";
+import { mat } from "@/lib/theme";
 import { MODELS, ROLE_COLOR, type Prim, type Tone } from "./isoModels";
 
 /* 30° izometrik izdüşüm: üst yüz açık, sol yüz ana renk, sağ yüz koyu. */
@@ -13,10 +14,10 @@ const EY = Math.SQRT1_2;
 const mix = (c: string, to: string, pct: number) => `color-mix(in srgb, ${c}, ${to} ${pct}%)`;
 function faces(tone: Tone, color: string, led: string): [string, string, string] {
   if (tone === "led") return [led, led, led];
-  if (tone === "glass") return ["#ffffff", "#ffffff", "#dbe5f1"];
-  if (tone === "line") return ["#33486a", "#33486a", "#33486a"];
-  const c = tone === "light" ? mix(color, "#ffffff", 45) : tone === "dark" ? mix(color, "#0f1f38", 55) : color;
-  return [mix(c, "#ffffff", 32), c, mix(c, "#0f1f38", 30)];
+  if (tone === "glass") return [mat.foam, mat.foam, mat.foam2];
+  if (tone === "line") return [mat.inkMuted, mat.inkMuted, mat.inkMuted];
+  const c = tone === "light" ? mix(color, mat.foam, 45) : tone === "dark" ? mix(color, mat.ink, 55) : color;
+  return [mix(c, mat.foam, 32), c, mix(c, mat.ink, 30)];
 }
 
 /** Halkanın izleyiciye bakan yarısı. */
@@ -92,7 +93,7 @@ function viewBox(prims: Prim[]): string {
 const VIEW = Object.fromEntries(Object.entries(MODELS).map(([k, v]) => [k, viewBox(v)]));
 
 /** Servisin 3B sahnedeki modelinin küçük SVG hâli. `led` durum rengidir. */
-export function IsoIcon({ kind, led = "#dbe7f5", className }: { kind: ComponentKind; led?: string; className?: string }) {
+export function IsoIcon({ kind, led = mat.foamEdge, className }: { kind: ComponentKind; led?: string; className?: string }) {
   const shape = SPECS[kind].shape;
   return (
     <svg className={className} viewBox={VIEW[shape]} aria-hidden focusable="false">

@@ -42,6 +42,7 @@ import { byId, type Board, type Cell, type Link, type Topology } from "@/lib/gam
 import { roleOf, SPECS, type ComponentKind, type Role } from "@/lib/game/components";
 import type { ToolKind } from "@/lib/game/tools/numbers";
 import type { WaveResult } from "@/lib/game/simulation";
+import { ROLE_DEEP, STATUS, TRAFFIC } from "./colors";
 
 const icon = (i: SimpleIcon): Logo => ({ kind: "icon", title: i.title, hex: `#${i.hex}`, path: i.path });
 /** Markası olmayan araçların kısaltması. Dile bağlı değildir; adın kendisi yanında yazar. */
@@ -52,13 +53,8 @@ const MONOGRAM: Partial<Record<ToolKind, string>> = {
   "feature-flags": "FF", "green-env": "GE", "secret-scan": "SS", "isolated-runner": "IR", signer: "SG", admission: "AD", breaker: "CB", recon: "RC",
   "outbox-relay": "OB", saga: "SA", aggregator: "AG", recompute: "RE", "module-svc": "MS", "cdc-sync": "DC", acl: "AC", "geo-dns": "GD", "region-b": "B", "x-repl": "XR",
 };
-/** Kısaltmanın zemini: rol renginin, üstünde beyaz yazı okunacak kadar koyusu. */
-const MONO_HEX: Record<Role, string> = {
-  client: "#475569", edge: "#1a6d9e", lb: "#1552b8", app: "#3f5f93", cache: "#0e7489", queue: "#5049b5", db: "#2c539f",
-  replica: "#4a6db0", store: "#843e6c", worker: "#82489e", service: "#1f7696", control: "#56617a", gate: "#6257ad",
-};
 const monograms = Object.fromEntries(
-  (Object.entries(MONOGRAM) as [ToolKind, string][]).map(([kind, text]) => [kind, { kind: "mono", title: SPECS[kind].name, hex: MONO_HEX[roleOf(kind)], text } satisfies Logo]),
+  (Object.entries(MONOGRAM) as [ToolKind, string][]).map(([kind, text]) => [kind, { kind: "mono", title: SPECS[kind].name, hex: ROLE_DEEP[roleOf(kind)], text } satisfies Logo]),
 ) as Partial<Record<ToolKind, Logo>>;
 
 /** Simple Icons (CC0-1.0); logolar yalnız aracı tanımlamak için. */
@@ -76,9 +72,9 @@ export const GAME_LOGOS: Partial<Record<ComponentKind, Logo>> = {
   mysql: icon(siMysql),
   cassandra: icon(siApachecassandra),
   cdn: icon(siCloudflare),
-  memcached: { kind: "mono", title: "Memcached", hex: "#0e7f96", text: "MC" },
-  varnish: { kind: "mono", title: "Varnish", hex: "#2f7f9f", text: "V" },
-  replica: { kind: "mono", title: m("Okuma replikası"), hex: "#4a6db0", text: "R" },
+  memcached: { kind: "mono", title: "Memcached", hex: ROLE_DEEP.cache, text: "MC" },
+  varnish: { kind: "mono", title: "Varnish", hex: ROLE_DEEP.edge, text: "V" },
+  replica: { kind: "mono", title: m("Okuma replikası"), hex: ROLE_DEEP.replica, text: "R" },
   minio: icon(siMinio),
   ansible: icon(siAnsible),
   kong: icon(siKong),
@@ -120,9 +116,9 @@ export const gameLogo = (kind: ComponentKind, t: T): Logo | undefined => {
   return logo && { ...logo, title: t(logo.title) };
 };
 
-/** Durum dili bütün oyunda aynı: yeşil sağlıklı, sarı uyarı, kırmızı hata, gri trafik yok. Yanında hep biçimli işaret (StatusIcon) ve yazı bulunur. */
+/** Durum dili bütün oyunda aynı: yeşil sağlıklı, sarı uyarı, kırmızı hata, gri trafik yok (renkler: colors.ts). Yanında hep biçimli işaret (StatusIcon) ve yazı bulunur. */
 export type StatusTone = "ok" | "warn" | "bad" | "off";
-export const TONE_COLOR: Record<StatusTone, string> = { ok: "#15915a", warn: "#eab308", bad: "#d12f2f", off: "#a7b5c8" };
+export const TONE_COLOR: Record<StatusTone, string> = { ok: STATUS.ok, warn: STATUS.warn, bad: STATUS.bad, off: STATUS.off };
 /** Doluluk → durum (simülasyon tahmini). */
 export const toneOf = (util: number | undefined): StatusTone => (util === undefined || Number.isNaN(util) ? "off" : util < 0.6 ? "ok" : util < 1 ? "warn" : "bad");
 export const heat = (util: number | undefined): string => TONE_COLOR[toneOf(util)];
@@ -131,12 +127,12 @@ export const heatLabel = (util: number | undefined, t: T = tTr) => (util === und
 /** Trafik türü: çizginin rengi ve üstünde ilerleyen paketin biçimi. */
 export type PacketShape = "circle" | "diamond" | "square" | "bar" | "triangle" | "plus";
 export const LINK_KIND = mAll({
-  http: { color: "#1f6feb", shape: "circle", label: "HTTP isteği" },
-  cache: { color: "#0e8aa3", shape: "diamond", label: "Önbellek sorgusu" },
-  db: { color: "#2b4a86", shape: "square", label: "Veritabanı sorgusu" },
-  queue: { color: "#6c5fd3", shape: "bar", label: "Kuyruk mesajı" },
-  store: { color: "#a14d84", shape: "triangle", label: "Depo erişimi" },
-  job: { color: "#b86ad6", shape: "plus", label: "Arka plan işi" },
+  http: { color: TRAFFIC.http, shape: "circle", label: "HTTP isteği" },
+  cache: { color: TRAFFIC.cache, shape: "diamond", label: "Önbellek sorgusu" },
+  db: { color: TRAFFIC.db, shape: "square", label: "Veritabanı sorgusu" },
+  queue: { color: TRAFFIC.queue, shape: "bar", label: "Kuyruk mesajı" },
+  store: { color: TRAFFIC.store, shape: "triangle", label: "Depo erişimi" },
+  job: { color: TRAFFIC.job, shape: "plus", label: "Arka plan işi" },
 } as const satisfies Record<string, { color: string; shape: PacketShape; label: string }>);
 export type LinkKind = keyof typeof LINK_KIND;
 /** Paketin SVG yolu, merkezi (0,0). */
@@ -203,6 +199,3 @@ export function linkTraffic(b: Board, loads: WaveResult["loads"] | undefined, l:
 
 /** Trafik → bağlantı üzerinde aynı anda ilerleyen paket sayısı. */
 export const packetCount = (traffic: number, playing: boolean) => (traffic <= 0 ? 0 : Math.min(playing ? 26 : 18, Math.max(1, Math.round((traffic / 5) * (playing ? 1.5 : 1)))));
-
-/** Kart kategorisinin rengi. */
-export const CATEGORY_COLOR: Record<string, string> = mAll<Record<string, string>>({ Ekonomi: "#56677f", Kapasite: "#1f6feb", Veri: "#2b4a86", "Önbellek": "#0e8aa3", "Ağ": "#6c5fd3" });

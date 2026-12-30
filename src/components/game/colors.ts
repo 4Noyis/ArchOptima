@@ -1,0 +1,79 @@
+/**
+ * Oyunun renkleri. Temanın kendisi docs/tema.md ile src/lib/theme.ts'tedir; burada yalnız orada karşılığı olmayanlar durur:
+ * durum, trafik türü, rol, kart kategorisi ve kademe. Hepsi kartonun üstünde okunacak kadar koyudur, matın üstüne konmaz.
+ * CSS bu değerleri `gameVars` ile alır; stil dosyalarında ayrı renk yazılmaz.
+ */
+import { mAll } from "@/i18n/core";
+import type { Role } from "@/lib/game/components";
+import type { Tier } from "@/lib/game/scenario";
+import { mat } from "@/lib/theme";
+
+/** Durum: işaret, halka ve çubuk. Sarısı hardaldır; ana düğmenin sarısına benzemez. */
+export const STATUS = { ok: "#15803f", warn: "#b07f00", close: "#dc560a", bad: "#b81f1f", off: "#73827f" } as const;
+
+/** Trafik türü. Açıklıkları da farklıdır: renk körü oyuncu da çizgileri ayırır, paketin biçimi ayrıca söyler. */
+export const TRAFFIC = { http: mat.ink, cache: "#2a8fbe", db: "#3c55c0", queue: "#4a2688", store: "#b03d70", job: "#6b5030" } as const;
+
+/**
+ * Rol: renkli fon kartonları. Birkaç sakin aile vardır: petrol (trafiği dağıtan ve karşılayan), mavi (veri), mor (kuyruk),
+ * gül (depo), kraft (arka plan işi) ve gri karton (istemci, denetim). Aynı biçimi paylaşan roller açıklıkla da ayrılır.
+ */
+export const ROLE_COLOR: Record<Role, string> = {
+  client: "#93a19f",
+  edge: "#8db4cf",
+  lb: mat.petrol,
+  app: "#2f8f93",
+  service: "#8cc4bc",
+  cache: "#2a8fbe",
+  db: "#4059a0",
+  replica: "#93a5d2",
+  queue: "#8570bd",
+  store: "#b35c83",
+  worker: "#a97e4e",
+  gate: "#6b5030",
+  control: "#6f7b79",
+};
+/** Kısaltmanın zemini: rol renginin, üstünde beyaz yazı okunacak kadar koyusu. */
+export const ROLE_DEEP: Record<Role, string> = {
+  client: "#5a6967",
+  edge: "#3f6e8f",
+  lb: mat.petrol,
+  app: "#23757a",
+  service: "#35776f",
+  cache: "#1d73a0",
+  db: "#4059a0",
+  replica: "#5468a3",
+  queue: "#6c55a8",
+  store: "#9a4570",
+  worker: "#87602f",
+  gate: "#6b5030",
+  control: "#5a6967",
+};
+
+/** Kart kategorisi: bandın zemini ve yazısı. */
+export const CATEGORY_COLOR: Record<string, string> = mAll<Record<string, string>>({ Ekonomi: "#87602f", Kapasite: mat.petrol, Veri: "#3c55c0", "Önbellek": "#1d73a0", "Ağ": "#4a2688" });
+
+/** Kademe: petrol, zorlaştıkça koyulaşır. İlk ikisinin üstünde yazı mürekkep, ötekilerde karton rengidir. */
+export const TIER_COLOR: Record<Tier, { fill: string; text: string }> = {
+  kolay: { fill: "#cfe3e1", text: mat.ink },
+  orta: { fill: "#7fb8b7", text: mat.ink },
+  zor: { fill: mat.petrol, text: mat.foam },
+  uzman: { fill: "#0d3a3d", text: mat.foam },
+};
+
+/** `.game` ve deneme sayfasının kökünde tanımlanan CSS değişkenleri. */
+export const gameVars = {
+  "--ink": mat.ink,
+  "--muted": mat.inkMuted,
+  "--ok-line": STATUS.ok,
+  "--bad-line": STATUS.bad,
+  // Aynı renklerin yazı tonu
+  "--ok": "#0b6b40",
+  "--warn": "#7a5200",
+  "--close": "#a84300",
+  "--bad": "#a81c1c",
+  // Karton üstünde açık zemini
+  "--ok-soft": "#e3f1e8",
+  "--close-soft": "#fdeee0",
+  "--bad-soft": "#fae6e3",
+} as React.CSSProperties;

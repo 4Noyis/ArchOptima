@@ -1,5 +1,5 @@
-/* 3B görünüm: soğuk zemin ve modellerin altındaki servis etiketleri. */
-.board { position: absolute; inset: 0; background: linear-gradient(#e3eaf3, #d3deeb); }
+/* 3B görünüm: arkası sayfanın matıdır; parçaların altındaki etiketler küçük kartonlardır. Renkler game.module.css'teki gibi. */
+.board { position: absolute; inset: 0; }
 .labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .anchor { position: absolute; left: 0; top: 0; }
 .label {
@@ -8,29 +8,26 @@
   align-items: center;
   gap: 4px;
   transform: translate(-50%, 4px);
-  padding: 1px 6px;
-  border: 1px solid #5d7291;
-  border-radius: 6px;
-  background: #fff;
-  color: #0f1f38;
-  box-shadow: 0 2px 0 #5d729159;
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.45;
+  padding: 0 7px 1px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--color-foam);
+  color: var(--ink);
+  box-shadow: 0 3px 0 var(--color-foam-edge);
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  line-height: 1.45 !important;
   white-space: nowrap;
   cursor: grab;
   touch-action: none;
 }
-.label:hover { background: #e8f1ff; }
-.label:focus-visible { outline: 3px solid #1f6feb; outline-offset: 2px; }
-.selected, .selected:hover { border-color: #1552b8; background: #1552b8; color: #fff; }
-.idle { border-style: dashed; color: #465670; box-shadow: none; }
-.selected.idle { color: #fff; }
-.pct { font-family: var(--font-geist-mono), monospace; font-weight: 500; font-variant-numeric: tabular-nums; }
-.close { color: #a84300; }
-.selected .close { color: #fff; }
-.down { padding: 0 5px; border-radius: 4px; background: #b42318; color: #fff; font-size: 12px; }
+.label:hover { background: var(--color-foam-2); }
+.label:focus-visible { outline: 3px solid var(--color-cutter); outline-offset: 5px; }
+.selected { box-shadow: 0 0 0 3px var(--color-cutter); }
+.idle { color: var(--muted); }
+.pct { font-weight: 500; }
+.close { color: var(--close); }
+.down { padding: 0 5px; border-radius: 3px; background: var(--bad); color: var(--color-foam); }
 /* Telefonda etiket komşusunu örtmesin: kıl payını işaret (±) ve renk söyler, sözü dalga panelinde yazar. */
-@media (max-width: 600px) { .label { gap: 3px; padding: 1px 5px; font-size: 12px; } .close { display: none; } }
-.fallback { display: grid; place-items: center; height: 100%; color: #0f1f38; font-size: 15px; }
+@media (max-width: 600px) { .label { gap: 3px; padding: 0 5px 1px; font-size: 13px !important; } .close { display: none; } }
+.fallback { display: grid; place-items: center; height: 100%; color: var(--color-on-mat); }

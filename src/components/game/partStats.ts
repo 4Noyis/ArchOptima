@@ -35,7 +35,7 @@ export function passedText(kind: ComponentKind, board: Board, result: WaveResult
 export function loadState(kind: ComponentKind, load: NodeLoad, t: T): { load?: string; state?: string; tone?: StatusTone; full?: number } {
   const text = rateText(kind, load, t);
   if (kind === "client") return { load: text };
-  if (load.down) return { state: t("ARIZA · trafik yok"), tone: "bad" };
+  if (load.down) return { state: t("Arıza, trafik yok"), tone: "bad" };
   if (!hasLimit(load)) return idleState(load, t);
   return { load: text, state: `${t("%{n}", { n: Math.round(load.util * 100) })} (${heatLabel(load.util, t)})`, tone: toneOf(load.util), full: load.util };
 }
