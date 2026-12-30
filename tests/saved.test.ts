@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import Game from "@/components/game/Game";
 import { I18nProvider } from "@/i18n/context";
 import { tTr } from "@/i18n/core";
+import { loadCatalog } from "@/lib/catalog/load";
+import { linkSources } from "@/lib/game/levels/sources";
 import { scenarioOf, newRun, reduceRun, type Action, type Run } from "@/lib/game/run";
 import { OLDEST_SAVE, openSave, SAVE_VERSION, toSave, type Opened, type Scene } from "@/lib/game/saved";
 import { improve } from "./autoplay";
@@ -12,6 +14,7 @@ import { playRun } from "./arena/kit";
 /** `origin/main` (0d9c459) kodunun gerçekten kaydettiği beş `blog` koşusu: sürüm numarası, `answered` ve `dial` yok. */
 import old from "./fixtures/saved-main.json";
 
+const sources = linkSources(loadCatalog().resources, tTr);
 const screen = vi.hoisted(() => ({ now: null as unknown }));
 vi.mock("@/components/game/useRun", () => ({
   useRun: () => ({ ...(screen.now as object), dispatch: () => {}, start: () => {}, restart: () => {}, setScene: () => {}, setAcked: () => {} }),
@@ -20,7 +23,7 @@ vi.mock("next/image", () => ({ default: () => null }));
 /** Kaydı oyunun kendi ekranında çizer. */
 const draw = (now: Opened) => {
   screen.now = now;
-  return renderToStaticMarkup(createElement(I18nProvider, { lang: "tr", catalog: {} } as unknown as Parameters<typeof I18nProvider>[0], createElement(Game)));
+  return renderToStaticMarkup(createElement(I18nProvider, { lang: "tr", catalog: {} } as unknown as Parameters<typeof I18nProvider>[0], createElement(Game, { sources })));
 };
 
 const copy = <V>(x: V): V => JSON.parse(JSON.stringify(x));
