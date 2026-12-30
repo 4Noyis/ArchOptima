@@ -36,7 +36,7 @@ afterEach(() => void vi.unstubAllGlobals());
 
 const tEn = makeT(en);
 const go = (run: Run, ...actions: Action[]) => actions.reduce((r, a) => reduceRun(r, a, tTr), run);
-const html = (view: ReactElement) => renderToStaticMarkup(createElement(I18nProvider, { lang: "tr", catalog: {} } as unknown as Parameters<typeof I18nProvider>[0], view));
+const html = (view: ReactElement) => renderToStaticMarkup(createElement(I18nProvider, { lang: "tr" } as unknown as Parameters<typeof I18nProvider>[0], view));
 /** Etiketleri atılmış metin: ekranda okunan. */
 const text = (view: ReactElement) => html(view).replace(/<[^>]+>/g, " ").replace(/&lt;/g, "<").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ");
 const weather = LEVELS["weather-api"]!;
@@ -63,7 +63,7 @@ describe("bölüm kartı", () => {
     expect(card(pipeline.title)).not.toMatch(/yazma|önbellek/);
     expect(bar("supply-chain")).toContain("100 istek · 10 sn · ödül $45");
     expect(bar("supply-chain")).not.toMatch(/okuma|yazma/);
-    const english = renderToStaticMarkup(createElement(I18nProvider, { lang: "en", dict: en, catalog: {} } as unknown as Parameters<typeof I18nProvider>[0], createElement(ScenarioSelect, { current: "blog", onStart: nothing }))).replace(/<[^>]*>/g, " ");
+    const english = renderToStaticMarkup(createElement(I18nProvider, { lang: "en", dict: en } as unknown as Parameters<typeof I18nProvider>[0], createElement(ScenarioSelect, { current: "blog", onStart: nothing }))).replace(/<[^>]*>/g, " ");
     const cardEn = (title: string) => english.slice(english.indexOf(` ${tEn(title)} `)).split(tEn("Odak: {focus}", { focus: "" }).trim())[0];
     expect(cardEn(pipeline.title)).toMatch(/ms/);
     expect(cardEn(pipeline.title)).not.toMatch(/writes|cache/);

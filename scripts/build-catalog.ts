@@ -17,10 +17,8 @@ try {
   const catalog = loadCatalog();
   const counts = {
     kaynak: Object.keys(catalog.resources).length,
-    teknoloji: Object.keys(catalog.technologies).length,
-    aşama: Object.keys(catalog.stages).length,
-    desen: catalog.patterns.length,
-    "öneri kuralı": catalog.techRules.length,
+    şablon: catalog.sdDesigns.length,
+    araç: Object.keys(catalog.sdTools).length,
   };
   if (!checkOnly) {
     const out = path.join(process.cwd(), "src", "generated", "catalog.json");
