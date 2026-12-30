@@ -19,7 +19,7 @@ export function SiteNav() {
 export function NavLinks({ path }: { path?: string }) {
   const t = useT();
   return (
-    <nav aria-label={t("Site")} className="flex min-w-0 gap-3.5 self-stretch overflow-x-auto whitespace-nowrap font-condensed text-[15px] font-medium sm:gap-6 sm:text-base">
+    <nav aria-label={t("Site")} className="flex min-w-0 gap-2.5 self-stretch overflow-x-auto [scrollbar-width:none] whitespace-nowrap font-condensed text-[15px] font-medium sm:gap-6 sm:text-base">
       {LINKS.map(({ href, label }) => {
         // Alt sayfada (tek tasarım) bölümün bağlantısı işaretli kalır, ama "bu sayfa" sayılmaz.
         const current = path === href ? "page" : href !== "/" && path?.startsWith(`${href}/`) ? "true" : undefined;

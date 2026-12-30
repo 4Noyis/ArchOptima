@@ -147,7 +147,7 @@ function Thread({ id, sourceX, sourceY, targetX, targetY, sourcePosition, target
   const [sx, sy] = OUT[sourcePosition];
   const [ox, oy, turn] = OUT[targetPosition];
   const [endX, endY] = [targetX + ox * (ARROW * k - 5), targetY + oy * (ARROW * k - 5)];
-  const [path, labelX, labelY] = getSmoothStepPath({ sourceX: sourceX - sx * 9, sourceY: sourceY - sy * 9, sourcePosition, targetX: endX, targetY: endY, targetPosition, borderRadius: 3 * k });
+  const [path, labelX, labelY] = getSmoothStepPath({ sourceX: sourceX - sx * 9, sourceY: sourceY - sy * 9, sourcePosition, targetX: endX, targetY: endY, targetPosition, borderRadius: 3 * k, offset: 12 });
   const strip = Math.max(10, width + 6) * k;
   const head = (r: number) => `M${ARROW * k + r * 0.4} 0L${-r * 0.3} ${-r}V${r}z`;
   const at = `translate(${endX} ${endY}) rotate(${turn})`;

@@ -250,10 +250,10 @@ export function SdWorkspace({
           </div>
         )}
 
-        <div className="relative h-[min(72vh,680px)] min-h-[440px] overflow-hidden rounded-sheet border border-mat-line">
+        <div className="relative h-[440px] overflow-hidden sm:h-[min(72vh,680px)] sm:min-h-[440px] rounded-sheet border border-mat-line">
           {draft.nodes.length === 0 ? (
-            <div className="grid h-full place-items-center p-6 text-center text-on-mat-muted">
-              <div className="max-w-[52ch]">
+            <div className="mat-grid grid h-full place-items-center p-6 text-center text-on-mat-muted">
+              <div className="max-w-[52ch] bg-mat px-5 py-4">
                 <p className="font-condensed text-2xl font-semibold text-on-mat">{t("Tuval boş.")}</p>
                 <p className="mt-1">{editing ? t("Yukarıdan bir bileşen ekleyerek başlayın (ör. İstemci → Yük dengeleyici → Uygulama servisi).") : t("“Düzenle”yi açıp bileşen ekleyin ya da galeriden bir şablonla başlayın.")}</p>
               </div>
@@ -390,7 +390,7 @@ function SelectionPanel({
     return (
       <div className="space-y-3">
         <p className="text-ink-muted">{t("Haritada ya da 3D sahnede bir bileşene veya bağlantıya tıklayın. Klavyeyle: aşağıdaki listeden seçin.")}</p>
-        <ul className="divide-y divide-foam-edge border-y border-foam-edge" aria-label={t("Bileşenler")}>
+        <ul className="divide-y divide-foam-edge border-y border-foam-edge empty:hidden" aria-label={t("Bileşenler")}>
           {draft.nodes.map((n) => (
             <li key={n.id}>
               <button type="button" onClick={() => onSelect(nodeSel(n.id))} className="flex w-full items-center gap-2.5 py-1.5 text-left text-base font-medium hover:bg-foam-2 focus-visible:-outline-offset-2">

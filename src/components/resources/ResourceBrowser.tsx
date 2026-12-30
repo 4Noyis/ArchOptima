@@ -152,7 +152,7 @@ export function ResourceBrowser({ resources, usage, logos }: { resources: R[]; /
         <nav
           ref={nav}
           aria-label={t("Kategoriler")}
-          className="sticky top-14 z-20 flex gap-1 overflow-x-auto border-b border-foam-edge bg-foam px-2 py-1.5 max-lg:pt-2.5 lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:flex-col lg:gap-0 lg:overflow-y-auto lg:border-0 lg:py-8 lg:pr-0 lg:pl-5"
+          className="sticky top-14 z-20 flex gap-1 overflow-x-auto max-lg:[scrollbar-width:none] border-b border-foam-edge bg-foam px-2 py-1.5 max-lg:pt-2.5 lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:flex-col lg:gap-0 lg:overflow-y-auto lg:border-0 lg:py-8 lg:pr-0 lg:pl-5"
         >
           {groups.map(({ cat, items }) => {
             const label = t(resourceCategoryLabels[cat] ?? cat);
@@ -173,7 +173,7 @@ export function ResourceBrowser({ resources, usage, logos }: { resources: R[]; /
                 {count}
               </a>
             ) : (
-              <span key={cat} className={`${base} border-transparent text-ink-muted line-through decoration-foam-edge`}>
+              <span key={cat} className={`${base} border-transparent text-ink-muted`}>
                 {label}
                 {count}
               </span>

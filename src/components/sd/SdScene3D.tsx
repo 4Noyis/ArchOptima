@@ -126,7 +126,11 @@ function matTexture(w: number, d: number): THREE.CanvasTexture {
 /* ------------------------------------------------------------------ */
 
 /** Beyaz karton ya da ailenin renkli fon kartonu; ikisi de aynı ışığı alır. */
-const Card = ({ color = mat.foam, opacity }: { color?: string; opacity: number }) => <meshLambertMaterial color={color} transparent={opacity < 1} opacity={opacity} />;
+type Paint = { color?: string; opacity: number };
+// three.js `transparent` değerinin sonradan değişmesini görmez: solma başlayınca malzeme `key` ile yeniden kurulur.
+const Card = ({ color = mat.foam, opacity }: Paint) => <meshLambertMaterial key={opacity < 1 ? 1 : 0} color={color} transparent={opacity < 1} opacity={opacity} />;
+/** Işık almayan çizgi: rengi 2D haritadakiyle aynı kalır. */
+const Ink = ({ color, opacity }: Paint) => <meshBasicMaterial key={opacity < 1 ? 1 : 0} color={color} transparent={opacity < 1} opacity={opacity} />;
 
 /** Gövde beyaz maket kartonudur; türü biçiminden, ailesi üstündeki renkli karton şeritlerden okunur. */
 function Body({ shape, color, opacity }: { shape: Shape; color: string; opacity: number }) {
@@ -478,11 +482,10 @@ function Link({ edge, a, b, selected, dim, animated, onSelect }: { edge: SdEdge;
           )}
         </group>
       ))}
-      {/* Çizgi ışık almaz: rengi 2D haritadakiyle aynı kalır. */}
       {dashes.map((s, i) => (
         <mesh key={i} position={[s.mid.x, LINE_Y, s.mid.z]} rotation={[0, s.yaw, 0]}>
           <boxGeometry args={[width, 0.01, s.len + (m.dash ? 0 : width)]} />
-          <meshBasicMaterial color={m.color} transparent={dim} opacity={opacity} />
+          <Ink color={m.color} opacity={opacity} />
         </mesh>
       ))}
       {/* Yön oku: karton üçgen, üstünde türün renginde küçüğü */}
@@ -493,7 +496,7 @@ function Link({ edge, a, b, selected, dim, animated, onSelect }: { edge: SdEdge;
         </mesh>
         <mesh position={[0, 0.04, 0]}>
           <cylinderGeometry args={[0.22, 0.22, 0.02, 3]} />
-          <meshBasicMaterial color={m.color} transparent={dim} opacity={opacity} />
+          <Ink color={m.color} opacity={opacity} />
         </mesh>
       </group>
       {/* Taşınan paketler / mesajlar */}
@@ -502,7 +505,7 @@ function Link({ edge, a, b, selected, dim, animated, onSelect }: { edge: SdEdge;
           edge.kind === "async" || edge.kind === "manage" ? (
             <mesh key={i}>
               <boxGeometry args={[0.16, 0.16, 0.16]} />
-              <meshLambertMaterial color={m.color} transparent={dim} opacity={opacity} />
+              <Card color={m.color} opacity={opacity} />
             </mesh>
           ) : (
             <mesh key={i}>
