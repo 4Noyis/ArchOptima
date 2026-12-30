@@ -4,14 +4,19 @@
  */
 import { tTr, type T } from "@/i18n/core";
 import { BOARD, SPECS, roleOf, type ComponentKind, type Role } from "./components";
+import { LEVELS } from "./levels";
+import { analyzeLevel, canConnectLevel } from "./levels/links";
+import type { LevelDef } from "./levels/types";
 
 export type Cell = [number, number];
 export type GNode = { id: string; kind: ComponentKind; at: Cell; /** Satın alındığı dalga (0 tabanlı); bedava ise paid=0. */ boughtWave: number; paid: number };
 export type Link = { from: string; to: string };
-export type Board = { nodes: GNode[]; links: Link[] };
+export type Board = { nodes: GNode[]; links: Link[]; /** Yük modeli olan bölümün kimliği: bağlantı kuralları ve simülasyon ondan okunur. Klasik bölümlerde yok. */ level?: string };
 
 export const CLIENT_ID = "client";
-export const initialBoard = (): Board => ({ nodes: [{ id: CLIENT_ID, kind: "client", at: [...SPECS.client.home] as Cell, boughtWave: 0, paid: 0 }], links: [] });
+export const initialBoard = (level?: string): Board => ({ nodes: [{ id: CLIENT_ID, kind: "client", at: [...SPECS.client.home] as Cell, boughtWave: 0, paid: 0 }], links: [], ...(level ? { level } : {}) });
+/** Tahtanın bölüm tanımı; klasik bölümde undefined. */
+export const levelOf = (b: Board): LevelDef | undefined => (b.level ? LEVELS[b.level] : undefined);
 
 export const linkKey = (l: Link) => `${l.from}->${l.to}`;
 export const inBounds = ([c, r]: Cell) => Number.isInteger(c) && Number.isInteger(r) && c >= 0 && r >= 0 && c < BOARD.cols && r < BOARD.rows;
@@ -54,7 +59,7 @@ export function nextId(b: Board, kind: ComponentKind): string {
 }
 
 export type Check = { ok: true } | { ok: false; reason: string };
-const fail = (reason: string): Check => ({ ok: false, reason });
+export const fail = (reason: string): Check => ({ ok: false, reason });
 
 /** Hücreye yerleştirme/taşıma geçerli mi? */
 export function canOccupy(b: Board, at: Cell, movingId?: string, t: T = tTr): Check {
@@ -65,7 +70,7 @@ export function canOccupy(b: Board, at: Cell, movingId?: string, t: T = tTr): Ch
 }
 
 /** Bağlantı başlatabilen roller (sürükle-bağla portu bunlarda görünür). */
-export const SOURCE_ROLES: Role[] = ["client", "edge", "lb", "app", "queue", "db"];
+export const SOURCE_ROLES: Role[] = ["client", "edge", "lb", "app", "queue", "db", "store", "worker", "service", "control", "gate"];
 
 /** Bağlantı kurulabilir mi? Kurulamıyorsa oyuncuya gösterilecek neden. */
 export function canConnect(b: Board, from: string, to: string, t: T = tTr): Check {
@@ -75,6 +80,8 @@ export function canConnect(b: Board, from: string, to: string, t: T = tTr): Chec
   if (from === to) return fail(t("Bir bileşen kendisine bağlanamaz."));
   if (b.links.some((l) => l.from === from && l.to === to)) return fail(t("Bu bağlantı zaten var."));
   if (b.links.some((l) => l.from === to && l.to === from)) return fail(t("Ters yönde bağlantı zaten var; trafik tek yönde akar."));
+  const level = levelOf(b);
+  if (level) return canConnectLevel(level, b, a, z, t);
   const ra = roleOf(a.kind);
   const rz = roleOf(z.kind);
   const A = label(b, from, t);
@@ -97,7 +104,7 @@ export function canConnect(b: Board, from: string, to: string, t: T = tTr): Chec
   if (ra === "client" || ra === "edge") {
     const who = ra === "client" ? t("İstemci") : A;
     if (rz === "edge") {
-      if (ra === "edge") return fail(t("Tek kenar katmanı yeter; CDN'i doğrudan yük dengeleyiciye ya da sunucuya bağlayın."));
+      if (ra === "edge") return fail(t("Önde tek bir önbellek yeter; {a} parçasını doğrudan yük dengeleyiciye ya da sunucuya bağlayın.", { a: A }));
     } else if (rz !== "lb" && rz !== "app") return fail(t("{who} {z} katmanına doğrudan bağlanamaz: yetki denetimi atlanır, kimlik bilgileri istemcide kalır. Arada bir uygulama sunucusu olmalı.", { who, z: Z }));
     if (hasOut()) return fail(ra === "client" ? t("İstemcinin tek giriş noktası olur (tek DNS kaydı). Birden fazla sunucuya dağıtmak için önce bir yük dengeleyiciye bağlayın.") : t("{a} trafiği tek bir hedefe iletir; birden fazla sunucu için arkasına yük dengeleyici koyun.", { a: A }));
     return { ok: true };
@@ -105,7 +112,7 @@ export function canConnect(b: Board, from: string, to: string, t: T = tTr): Chec
   if (ra === "lb") {
     if (rz === "app") return { ok: true };
     if (rz === "lb") return fail(t("Bu prototipte tek kademeli yük dengeleme var; yük dengeleyiciyi doğrudan sunuculara bağlayın."));
-    if (rz === "edge") return fail(t("Ters yön: CDN trafiğin girişindedir; CDN'den yük dengeleyiciye bağlayın."));
+    if (rz === "edge") return fail(t("Ters yön: {z} trafiğin girişinde durur. Önce istemciyi ona, sonra onu yük dengeleyiciye bağlayın.", { z: Z }));
     return fail(t("{a} yalnız HTTP isteklerini sunuculara dağıtır; {z} ile konuşmaz.", { a: A, z: Z }));
   }
   if (ra === "queue") {
@@ -115,7 +122,7 @@ export function canConnect(b: Board, from: string, to: string, t: T = tTr): Chec
   }
   // ra === "app"
   if (rz === "app") return fail(t("Sunucular birbirine istek zinciri kurmaz; aynı veritabanını paylaşarak birlikte çalışırlar."));
-  if (rz === "lb" || rz === "edge") return fail(t("Ters yön: trafik {z} üzerinden sunucuya akar. Bağlantıyı {z}'den başlatın.", { z: Z }));
+  if (rz === "lb" || rz === "edge") return fail(t("Ters yön: trafik {z} üzerinden sunucuya akar. Bağlantıyı oradan sunucuya çizin.", { z: Z }));
   if (rz === "db" && hasOut("db")) return fail(t("{a} zaten bir veritabanına bağlı. Her sunucu tek birincil veritabanı kullanır; iki ayrı veritabanı veriyi böler.", { a: A }));
   if (rz === "cache" && hasOut("cache")) return fail(t("{a} zaten bir önbelleğe bağlı.", { a: A }));
   if (rz === "queue" && hasOut("queue")) return fail(t("{a} zaten bir kuyruğa yazıyor.", { a: A }));
@@ -133,7 +140,7 @@ export type Topology = {
   /** Çalışmayı engelleyen hata var mı? */
   valid: boolean;
   entry: GNode | null;
-  /** İstemcinin önündeki kenar önbelleği (CDN), varsa. */
+  /** İstemcinin önündeki kenar önbelleği (CDN ya da Varnish), varsa. */
   edge: GNode | null;
   lb: GNode | null;
   /** İstemciden ulaşılabilen ve trafiği gerçekten taşıyan sunucular. */
@@ -148,11 +155,15 @@ export type Topology = {
   replicas: GNode[];
   /** Yük taşımayan (boşta) bileşenler. */
   idle: string[];
+  /** Trafiğe bağlı parçaların kimlikleri (istemci dahil). */
+  active: ReadonlySet<string>;
 };
 
-const out = (b: Board, id: string, role?: Role) => b.links.filter((l) => l.from === id).map((l) => byId(b, l.to)!).filter((n) => n && (!role || roleOf(n.kind) === role));
+export const out = (b: Board, id: string, role?: Role) => b.links.filter((l) => l.from === id).map((l) => byId(b, l.to)!).filter((n) => n && (!role || roleOf(n.kind) === role));
 
 export function analyze(b: Board, t: T = tTr): Topology {
+  const level = levelOf(b);
+  if (level) return analyzeLevel(level, b, t);
   const issues: Issue[] = [];
   const err = (text: string, nodes: string[] = []) => issues.push({ level: "error", text, nodes });
   const warn = (text: string, nodes: string[] = []) => issues.push({ level: "warn", text, nodes });
@@ -167,7 +178,7 @@ export function analyze(b: Board, t: T = tTr): Topology {
   }
   let lb: GNode | null = null;
   let apps: GNode[] = [];
-  if (!entry) err(t("İstemci hiçbir bileşene bağlı değil: istekler sisteme giremiyor. İstemciyi bir sunucuya, yük dengeleyiciye ya da CDN'e bağlayın."), [client.id]);
+  if (!entry) err(t("İstemci hiçbir bileşene bağlı değil: istekler sisteme giremiyor. İstemciyi bir sunucuya ya da onun önündeki bir parçaya bağlayın."), [client.id]);
   else if (front && roleOf(front.kind) === "lb") {
     lb = front;
     apps = out(b, lb.id, "app");
@@ -206,5 +217,5 @@ export function analyze(b: Board, t: T = tTr): Topology {
   if (!lb && front) active.add(front.id);
   const idle = b.nodes.filter((n) => !active.has(n.id)).map((n) => n.id);
   for (const id of idle) warn(t("{name} trafik yolunda değil: bütçe harcandı ama yük taşımıyor.", { name: label(b, id, t) }), [id]);
-  return { issues, valid: !issues.some((i) => i.level === "error"), entry, edge, lb, apps, db, cacheOf, queueOf, replicas, idle };
+  return { issues, valid: !issues.some((i) => i.level === "error"), entry, edge, lb, apps, db, cacheOf, queueOf, replicas, idle, active };
 }

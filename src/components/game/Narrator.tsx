@@ -231,7 +231,7 @@ function Preload({ line, sizes }: { line?: Line; sizes: string }) {
 const FACE_SIZES = "(max-width: 640px) 130px, 320px";
 
 /** Tam ekran anlatım: arka plan kararır, anlatıcı satırları sırayla söyler. Metinler Türkçe anahtardır, burada çevrilir. */
-export function Narrator({ lines, choices, quiz = false, onClose }: { lines: readonly Line[]; /** Son satırda gösterilen seçenekler. */ choices: readonly NarratorChoice[]; /** Son satır bir soru: seçenekler alt alta cevap olarak dizilir. */ quiz?: boolean; /** "Atla" ya da Esc. */ onClose: () => void }) {
+export function Narrator({ lines, choices, quiz = false, note, onClose }: { lines: readonly Line[]; /** Son satırda gösterilen seçenekler. */ choices: readonly NarratorChoice[]; /** Son satır bir soru: seçenekler alt alta cevap olarak dizilir. */ quiz?: boolean; /** Balonun üstündeki küçük bilgi satırı (çevrilmiş metin). */ note?: string; /** "Atla" ya da Esc. */ onClose: () => void }) {
   const t = useT();
   const reduced = useMedia("(prefers-reduced-motion: reduce)");
   const phone = useMedia("(max-width: 640px)");
@@ -395,6 +395,11 @@ export function Narrator({ lines, choices, quiz = false, onClose }: { lines: rea
         <div ref={bubble} className={css.bubbleCell}>
           <NameTag name={t(NARRATOR_NAME)} />
           <Bubble tail={!phone ? side : side === "right" ? "downRight" : "down"}>
+            {note && (
+              <p className={css.hint} role="status">
+                {note}
+              </p>
+            )}
             <p className={css.text} aria-hidden>
               {text.slice(0, n)}
               <span className={css.unsaid}>{text.slice(n)}</span>
@@ -553,6 +558,7 @@ export function Coach({ line, step, total, onNext, onQuit }: { line: Line; step:
                     <button
                       ref={main}
                       type="button"
+                      data-next
                       className={`${css.btn} ${css.btnMain}`}
                       onClick={() => {
                         coachRefocus = true;

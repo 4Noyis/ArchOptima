@@ -5,9 +5,12 @@
  * Tüm sayılar oyun varsayımıdır; gerçek benchmark değildir.
  */
 import { mAll, tTr, type T } from "@/i18n/core";
+import { SHOP, type ComponentKind } from "./components";
 import type { EventId } from "./events";
+import { LEVEL_ORDER, LEVELS } from "./levels";
+import type { LevelDef } from "./levels/types";
 
-export type Wave = { requests: number; seconds: number; readShare: number; spike: number; label: string; /** Başarıyla geçilince kazanılan bütçe. */ reward: number; /** Bu aşamanın istek dışındaki konusu. */ event?: EventId };
+export type Wave = { requests: number; seconds: number; readShare: number; spike: number; label: string; /** Başarıyla geçilince kazanılan bütçe. */ reward: number; /** Bu aşamanın istek dışındaki konusu. */ event?: EventId; /** Bölümün yük modeline ek değerler. */ x?: Readonly<Record<string, number>>; /** Bu dalgada çalışmayan parça sayısı. */ down?: Readonly<Partial<Record<ComponentKind, number>>>; /** Bu dalgada çalışmayan veritabanı düğümü sayısı. */ dbDown?: number; /** Yalnız gösterim: olayın düşürdüğü tür → işini devralan tür (devralan yoksa null). Hesap değişmez; ilk parça tahtada arızalı görünür, yükü yedeğinde yazar. */ struck?: Readonly<Partial<Record<ComponentKind, ComponentKind | null>>> };
 export type Tier = "kolay" | "orta" | "zor" | "uzman";
 export type Scenario = {
   id: string;
@@ -26,7 +29,13 @@ export type Scenario = {
   /** Redis temel isabet oranı: verinin önbelleğe ne kadar uygun olduğu. */
   cacheHit: number;
   waves: readonly Wave[];
+  /** Bu bölümde satılan bileşenler. Tasarımı docs/arena/levels altında; yoksa ortak katalog kullanılır. */
+  catalog?: readonly ComponentKind[];
+  /** Bölüm sözleşmesiyle yazılmışsa (levels/): yük modeli, kurallar, ayar, kartlar, yıldızlar. */
+  level?: LevelDef;
 };
+/** Senaryonun mağazası. */
+export const catalogOf = (sc: Scenario): readonly ComponentKind[] => sc.catalog ?? SHOP;
 
 export const TIER_ORDER: Tier[] = ["kolay", "orta", "zor", "uzman"];
 /* Kademe kimlikleri çeviri tablolarının dışında tanımlanır: kimlikler çevrilmez. */
@@ -56,12 +65,13 @@ export const URL_SHORTENER: Scenario = mAll<Scenario>({
   ],
 });
 
-export const SCENARIOS: readonly Scenario[] = mAll<readonly Scenario[]>([
+/** Eski ortak motorla oynanan senaryolar; bir bölüm levels/ altında yazılınca onun yerini alır. */
+const CLASSIC: readonly Scenario[] = mAll<readonly Scenario[]>([
   /* ------------------------------ Kolay ------------------------------ */
   {
     id: "blog", title: "Kişisel Blog", tier: EASY, stars: 1,
-    blurb: "Yazılar nadiren değişir, çok okunur. İlk mimarini kurmak için en rahat yer.",
-    focus: "İstemci → sunucu → veritabanı temel hattı",
+    blurb: "Çok okur, az yazı. Aynı yazıyı ikinci kez okutmak neden bedavaya gelmeli, burada görürsün.",
+    focus: "Önbellek: aynı cevabı veritabanına iki kez sormamak",
     objective: goal(600), budget: 100, latencyGoalMs: 600, cacheHit: 0.75,
     waves: [
       w(80, 0.92, 1, 30, "campaign", "Açılış yazısı"),
@@ -69,6 +79,8 @@ export const SCENARIOS: readonly Scenario[] = mAll<readonly Scenario[]>([
       w(260, 0.9, 1.1, 50, "hotKey", "Popüler yazı"),
       w(360, 0.9, 1.15, 0, "bots", "Arama motoru taraması"),
     ],
+    // Kafka bilerek var: işe yarar görünür ama bu bölümün yükü okumadır.
+    catalog: ["varnish", "nginx", "python", "node", "redis", "memcached", "kafka", "sqlite", "mysql"],
   },
   {
     id: "pastebin", title: "Pastebin", tier: EASY, stars: 2,
@@ -239,6 +251,19 @@ export const SCENARIOS: readonly Scenario[] = mAll<readonly Scenario[]>([
   },
 ]);
 
+/** Bölüm tanımından senaryo. */
+const fromLevel = (l: LevelDef): Scenario => ({
+  id: l.id, title: l.title, tier: l.data.tier, stars: l.data.stars, blurb: l.blurb, focus: l.focus,
+  objective: goal(l.data.latencyGoalMs), budget: l.data.budget, latencyGoalMs: l.data.latencyGoalMs, cacheHit: l.data.cacheHit,
+  waves: l.data.waves.map((wave, i) => ({ ...wave, seconds: 10, label: l.waves[i] })),
+  catalog: l.data.catalog, level: l,
+});
+const orderOf = (id: string) => (LEVEL_ORDER as readonly string[]).indexOf(id);
+/** Oyundaki senaryolar: kademeye, sonra tasarımdaki sıraya göre. Yıldız sayısı kademe içindeki sıradır. */
+export const SCENARIOS: readonly Scenario[] = [...CLASSIC.filter((s) => !LEVELS[s.id]), ...Object.values(LEVELS).map(fromLevel)]
+  .sort((a, b) => TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier) || orderOf(a.id) - orderOf(b.id))
+  .map((s, _, all) => ({ ...s, stars: all.filter((x) => x.tier === s.tier).findIndex((x) => x.id === s.id) + 1 }));
+
 /** Öğretici bölüm: numaralı senaryolardan ayrıdır; adımları tutorial.ts içinde. */
 export const TUTORIAL: Scenario = mAll<Scenario>({
   id: "tutorial", title: "Öğretici", tier: EASY, stars: 0,
@@ -249,6 +274,7 @@ export const TUTORIAL: Scenario = mAll<Scenario>({
     w(150, 0.9, 1, 50, "campaign", "İlk deneme"),
     w(340, 0.9, 1, 0, "coldCache", "Küçük kalabalık"),
   ],
+  catalog: ["nginx", "python", "node", "redis", "memcached", "sqlite", "mysql"],
 });
 export const isScenario = (id: string) => id === TUTORIAL.id || SCENARIOS.some((s) => s.id === id);
 

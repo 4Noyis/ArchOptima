@@ -4,8 +4,11 @@
  * Etkiler SİMÜLASYON varsayımıdır.
  */
 import { mAll } from "@/i18n/core";
+import { LEVEL_EVENTS, type LevelEventId } from "./tools/events";
 
-export type EventId = "campaign" | "bots" | "coldCache" | "serverCrash" | "hotKey" | "gcPause" | "dbBackup" | "noisyNeighbor" | "regionLag";
+/** Genel olaylar: etkileri eventEffect içinde. Bölüme özel olanların etkisi bölümün yük modelindedir. */
+export type CoreEventId = "campaign" | "bots" | "coldCache" | "serverCrash" | "hotKey" | "gcPause" | "dbBackup" | "noisyNeighbor" | "regionLag";
+export type EventId = CoreEventId | LevelEventId;
 
 export type GameEvent = {
   id: EventId;
@@ -17,41 +20,41 @@ export type GameEvent = {
   counter: string;
 };
 
-export const EVENTS: Record<EventId, GameEvent> = mAll<Record<EventId, GameEvent>>({
+const CORE_EVENTS: Record<CoreEventId, GameEvent> = mAll<Record<CoreEventId, GameEvent>>({
   campaign: {
-    id: "campaign", icon: "✎", title: "Kampanya linkleri", topic: "Yazma yükü",
-    effect: "Pazarlama ekibi toplu kısa link üretiyor: yazma payı +%10.",
-    counter: "Yazmada güçlü bir veritabanı (Cassandra) ya da Kafka ile toplu yazma; önbellek yazmalara yardım etmez.",
+    id: "campaign", icon: "✎", title: "Kampanya günü", topic: "Yazma yükü",
+    effect: "Kampanya çok sayıda yeni kayıt getiriyor: yazmaların payı 10 puan artar.",
+    counter: "Veritabanında yazmalara yetecek kapasite bırakın; önbellek yazmalara yardım etmez.",
   },
   bots: {
     id: "bots", icon: "⚑", title: "Bot taraması", topic: "Güvenlik",
     effect: "Tarayıcı botları tepe trafiğe +%35 ek yük bindirir.",
-    counter: "Girişteki süzgeçler botları keser: CDN %80, HAProxy %70, Nginx %40.",
+    counter: "Girişe bot süzen bir parça koyun; botların ne kadarını kestiği katalogda yazar.",
   },
   coldCache: {
     id: "coldCache", icon: "❄", title: "Deploy sonrası soğuk önbellek", topic: "Önbellek",
-    effect: "Yeni sürüm önbelleği boşalttı: Redis isabeti bu dalga 25 puan düşer.",
+    effect: "Yeni sürüm önbelleği boşalttı: önbellek isabeti bu dalga 25 puan düşer.",
     counter: "Önbellek ısıtma kartı etkiyi siler; güçlü veritabanı ıskaları karşılar.",
   },
   serverCrash: {
     id: "serverCrash", icon: "⚠", title: "Sunucu arızası", topic: "Dayanıklılık",
     effect: "Tahtaya ilk kurduğunuz uygulama sunucusu dalga boyunca çöker; yükünü diğerleri taşır.",
-    counter: "HAProxy arkasında yedek sunucu. Tek sunucuyla tüm istekler düşer.",
+    counter: "Yük dengeleyicinin arkasında yedek sunucu bulundurun; biri çökünce kalanlar bütün yükü taşıyabilmeli. Tek sunucuyla bütün istekler düşer.",
   },
   hotKey: {
-    id: "hotKey", icon: "♨", title: "Viral sıcak link", topic: "Veri erişimi",
-    effect: "Tek bir link milyonlarca kez açılıyor. Redis'e bağlı sunucularda isabet +15 puan; Redis'siz veritabanında satır çekişmesi okuma kapasitesini %15 düşürür.",
-    counter: "Tüm sunucuları Redis'e bağlayın.",
+    id: "hotKey", icon: "♨", title: "Herkes aynı kaydı istiyor", topic: "Veri erişimi",
+    effect: "Tek bir kayıt milyonlarca kez okunuyor. Önbelleğe bağlı sunucularda isabet 15 puan artar; önbellek yoksa veritabanının okuma kapasitesi %15 düşer.",
+    counter: "Tüm sunucuları önbelleğe bağlayın. Kaydı önbellekten başka bir parça tutuyorsa orada boş kapasite bırakın.",
   },
   gcPause: {
-    id: "gcPause", icon: "⌛", title: "Çöp toplama duraklaması", topic: "Çalışma zamanı",
-    effect: "Bellek baskısı: Node.js ve Java sunucularının kapasitesi %25 düşer, taban gecikmesi +40 ms artar.",
-    counter: "Go ve Python sunucuları etkilenmez; Node.js/Java ağırlıklı kurulumlara yedek kapasite ekleyin.",
+    id: "gcPause", icon: "⧗", title: "Çöp toplama duraklaması", topic: "Çalışma zamanı",
+    effect: "Bellek baskısı: Node.js ve Java sunucularının kapasitesi %25 düşer, taban gecikmesi 40 ms artar.",
+    counter: "Bu duraklamadan etkilenmeyen bir sunucu türü seçin ya da yedek kapasite ekleyin; hangisinin etkilendiği katalogda yazar.",
   },
   dbBackup: {
     id: "dbBackup", icon: "⛁", title: "Veritabanı yedeği", topic: "Operasyon",
     effect: "Yedekleme işi diski meşgul eder: veritabanı okuma ve yazma kapasitesi %25 düşer.",
-    counter: "Önbellek ya da okuma replikası ile okumaları, Kafka ile yazmaları azaltın; sorgu optimizasyonu kartı da yardımcı olur.",
+    counter: "Veritabanında yedek sürerken de yetecek boş yer bırakın. Önbellek, okuma replikası ve sorgu optimizasyonu kartı yer açar; biri yetmezse ikincisini ekleyin.",
   },
   noisyNeighbor: {
     id: "noisyNeighbor", icon: "≋", title: "Gürültülü komşu", topic: "Altyapı",
@@ -60,10 +63,12 @@ export const EVENTS: Record<EventId, GameEvent> = mAll<Record<EventId, GameEvent
   },
   regionLag: {
     id: "regionLag", icon: "◎", title: "Bölgeler arası ağ gecikmesi", topic: "Ağ",
-    effect: "Kullanıcıların bir kısmı uzak bölgeden geliyor: her isteğe sabit +60 ms eklenir.",
-    counter: "Kuyrukları kısa tutun (düşük doluluk), Go ve HAProxy keep-alive ile tabanı düşürün.",
+    effect: "Kullanıcıların bir kısmı uzak bölgeden geliyor: CDN'in yanıtlamadığı her isteğe +60 ms eklenir.",
+    counter: "Parçaları fazla doldurmayın; dolu parça isteği bekletir. Go sunucular da süreyi kısaltır.",
   },
 });
+
+export const EVENTS: Record<EventId, GameEvent> = { ...CORE_EVENTS, ...LEVEL_EVENTS };
 
 /** Olay etkisinin simülasyona girdisi. */
 export type EventEffect = {

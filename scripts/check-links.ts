@@ -8,17 +8,29 @@ import { loadCatalog } from "../src/lib/catalog/load";
 
 const BOT_BLOCK = new Set([401, 403, 429, 444, 999]);
 
-async function check(url: string): Promise<number> {
+async function request(url: string): Promise<number> {
   try {
     const res = await fetch(url, {
       redirect: "follow",
-      headers: { "user-agent": "Mozilla/5.0 (compatible; ArchOptimaLinkCheck/1.0)" },
+      headers: {
+        "user-agent": "Mozilla/5.0 (compatible; ArchOptimaLinkCheck/1.0)",
+        // HTML istediğini söylemeyen isteğe bazı siteler (uber.com) 406 döner.
+        accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+      },
       signal: AbortSignal.timeout(15000),
     });
     return res.status;
   } catch {
     return 0;
   }
+}
+
+/** Ağ hatası ve 5xx çoğunlukla anlıktır: bir kez daha dener. 404 gibi kesin cevapları olduğu gibi döner. */
+async function check(url: string): Promise<number> {
+  const status = await request(url);
+  if (status !== 0 && status < 500) return status;
+  await new Promise((resolve) => setTimeout(resolve, 3000));
+  return request(url);
 }
 
 async function main() {

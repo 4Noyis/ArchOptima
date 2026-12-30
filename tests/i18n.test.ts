@@ -14,7 +14,7 @@ const root = process.cwd();
 const only = (process.env.I18N_ONLY ?? "src").split(",");
 const read = (f: string): Dict => JSON.parse(fs.readFileSync(f, "utf8"));
 const uiDir = path.join(root, "src/i18n/en");
-const uiFiles = fs.readdirSync(uiDir).filter((f) => f.endsWith(".json"));
+const uiFiles = (fs.readdirSync(uiDir, { recursive: true }) as string[]).filter((f) => f.endsWith(".json"));
 const ui: Dict = Object.assign({}, ...uiFiles.map((f) => read(path.join(uiDir, f))));
 
 const TR_CHAR = /[çğıöşüÇĞİÖŞÜ]/;
