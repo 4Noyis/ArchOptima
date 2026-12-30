@@ -582,6 +582,7 @@ export default function Game() {
       {/* Sürüklenen hayalet */}
       {drag?.moved && (
         <div className={styles.ghost} style={{ transform: `translate(${drag.x + 12}px, ${drag.y + 12}px)` }} aria-hidden>
+          {drag.cell && !hoverOk(run, drag.payload, drag.cell) && <StatusIcon tone="bad" size={15} />}
           {drag.payload.type === "place" ? `${t(SPECS[drag.payload.kind].name)} · ${money(SPECS[drag.payload.kind].cost)}` : drag.payload.type === "move" ? t("Taşı: {name}", { name: label(run.board, drag.payload.id, t) }) : t("Bağla: {name} →", { name: label(run.board, drag.payload.from, t) })}
           {!drag.cell && ` · ${t("tahtaya bırak")}`}
         </div>

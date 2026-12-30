@@ -158,6 +158,7 @@ export default function Board2D(props: BoardProps) {
             return (
               <g key={c.join()} className={`${styles.cell} ${on ? (hover.ok ? styles.cellOk : styles.cellBad) : ""}`} onClick={onBackground}>
                 <polygon points={polygon(o, 0.94)} />
+                {on && !hover.ok && <polygon points={polygon(o, 0.88)} className={styles.cellBadLine} />}
                 <path d={on ? (hover.ok ? "M-12 1L-3 10L13-8" : "M-10-10L10 10M10-10L-10 10") : "M-8 0H8M0-8V8"} transform={`translate(${o.x} ${o.y})`} />
               </g>
             );

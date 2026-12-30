@@ -8,8 +8,8 @@ import type { Role } from "@/lib/game/components";
 import type { Tier } from "@/lib/game/scenario";
 import { mat } from "@/lib/theme";
 
-/** Durum: işaret, halka ve çubuk. Sarısı hardaldır; ana düğmenin sarısına benzemez. */
-export const STATUS = { ok: "#15803f", warn: "#b07f00", close: "#dc560a", bad: "#b81f1f", off: "#73827f" } as const;
+/** Durum: işaret, halka ve çubuk. Sarısı hardaldır; ana düğmenin sarısına benzemez. Koyuluk sarıdan kırmızıya artar: renk körü oyuncu da sırayı görür. */
+export const STATUS = { ok: "#15803f", warn: "#b28200", close: "#c94c00", bad: "#a30f24", off: "#73827f" } as const;
 
 /** Trafik türü. Açıklıkları da farklıdır: renk körü oyuncu da çizgileri ayırır, paketin biçimi ayrıca söyler. */
 export const TRAFFIC = { http: mat.ink, cache: "#2a8fbe", db: "#3c55c0", queue: "#4a2688", store: "#b03d70", job: "#6b5030" } as const;
@@ -71,7 +71,7 @@ export const gameVars = {
   "--ok": "#0b6b40",
   "--warn": "#7a5200",
   "--close": "#a84300",
-  "--bad": "#a81c1c",
+  "--bad": STATUS.bad,
   // Karton üstünde açık zemini
   "--ok-soft": "#e3f1e8",
   "--close-soft": "#fdeee0",
