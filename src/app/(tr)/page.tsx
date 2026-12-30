@@ -1,1 +1,5 @@
-export { Planner as default } from "@/components/planner/Planner";
+import { ArenaPage } from "@/views/ArenaPage";
+
+export default function Page() {
+  return <ArenaPage lang="tr" />;
+}

@@ -32,7 +32,7 @@ function open() {
   const box = Object.assign(new EventTarget(), { nodeType: 1, tagName: "DIV", namespaceURI: "http://www.w3.org/1999/xhtml", ownerDocument: doc, textContent: "" });
   vi.stubGlobal("window", Object.assign(win, { document: doc, localStorage: local, sessionStorage: session, HTMLIFrameElement: class {} }));
   root = createRoot(box as unknown as Element);
-  act(() => root!.render(createElement(I18nProvider, { lang: "tr", catalog: {} } as unknown as Parameters<typeof I18nProvider>[0], createElement(Probe))));
+  act(() => root!.render(createElement(I18nProvider, { lang: "tr" } as unknown as Parameters<typeof I18nProvider>[0], createElement(Probe))));
 }
 const leave = () => void win.dispatchEvent(new Event("pagehide"));
 const reload = () => {

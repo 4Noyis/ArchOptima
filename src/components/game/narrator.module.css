@@ -3,6 +3,8 @@
 
 /* ------------------------------ Tam ekran ------------------------------ */
 .modal { position: fixed; inset: 0; z-index: 80; overflow: hidden; user-select: none; touch-action: none; cursor: pointer; outline: none; }
+/* Oyun ana sayfadır: konuşma sürerken de üst menü ve dil düğmesi çalışır */
+:global(body):has(.modal) > :global(header) { z-index: 81; }
 .dim { position: absolute; inset: 0; display: block; animation: fadeIn .25s ease both; }
 .shade { fill: rgb(10 22 42 / 0.58); }
 .markerInk { stroke: #0f1f38; stroke-width: 7; fill: none; }

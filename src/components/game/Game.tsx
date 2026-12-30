@@ -11,10 +11,12 @@ import { BOARD, SPECS, roleOf, type ComponentKind } from "@/lib/game/components"
 import { affordable, reduceRun, refundFor, scenarioOf, type Run } from "@/lib/game/run";
 import { SCENARIOS, TUTORIAL } from "@/lib/game/scenario";
 import { dialParts } from "@/lib/game/levels/dial";
+import type { LevelSources as Sources } from "@/lib/game/levels/sources";
 import type { LevelDef } from "@/lib/game/levels/types";
 import { askLines, CHECKPOINT_REWARD, checkpointAfter, endLine, replyLine, storyOf, WELCOME, type Quiz } from "@/lib/game/story";
 import { currentStep, TUTORIAL_STEPS } from "@/lib/game/tutorial";
 import ScenarioSelect from "./ScenarioSelect";
+import { LevelSources } from "./LevelSources";
 import { Coach, Narrator, NarratorNote, type NarratorChoice } from "./Narrator";
 import { IsoIcon } from "./IsoIcon";
 import { COLOR, StatusIcon } from "./StatusIcon";
@@ -67,7 +69,7 @@ function useReducedMotion() {
 const money = (n: number) => `$${n}`;
 const pct = (u: number, t: T) => t("%{n}", { n: Math.round(u * 100) });
 
-export default function Game() {
+export default function Game({ sources }: { /** Bölüm → kaynakları; sunucudan hazır gelir. */ sources: Record<string, Sources> }) {
   const { lang, t } = useI18n();
   const { run, dispatch, start: startScenario, restart, scene, setScene, acked, setAcked } = useRun();
   const runRef = useRef(run);
@@ -326,10 +328,6 @@ export default function Game() {
   if (run.phase === "select")
     return (
       <main className={styles.game}>
-        <div className={styles.top}>
-          <span className={styles.eyebrow}>{t("ARCHOPTIMA / MİMARİ ARENASI")}</span>
-          <span>{t("OYUN PROTOTİPİ · SİMÜLASYON")}</span>
-        </div>
         <ScenarioSelect current={run.scenario} onStart={startScenario} />
       </main>
     );
@@ -529,6 +527,7 @@ export default function Game() {
                     </button>
                   </div>
                 </section>
+                <LevelSources {...sources[sc.id]} />
               </div>
             )}
           </div>

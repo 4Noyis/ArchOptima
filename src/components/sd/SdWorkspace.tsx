@@ -4,7 +4,7 @@ import { ReactFlowProvider } from "@xyflow/react";
 import dynamic from "next/dynamic";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ToolLogo } from "@/components/ToolLogo";
-import type { ViewApi } from "@/components/diagram/viewApi";
+import type { ViewApi } from "./viewApi";
 import type { SdDesign, SdEdgeKind, SdKind, SdNode, SdTool } from "@/lib/schema";
 import { sdEdgeKinds } from "@/lib/schema";
 import {
@@ -820,7 +820,7 @@ function IndustryPanel({ template, draft, tools, resources }: { template: SdDesi
         )}
       </div>
       <LocaleLink href="/resources" className="block text-xs text-accent-deep underline decoration-dotted">
-        {t("Tüm kaynaklar → Kaynak kütüphanesi")}
+        {t("Tüm kaynaklar →")}
       </LocaleLink>
     </div>
   );

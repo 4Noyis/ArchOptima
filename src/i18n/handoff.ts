@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 
 /**
  * Dil değişince sayfa yeniden yüklenir (iki dilin kök düzeni ayrı). Yalnız bellekte duran işin
- * (profil, oyun koşusu) kaybolmaması için geçiş anında sessionStorage'a bırakılır, yeni sayfada bir kez okunur.
+ * (oyun koşusu) kaybolmaması için geçiş anında sessionStorage'a bırakılır, yeni sayfada bir kez okunur.
  */
 const PREFIX = "archoptima.handoff.";
 const savers = new Map<string, () => unknown>();

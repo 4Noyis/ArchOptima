@@ -22,7 +22,7 @@ import type { SdNode, SdTool } from "@/lib/schema";
 import { edgeKey, edgeMeta, edgeSel, kindMeta, nodeSel, type SdDraft } from "@/lib/sd/model";
 import { sdLogo } from "@/lib/sd/logos";
 import { useT } from "@/i18n/context";
-import type { ViewApiRef } from "@/components/diagram/viewApi";
+import type { ViewApiRef } from "./viewApi";
 
 export const COL = 240;
 export const ROW = 116;

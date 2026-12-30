@@ -1,7 +1,7 @@
 # ArchOptima Kaynak Kütüphanesi
 
-ArchOptima'nın verdiği her öneri, bu klasördeki kaynaklardan en az birine bağlanır.
-Kullanıcı bir önerinin **nereden geldiğini** ve **neden verildiğini** buradan görür.
+Arenadaki bölümler ve tasarım masasındaki şablonlar bu klasördeki kaynaklara dayanır; kalanlar ek okuma içindir.
+Oyuncu bir mimarinin **nereden geldiğini** buradan görür.
 
 | Dosya | İçerik |
 | --- | --- |
@@ -45,7 +45,7 @@ Kullanıcı bir önerinin **nereden geldiğini** ve **neden verildiğini** burad
     Kendi cümlelerinizle 2-3 cümlelik özet.
   keyPoints:                    # opsiyonel
     - section: "Bölüm / başlık"
-      note: "Bu bölümün önerilerle ilgili ana fikri"
+      note: "Bu bölümün ana fikri, kendi cümlenizle"
 ```
 
 Ardından doğrulayın:
@@ -55,14 +55,17 @@ npm run catalog:check   # şema + referans bütünlüğü
 npm run links:check     # URL'lerin erişilebilirliği
 ```
 
-Bir desen (`catalog/patterns/*.yaml`) kaynağa şöyle bağlanır:
+Tasarım masasının bir şablonu (`catalog/system-design/designs/*.yaml`) kaynağa şöyle bağlanır:
 
 ```yaml
-references:
-  - resource: argocd-docs
-    section: "Best Practices"
-    why: "Kaynak kodu ve ortam manifestlerinin ayrı depolarda tutulmasını önerir."
+refs:
+  - resource: bytebytego-sdi-course
+    section: "Distributed Message Queue"
+    why: "Bölümler, aracılar, tüketici grupları ve teslim garantisi."
 ```
+
+Bir arena bölümü iki yerde bağlanır: tasarım belgesinin başındaki `sources` listesi ile "Sources" tablosu
+(`docs/arena/levels/*.md`) ve oyunun okuduğu `src/lib/game/levels/sources.ts`. `npm test` ikisini karşılaştırır.
 
 ## Obsidian ile eşitleme
 

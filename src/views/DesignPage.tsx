@@ -15,7 +15,7 @@ export async function designMetadata(lang: Lang, params: Promise<{ id: string }>
   const { t, catalog } = getI18n(lang);
   const { id } = await params;
   const d = catalog.sdDesigns.find((x) => x.id === id);
-  return { title: d ? t("{title} — Sistem tasarımı — ArchOptima", { title: d.title }) : t("Sistem tasarımı — ArchOptima") };
+  return { title: d ? t("{title} — Tasarım masası — ArchOptima", { title: d.title }) : t("Tasarım masası — ArchOptima") };
 }
 
 export function DesignPage({ lang, params }: { lang: Lang; params: Promise<{ id: string }> }) {
@@ -48,7 +48,7 @@ async function Design({ lang, params }: { lang: Lang; params: Promise<{ id: stri
     <>
       <nav aria-label={t("Konum")} className="text-xs text-muted">
         <LocaleLink href="/system-design" className="underline decoration-dotted hover:text-text">
-          {t("Sistem tasarımı")}
+          {t("Tasarım masası")}
         </LocaleLink>{" "}
         / {t(categoryLabels[design.category])}
       </nav>

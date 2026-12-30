@@ -15,7 +15,7 @@ import { edgeKey, edgeMeta, edgeSel, kindMeta, nodeSel, type SdDraft, type Shape
 import { sdLogos } from "@/lib/sd/logos";
 import { useT } from "@/i18n/context";
 import { palette } from "@/lib/theme";
-import type { ViewApiRef } from "@/components/diagram/viewApi";
+import type { ViewApiRef } from "./viewApi";
 
 const SX = 3.4;
 const SZ = 2.3;
