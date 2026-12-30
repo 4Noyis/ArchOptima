@@ -76,4 +76,8 @@ export const gameVars = {
   "--ok-soft": "#e3f1e8",
   "--close-soft": "#fdeee0",
   "--bad-soft": "#fae6e3",
+  // Çizimlerde
+  "--tint": TIER_COLOR.orta.fill,
+  "--cache": TRAFFIC.cache,
+  "--queue": TRAFFIC.queue,
 } as React.CSSProperties;

@@ -18,7 +18,7 @@
   font-family: var(--font-barlow), system-ui, sans-serif;
   font-size: 16px;
   /* Barlow'un rakamları kendiliğinden eş genişlikte değildir: değişen sayı satırı oynatmasın */
- 
+  font-variant-numeric: tabular-nums;
 }
 :global(body):has(.game) { background: var(--color-mat); }
 .wave, .catalog, .inspector, .finish, .toast, .playback, .segment, .zoom, .tutorialCard, .introSheet { --focus: var(--color-petrol); }

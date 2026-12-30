@@ -2,7 +2,7 @@
 
 /**
  * Canlı akış denemesi (/game/lab): boş tahta, serbest bağlantı, gerçek zamanlı dalga.
- * Bilerek gri: yalnız oyun mantığı denenir, sanat sonra gelecek. Kurallar src/lib/game/live/engine.ts içinde.
+ * Arenayla aynı masada durur: mat, karton parçalar, sarı cetvel. Kurallar src/lib/game/live/engine.ts içinde.
  */
 import { useEffect, useReducer, useRef, useState } from "react";
 import { useI18n } from "@/i18n/context";
@@ -10,7 +10,7 @@ import { tenths } from "@/i18n/core";
 import { useHandoff } from "@/i18n/handoff";
 import { averageSeconds, byId, newLive, problem, reduce, refund, unlocked, type Live, type Node, type PartKind, type Pos, type Target } from "@/lib/game/live/engine";
 import { CLIENT_NAME, GOALS, MAX_HEARTS, MAX_LEVEL, PARTS, upgradeCost, WAVES, WHY, WON, type Kind, type ReqKind } from "@/lib/game/live/level";
-import { sketchFonts } from "../fonts";
+import { gameVars } from "../colors";
 import { Narrator, NarratorNote } from "../Narrator";
 import css from "./live.module.css";
 
@@ -19,6 +19,8 @@ const H = 360;
 const px = (p: Pos): Pos => ({ x: 50 + p.x * 100, y: 72 + p.y * 82 });
 const cell = (p: Pos): Pos => ({ x: (p.x - 50) / 100, y: (p.y - 72) / 82 });
 const R = 32;
+/** Matın tahtanın dışında kalan payı; cetvel buradadır. */
+const EDGE = 16;
 
 const ICON: Record<Kind, string> = {
   client: "M-6 -6a6 6 0 1 0 12 0a6 6 0 1 0-12 0M-13 14a13 10 0 0 1 26 0",
@@ -166,7 +168,8 @@ export default function LiveGame() {
 
   return (
     <main
-      className={`${css.page} ${sketchFonts}`}
+      className={css.page}
+      style={gameVars}
       onPointerMove={move}
       onPointerUp={drop}
       onPointerCancel={() => setDrag(null)}
@@ -197,7 +200,13 @@ export default function LiveGame() {
       </div>
 
       <div className={css.scroll}>
-        <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className={css.board} role="group" aria-label={t("Tahta")} onClick={() => (setSel(null), setWiring(null))}>
+        <svg ref={svg} viewBox={`${-EDGE} ${-EDGE} ${W + 2 * EDGE} ${H + 2 * EDGE}`} className={css.board} role="group" aria-label={t("Tahta")} onClick={() => (setSel(null), setWiring(null))}>
+          <g aria-hidden="true">
+            <path d={Array.from({ length: 37 }, (_, i) => `M${i * 25} 0V${H}`).join("") + Array.from({ length: 18 }, (_, i) => `M0 ${-10 + i * 20.5 + 20.5}H${W}`).join("")} className={css.grid} />
+            <rect width={W} height={H} className={css.frame} />
+            {Array.from({ length: 9 }, (_, i) => <text key={`c${i}`} x={px({ x: i, y: 0 }).x} y={5} className={css.mark}>{i + 1}</text>)}
+            {Array.from({ length: 4 }, (_, i) => <text key={`r${i}`} x={0} y={px({ x: 0, y: i }).y + 5} className={css.mark}>{i + 1}</text>)}
+          </g>
           {s.links.map((l) => {
             const a = px(byId(s, l.from)!);
             const b = px(byId(s, l.to)!);
@@ -207,6 +216,7 @@ export default function LiveGame() {
             const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
             return (
               <g key={`${l.from}>${l.to}`} className={css.link} data-hot={hot} data-on={on} role="button" tabIndex={0} aria-label={t("Bağlantı: {from} → {to}", { from: t(nameOf(byId(s, l.from)!.kind)), to: t(nameOf(byId(s, l.to)!.kind)) })} onClick={(e) => (e.stopPropagation(), choose())} onKeyDown={press(choose)}>
+                <path d={`M${a.x} ${a.y}L${b.x} ${b.y}`} transform="translate(0 4)" className={css.under} />
                 <path d={`M${a.x} ${a.y}L${b.x} ${b.y}`} className={css.road} />
                 <path d="M-5 -6L4 0L-5 6" transform={`translate(${(a.x + b.x) / 2} ${(a.y + b.y) / 2}) rotate(${angle})`} className={css.arrow} />
               </g>
@@ -239,7 +249,8 @@ export default function LiveGame() {
                   onClick={(e) => (e.stopPropagation(), pick(n))}
                   onKeyDown={press(() => pick(n))}
                 >
-                  <rect x={-R} y={-R + 2} width={2 * R} height={2 * R - 4} rx="13" />
+                  <rect x={-R} y={-R + 7} width={2 * R} height={2 * R - 4} rx="3" className={css.edge} />
+                  <rect x={-R} y={-R + 2} width={2 * R} height={2 * R - 4} rx="3" className={css.face} />
                   <path d={ICON[n.kind]} />
                 </g>
                 {n.queue.slice(0, 14).map((r, i) => (
@@ -265,7 +276,7 @@ export default function LiveGame() {
           })}
           {drag?.at && drag.d.what === "new" && (
             <g transform={`translate(${drag.at.x} ${drag.at.y})`} className={css.ghost}>
-              <rect x={-R} y={-R} width={2 * R} height={2 * R} rx="13" />
+              <rect x={-R} y={-R} width={2 * R} height={2 * R} rx="3" className={css.face} />
               <path d={ICON[drag.d.kind]} />
             </g>
           )}

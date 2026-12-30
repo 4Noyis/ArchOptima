@@ -81,7 +81,7 @@ function holePath(b: Box, { vw, vh, head }: View) {
   const w = Math.min(vw - 5, b.x + b.w + 6) - x;
   const h = Math.min(vh - 5, b.y + b.h + 6) - y;
   if (w < 24 || h < 24) return null;
-  return { d: rounded(x, y, w, h, 10), x, y, w, h };
+  return { d: rounded(x, y, w, h, 4), x, y, w, h };
 }
 
 function Marker({ d }: { d: string }) {
@@ -125,7 +125,7 @@ type Tail = Side | "down" | "downRight" | "none";
 
 /** Balonun çizimi ölçülen piksel boyutuna göre yapılır; böylece köşeler ve kuyruk uzayınca bozulmaz. */
 function bubblePath(w: number, h: number, tail: Tail, s: number) {
-  const r = 12;
+  const r = 4;
   const y = Math.max(r + 14, Math.min(h - r - 14, h * 0.5));
   const left = tail === "left" ? `V${y + 13 * s}L${-24 * s} ${y}L0 ${y - 13 * s}V${r}` : `V${r}`;
   const right = tail === "right" ? `V${y - 13 * s}L${w + 24 * s} ${y}L${w} ${y + 13 * s}V${h - r}` : `V${h - r}`;
@@ -149,7 +149,7 @@ function Bubble({ tail, small, className = "", children }: { tail: Tail; small?:
     <div ref={ref} className={`${css.bubble} ${small ? css.small : ""} ${d ? "" : css.undrawn} ${className}`}>
       {d && (
         <svg className={css.art} width={size.w} height={size.h} viewBox={`0 0 ${size.w} ${size.h}`} aria-hidden focusable="false">
-          <path d={d} className={css.shadow} transform="translate(0 5)" />
+          <path d={d} className={css.thick} transform="translate(0 5)" />
           <path d={d} className={css.body} />
         </svg>
       )}
@@ -202,9 +202,7 @@ function Avatar({ line, side = "left", beat, sizes, className = "" }: { line: Li
   return (
     <div className={`${css.avatar} ${side === "right" ? css.facingLeft : ""} ${className}`} aria-hidden>
       <div key={beat} className={css[`mood_${mood}`]}>
-        <div className={css.breathe}>
-          <Image src={POSES[pose][side]} alt="" sizes={sizes} loading="eager" className={css.face} draggable={false} />
-        </div>
+        <Image src={POSES[pose][side]} alt="" sizes={sizes} loading="eager" className={css.face} draggable={false} />
       </div>
       <Doodle key={`${beat}-${pose}`} mood={mood} asking={pose === "think"} />
     </div>
@@ -433,9 +431,6 @@ export function Narrator({ lines, choices, quiz = false, note, onClose }: { line
                 ) : (
                   <button ref={next} type="button" className={`${css.btn} ${css.btnMain}`} onClick={advance}>
                     {t("Devam")}
-                    <svg className={css.nextArrow} viewBox="0 0 30 18" aria-hidden focusable="false">
-                      <path d="M2 9H26M19 2L26 9L19 16" />
-                    </svg>
                   </button>
                 )}
               </span>
