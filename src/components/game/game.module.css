@@ -408,8 +408,10 @@
 /* Kademenin rengi mat üstünde karton halkanın içinde durur */
 .tierDot { display: grid; width: 20px; height: 23px; padding: 3px; background: var(--color-foam); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
 .tierDot::before { content: ""; background: var(--tier); clip-path: inherit; }
-.scenarioGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 20px 18px; margin: 16px 0 0; padding: 0; list-style: none; }
-.scenarioCard { position: relative; display: flex; flex-direction: column; gap: 10px; width: 100%; height: 100%; padding: 16px 16px 15px; border: 0; border-radius: 4px; background: var(--color-foam); color: var(--ink); text-align: left; box-shadow: 0 5px 0 var(--color-foam-edge); cursor: pointer; transition: translate .12s, box-shadow .12s; }
+.scenarioGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 10px 18px; margin: 16px 0 0; padding: 0; list-style: none; }
+/* Yan yana kartların dokuz satırı ortaktır: sayılar, konular ve hedefler aynı hizada okunur */
+.scenarioGrid > li { display: grid; grid-row: span 9; grid-template-rows: subgrid; margin-bottom: 10px; }
+.scenarioCard { position: relative; display: grid; grid-row: 1 / -1; grid-template-rows: subgrid; align-items: start; width: 100%; padding: 16px 16px 15px; border: 0; border-radius: 4px; background: var(--color-foam); color: var(--ink); text-align: left; box-shadow: 0 5px 0 var(--color-foam-edge); cursor: pointer; transition: translate .12s, box-shadow .12s; }
 .game .scenarioCard { font-family: var(--font-barlow), system-ui, sans-serif; }
 .scenarioCard:hover, .scenarioCard:focus-visible { translate: 0 -3px; box-shadow: 0 8px 0 var(--color-foam-edge); }
 .scenarioCard:active { translate: 0 5px; box-shadow: none; }
@@ -426,7 +428,7 @@
 .nextTag { background: var(--ink); color: var(--color-on-mat); }
 .scenarioCard strong { font-size: 23px; line-height: 1.15; }
 .scenarioBlurb { line-height: 1.45; }
-.scenarioStats { display: flex; flex-wrap: wrap; gap: 2px 13px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--color-foam-edge); color: var(--muted); font-size: 14px; }
+.scenarioStats { display: flex; flex-wrap: wrap; gap: 2px 13px; padding-top: 10px; border-top: 1px solid var(--color-foam-edge); color: var(--muted); font-size: 14px; }
 .scenarioStats b { color: var(--ink); font-size: 16px; }
 .scenarioEvents { display: flex; flex-wrap: wrap; gap: 5px; }
 .scenarioEvents i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 3px; background: var(--color-foam-2); color: var(--color-petrol); font-size: 13px; font-style: normal; font-variant-emoji: text; }
@@ -434,7 +436,9 @@
 .scenarioNew { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; font-size: 14px; }
 .scenarioNew b { margin-right: 2px; font-size: 15px; }
 .scenarioNew i { padding: 0 7px; border-radius: 3px; background: var(--color-foam-2); font-family: var(--cond); font-size: 15px; font-style: normal; font-weight: 500; }
-.scenarioCard :is(.go, .goNext) { align-self: flex-start; margin-top: 2px; }
+.scenarioNew { grid-row: 7; }
+.scenarioCard .goalsList { grid-row: 8; }
+.scenarioCard :is(.go, .goNext) { grid-row: 9; align-self: end; justify-self: start; margin-top: 2px; }
 
 /* ------------------------------ Duyarlı ------------------------------ */
 @media (max-width: 1100px) {
