@@ -1,6 +1,5 @@
 /* Canlı akış denemesi: arenanın masası. Yazı ve durum renkleri kartonun üstünde, tahta matın üstündedir (docs/tema.md). */
 .page { --cond: var(--font-barlow-condensed), system-ui, sans-serif; width: 100%; max-width: 1100px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; color: var(--ink); font-family: var(--font-barlow), system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-:global(body):has(.page) { background: var(--color-mat); }
 .hud, .strip, .end { padding: 8px 16px; border-radius: 4px; background: var(--color-foam); box-shadow: 0 5px 0 var(--color-foam-edge); }
 .hud { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; font-family: var(--cond); font-size: 19px; font-weight: 600; }
 .hearts span { color: var(--color-foam-edge); }

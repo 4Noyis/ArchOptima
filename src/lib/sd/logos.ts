@@ -97,10 +97,10 @@ export const sdLogos: Record<string, Logo> = {
   ansible: icon(siAnsible),
   terraform: icon(siTerraform),
   chef: icon(siChef),
-  apns: icon(siApple, "#3b3229"),
+  apns: icon(siApple, "#12302f"),
   fcm: icon(siFirebase),
   stripe: icon(siStripe),
-  smtp: mono("@", "#7c6f62", m("E-posta (SMTP)")),
+  smtp: mono("@", "#56666a", m("E-posta (SMTP)")),
 };
 
 /** Gösterim için: başlığı etkin dilde olan logo (marka adları sözlükte olmadığından aynen kalır). */

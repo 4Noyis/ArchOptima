@@ -74,12 +74,12 @@ export const techLogos: Record<string, Logo> = {
 
 export const logoFor = (id: string): Logo | undefined => techLogos[id];
 
-/** Kâğıt zeminde okunmayacak kadar açık marka renklerini koyulaştırır. */
+/** Beyaz kartonda okunmayacak kadar açık marka renklerini koyulaştırır. */
 export function readableHex(hex: string): string {
   const n = parseInt(hex.slice(1), 16);
   const r = (n >> 16) & 255;
   const g = (n >> 8) & 255;
   const b = n & 255;
   const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return lum > 0.72 ? "#3b3229" : hex;
+  return lum > 0.72 ? "#12302f" : hex;
 }

@@ -27,12 +27,14 @@ export function ResourcesPage({ lang }: { lang: Lang }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] px-5 py-8">
-      <h1 className="font-display text-3xl font-semibold tracking-tight">{t("Kaynaklar")}</h1>
-      <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
-        {t("Arenadaki bölümler ve tasarım masasındaki şablonlar bu listedeki kaynaklara dayanır; kalanlar ek okuma içindir. Kitaplardan metin kopyalamıyoruz; künyeyi, ilgili bölümün adını ve kendi cümlelerimizle yazdığımız kısa özeti tutuyoruz.")}{" "}
-        {t("Listenin tamamı repoda:")} <code className="rounded bg-panel-2 px-1 font-mono text-xs">{"resources/*.yaml"}</code>. {t("Eksik gördüğünüz kaynağı PR ile ekleyebilirsiniz.")}
-      </p>
+    <div className="mx-auto w-full max-w-[1280px] pt-8 pb-16 sm:px-5">
+      <header className="max-w-[80ch] px-4 sm:px-0">
+        <h1 className="text-4xl sm:text-5xl">{t("Kaynaklar")}</h1>
+        <p className="mt-3 text-[17px] text-on-mat-muted">
+          {t("Arenadaki bölümler ve tasarım masasındaki şablonlar bu listedeki kaynaklara dayanır; kalanlar ek okuma içindir. Kitaplardan metin kopyalamıyoruz; künyeyi, ilgili bölümün adını ve kendi cümlelerimizle yazdığımız kısa özeti tutuyoruz.")}{" "}
+          {t("Listenin tamamı repoda:")} <code className="font-mono text-sm text-on-mat">{"resources/*.yaml"}</code>. {t("Eksik gördüğünüz kaynağı PR ile ekleyebilirsiniz.")}
+        </p>
+      </header>
       <ResourceBrowser resources={resources} usage={usage} logos={logos} />
     </div>
   );

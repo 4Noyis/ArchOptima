@@ -6,13 +6,13 @@
 import { mAll } from "@/i18n/core";
 import type { Role } from "@/lib/game/components";
 import type { Tier } from "@/lib/game/scenario";
-import { mat } from "@/lib/theme";
+import { cardstock, mat, thread } from "@/lib/theme";
 
 /** Durum: işaret, halka ve çubuk. Sarısı hardaldır; ana düğmenin sarısına benzemez. Koyuluk sarıdan kırmızıya artar: renk körü oyuncu da sırayı görür. */
 export const STATUS = { ok: "#15803f", warn: "#b28200", close: "#c94c00", bad: "#a30f24", off: "#73827f" } as const;
 
-/** Trafik türü. Açıklıkları da farklıdır: renk körü oyuncu da çizgileri ayırır, paketin biçimi ayrıca söyler. */
-export const TRAFFIC = { http: mat.ink, cache: "#2a8fbe", db: "#3c55c0", queue: "#4a2688", store: "#b03d70", job: "#6b5030" } as const;
+/** Trafik türü; tasarım masasıyla ortak renkler theme.ts'ten gelir. Açıklıkları da farklıdır: renk körü oyuncu da çizgileri ayırır, paketin biçimi ayrıca söyler. */
+export const TRAFFIC = { http: thread.sync, cache: "#2a8fbe", db: thread.replication, queue: thread.async, store: thread.data, job: thread.manage } as const;
 
 /**
  * Rol: renkli fon kartonları. Birkaç sakin aile vardır: petrol (trafiği dağıtan ve karşılayan), mavi (veri), mor (kuyruk),
@@ -35,19 +35,19 @@ export const ROLE_COLOR: Record<Role, string> = {
 };
 /** Kısaltmanın zemini: rol renginin, üstünde beyaz yazı okunacak kadar koyusu. */
 export const ROLE_DEEP: Record<Role, string> = {
-  client: "#5a6967",
-  edge: "#3f6e8f",
-  lb: mat.petrol,
-  app: "#23757a",
+  client: cardstock.plain,
+  edge: cardstock.edge,
+  lb: cardstock.entry,
+  app: cardstock.app,
   service: "#35776f",
-  cache: "#1d73a0",
-  db: "#4059a0",
+  cache: cardstock.cache,
+  db: cardstock.db,
   replica: "#5468a3",
-  queue: "#6c55a8",
-  store: "#9a4570",
-  worker: "#87602f",
+  queue: cardstock.queue,
+  store: cardstock.store,
+  worker: cardstock.worker,
   gate: "#6b5030",
-  control: "#5a6967",
+  control: cardstock.plain,
 };
 
 /** Kart kategorisi: bandın zemini ve yazısı. */

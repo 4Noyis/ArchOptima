@@ -22,8 +22,8 @@ export function DesignPage({ lang, params }: { lang: Lang; params: Promise<{ id:
   const { t } = getI18n(lang);
   // params yalnız Suspense içinde okunur: sayfa çerçevesi tüm tasarım bağlantılarında ortak önceden yüklenir.
   return (
-    <div className="mx-auto w-full max-w-[1600px] px-3 py-5 sm:px-5">
-      <Suspense fallback={<p className="py-10 text-sm text-muted">{t("Tasarım yükleniyor…")}</p>}>
+    <div className="mx-auto w-full max-w-[1600px] px-4 pt-5 pb-14 sm:px-5">
+      <Suspense fallback={<p className="py-10 text-on-mat-muted">{t("Tasarım yükleniyor…")}</p>}>
         <Design lang={lang} params={params} />
       </Suspense>
     </div>
@@ -46,15 +46,15 @@ async function Design({ lang, params }: { lang: Lang; params: Promise<{ id: stri
 
   return (
     <>
-      <nav aria-label={t("Konum")} className="text-xs text-muted">
-        <LocaleLink href="/system-design" className="underline decoration-dotted hover:text-text">
+      <nav aria-label={t("Konum")} className="font-condensed text-base font-medium text-on-mat-muted">
+        <LocaleLink href="/system-design" className="link-on-mat">
           {t("Tasarım masası")}
         </LocaleLink>{" "}
         / {t(categoryLabels[design.category])}
       </nav>
-      <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight sm:text-3xl">{design.title}</h1>
-      <p className="mt-1 max-w-3xl text-sm text-muted">{design.summary}</p>
-      <div className="mt-4">
+      <h1 className="mt-2 text-3xl sm:text-4xl">{design.title}</h1>
+      <p className="mt-1.5 max-w-[95ch] text-on-mat-muted">{design.summary}</p>
+      <div className="mt-5">
         <SdWorkspace template={design} tools={catalog.sdTools} resources={resources} storageKey={`archoptima.sd.v1.${design.id}`} />
       </div>
     </>
