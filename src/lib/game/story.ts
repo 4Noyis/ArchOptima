@@ -6,7 +6,12 @@ import { LEVELS } from "./levels";
 export type TourTarget = "budget" | "waves" | "event" | "catalog" | "board" | "inspector" | "wavePanel" | "start";
 /** Anlatıcının tavrı: çizimin hareketini ve yanındaki karalama işaretini belirler. */
 export type Mood = "neutral" | "happy" | "worried" | "idea";
-export type Line = { text: string; mood?: Mood; target?: TourTarget };
+/** Mimar'ın duruşu: elleri ve yüzü. Çizimler components/game/poses.ts içinde. */
+export type Pose = "present" | "wave" | "point" | "think" | "idea" | "stop" | "worried" | "shrug" | "cheer" | "coffee";
+export type Line = { text: string; mood?: Mood; /** Yazılmazsa `poseOf` tavırdan ve hedeften seçer. */ pose?: Pose; target?: TourTarget };
+/** Satırın duruşu: açıkça yazılan, yoksa tavra ve gösterilen alana uyan. */
+export const poseOf = ({ pose, mood = "neutral", target }: Line): Pose =>
+  pose ?? (mood === "worried" ? "worried" : mood === "idea" ? "idea" : target ? "point" : mood === "happy" ? "cheer" : "present");
 /** Mülakat sorusunun cevap seçeneği ve Mimar'ın karşılığı. */
 export type Answer = { text: string; reply: string; good?: boolean };
 /** Üç cevaplı soru; son satır sorunun kendisidir. */
@@ -21,13 +26,13 @@ export const NARRATOR_NAME: string = mAll("Mimar");
 
 /** İlk girişte, öğretici tahtası arkada açıkken. */
 export const WELCOME: readonly Line[] = mAll<readonly Line[]>([
-  { text: "Selam, ben Mimar. Yıllardır sistem çizerim, elimdeki .md dosyasını da hâlâ bitiremedim.", mood: "happy" },
+  { text: "Selam, ben Mimar. Yıllardır sistem çizerim, elimdeki şu çizimi de hâlâ bitiremedim.", mood: "happy", pose: "wave" },
   { text: "Oyun basit: bütçene sığan bir sistem kur, üstüne gelen trafik dalgalarından sağ çık." },
   { text: "Burası katalog. Üstünde durunca ne işe yaradığı görünür; almak için sürükle ya da tıkla.", target: "catalog" },
   { text: "Parçalar tahtaya gelir. Bağlamak için sağ kenardaki ● noktasını tutup hedefe sürükle.", mood: "idea", target: "board" },
   { text: "Tahtadaki bir parçaya tıklarsan yükü, bağlantıları ve satma düğmesi yanda açılır." },
-  { text: "Bu da cüzdanın. Her dalgayı geçtikçe biraz dolar, ama cömert olduğunu kimse söylemedi.", target: "budget" },
-  { text: "Her dalganın bir konusu var: bot, arıza, soğuk önbellek… Önceden haber veriyoruz, sonra şaşırma.", mood: "worried", target: "event" },
+  { text: "Bu da cüzdanın. Her dalgayı geçtikçe biraz dolar, ama cömert olduğunu kimse söylemedi.", pose: "shrug", target: "budget" },
+  { text: "Her dalganın bir konusu var: bot, arıza, soğuk önbellek… Önceden haber veriyoruz, sonra şaşırma.", mood: "worried", pose: "stop", target: "event" },
   { text: "Bu çubuk gelen isteği, gecikmeyi ve düşenleri tahmin eder. Yeşilse hazırsın.", mood: "idea", target: "wavePanel" },
   { text: "Hazır olunca dalgayı buradan başlatırsın. Tur bu kadar, gerisi yaparak öğrenilir.", mood: "happy", target: "start" },
 ]);
@@ -56,7 +61,7 @@ export const STORIES: Record<string, Story> = mAll<Record<string, Story>>({
         ],
       },
     ],
-    won: { text: "İlk sistemin ayakta. Notu müşteriye geri gönderiyorum, üstüne bir tik attım.", mood: "happy" },
+    won: { text: "İlk sistemin ayakta. Çizimi müşteriye geri gönderiyorum, üstüne bir tik attım.", mood: "happy" },
     lost: { text: "İlk denemede devrilmek serbest. Kırmızı yazıları oku, bağlantıları uçtan uca izle.", mood: "worried" },
   },
   blog: {
@@ -270,3 +275,15 @@ export const STORIES: Record<string, Story> = mAll<Record<string, Story>>({
 export const storyOf = (scenarioId: string): Story => LEVELS[scenarioId]?.story ?? STORIES[scenarioId] ?? FALLBACK;
 /** Bu dalga (0 tabanlı) geçilince sorulacak soru. */
 export const checkpointAfter = (scenarioId: string, waveIndex: number): Checkpoint | undefined => storyOf(scenarioId).checkpoints?.find((c) => c.after === waveIndex + 1);
+
+/* Ortak sahneleme: giriş, dalga arası ve kapanış soruları aynı kurala uyar. Satırda yazan duruş önce gelir. */
+/** Sorunun satırları: sıkı sınırda uyarır, soruyu sorarken düşünür. */
+export const askLines = ({ intro, answers }: Quiz): readonly Line[] =>
+  intro.map((l, i) => ({ ...l, pose: l.pose ?? (answers.length && i === intro.length - 1 ? "think" : l.mood === "worried" ? "stop" : undefined) }));
+/** Cevabın karşılığı. */
+export const replyLine = ({ reply, good }: Answer): Line => (good ? { text: reply, mood: "happy", pose: "cheer" } : { text: reply, mood: "worried", pose: "shrug" });
+/** Koşu bitince: kaybeden bölümde omuz silker. */
+export const endLine = (scenarioId: string, won: boolean): Line => {
+  const story = storyOf(scenarioId);
+  return won ? story.won : { ...story.lost, pose: story.lost.pose ?? "shrug" };
+};

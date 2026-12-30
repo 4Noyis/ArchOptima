@@ -31,7 +31,7 @@ import { boardOf, designOf, finalBuild, forecastOf } from "./kit";
 /** Ekranda okunanlar: parça paneli, dalga çubuğu, hedefler ve bölüm kartları doğru sayıyı ve sözü yazıyor mu? */
 
 /** Next resmin boyutunu derlerken okur; burada derleme yok. */
-vi.mock("@/components/game/assets/narrator.webp", () => ({ default: { src: "/narrator.webp", width: 10, height: 10 } }));
+vi.mock("@/components/game/poses", () => ({ POSES: { wave: { right: { src: "/wave-right.webp", width: 10, height: 10 } } } }));
 afterEach(() => void vi.unstubAllGlobals());
 
 const tEn = makeT(en);

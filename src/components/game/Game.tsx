@@ -12,7 +12,7 @@ import { affordable, reduceRun, refundFor, scenarioOf, type Run } from "@/lib/ga
 import { SCENARIOS, TUTORIAL } from "@/lib/game/scenario";
 import { dialParts } from "@/lib/game/levels/dial";
 import type { LevelDef } from "@/lib/game/levels/types";
-import { CHECKPOINT_REWARD, checkpointAfter, storyOf, WELCOME, type Quiz } from "@/lib/game/story";
+import { askLines, CHECKPOINT_REWARD, checkpointAfter, endLine, replyLine, storyOf, WELCOME, type Quiz } from "@/lib/game/story";
 import { currentStep, TUTORIAL_STEPS } from "@/lib/game/tutorial";
 import ScenarioSelect from "./ScenarioSelect";
 import { Coach, Narrator, NarratorNote, type NarratorChoice } from "./Narrator";
@@ -284,7 +284,7 @@ export default function Game() {
   const debrief = scene === "debrief" ? sc.level?.debrief : undefined;
   const quiz: Quiz = checkpoint ?? debrief ?? story;
   const picked = scene !== "welcome" && answer !== null ? quiz.answers[answer] : null;
-  const sceneLines = scene === "welcome" ? WELCOME : picked ? [{ text: picked.reply, mood: picked.good ? "happy" : "worried" } as const] : quiz.intro;
+  const sceneLines = scene === "welcome" ? WELCOME : picked ? [replyLine(picked)] : askLines(quiz);
   const firstAnswer = run.answered[run.waveIndex];
   const checkpointNote = !checkpoint
     ? debrief && t("Kapanış sorusu · ödülü yok, merak için")
@@ -495,7 +495,7 @@ export default function Game() {
             {finished && last && (
               <div className={styles.finishWrap}>
                 <section className={styles.finish} aria-live="polite">
-                  <NarratorNote line={run.phase === "won" ? storyOf(sc.id).won : storyOf(sc.id).lost} />
+                  <NarratorNote line={endLine(sc.id, run.phase === "won")} />
                   <h2 className={`${styles.statusLine} ${run.phase === "won" ? styles.good : styles.bad}`}>
                     <StatusIcon tone={run.phase === "won" ? "ok" : "bad"} size={22} />
                     {run.phase === "won" ? t("Sefer kazanıldı!") : t("Bir daha dene")}
