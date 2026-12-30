@@ -22,8 +22,6 @@
   "%{pct} okuma isabeti": "{pct}% read hit rate",
   "{n} işlem/sn": "{n} ops/s",
   "{name} bağlantı başlatmaz: yalnız kendisine gelen sorguları yanıtlar. Bir sunucuyu ya da birincil veritabanını seçip buraya bağlayın.": "{name} doesn't start connections: it only answers queries sent to it. Select a server or the primary database and connect it here.",
-  "ARCHOPTIMA / MİMARİ ARENASI": "ARCHOPTIMA / ARCHITECTURE ARENA",
-  "OYUN PROTOTİPİ · SİMÜLASYON": "GAME PROTOTYPE · SIMULATION",
   "← Senaryolar": "← Scenarios",
   "SENARYO": "SCENARIO",
   "Dalga {n}:": "Wave {n}:",

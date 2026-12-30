@@ -326,10 +326,6 @@ export default function Game() {
   if (run.phase === "select")
     return (
       <main className={styles.game}>
-        <div className={styles.top}>
-          <span className={styles.eyebrow}>{t("ARCHOPTIMA / MİMARİ ARENASI")}</span>
-          <span>{t("OYUN PROTOTİPİ · SİMÜLASYON")}</span>
-        </div>
         <ScenarioSelect current={run.scenario} onStart={startScenario} />
       </main>
     );
