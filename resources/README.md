@@ -1,6 +1,6 @@
 # ArchOptima Kaynak Kütüphanesi
 
-Arenadaki bölümler ve tasarım masasındaki şablonlar bu klasördeki kaynaklara dayanır.
+Arenadaki bölümler ve tasarım masasındaki şablonlar bu klasördeki kaynaklara dayanır; kalanlar ek okuma içindir.
 Oyuncu bir mimarinin **nereden geldiğini** buradan görür.
 
 | Dosya | İçerik |
@@ -64,7 +64,8 @@ refs:
     why: "Bölümler, aracılar, tüketici grupları ve teslim garantisi."
 ```
 
-Bir arena bölümü ise tasarım belgesinin başındaki `sources` listesiyle bağlanır (`docs/arena/levels/*.md`).
+Bir arena bölümü iki yerde bağlanır: tasarım belgesinin başındaki `sources` listesi ile "Sources" tablosu
+(`docs/arena/levels/*.md`) ve oyunun okuduğu `src/lib/game/levels/sources.ts`. `npm test` ikisini karşılaştırır.
 
 ## Obsidian ile eşitleme
 

@@ -37,7 +37,7 @@ export const lower = (s: string, lang: Lang) => s.toLocaleLowerCase(localeOf(lan
 
 /** Dilin adresi: Türkçe kökte, İngilizce /en altında. */
 export const hrefFor = (lang: Lang, path: string) => (lang === "tr" ? path : path === "/" ? "/en" : `/en${path}`);
-/** Adresin dilsiz hali: /en/game → /game */
+/** Adresin dilsiz hali: /en/resources → /resources */
 export const barePath = (pathname: string) => pathname.replace(/^\/en(?=\/|$)/, "") || "/";
 /** İçindeki tüm metinler çevrilecek bir tanım tablosunu işaretler (çalışma zamanında etkisizdir). */
 export const mAll = <V>(table: V): V => table;

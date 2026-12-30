@@ -10,11 +10,16 @@ import fs from "node:fs";
 import path from "node:path";
 import { CatalogError, loadCatalog } from "../src/lib/catalog/load";
 import { loadCatalogDict, localize } from "../src/lib/catalog/localize";
+import { SOURCES } from "../src/lib/game/levels/sources";
 
 const checkOnly = process.argv.includes("--check");
 
 try {
   const catalog = loadCatalog();
+  const unknown = Object.entries(SOURCES).flatMap(([level, s]) =>
+    [...s.read, ...(s.abstract ?? []), ...s.further].filter((id) => !catalog.resources[id]).map((id) => `arena bölümü ${level}: bilinmeyen kaynak "${id}"`),
+  );
+  if (unknown.length) throw new CatalogError(unknown);
   const counts = {
     kaynak: Object.keys(catalog.resources).length,
     şablon: catalog.sdDesigns.length,

@@ -171,3 +171,13 @@ describe("bozuk kayıt", () => {
     }
   });
 });
+
+describe("bitiş ekranı", () => {
+  const link = (id: string) => `href="${sources[id].read[0].url.replaceAll("&", "&amp;")}"`;
+  it("kazanınca da kaybedince de bölümün kaynakları görünür, oyun sürerken görünmez", () => {
+    const { run } = openSave(today.won, tTr)!;
+    expect(draw({ run, scene: null, acked: [] })).toContain(link("weather-api"));
+    expect(draw({ run: { ...run, phase: "lost" }, scene: null, acked: [] })).toContain(link("weather-api"));
+    expect(draw(openSave(today.build, tTr)!)).not.toContain(link("weather-api"));
+  });
+});
