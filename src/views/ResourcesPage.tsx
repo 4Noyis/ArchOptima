@@ -30,7 +30,7 @@ export function ResourcesPage({ lang }: { lang: Lang }) {
     <div className="mx-auto w-full max-w-[1200px] px-5 py-8">
       <h1 className="font-display text-3xl font-semibold tracking-tight">{t("Kaynaklar")}</h1>
       <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
-        {t("Arenadaki bölümler ve tasarım masasındaki şablonlar bu kaynaklara dayanır. Kitaplardan metin kopyalamıyoruz; künyeyi, ilgili bölümün adını ve kendi cümlelerimizle yazdığımız kısa özeti tutuyoruz.")}{" "}
+        {t("Arenadaki bölümler ve tasarım masasındaki şablonlar bu listedeki kaynaklara dayanır; kalanlar ek okuma içindir. Kitaplardan metin kopyalamıyoruz; künyeyi, ilgili bölümün adını ve kendi cümlelerimizle yazdığımız kısa özeti tutuyoruz.")}{" "}
         {t("Listenin tamamı repoda:")} <code className="rounded bg-panel-2 px-1 font-mono text-xs">{"resources/*.yaml"}</code>. {t("Eksik gördüğünüz kaynağı PR ile ekleyebilirsiniz.")}
       </p>
       <ResourceBrowser resources={resources} usage={usage} logos={logos} />

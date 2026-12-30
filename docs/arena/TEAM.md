@@ -73,10 +73,11 @@ Starts when `engine`, `tools` and `ui` are merged. `weather-api` is the example 
 3. Write `levels/<id>.ts` in Turkish. Translate the meaning, not the words. The Architect speaks in short, dry sentences with a little humour, as in `weather-api`. One idea per line, at most 190 characters, no dashes as punctuation, no text that recommends a tool the level does not sell.
 4. Every wrong answer gets a reply that says why it is wrong, without mocking the player.
 5. The peak rate in a text is rounded like the wave bar does it (`wholeRate`, .5 goes up). The designs of autocomplete, chat, global-launch, url-shortener and video round .5 down: correct them.
-6. Write `src/i18n/en/levels/<id>.json`. The English must say the same as the Turkish, in the plain style of the design file.
-7. Write `tests/arena/<id>.test.ts`: `checkLevel(level)`, two or three loads computed by hand, and every rule, card and dial option that only this level has. Break a number and see the test fail.
-8. Play the level in the browser from the first wave to a win, and once to a loss through a pass rule. Look at the English page, and at 375 px once per package.
-9. Commit and push the level. Then start the next one.
+6. Add the sources of the design file to `src/lib/game/levels/sources.ts`, split by the status in its table (read, abstract only, not read). The game lists them when the level ends; `tests/arena/sources.test.ts` compares the two.
+7. Write `src/i18n/en/levels/<id>.json`. The English must say the same as the Turkish, in the plain style of the design file.
+8. Write `tests/arena/<id>.test.ts`: `checkLevel(level)`, two or three loads computed by hand, and every rule, card and dial option that only this level has. Break a number and see the test fail.
+9. Play the level in the browser from the first wave to a win, and once to a loss through a pass rule. Look at the English page, and at 375 px once per package.
+10. Commit and push the level. Then start the next one.
 
 ### What the first reviews found
 

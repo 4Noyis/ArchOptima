@@ -10,6 +10,7 @@ import { tTr } from "@/i18n/core";
 import { loadCatalog } from "@/lib/catalog/load";
 import { linkSources, SOURCES } from "@/lib/game/levels/sources";
 import { SCENARIOS, TUTORIAL } from "@/lib/game/scenario";
+import { ResourcesPage } from "@/views/ResourcesPage";
 
 const DIR = "docs/arena/levels";
 const catalog = loadCatalog();
@@ -63,5 +64,17 @@ describe("bölüm sonundaki kaynak listesi", () => {
     expect(notRead).toContain("Line protocol");
     expect(html("blog")).toMatch(/Scaling Memcache at Facebook.*yalnız özetini okuduk/);
     expect(html("pastebin")).not.toContain("okumadık");
+  });
+});
+
+describe("kaynaklar sayfası", () => {
+  const page = renderToStaticMarkup(createElement(I18nProvider, { lang: "tr" } as unknown as Parameters<typeof I18nProvider>[0], createElement(ResourcesPage, { lang: "tr" })));
+  const row = (id: string) => page.split("<li ").find((x) => x.includes(`href="${catalog.resources[id].url}"`))!;
+  it("kaynağın altında onu okuyarak yazdığımız bölümler yazar: en çok üç ad, sonra sayı", () => {
+    for (const id of Object.keys(catalog.resources)) {
+      const names = LEVELS.filter((s) => SOURCES[s.id].read.includes(id)).map((s) => tTr(s.title).replaceAll("'", "&#x27;"));
+      const line = row(id).match(/Arenada: ([^<]*)/)?.[1];
+      expect(line, id).toBe(names.length ? names.slice(0, 3).join(", ") + (names.length > 3 ? `, +${names.length - 3}` : "") : undefined);
+    }
   });
 });

@@ -35,7 +35,7 @@ export function LevelSources({ read, further }: Sources) {
           {rest.length > 0 && <List items={rest} />}
           {further.length > 0 && (
             <>
-              <p>{t("İleri okuma: bunları bu bölüm için okumadık.")}</p>
+              <p>{t("İleri okuma: bunları bu bölüm için okumadık ya da yalnız özetine baktık.")}</p>
               <List items={further} />
             </>
           )}
