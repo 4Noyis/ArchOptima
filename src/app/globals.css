@@ -2,6 +2,18 @@
 
 /* Sıcak kâğıt nötrleri + terracotta/kil vurgu (bkz. src/lib/theme.ts) */
 @theme inline {
+  /* Kesim matı: docs/tema.md */
+  --color-mat: #1d5a5e;
+  --color-mat-deep: #154649;
+  --color-mat-line: #3f7d80;
+  --color-on-mat: #f3f8f7;
+  --color-on-mat-muted: #cfe1de;
+  --color-foam: #fdfdfb;
+  --color-foam-2: #edf2f0;
+  --color-foam-edge: #aeb9b7;
+  --color-petrol: #17666b;
+  --color-cutter: #f4c430;
+  --color-cutter-edge: #b98f12;
   --color-ink: #f5efe4; /* sayfa zemini (kâğıt) */
   --color-panel: #fbf8f2; /* kart */
   --color-panel-2: #f1e9dc; /* ikincil yüzey */
