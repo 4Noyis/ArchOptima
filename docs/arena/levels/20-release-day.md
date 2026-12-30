@@ -225,8 +225,6 @@ Built: numbers in `src/lib/game/levels/data/release-day.ts`, texts in `src/lib/g
 
 Mechanics: M1 Per-level catalog, M5 Failure of any role, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 
-Related in this repo: [`patterns/progressive-delivery-canary`](../../../catalog/patterns/progressive-delivery-canary.yaml).
-
 ## Sources
 
 | Source | Part | Used for | Status |

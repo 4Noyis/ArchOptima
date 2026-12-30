@@ -237,8 +237,6 @@ Built: numbers in `src/lib/game/levels/data/supply-chain.ts`, texts in `src/lib/
 
 Mechanics: M1 Per-level catalog, M6 Integrity counter, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 
-Related in this repo: [`patterns/devsecops-supply-chain`](../../../catalog/patterns/devsecops-supply-chain.yaml).
-
 ## Sources
 
 | Source | Part | Used for | Status |
