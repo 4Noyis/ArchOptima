@@ -20,3 +20,19 @@ export const palette = {
   slate: "#4f7a8a",
   umber: "#8a7d70",
 } as const;
+/** Kesim matı (docs/tema.md). CSS karşılıkları: globals.css → @theme. */
+export const mat = {
+  mat: "#1d5a5e",
+  deep: "#154649",
+  line: "#3f7d80",
+  text: "#f3f8f7",
+  textMuted: "#cfe1de",
+  foam: "#fdfdfb",
+  foam2: "#edf2f0",
+  foamEdge: "#aeb9b7",
+  ink: "#12302f",
+  inkMuted: "#4c6462",
+  petrol: "#17666b",
+  cutter: "#f4c430",
+  cutterEdge: "#b98f12",
+} as const;
