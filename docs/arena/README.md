@@ -1,21 +1,23 @@
 # Mimari Arenası: level design
 
-27 levels and a tutorial for the game at `/game`. Each level teaches one architecture from the [resource library](../../resources/README.md), and each one has its own shop. The files are written so that they can be turned into levels: every file starts with a data block, and the numbers in the text come from that same data.
+27 levels and a tutorial for the game at `/game`. Each level teaches one architecture from the [resource library](../../resources/README.md), and each one has its own shop. **All of them are in the game.** The designs were written before the code, and tests compare the two: if a number in a level changes, its file has to change as well.
 
 - **Levels:** one file each in [`levels/`](levels/)
-- **Tools, events, mechanics:** [catalog.md](catalog.md)
+- **Tools, events, mechanics:** [catalog.md](catalog.md). There, ◦ marks what the first version of the game already had.
+- **Balance:** measurements and decisions in [balance-report.md](balance-report.md)
+- **Adding a level:** [the steps](TEAM.md#how-to-write-a-level) and [the files](#from-a-design-to-a-level)
 
-Nothing in the game code has changed yet.
+## What the design changed
 
-## What the game looks like today
+| | First version | Now |
+|---|---|---|
+| Levels | 14 levels that differed only in their numbers | 27 levels and a tutorial, one architecture per level |
+| Shop | one shop with 15 tools for all levels | a shop per level, with traps that look right |
+| Winning | one buying strategy won every level | each level has its own load model and its own pass rules |
+| Failure | nine shared events, and only an application server could crash | 80 events, and other parts can fail too |
+| Questions | one at the start, without effect | at the start, between waves (a right first answer gives $10) and sometimes after the win |
 
-- All 14 levels share one shop with 15 tools (`SHOP` in `src/lib/game/components.ts`) and one board: client → CDN → balancer → servers → cache and queue → database.
-- So a level differs from the next one only in its numbers. One buying strategy, the autoplayer in `tests/autoplay.ts`, wins all of them.
-- Nine events are shared by all levels. Only an application server can crash.
-- Each level has one question at the start. It has no effect on the run.
-- The library describes much more than the board can show: fan-out, sagas, geo indexes, quorums, canaries, signed builds.
-
-The new design changes four things: a shop per level, one architecture per level, traps in the shop that look right, and questions during the level.
+The tutorial and Personal Blog still use the shared load model of the first version. The other 26 levels bring their own.
 
 ## Level map
 
@@ -23,59 +25,59 @@ The new design changes four things: a shop per level, one architecture per level
 
 One request path. The player finds the bottleneck and removes it.
 
-| Level | Teaches | New tools | Track | Goal | Budget | Score | |
-|---|---|---|---|---|---|---|---|
-| [Tutorial](levels/00-tutorial.md)  | Place, connect, start. The first two waves teach the controls and the first bottleneck. | – | Foundations | 600 ms | $100 | 0 | existing id |
-| [1. Personal Blog](levels/01-blog.md) ★ | Many readers, few posts. Learn why reading the same thing twice should be free. | Varnish | Foundations | 600 ms | $100 | 2 | existing id |
-| [2. Weather API](levels/02-weather-api.md) ★★ | Everybody asks the same question. Answer it before it reaches you. | – | Foundations | 400 ms | $110 | 2 | existing id |
-| [3. Pastebin](levels/03-pastebin.md) ★★★ | Big text in the database makes every query heavy. Put the body somewhere else. | Object storage (MinIO / S3), Expiry job | Foundations | 500 ms | $120 | 3 | existing id |
-| [4. Office Portal](levels/04-office-portal.md) ★★★★ | Things will break this week. Nobody in the office should notice. | keepalived (virtual IP), Standby database, Ansible | Infrastructure & delivery | 450 ms | $150 | 6 | new |
-| [5. URL Shortener](levels/05-url-shortener.md) ★★★★★ | Short codes must never collide, and the redirect must be quick even when a server dies. | Key generation service | Foundations | 500 ms | $140 | 6 | existing id |
-| [6. Public API](levels/06-public-api.md) ★★★★★★ | One customer's broken script must not take everybody else down. | Kong API gateway, etcd | Infrastructure & delivery | 420 ms | $155 | 6 | new |
+| Level | Teaches | New tools | Track | Goal | Budget | Score |
+|---|---|---|---|---|---|---|
+| [Tutorial](levels/00-tutorial.md)  | Place, connect, start. The first two waves teach the controls and the first bottleneck. | – | Foundations | 600 ms | $100 | 0 |
+| [1. Personal Blog](levels/01-blog.md) ★ | Many readers, few posts. Learn why reading the same thing twice should be free. | Varnish | Foundations | 600 ms | $100 | 2 |
+| [2. Weather API](levels/02-weather-api.md) ★★ | Everybody asks the same question. Answer it before it reaches you. | – | Foundations | 400 ms | $110 | 2 |
+| [3. Pastebin](levels/03-pastebin.md) ★★★ | Big text in the database makes every query heavy. Put the body somewhere else. | Object storage (MinIO / S3), Expiry job | Foundations | 500 ms | $120 | 3 |
+| [4. Office Portal](levels/04-office-portal.md) ★★★★ | Things will break this week. Nobody in the office should notice. | keepalived (virtual IP), Standby database, Ansible | Infrastructure & delivery | 450 ms | $150 | 6 |
+| [5. URL Shortener](levels/05-url-shortener.md) ★★★★★ | Short codes must never collide, and the redirect must be quick even when a server dies. | Key generation service | Foundations | 500 ms | $140 | 6 |
+| [6. Public API](levels/06-public-api.md) ★★★★★★ | One customer's broken script must not take everybody else down. | Kong API gateway, etcd | Infrastructure & delivery | 420 ms | $155 | 6 |
 
 ### Medium
 
 A second path appears: queues, direct uploads, open connections. Work can wait.
 
-| Level | Teaches | New tools | Track | Goal | Budget | Score | |
-|---|---|---|---|---|---|---|---|
-| [7. Notification Hub](levels/07-notification.md) ★ | Say "accepted" now, deliver later, and never deliver twice. | RabbitMQ, Push worker, Mail worker, Dead-letter queue, Idempotency store | Messaging | 400 ms | $150 | 9 | new |
-| [8. Photo Sharing](levels/08-photo-meta.md) ★★ | Pictures are heavy. Keep them away from your servers. | Upload token service, Thumbnail worker | Media & files | 400 ms | $195 | 7 | existing id |
-| [9. News Feed](levels/09-news-feed.md) ★★★ | Prepare each feed in advance, except for celebrities. | Fan-out worker, Neo4j | Messaging | 400 ms | $220 | 8 | existing id |
-| [10. Concert Tickets](levels/10-ticketing.md) ★★★★ | Two people, one seat, the same second. | Waiting room, Seat hold (TTL lock) | Money & orders | 450 ms | $95 | 8 | existing id |
-| [11. Chat App](levels/11-chat.md) ★★★★★ | Stop asking "anything new?" Keep the line open. | Envoy, WebSocket gateway, NATS pub/sub, ID generator | Messaging | 280 ms | $200 | 9 | existing id |
-| [12. Nearby Rides](levels/12-nearby.md) ★★★★★★ | Where is the closest car, when all the cars are moving? | Geo index (geohash / H3) | Location | 320 ms | $160 | 8 | new |
-| [13. Device Telemetry](levels/13-telemetry.md) ★★★★★★★ | Thousands of small numbers per second, and one of them is important. | Metrics collector, InfluxDB, Downsampling task, Alert engine | Data & search | 500 ms | $80 | 9 | existing id |
+| Level | Teaches | New tools | Track | Goal | Budget | Score |
+|---|---|---|---|---|---|---|
+| [7. Notification Hub](levels/07-notification.md) ★ | Say "accepted" now, deliver later, and never deliver twice. | RabbitMQ, Push worker, Mail worker, Dead-letter queue, Idempotency store | Messaging | 400 ms | $150 | 9 |
+| [8. Photo Sharing](levels/08-photo-meta.md) ★★ | Pictures are heavy. Keep them away from your servers. | Upload token service, Thumbnail worker | Media & files | 400 ms | $195 | 7 |
+| [9. News Feed](levels/09-news-feed.md) ★★★ | Prepare each feed in advance, except for celebrities. | Fan-out worker, Neo4j | Messaging | 400 ms | $220 | 8 |
+| [10. Concert Tickets](levels/10-ticketing.md) ★★★★ | Two people, one seat, the same second. | Waiting room, Seat hold (TTL lock) | Money & orders | 450 ms | $95 | 8 |
+| [11. Chat App](levels/11-chat.md) ★★★★★ | Stop asking "anything new?" Keep the line open. | Envoy, WebSocket gateway, NATS pub/sub, ID generator | Messaging | 280 ms | $200 | 9 |
+| [12. Nearby Rides](levels/12-nearby.md) ★★★★★★ | Where is the closest car, when all the cars are moving? | Geo index (geohash / H3) | Location | 320 ms | $160 | 8 |
+| [13. Device Telemetry](levels/13-telemetry.md) ★★★★★★★ | Thousands of small numbers per second, and one of them is important. | Metrics collector, InfluxDB, Downsampling task, Alert engine | Data & search | 500 ms | $80 | 9 |
 
 ### Hard
 
 Several paths, and one of them must be exactly right. The budget leaves little room.
 
-| Level | Teaches | New tools | Track | Goal | Budget | Score | |
-|---|---|---|---|---|---|---|---|
-| [14. Leaderboard](levels/14-leaderboard.md) ★ | A hundred thousand players, and each wants to know their rank right now. | Redis sorted set, Sorted set replica | Data & search | 220 ms | $155 | 11 | existing id |
-| [15. Search Suggestions](levels/15-autocomplete.md) ★★ | An answer after every letter, before the next letter. | Suggestion cache (trie), Suggestion builder, MongoDB | Data & search | 150 ms | $185 | 12 | existing id |
-| [16. Video Platform](levels/16-video.md) ★★★ | One upload becomes ten files, and each view costs money. | Video encoder, Streaming origin | Media & files | 380 ms | $210 | 10 | new |
-| [17. File Sync](levels/17-file-sync.md) ★★★★ | One word changed in a 400 MB file. Please do not send 400 MB. | Block server, Change notifier | Media & files | 340 ms | $180 | 11 | new |
-| [18. Web Crawler](levels/18-web-crawler.md) ★★★★★ | Read the whole web, politely, and never the same page twice. | URL frontier, Fetcher, Parser, DNS cache, Seen set (Bloom filter), Elasticsearch | Data & search | 900 ms | $170 | 12 | new |
-| [19. Flash Sale](levels/19-flash-sale.md) ★★★★★★ | A thousand shops, one of them has a sale, and nobody else should feel it. | Pod router, Autoscaler, Stock counter, Order worker | Money & orders | 400 ms | $75 | 12 | existing id |
-| [20. Release Day](levels/20-release-day.md) ★★★★★★★ | The system works. Now change it, five times, while people use it. | Canary controller (Argo Rollouts), Canary analysis, Feature flags, Readiness probe, Green environment | Infrastructure & delivery | 420 ms | $65 | 11 | new |
+| Level | Teaches | New tools | Track | Goal | Budget | Score |
+|---|---|---|---|---|---|---|
+| [14. Leaderboard](levels/14-leaderboard.md) ★ | A hundred thousand players, and each wants to know their rank right now. | Redis sorted set, Sorted set replica | Data & search | 220 ms | $155 | 11 |
+| [15. Search Suggestions](levels/15-autocomplete.md) ★★ | An answer after every letter, before the next letter. | Suggestion cache (trie), Suggestion builder, MongoDB | Data & search | 150 ms | $185 | 12 |
+| [16. Video Platform](levels/16-video.md) ★★★ | One upload becomes ten files, and each view costs money. | Video encoder, Streaming origin | Media & files | 380 ms | $210 | 10 |
+| [17. File Sync](levels/17-file-sync.md) ★★★★ | One word changed in a 400 MB file. Please do not send 400 MB. | Block server, Change notifier | Media & files | 340 ms | $180 | 11 |
+| [18. Web Crawler](levels/18-web-crawler.md) ★★★★★ | Read the whole web, politely, and never the same page twice. | URL frontier, Fetcher, Parser, DNS cache, Seen set (Bloom filter), Elasticsearch | Data & search | 900 ms | $170 | 12 |
+| [19. Flash Sale](levels/19-flash-sale.md) ★★★★★★ | A thousand shops, one of them has a sale, and nobody else should feel it. | Pod router, Autoscaler, Stock counter, Order worker | Money & orders | 400 ms | $75 | 12 |
+| [20. Release Day](levels/20-release-day.md) ★★★★★★★ | The system works. Now change it, five times, while people use it. | Canary controller (Argo Rollouts), Canary analysis, Feature flags, Readiness probe, Green environment | Infrastructure & delivery | 420 ms | $65 | 11 |
 
 ### Expert
 
 Being correct while parts are failing. Speed alone never wins here.
 
-| Level | Teaches | New tools | Track | Goal | Budget | Score | |
-|---|---|---|---|---|---|---|---|
-| [21. The Trusted Pipeline](levels/21-supply-chain.md) ★ | Attackers no longer break in at the front. They wait in your build. | Secret scanner, SAST scan, Dependency scan (SCA), Image scan, Isolated build runner, Signer (cosign), Admission policy | Infrastructure & delivery | 490 ms | $60 | 13 | new |
-| [22. Payment System](levels/22-ledger.md) ★★ | Money must not disappear, and it must not appear twice. | Payment executor, Circuit breaker, Reconciliation job | Money & orders | 300 ms | $150 | 14 | existing id |
-| [23. Order Events](levels/23-order-events.md) ★★★ | Four services, one order, and no transaction that covers all of them. | Outbox relay (CDC), Saga orchestrator | Messaging | 240 ms | $195 | 14 | new |
-| [24. Ad Click Counter](levels/24-ad-clicks.md) ★★★★ | Each click is money. Count it once, count it on time, and be able to count again. | Stream aggregator, ClickHouse, Recalculation job | Data & search | 320 ms | $120 | 14 | new |
-| [25. Message Archive](levels/25-message-archive.md) ★★★★★ | Trillions of small rows on a ring of machines, and one of them is always broken. | ScyllaDB node, Data service (coalescing) | Data & search | 190 ms | $190 | 14 | new |
-| [26. The Strangler](levels/26-monolith-split.md) ★★★★★★ | Replace every part of the plane without landing it. | Strangler facade, Extracted service, Data sync (CDC), Anti-corruption layer | Infrastructure & delivery | 460 ms | $115 | 14 | new |
-| [27. Global Launch](levels/27-global-launch.md) ★★★★★★★ | All you have learned, on two continents. | Geo DNS, Second region, Cross-region replication | Foundations | 260 ms | $250 | 14 | existing id |
+| Level | Teaches | New tools | Track | Goal | Budget | Score |
+|---|---|---|---|---|---|---|
+| [21. The Trusted Pipeline](levels/21-supply-chain.md) ★ | Attackers no longer break in at the front. They wait in your build. | Secret scanner, SAST scan, Dependency scan (SCA), Image scan, Isolated build runner, Signer (cosign), Admission policy | Infrastructure & delivery | 490 ms | $60 | 13 |
+| [22. Payment System](levels/22-ledger.md) ★★ | Money must not disappear, and it must not appear twice. | Payment executor, Circuit breaker, Reconciliation job | Money & orders | 300 ms | $150 | 14 |
+| [23. Order Events](levels/23-order-events.md) ★★★ | Four services, one order, and no transaction that covers all of them. | Outbox relay (CDC), Saga orchestrator | Messaging | 240 ms | $195 | 14 |
+| [24. Ad Click Counter](levels/24-ad-clicks.md) ★★★★ | Each click is money. Count it once, count it on time, and be able to count again. | Stream aggregator, ClickHouse, Recalculation job | Data & search | 320 ms | $120 | 14 |
+| [25. Message Archive](levels/25-message-archive.md) ★★★★★ | Trillions of small rows on a ring of machines, and one of them is always broken. | ScyllaDB node, Data service (coalescing) | Data & search | 190 ms | $190 | 14 |
+| [26. The Strangler](levels/26-monolith-split.md) ★★★★★★ | Replace every part of the plane without landing it. | Strangler facade, Extracted service, Data sync (CDC), Anti-corruption layer | Infrastructure & delivery | 460 ms | $115 | 14 |
+| [27. Global Launch](levels/27-global-launch.md) ★★★★★★★ | All you have learned, on two continents. | Geo DNS, Second region, Cross-region replication | Foundations | 260 ms | $250 | 14 |
 
-14 levels keep their id from today and 13 are new. `telemetry` moves from expert to medium, because its board is simple once the right store is chosen.
+14 levels keep the id they had in the first version and 13 are new. `telemetry` moved from expert to medium, because its board is simple once the right store is chosen.
 
 ## Difficulty
 
@@ -130,7 +132,7 @@ Concepts, latency and budget are computed from the level data. Paths, correctnes
 | [26. The Strangler](levels/26-monolith-split.md) | 3 | 3 | 3 | 3 | 1 | 1 | **14** | expert |
 | [27. Global Launch](levels/27-global-launch.md) | 2 | 3 | 2 | 3 | 2 | 2 | **14** | expert |
 
-The second category is the **track**, the topic of a level. It can be a filter on the level screen:
+The second category is the **track**, the topic of a level. The level screen has a filter for it:
 
 - **Foundations:** [Tutorial](levels/00-tutorial.md), [1. Personal Blog](levels/01-blog.md), [2. Weather API](levels/02-weather-api.md), [3. Pastebin](levels/03-pastebin.md), [5. URL Shortener](levels/05-url-shortener.md), [27. Global Launch](levels/27-global-launch.md)
 - **Messaging:** [7. Notification Hub](levels/07-notification.md), [9. News Feed](levels/09-news-feed.md), [11. Chat App](levels/11-chat.md), [23. Order Events](levels/23-order-events.md)
@@ -140,16 +142,16 @@ The second category is the **track**, the topic of a level. It can be a filter o
 - **Infrastructure & delivery:** [4. Office Portal](levels/04-office-portal.md), [6. Public API](levels/06-public-api.md), [20. Release Day](levels/20-release-day.md), [21. The Trusted Pipeline](levels/21-supply-chain.md), [26. The Strangler](levels/26-monolith-split.md)
 - **Location:** [12. Nearby Rides](levels/12-nearby.md)
 
-## How the shop changes
+## The shop
 
 - A shop has 7–14 tools. No two levels have the same shop.
-- The game has 15 tools today. The levels add 77, so 92 in total. A new tool appears in exactly one level for the first time and can return later.
+- There are 92 tools: 15 from the first version and 77 that came with the levels. A new tool appears in exactly one level for the first time and can return later.
 - **Traps** are tools that look right. Each level file says why they are tempting and why they fail. The check showed that buying a trap never leads to a cheaper win.
-- Some levels have a **dial**: one setting with three choices, for example how long to wait for late events.
+- 16 levels have a **dial**: one setting with three choices, for example how long to wait for late events.
 
 ## How to read a level file
 
-- **Data block:** id, tier, budget, goal, shop, waves, one winning run. This is the part to convert.
+- **Data block:** id, tier, budget, goal, shop, waves, one winning run. The game keeps the same numbers in `src/lib/game/levels/data/<id>.ts`.
 - **Story and goals:** what happens, what the player learns, and the three star objectives
 - **Target architecture:** diagram, and the reasons with their sources
 - **Catalog:** the shop, with traps
@@ -159,11 +161,11 @@ The second category is the **track**, the topic of a level. It can be a filter o
 - **Build notes:** which mechanics the level needs
 - **Sources:** which part of which source was used, and whether it was really read
 
-The questions follow the rules in `tests/story.test.ts`: at most 190 characters per line, the entry question names the peak, the budget, the waves and the goal once, and the endings contain no numbers of that kind. Turkish is the source language of the app, so each level needs a Turkish version when it is converted. The levels that are already in the game have one.
+The questions follow the rules in `tests/story.test.ts`: at most 190 characters per line, the entry question names the peak, the budget, the waves and the goal once, and the endings contain no numbers of that kind. Turkish is the source language of the app: the game shows the Turkish text of `src/lib/game/levels/<id>.ts` and its English version in `src/i18n/en/levels/<id>.json`.
 
 ## How the numbers work
 
-The formulas are the ones in `src/lib/game/simulation.ts`, with more parts.
+The formulas are in `src/lib/game/levels/engine.ts`. The tutorial and Personal Blog use the ones in `src/lib/game/simulation.ts`, which have fewer parts.
 
 | Symbol | Meaning |
 |---|---|
@@ -185,27 +187,35 @@ The formulas are the ones in `src/lib/game/simulation.ts`, with more parts.
 - **Latency** = the sum of base time and waiting time along the path of a request.
 - **A wave is won** if no part is over 100%, the latency is under the goal and all pass rules are met.
 
-**What was checked.** A small script with these formulas ran every level. The reference run stays at or below 92% load and 92% of the latency goal in each wave and never spends more than it has. Every losing build is affordable at that point, and it does fail. The script is not the game engine. The game has its own proof: `tests/arena/proof.test.ts` plays all of these designs in the real engine. A converted level also gets its own test, which calls `checkLevel` from `tests/arena/kit.ts`.
+**What was checked.** A small script with these formulas ran every level. The reference run stays at or below 92% load and 92% of the latency goal in each wave and never spends more than it has. Every losing build is affordable at that point, and it does fail. The script is not the game engine. The game has its own proof: `tests/arena/proof.test.ts` plays all of these designs in the real engine. Each of the 26 levels with its own load model also has its own test, which calls `checkLevel` from `tests/arena/kit.ts`. The tutorial and Personal Blog are checked in `tests/arena-levels.test.ts`.
 
 Costs, capacities and event effects are game values, chosen for balance. They are not benchmarks.
 
-## From these files to playable levels
+## From a design to a level
 
-The levels need new mechanics ([list](catalog.md#mechanics)). In this order each step makes new levels possible:
+| File | What it holds |
+|---|---|
+| `docs/arena/levels/NN-<id>.md` | the design with its sources, in English |
+| `src/lib/game/levels/data/<id>.ts` | the numbers: budget, shop, waves, load model, pass rules |
+| `src/lib/game/levels/<id>.ts` | the Turkish texts, the questions, the level cards and the dial |
+| `src/i18n/en/levels/<id>.json` | the English texts |
+| `tests/arena/<id>.test.ts` | the comparison with the design, and loads computed by hand |
 
-| Step | Build | Levels that become possible |
-|---|---|---|
-| 1 (done) | M1 Per-level catalog, M11 Checkpoint questions | [Tutorial](levels/00-tutorial.md), [1. Personal Blog](levels/01-blog.md) |
-| 2 | M9 Dial | [2. Weather API](levels/02-weather-api.md) |
-| 3 | M2 Traffic classes | [3. Pastebin](levels/03-pastebin.md), [5. URL Shortener](levels/05-url-shortener.md), [6. Public API](levels/06-public-api.md), [12. Nearby Rides](levels/12-nearby.md) |
-| 4 | M5 Failure of any role | [4. Office Portal](levels/04-office-portal.md), [20. Release Day](levels/20-release-day.md) |
-| 5 | M6 Integrity counter | [10. Concert Tickets](levels/10-ticketing.md), [13. Device Telemetry](levels/13-telemetry.md), [14. Leaderboard](levels/14-leaderboard.md), [21. The Trusted Pipeline](levels/21-supply-chain.md), [26. The Strangler](levels/26-monolith-split.md) |
-| 6 | M3 Asynchronous path, M4 External nodes | [7. Notification Hub](levels/07-notification.md), [9. News Feed](levels/09-news-feed.md), [15. Search Suggestions](levels/15-autocomplete.md), [18. Web Crawler](levels/18-web-crawler.md), [22. Payment System](levels/22-ledger.md), [23. Order Events](levels/23-order-events.md), [24. Ad Click Counter](levels/24-ad-clicks.md) |
-| 7 | M7 Direct path | [8. Photo Sharing](levels/08-photo-meta.md), [16. Video Platform](levels/16-video.md) |
-| 8 | M8 Connection capacity | [11. Chat App](levels/11-chat.md), [17. File Sync](levels/17-file-sync.md) |
-| 9 | M10 Zones | [19. Flash Sale](levels/19-flash-sale.md), [25. Message Archive](levels/25-message-archive.md), [27. Global Launch](levels/27-global-launch.md) |
+[TEAM.md](TEAM.md#how-to-write-a-level) has the steps. Every level keeps the rules of the first version: more requests in every wave, a different event in each wave, and no reward after the last one.
 
-Tests that have to change: the level count of 14, the scenario and story ids, and the list of events in `tests/game-scenarios.test.ts` and `tests/story.test.ts`. The rule that a level needs growing waves, one event per wave and no reward after the last wave is kept.
+The levels needed new mechanics, and all of them are built ([what each one does](catalog.md#mechanics)). The table shows which mechanic each level was waiting for:
+
+| Mechanics | Levels |
+|---|---|
+| M1 Per-level catalog, M11 Checkpoint questions | [Tutorial](levels/00-tutorial.md), [1. Personal Blog](levels/01-blog.md) |
+| M9 Dial | [2. Weather API](levels/02-weather-api.md) |
+| M2 Traffic classes | [3. Pastebin](levels/03-pastebin.md), [5. URL Shortener](levels/05-url-shortener.md), [6. Public API](levels/06-public-api.md), [12. Nearby Rides](levels/12-nearby.md) |
+| M5 Failure of any role | [4. Office Portal](levels/04-office-portal.md), [20. Release Day](levels/20-release-day.md) |
+| M6 Integrity counter | [10. Concert Tickets](levels/10-ticketing.md), [13. Device Telemetry](levels/13-telemetry.md), [14. Leaderboard](levels/14-leaderboard.md), [21. The Trusted Pipeline](levels/21-supply-chain.md), [26. The Strangler](levels/26-monolith-split.md) |
+| M3 Asynchronous path, M4 External nodes | [7. Notification Hub](levels/07-notification.md), [9. News Feed](levels/09-news-feed.md), [15. Search Suggestions](levels/15-autocomplete.md), [18. Web Crawler](levels/18-web-crawler.md), [22. Payment System](levels/22-ledger.md), [23. Order Events](levels/23-order-events.md), [24. Ad Click Counter](levels/24-ad-clicks.md) |
+| M7 Direct path | [8. Photo Sharing](levels/08-photo-meta.md), [16. Video Platform](levels/16-video.md) |
+| M8 Connection capacity | [11. Chat App](levels/11-chat.md), [17. File Sync](levels/17-file-sync.md) |
+| M10 Zones | [19. Flash Sale](levels/19-flash-sale.md), [25. Message Archive](levels/25-message-archive.md), [27. Global Launch](levels/27-global-launch.md) |
 
 ## Sources
 
