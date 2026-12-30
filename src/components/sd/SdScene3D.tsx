@@ -1,11 +1,11 @@
 "use client";
 
 /**
- * Sistem tasarımı 3D "fabrika" sahnesi. Bileşenler makine, bağlantılar yönü belli konveyör bantları
- * (istek/veri) ya da kesikli sinyal hatlarıdır (asenkron, replikasyon, yönetim).
+ * Sistem tasarımı 3D "fabrika" sahnesi: 2D haritadaki masanın aynısı. Bileşenler beyaz maket kartonundan
+ * makineler, bağlantılar karton şeritlerdir; üstlerindeki çizginin rengi ve deseni 2D'dekiyle aynıdır.
  * Bu bir tasarım görselleştirmesidir: çalışan bir sistemi ya da ölçülmüş trafiği göstermez.
  */
-import { ContactShadows, OrbitControls, OrthographicCamera } from "@react-three/drei";
+import { OrbitControls, OrthographicCamera } from "@react-three/drei";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
@@ -14,24 +14,29 @@ import { readableHex, type Logo } from "@/lib/logos";
 import { edgeKey, edgeMeta, edgeSel, kindMeta, nodeSel, type SdDraft, type Shape } from "@/lib/sd/model";
 import { sdLogos } from "@/lib/sd/logos";
 import { useT } from "@/i18n/context";
-import { palette } from "@/lib/theme";
+import { mat } from "@/lib/theme";
+import { KindMark } from "./KindMark";
 import type { ViewApiRef } from "./viewApi";
 
-const SX = 3.4;
-const SZ = 2.3;
-const HALF = 0.85;
+/** Mattaki bir ızgara karesi. Kaideler ve aralıkları karenin katıdır; kenarları hep çizgiye oturur. */
+const SQ = 0.7;
+const SX = SQ * 5;
+const SZ = SQ * 4;
+/** Kaidenin yarı genişliği ve yarı derinliği (3 × 2 kare). */
+const HALF = SQ * 1.5;
+const HALF_Z = SQ;
 
 type P = { x: number; z: number };
 
 function useCenter(nodes: SdNode[]) {
   return useMemo(() => {
-    if (!nodes.length) return { pos: new Map<string, P>(), w: 6, d: 6 };
+    if (!nodes.length) return { pos: new Map<string, P>(), w: SQ * 7, d: SQ * 6 };
     const xs = nodes.map((n) => n.at[0]);
     const zs = nodes.map((n) => n.at[1]);
     const cx = ((Math.min(...xs) + Math.max(...xs)) / 2) * SX;
     const cz = ((Math.min(...zs) + Math.max(...zs)) / 2) * SZ;
-    const w = (Math.max(...xs) - Math.min(...xs)) * SX + 4;
-    const d = (Math.max(...zs) - Math.min(...zs)) * SZ + 4;
+    const w = (Math.max(...xs) - Math.min(...xs)) * SX + SQ * 7;
+    const d = (Math.max(...zs) - Math.min(...zs)) * SZ + SQ * 6;
     const pos = new Map<string, P>(nodes.map((n) => [n.id, { x: n.at[0] * SX - cx, z: n.at[1] * SZ - cz }]));
     return { pos, w, d };
   }, [nodes]);
@@ -50,18 +55,16 @@ function logoTexture(id: string, logo: Logo): THREE.CanvasTexture {
   c.width = s;
   c.height = s;
   const ctx = c.getContext("2d")!;
-  ctx.fillStyle = palette.card;
-  ctx.strokeStyle = palette.line;
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.arc(s / 2, s / 2, s / 2 - 4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
+  // Kesik köşeli karton etiket; kalınlığı altta.
+  ctx.fillStyle = mat.foamEdge;
+  ctx.fillRect(4, 12, s - 8, s - 16);
+  ctx.fillStyle = mat.foam;
+  ctx.fillRect(4, 4, s - 8, s - 16);
   const color = readableHex(logo.hex);
   if (logo.kind === "icon") {
     ctx.save();
-    ctx.translate(s * 0.22, s * 0.22);
-    ctx.scale((s * 0.56) / 24, (s * 0.56) / 24);
+    ctx.translate(s * 0.2, s * 0.17);
+    ctx.scale((s * 0.6) / 24, (s * 0.6) / 24);
     ctx.fillStyle = color;
     ctx.fill(new Path2D(logo.path));
     ctx.restore();
@@ -70,7 +73,7 @@ function logoTexture(id: string, logo: Logo): THREE.CanvasTexture {
     ctx.font = `700 ${logo.text.length > 2 ? 34 : 46}px system-ui, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(logo.text, s / 2, s / 2 + 2);
+    ctx.fillText(logo.text, s / 2, s / 2 - 2);
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -79,60 +82,106 @@ function logoTexture(id: string, logo: Logo): THREE.CanvasTexture {
   return t;
 }
 
+/** Matın üst yüzü: ızgara, ön ve sol kenarda sayılı sarı cetvel. Tek doku olduğundan yakınlaşınca da keskin kalır. */
+function matTexture(w: number, d: number): THREE.CanvasTexture {
+  const [cols, rows] = [Math.round(w / SQ), Math.round(d / SQ)];
+  const px = Math.min(72, Math.floor(4096 / Math.max(cols, rows)));
+  const c = document.createElement("canvas");
+  c.width = cols * px;
+  c.height = rows * px;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = mat.mat;
+  ctx.fillRect(0, 0, c.width, c.height);
+  const line = (color: string, x: number, y: number, lw: number, lh: number) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x), Math.round(y), lw, lh);
+  };
+  // Beşli çizgiler ilk kaidenin sol ve arka kenarından sayılır.
+  const major = (i: number, from: number) => (i - from + 100) % 5 === 0;
+  for (let i = 0; i <= cols; i++) line(major(i, 2) ? mat.line : `${mat.line}70`, i * px - 1, 0, 2, c.height);
+  for (let i = 0; i <= rows; i++) line(major(i, 2) ? mat.line : `${mat.line}70`, 0, i * px - 1, c.width, 2);
+  ctx.font = `600 ${px * 0.42}px ${getComputedStyle(document.body).getPropertyValue("--font-condensed") || "sans-serif"}`;
+  const [left, bottom] = [px * 0.75, c.height - px * 0.75];
+  line(mat.mat, 0, 0, left, c.height);
+  line(mat.mat, 0, bottom, c.width, c.height - bottom);
+  line(mat.cutter, left, 0, 4, bottom + 4);
+  line(mat.cutter, left, bottom, c.width - left, 4);
+  for (let i = 2; i <= cols; i++) {
+    line(mat.cutter, i * px - 1, bottom, 3, px * (major(i, 2) ? 0.42 : 0.2));
+    if (major(i, 2)) ctx.fillText(String(i - 2), i * px + 8, bottom + px * 0.55);
+  }
+  for (let i = 2; i < rows; i++) {
+    const long = px * (major(i, 2) ? 0.42 : 0.2);
+    line(mat.cutter, left - long, i * px - 1, long, 3);
+    if (major(i, 2)) ctx.fillText(String(i - 2), 6, i * px + px * 0.5);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
 /* ------------------------------------------------------------------ */
 /* Makineler                                                            */
 /* ------------------------------------------------------------------ */
 
-type MatProps = { color: string; opacity: number; glow: number };
-const Mat = ({ color, opacity, glow }: MatProps) => (
-  <meshLambertMaterial color={color} transparent opacity={opacity} emissive={palette.clay} emissiveIntensity={glow} />
-);
+/** Beyaz karton ya da ailenin renkli fon kartonu; ikisi de aynı ışığı alır. */
+const Card = ({ color = mat.foam, opacity }: { color?: string; opacity: number }) => <meshLambertMaterial color={color} transparent={opacity < 1} opacity={opacity} />;
 
-function Body({ shape, color, mat }: { shape: Shape; color: string; mat: Omit<MatProps, "color"> }) {
-  const dark = useMemo(() => new THREE.Color(color).lerp(new THREE.Color(palette.ink), 0.35).getStyle(), [color]);
-  const light = useMemo(() => new THREE.Color(color).lerp(new THREE.Color(palette.card), 0.55).getStyle(), [color]);
+/** Gövde beyaz maket kartonudur; türü biçiminden, ailesi üstündeki renkli karton şeritlerden okunur. */
+function Body({ shape, color, opacity }: { shape: Shape; color: string; opacity: number }) {
+  const foam = <Card opacity={opacity} />;
+  const tint = <Card color={color} opacity={opacity} />;
+  const solid = opacity === 1;
   switch (shape) {
     case "client":
       return (
         <group>
-          <mesh position={[0, 0.06, 0.15]}>
-            <boxGeometry args={[1.1, 0.08, 0.7]} />
-            <Mat color={light} {...mat} />
+          <mesh position={[0, 0.06, 0.2]} castShadow={solid}>
+            <boxGeometry args={[1.2, 0.12, 0.62]} />
+            {foam}
           </mesh>
-          <mesh position={[0, 0.45, -0.22]} rotation={[-0.25, 0, 0]}>
-            <boxGeometry args={[1.1, 0.72, 0.07]} />
-            <Mat color={color} {...mat} />
+          <mesh position={[0, 0.52, -0.16]} rotation={[-0.2, 0, 0]} castShadow={solid}>
+            <boxGeometry args={[1.2, 0.82, 0.1]} />
+            {foam}
+          </mesh>
+          <mesh position={[0, 0.53, -0.1]} rotation={[-0.2, 0, 0]}>
+            <boxGeometry args={[1.02, 0.62, 0.02]} />
+            {tint}
           </mesh>
         </group>
       );
     case "globe":
+      // Birbirine geçen kesitlerden küre: kartondan küre böyle yapılır.
       return (
         <group>
-          <mesh position={[0, 0.18, 0]}>
-            <cylinderGeometry args={[0.18, 0.3, 0.36, 12]} />
-            <Mat color={dark} {...mat} />
+          <mesh position={[0, 0.1, 0]} castShadow={solid}>
+            <boxGeometry args={[0.7, 0.2, 0.7]} />
+            {foam}
           </mesh>
-          <mesh position={[0, 0.78, 0]}>
-            <sphereGeometry args={[0.48, 20, 14]} />
-            <Mat color={light} {...mat} />
-          </mesh>
-          <mesh position={[0, 0.78, 0]} rotation={[Math.PI / 2.4, 0, 0]}>
-            <torusGeometry args={[0.6, 0.035, 8, 32]} />
-            <Mat color={color} {...mat} />
+          {[0, Math.PI / 2].map((y) => (
+            <mesh key={y} position={[0, 0.72, 0]} rotation={[Math.PI / 2, 0, y]} castShadow={solid}>
+              <cylinderGeometry args={[0.56, 0.56, 0.09, 36]} />
+              {foam}
+            </mesh>
+          ))}
+          <mesh position={[0, 0.72, 0]} castShadow={solid}>
+            <cylinderGeometry args={[0.62, 0.62, 0.09, 36]} />
+            {tint}
           </mesh>
         </group>
       );
     case "router":
       return (
         <group>
-          <mesh position={[0, 0.25, 0]}>
-            <boxGeometry args={[1.5, 0.5, 0.95]} />
-            <Mat color={color} {...mat} />
+          <mesh position={[0, 0.24, 0]} castShadow={solid}>
+            <boxGeometry args={[1.6, 0.48, 0.95]} />
+            {foam}
           </mesh>
-          {[-0.45, 0, 0.45].map((x) => (
-            <mesh key={x} position={[x, 0.62, 0]}>
-              <boxGeometry args={[0.08, 0.26, 0.8]} />
-              <Mat color={dark} {...mat} />
+          {[-0.5, 0, 0.5].map((x) => (
+            <mesh key={x} position={[x, 0.62, 0]} castShadow={solid}>
+              <boxGeometry args={[0.16, 0.3, 0.95]} />
+              {tint}
             </mesh>
           ))}
         </group>
@@ -140,25 +189,29 @@ function Body({ shape, color, mat }: { shape: Shape; color: string; mat: Omit<Ma
     case "rack":
       return (
         <group>
-          <mesh position={[0, 0.65, 0]}>
-            <boxGeometry args={[0.95, 1.3, 0.9]} />
-            <Mat color={color} {...mat} />
+          <mesh position={[0, 0.66, 0]} castShadow={solid}>
+            <boxGeometry args={[0.95, 1.32, 0.9]} />
+            {foam}
           </mesh>
-          {[0.3, 0.6, 0.9, 1.15].map((y) => (
-            <mesh key={y} position={[0, y, 0.456]}>
-              <boxGeometry args={[0.75, 0.06, 0.02]} />
-              <Mat color={light} {...mat} />
+          {[0.26, 0.58, 0.9].map((y) => (
+            <mesh key={y} position={[0, y, 0.46]}>
+              <boxGeometry args={[0.76, 0.17, 0.04]} />
+              {tint}
             </mesh>
           ))}
+          <mesh position={[0, 1.36, 0]} castShadow={solid}>
+            <boxGeometry args={[0.95, 0.09, 0.9]} />
+            {tint}
+          </mesh>
         </group>
       );
     case "disks":
       return (
         <group>
-          {[0.14, 0.44, 0.74].map((y) => (
-            <mesh key={y} position={[0, y, 0]}>
-              <cylinderGeometry args={[0.6, 0.6, 0.22, 28]} />
-              <Mat color={y === 0.74 ? light : color} {...mat} />
+          {[0.12, 0.36, 0.6, 0.84].map((y, i) => (
+            <mesh key={y} position={[0, y, 0]} castShadow={solid}>
+              <cylinderGeometry args={[i % 2 ? 0.6 : 0.52, i % 2 ? 0.6 : 0.52, 0.24, 36]} />
+              {i % 2 ? tint : foam}
             </mesh>
           ))}
         </group>
@@ -166,48 +219,50 @@ function Body({ shape, color, mat }: { shape: Shape; color: string; mat: Omit<Ma
     case "cylinder":
       return (
         <group>
-          <mesh position={[0, 0.55, 0]}>
-            <cylinderGeometry args={[0.58, 0.58, 1.1, 28]} />
-            <Mat color={color} {...mat} />
+          <mesh position={[0, 0.5, 0]} castShadow={solid}>
+            <cylinderGeometry args={[0.58, 0.58, 1, 36]} />
+            {foam}
           </mesh>
-          {[0.38, 0.72].map((y) => (
-            <mesh key={y} position={[0, y, 0]}>
-              <cylinderGeometry args={[0.6, 0.6, 0.05, 28]} />
-              <Mat color={light} {...mat} />
-            </mesh>
-          ))}
+          <mesh position={[0, 0.5, 0]}>
+            <cylinderGeometry args={[0.6, 0.6, 0.16, 36]} />
+            {tint}
+          </mesh>
+          <mesh position={[0, 1.06, 0]} castShadow={solid}>
+            <cylinderGeometry args={[0.6, 0.6, 0.16, 36]} />
+            {tint}
+          </mesh>
         </group>
       );
     case "bin":
       return (
         <group>
-          <mesh position={[0, 0.4, 0]}>
-            <boxGeometry args={[1.15, 0.8, 0.95]} />
-            <Mat color={color} {...mat} />
+          <mesh position={[0, 0.38, 0]} castShadow={solid}>
+            <boxGeometry args={[1.15, 0.76, 0.95]} />
+            {foam}
           </mesh>
-          <mesh position={[0, 0.86, 0]}>
-            <boxGeometry args={[1.25, 0.12, 1.05]} />
-            <Mat color={light} {...mat} />
+          <mesh position={[0, 0.85, 0]} castShadow={solid}>
+            <boxGeometry args={[1.27, 0.18, 1.07]} />
+            {tint}
           </mesh>
         </group>
       );
     case "tank":
       return (
         <group>
-          {[-0.45, 0.45].map((x) => (
-            <mesh key={x} position={[x, 0.14, 0]}>
-              <boxGeometry args={[0.18, 0.28, 0.7]} />
-              <Mat color={dark} {...mat} />
+          {[-0.5, 0.5].map((x) => (
+            <mesh key={x} position={[x, 0.16, 0]} castShadow={solid}>
+              <boxGeometry args={[0.16, 0.32, 0.8]} />
+              {foam}
             </mesh>
           ))}
-          <mesh position={[0, 0.62, 0]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.42, 0.42, 1.55, 24]} />
-            <Mat color={color} {...mat} />
+          <mesh position={[0, 0.62, 0]} rotation={[0, 0, Math.PI / 2]} castShadow={solid}>
+            <cylinderGeometry args={[0.42, 0.42, 1.7, 32]} />
+            {foam}
           </mesh>
-          {[-0.4, 0, 0.4].map((x) => (
+          {[-0.5, 0, 0.5].map((x) => (
             <mesh key={x} position={[x, 0.62, 0]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.44, 0.44, 0.05, 24]} />
-              <Mat color={light} {...mat} />
+              <cylinderGeometry args={[0.45, 0.45, 0.17, 32]} />
+              {tint}
             </mesh>
           ))}
         </group>
@@ -215,52 +270,51 @@ function Body({ shape, color, mat }: { shape: Shape; color: string; mat: Omit<Ma
     case "pillar":
       return (
         <group>
-          <mesh position={[0, 0.6, 0]}>
-            <cylinderGeometry args={[0.48, 0.52, 1.2, 6]} />
-            <Mat color={color} {...mat} />
+          <mesh position={[0, 0.55, 0]} castShadow={solid}>
+            <cylinderGeometry args={[0.5, 0.5, 1.1, 6]} />
+            {foam}
           </mesh>
-          <mesh position={[0, 1.38, 0]}>
-            <cylinderGeometry args={[0.025, 0.025, 0.4, 6]} />
-            <Mat color={dark} {...mat} />
-          </mesh>
-          <mesh position={[0, 1.6, 0]}>
-            <sphereGeometry args={[0.07, 10, 8]} />
-            <Mat color={palette.clay} {...mat} />
+          <mesh position={[0, 1.18, 0]} castShadow={solid}>
+            <cylinderGeometry args={[0.56, 0.56, 0.18, 6]} />
+            {tint}
           </mesh>
         </group>
       );
     case "screen":
       return (
         <group>
-          <mesh position={[0, 0.3, 0]}>
-            <boxGeometry args={[0.16, 0.6, 0.16]} />
-            <Mat color={dark} {...mat} />
+          <mesh position={[0, 0.24, -0.1]} castShadow={solid}>
+            <boxGeometry args={[0.4, 0.48, 0.12]} />
+            {foam}
           </mesh>
-          <mesh position={[0, 0.85, 0]}>
-            <boxGeometry args={[1.3, 0.75, 0.1]} />
-            <Mat color={color} {...mat} />
+          <mesh position={[0, 0.84, 0]} castShadow={solid}>
+            <boxGeometry args={[1.4, 0.86, 0.12]} />
+            {foam}
           </mesh>
-          <mesh position={[0, 0.85, 0.056]}>
-            <boxGeometry args={[1.15, 0.6, 0.01]} />
-            <Mat color={light} {...mat} />
+          <mesh position={[0, 0.84, 0.07]}>
+            <boxGeometry args={[1.2, 0.66, 0.02]} />
+            {tint}
           </mesh>
         </group>
       );
     case "cloud":
+      // Arka arkaya iki siluet: beyaz olan önde.
       return (
-        <group position={[0, 0.45, 0]}>
-          {(
-            [
-              [-0.38, 0, 0, 0.36],
-              [0.05, 0.12, 0, 0.46],
-              [0.45, -0.02, 0, 0.32],
-            ] as const
-          ).map(([x, y, z, r]) => (
-            <mesh key={x} position={[x, y, z]} scale={[1, 0.8, 0.9]}>
-              <sphereGeometry args={[r, 18, 12]} />
-              <Mat color={light} {...mat} />
-            </mesh>
-          ))}
+        <group position={[0, 0.5, 0]}>
+          {[0.14, -0.14].map((z) =>
+            (
+              [
+                [-0.42, -0.06, 0.38],
+                [0.04, 0.08, 0.5],
+                [0.48, -0.08, 0.36],
+              ] as const
+            ).map(([x, y, radius]) => (
+              <mesh key={`${x}${z}`} position={[x + (z < 0 ? 0.08 : 0), y + (z < 0 ? 0.08 : 0), z]} rotation={[Math.PI / 2, 0, 0]} castShadow={solid}>
+                <cylinderGeometry args={[radius, radius, 0.16, 32]} />
+                {z < 0 ? tint : foam}
+              </mesh>
+            )),
+          )}
         </group>
       );
   }
@@ -288,7 +342,6 @@ function Machine({
   const scale = reps === 1 ? 1 : reps === 2 ? 0.72 : 0.58;
   const logo = node.tools.map((t) => [t, sdLogos[t]] as const).find(([, l]) => l);
   const tex = useMemo(() => (logo ? logoTexture(logo[0], logo[1]!) : null), [logo]);
-  const mat = { opacity: dim ? 0.3 : 1, glow: selected ? 0.32 : 0 };
 
   useFrame((_, dt) => {
     if (!g.current) return;
@@ -311,25 +364,25 @@ function Machine({
 
   return (
     <group position={[at.x, 0, at.z]}>
-      {/* Taban plakası */}
-      <mesh position={[0, 0.03, 0]} {...handlers}>
-        <boxGeometry args={[HALF * 2, 0.06, HALF * 1.6]} />
-        <meshLambertMaterial color={selected ? palette.clayLight : palette.sand} transparent opacity={dim ? 0.4 : 1} />
+      {/* Kaide; seçilince altından sarı karton çıkar */}
+      <mesh position={[0, 0.06, 0]} {...handlers}>
+        <boxGeometry args={[HALF * 2, 0.12, HALF_Z * 2]} />
+        <Card opacity={dim ? 0.35 : 1} />
       </mesh>
       {selected && (
-        <mesh position={[0, 0.07, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[1.05, 1.18, 40]} />
-          <meshBasicMaterial color={palette.clay} />
+        <mesh position={[0, 0.03, 0]}>
+          <boxGeometry args={[HALF * 2 + 0.36, 0.06, HALF_Z * 2 + 0.36]} />
+          <meshBasicMaterial color={mat.cutter} />
         </mesh>
       )}
       <group ref={g} {...handlers}>
         {offsets.map((x, i) => (
-          <group key={i} position={[x, 0.06, reps > 1 ? (i - (reps - 1) / 2) * -0.12 : 0]} scale={scale}>
-            <Body shape={m.shape} color={m.color} mat={mat} />
+          <group key={i} position={[x, 0.12, reps > 1 ? (i - (reps - 1) / 2) * -0.12 : 0]} scale={scale}>
+            <Body shape={m.shape} color={m.color} opacity={dim ? 0.35 : 1} />
           </group>
         ))}
         {tex && (
-          <sprite position={[0, 1.95 * (reps > 1 ? 0.8 : 1), 0]} scale={[0.5, 0.5, 0.5]}>
+          <sprite position={[0, 2.05 * (reps > 1 ? 0.8 : 1), 0]} scale={[0.56, 0.56, 0.56]}>
             <spriteMaterial map={tex} transparent opacity={dim ? 0.35 : 1} depthWrite={false} />
           </sprite>
         )}
@@ -343,7 +396,7 @@ function Machine({
 /* ------------------------------------------------------------------ */
 
 function pathOf(a: P, b: P): THREE.Vector3[] {
-  const y = 0.09;
+  const y = 0.03;
   const dx = b.x - a.x;
   const dz = b.z - a.z;
   if (Math.abs(dx) * 0.7 >= Math.abs(dz) || Math.abs(dz) < 0.01) {
@@ -352,15 +405,36 @@ function pathOf(a: P, b: P): THREE.Vector3[] {
     const mx = (sx + ex) / 2;
     return [new THREE.Vector3(sx, y, a.z), new THREE.Vector3(mx, y, a.z), new THREE.Vector3(mx, y, b.z), new THREE.Vector3(ex, y, b.z)];
   }
-  const sz = a.z + Math.sign(dz) * HALF * 0.8;
-  const ez = b.z - Math.sign(dz) * HALF * 0.8;
+  const sz = a.z + Math.sign(dz) * HALF_Z;
+  const ez = b.z - Math.sign(dz) * HALF_Z;
   const mz = (sz + ez) / 2;
   return [new THREE.Vector3(a.x, y, sz), new THREE.Vector3(a.x, y, mz), new THREE.Vector3(b.x, y, mz), new THREE.Vector3(b.x, y, ez)];
 }
 
+/** Bağlantının karton şeridinin eni ve üstündeki çizginin yüksekliği. */
+const STRIP = 0.32;
+const LINE_Y = 0.065;
+
+/** 2D'deki kesik desenin (px) mattaki karşılığı. */
+const DASH_UNIT = 0.045;
+
+/** Yolu düz parçalara, kesik desen varsa çizgiciklere böler. */
+function dashesOf(pts: THREE.Vector3[], dash?: string) {
+  const pattern = dash?.split(" ").map((x) => Number(x) * DASH_UNIT);
+  return pts.slice(1).flatMap((to, i) => {
+    const from = pts[i];
+    const total = from.distanceTo(to);
+    const yaw = Math.atan2(to.x - from.x, to.z - from.z);
+    const piece = (a: number, b: number) => ({ mid: from.clone().lerp(to, (a + b) / 2 / total), len: b - a, yaw });
+    if (!pattern) return [piece(0, total)];
+    const out: ReturnType<typeof piece>[] = [];
+    for (let at = 0, k = 0; at < total; at += pattern[k % pattern.length], k++) if (k % 2 === 0) out.push(piece(at, Math.min(total, at + pattern[k % pattern.length])));
+    return out;
+  });
+}
+
 function Link({ edge, a, b, selected, dim, animated, onSelect }: { edge: SdEdge; a: P; b: P; selected: boolean; dim: boolean; animated: boolean; onSelect: (id: string | null) => void }) {
   const m = edgeMeta[edge.kind];
-  const belt = !m.dashed;
   const pts = useMemo(() => pathOf(a, b).filter((p, i, arr) => i === 0 || p.distanceTo(arr[i - 1]) > 0.001), [a, b]);
   const curve = useMemo(() => {
     const cp = new THREE.CurvePath<THREE.Vector3>();
@@ -368,71 +442,72 @@ function Link({ edge, a, b, selected, dim, animated, onSelect }: { edge: SdEdge;
     return cp;
   }, [pts]);
   const len = useMemo(() => curve.getLength(), [curve]);
-  const segs = useMemo(
-    () =>
-      pts.slice(1).map((p, i) => {
-        const q = pts[i];
-        const mid = p.clone().add(q).multiplyScalar(0.5);
-        return { mid, len: p.distanceTo(q), yaw: Math.atan2(p.x - q.x, p.z - q.z) };
-      }),
-    [pts],
-  );
   const pick = useMemo(() => new THREE.TubeGeometry(curve, Math.max(8, pts.length * 6), 0.18, 6, false), [curve, pts]);
   const packets = useRef<THREE.Group>(null);
   const n = Math.max(1, Math.round(len / 1.6));
   const end = pts[pts.length - 1];
   const before = pts[pts.length - 2];
   const yaw = Math.atan2(end.x - before.x, end.z - before.z);
-  const opacity = dim ? 0.22 : 1;
-  const width = selected ? 0.3 : 0.2;
+  const opacity = dim ? 0.25 : 1;
+  const width = m.width * 0.036;
+  const strips = useMemo(() => dashesOf(pts), [pts]);
+  const dashes = useMemo(() => dashesOf(pts, m.dash), [pts, m.dash]);
 
   useFrame(({ clock }) => {
     if (!packets.current) return;
     const speed = edge.kind === "async" ? 0.45 : 0.7;
     packets.current.children.forEach((c, i) => {
       const t = animated ? (clock.elapsedTime * speed / len + i / n) % 1 : (i + 0.5) / n;
-      c.position.copy(curve.getPointAt(t));
+      c.position.copy(curve.getPointAt(t)).setY(0.15);
     });
   });
 
   return (
     <group>
-      {belt
-        ? segs.map((s, i) => (
-            <mesh key={i} position={s.mid} rotation={[0, s.yaw, 0]}>
-              <boxGeometry args={[width, 0.05, s.len + width]} />
-              <meshLambertMaterial color={m.color} transparent opacity={opacity * 0.85} />
+      {strips.map((s, i) => (
+        <group key={i} position={s.mid} rotation={[0, s.yaw, 0]}>
+          <mesh>
+            <boxGeometry args={[STRIP, 0.06, s.len + STRIP]} />
+            <Card opacity={opacity} />
+          </mesh>
+          {selected && (
+            <mesh position={[0, -0.02, 0]}>
+              <boxGeometry args={[STRIP + 0.22, 0.03, s.len + STRIP + 0.22]} />
+              <meshBasicMaterial color={mat.cutter} />
             </mesh>
-          ))
-        : segs.flatMap((s, i) => {
-            const dots = Math.max(1, Math.floor(s.len / 0.28));
-            return Array.from({ length: dots }, (_, k) => {
-              const q = pts[i].clone().lerp(pts[i + 1], (k + 0.5) / dots);
-              return (
-                <mesh key={`${i}-${k}`} position={q} rotation={[0, s.yaw, 0]}>
-                  <boxGeometry args={[width * 0.6, 0.04, 0.14]} />
-                  <meshLambertMaterial color={m.color} transparent opacity={opacity} />
-                </mesh>
-              );
-            });
-          })}
-      {/* Yön oku */}
-      <mesh position={[end.x, end.y + 0.03, end.z]} rotation={[Math.PI / 2, 0, -yaw]} scale={selected ? 1.3 : 1}>
-        <coneGeometry args={[0.2, 0.42, 12]} />
-        <meshLambertMaterial color={m.color} transparent opacity={opacity} />
-      </mesh>
+          )}
+        </group>
+      ))}
+      {/* Çizgi ışık almaz: rengi 2D haritadakiyle aynı kalır. */}
+      {dashes.map((s, i) => (
+        <mesh key={i} position={[s.mid.x, LINE_Y, s.mid.z]} rotation={[0, s.yaw, 0]}>
+          <boxGeometry args={[width, 0.01, s.len + (m.dash ? 0 : width)]} />
+          <meshBasicMaterial color={m.color} transparent={dim} opacity={opacity} />
+        </mesh>
+      ))}
+      {/* Yön oku: karton üçgen, üstünde türün renginde küçüğü */}
+      <group position={[end.x - Math.sin(yaw) * 0.16, end.y, end.z - Math.cos(yaw) * 0.16]} rotation={[0, yaw, 0]}>
+        <mesh>
+          <cylinderGeometry args={[0.36, 0.36, 0.065, 3]} />
+          <Card opacity={opacity} />
+        </mesh>
+        <mesh position={[0, 0.04, 0]}>
+          <cylinderGeometry args={[0.22, 0.22, 0.02, 3]} />
+          <meshBasicMaterial color={m.color} transparent={dim} opacity={opacity} />
+        </mesh>
+      </group>
       {/* Taşınan paketler / mesajlar */}
       <group ref={packets}>
         {Array.from({ length: n }, (_, i) =>
           edge.kind === "async" || edge.kind === "manage" ? (
             <mesh key={i}>
-              <sphereGeometry args={[0.09, 10, 8]} />
-              <meshLambertMaterial color={m.color} transparent opacity={opacity} />
+              <boxGeometry args={[0.16, 0.16, 0.16]} />
+              <meshLambertMaterial color={m.color} transparent={dim} opacity={opacity} />
             </mesh>
           ) : (
-            <mesh key={i} position={[0, 0.06, 0]}>
-              <boxGeometry args={[0.16, 0.12, 0.16]} />
-              <meshLambertMaterial color={palette.card} transparent opacity={opacity} />
+            <mesh key={i}>
+              <boxGeometry args={[0.24, 0.2, 0.24]} />
+              <Card color={edge.kind === "sync" ? mat.foam : m.color} opacity={opacity} />
             </mesh>
           ),
         )}
@@ -463,7 +538,8 @@ function Rig({ pos, focus, w, d, apiRef, anchors }: { pos: Map<string, P>; focus
   const get = useThree((s) => s.get);
   const size = useThree((s) => s.size);
   const goal = useRef<THREE.Vector3 | null>(null);
-  const fitZoom = () => Math.max(8, Math.min(size.width / (w * 1.35), size.height / (d * 1.25)));
+  // Matın başlangıç açısından görünen eni ve boyu (kamera [14, 16, 18]); boya makinelerin yüksekliği de eklenir.
+  const fitZoom = () => Math.max(8, 0.96 * Math.min(size.width / (0.79 * w + 0.61 * d), size.height / (0.35 * w + 0.45 * d + 1.6)));
 
   useEffect(() => {
     const cam = get().camera as THREE.OrthographicCamera;
@@ -572,7 +648,7 @@ export default function SdScene3D({
     const m = new Map<string, Anchor>();
     design.nodes.forEach((n) => {
       const p = pos.get(n.id)!;
-      m.set(n.id, { world: new THREE.Vector3(p.x, 0, p.z + HALF * 0.9), el: null, prio: 1 });
+      m.set(n.id, { world: new THREE.Vector3(p.x, 0, p.z + HALF_Z + 0.1), el: null, prio: 1 });
     });
     return m;
   }, [design.nodes, pos]);
@@ -582,6 +658,9 @@ export default function SdScene3D({
     if (a) a.el = el;
   };
   const byId = new Map(design.nodes.map((n) => [n.id, n]));
+  const surface = useMemo(() => matTexture(w, d), [w, d]);
+  useEffect(() => () => surface.dispose(), [surface]);
+  const reach = Math.max(w, d) * 0.75;
 
   return (
     <div
@@ -591,19 +670,33 @@ export default function SdScene3D({
       aria-label={t("Sürükleyerek döndür, orta tuş basılı sürükleyerek kaydır, tekerlekle yakınlaştır. Tab ile bileşen etiketlerine geçip Enter ile seçebilirsiniz; Esc seçimi kaldırır.")}
       onKeyDown={(e) => e.key === "Escape" && onSelect(null)}
     >
-      <Canvas flat dpr={[1, 2]} gl={{ antialias: true, alpha: true }} onPointerMissed={(e) => e.type === "click" && onSelect(null)} fallback={<div className="grid h-full place-items-center text-sm text-muted">{t("Tarayıcınız WebGL desteklemiyor; 2D haritayı kullanın.")}</div>}>
+      <Canvas flat shadows="basic" dpr={[1, 2]} gl={{ antialias: true, alpha: true }} onPointerMissed={(e) => e.type === "click" && onSelect(null)} fallback={<div className="grid h-full place-items-center px-6 text-center text-on-mat-muted">{t("Tarayıcınız WebGL desteklemiyor; 2D haritayı kullanın.")}</div>}>
         <OrthographicCamera makeDefault position={[14, 16, 18]} near={-200} far={400} zoom={40} />
-        <ambientLight intensity={0.95} color="#fff6ea" />
-        <directionalLight position={[4, 10, 7]} intensity={1.15} color="#fff1df" />
-        <directionalLight position={[-6, 4, -3]} intensity={0.25} color="#f2d7c2" />
-        {/* Fabrika zemini */}
-        <mesh position={[0, -0.04, 0]} receiveShadow>
-          <boxGeometry args={[w + 1, 0.08, d + 1]} />
-          <meshLambertMaterial color={palette.dune} />
+        {/* Üst yüz beyaza yakın, ön yüz bir ton, sağ yüz iki ton koyu kalır; hiçbir yüz yanmaz. */}
+        <ambientLight intensity={1.62} />
+        <directionalLight
+          position={[-10, 16, 8]}
+          intensity={1.7}
+          castShadow
+          shadow-mapSize={[4096, 4096]}
+          shadow-camera-left={-reach}
+          shadow-camera-right={reach}
+          shadow-camera-top={reach}
+          shadow-camera-bottom={-reach}
+          shadow-camera-far={60}
+        />
+        {/* Kesim matı: rengi sayfanınkiyle aynı kalsın diye ışık almaz, üstündeki gölge ayrı katmandır */}
+        <mesh position={[0, -0.13, 0]}>
+          <boxGeometry args={[w, 0.24, d]} />
+          <meshBasicMaterial color={mat.deep} />
         </mesh>
-        <mesh position={[0, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[w + 0.6, d + 0.6]} />
-          <meshLambertMaterial color={palette.paper} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[w, d]} />
+          <meshBasicMaterial map={surface} />
+        </mesh>
+        <mesh position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <planeGeometry args={[w, d]} />
+          <shadowMaterial color={mat.ink} opacity={0.4} />
         </mesh>
         {design.edges.map((e) => {
           const a = pos.get(e.from);
@@ -615,7 +708,6 @@ export default function SdScene3D({
         {design.nodes.map((n) => (
           <Machine key={n.id} node={n} at={pos.get(n.id)!} selected={selected === nodeSel(n.id)} inFocus={focus.has(n.id)} dim={focus.size > 0 && !focus.has(n.id)} onSelect={onSelect} />
         ))}
-        <ContactShadows position={[0, 0.01, 0]} scale={[w + 4, d + 4]} opacity={0.25} blur={2.2} far={2} color="#5d3f2a" />
         <OrbitControls makeDefault enableDamping dampingFactor={0.1} maxPolarAngle={1.35} mouseButtons={{ LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN }} screenSpacePanning={false} />
         <Rig pos={pos} focus={focus} w={w} d={d} apiRef={apiRef} anchors={anchors} />
       </Canvas>
@@ -633,16 +725,16 @@ export default function SdScene3D({
                 onClick={() => onSelect(sel ? null : nodeSel(n.id))}
                 aria-pressed={sel}
                 aria-label={`${t(m.label)}: ${n.label}${n.tools.length ? ` — ${n.tools.map((id) => tools[id]?.name ?? id).join(", ")}` : ""}`}
-                className={`pointer-events-auto -translate-x-1/2 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-semibold shadow-paper ring-1 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${sel ? "bg-accent text-white ring-accent" : "bg-panel/95 text-text ring-line"} ${dim ? "opacity-50" : ""}`}
+                className={`pointer-events-auto flex -translate-x-1/2 items-center gap-1.5 foam-tag py-0.5 pr-1.5 pl-0.5 text-xs font-semibold whitespace-nowrap ${sel ? "outline-3 outline-offset-1 outline-cutter" : ""} ${dim ? "opacity-50" : ""}`}
               >
-                <span className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: m.color }} aria-hidden />
+                <KindMark kind={n.kind} size={17} />
                 {n.label}
               </button>
             </div>
           );
         })}
       </div>
-      <p className="pointer-events-none absolute bottom-2 left-3 rounded bg-panel/85 px-2 py-0.5 text-[11px] text-muted">
+      <p className="pointer-events-none absolute bottom-0 left-0 max-w-full rounded-cut bg-mat-deep px-3 py-1 text-xs text-on-mat-muted">
         {t("Tasarım görselleştirmesi — çalışan bir sistemi ya da ölçülmüş trafiği göstermez.")}
         {byId.size === 0 && <> {t("Henüz bileşen yok.")}</>}
       </p>

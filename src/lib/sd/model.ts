@@ -4,41 +4,43 @@
  */
 import { lower, m, mAll, tTr, type T } from "@/i18n/core";
 import type { SdDesign, SdEdge, SdEdgeKind, SdKind, SdNode, SdTool } from "@/lib/schema";
-import { palette } from "@/lib/theme";
+import { cardstock, thread } from "@/lib/theme";
 
 export type Shape = "client" | "globe" | "router" | "rack" | "disks" | "cylinder" | "bin" | "tank" | "pillar" | "screen" | "cloud";
 
+/** Renk bileşenin ailesidir (src/lib/theme.ts → cardstock); türün kendi işareti KindMark içinde. */
 export const kindMeta: Record<SdKind, { label: string; short: string; color: string; shape: Shape; hint: string }> = mAll({
-  client: { label: "İstemci", short: "İstemci", color: palette.umber, shape: "client", hint: "Tarayıcı, mobil uygulama ya da sistemi çağıran başka bir servis." },
-  dns: { label: "DNS", short: "DNS", color: palette.slate, shape: "globe", hint: "Alan adını IP adresine çözer; sağlık kontrollü veya coğrafi yönlendirme yapabilir." },
-  cdn: { label: "CDN", short: "CDN", color: palette.slate, shape: "globe", hint: "Statik içeriği kullanıcıya yakın uç sunuculardan dağıtır." },
-  lb: { label: "Yük dengeleyici", short: "YD", color: palette.clay, shape: "router", hint: "Trafiği birden çok sunucuya dağıtır; sağlıksız sunucuyu devreden çıkarır." },
-  gateway: { label: "API ağ geçidi", short: "Geçit", color: palette.clay, shape: "router", hint: "Kimlik doğrulama, istek sınırlama ve yönlendirme için tek giriş noktası." },
-  web: { label: "Web sunucusu", short: "Web", color: "#b5714f", shape: "rack", hint: "HTTP isteklerini karşılar, statik içerik sunar veya uygulamaya iletir." },
-  service: { label: "Uygulama servisi", short: "Servis", color: palette.clayDeep, shape: "rack", hint: "İş mantığını çalıştıran (tercihen durumsuz) servis." },
-  worker: { label: "İşçi", short: "İşçi", color: palette.rose, shape: "rack", hint: "Kuyruktan iş alıp arka planda işleyen süreç." },
-  cache: { label: "Önbellek", short: "Önbellek", color: palette.ochre, shape: "disks", hint: "Sık okunan veriyi bellekte tutarak veritabanı yükünü ve gecikmeyi azaltır." },
-  sql: { label: "İlişkisel veritabanı", short: "SQL", color: palette.sage, shape: "cylinder", hint: "İşlemsel, güçlü tutarlılıklı veri." },
-  nosql: { label: "NoSQL / özel veritabanı", short: "NoSQL", color: "#4f6f45", shape: "cylinder", hint: "Anahtar-değer, belge, geniş sütun, zaman serisi veya graf deposu." },
-  object: { label: "Nesne deposu", short: "Nesne", color: "#6c8a5e", shape: "bin", hint: "Dosya, görsel, video gibi büyük ikili veriler." },
-  queue: { label: "Mesaj kuyruğu", short: "Kuyruk", color: palette.lilac, shape: "tank", hint: "İşleri üreticiden tüketiciye asenkron taşır; yükü dengeler." },
-  stream: { label: "Olay akışı / log", short: "Akış##bileşen", color: "#6a5a86", shape: "tank", hint: "Saklanan, yeniden oynatılabilen, bölümlenmiş olay log'u." },
-  search: { label: "Arama indeksi", short: "Arama", color: palette.slate, shape: "cylinder", hint: "Tam metin arama ve sıralama için ters indeks." },
-  coord: { label: "Koordinasyon", short: "Koord.", color: palette.umber, shape: "pillar", hint: "Lider seçimi, servis keşfi, dağıtık yapılandırma." },
-  monitor: { label: "İzleme", short: "İzleme", color: palette.rose, shape: "screen", hint: "Metrik, log, iz toplama ve uyarı." },
-  ops: { label: "Yapılandırma / altyapı kodu", short: "IaC", color: palette.ochre, shape: "pillar", hint: "Sunucu ve servislerin kurulumu ve yapılandırması (Ansible, Terraform…)." },
-  external: { label: "Dış servis", short: "Dış", color: palette.muted, shape: "cloud", hint: "Üçüncü taraf sağlayıcı (ödeme, bildirim, e-posta…)." },
+  client: { label: "İstemci", short: "İstemci", color: cardstock.plain, shape: "client", hint: "Tarayıcı, mobil uygulama ya da sistemi çağıran başka bir servis." },
+  dns: { label: "DNS", short: "DNS", color: cardstock.edge, shape: "globe", hint: "Alan adını IP adresine çözer; sağlık kontrollü veya coğrafi yönlendirme yapabilir." },
+  cdn: { label: "CDN", short: "CDN", color: cardstock.edge, shape: "globe", hint: "Statik içeriği kullanıcıya yakın uç sunuculardan dağıtır." },
+  lb: { label: "Yük dengeleyici", short: "YD", color: cardstock.entry, shape: "router", hint: "Trafiği birden çok sunucuya dağıtır; sağlıksız sunucuyu devreden çıkarır." },
+  gateway: { label: "API ağ geçidi", short: "Geçit", color: cardstock.entry, shape: "router", hint: "Kimlik doğrulama, istek sınırlama ve yönlendirme için tek giriş noktası." },
+  web: { label: "Web sunucusu", short: "Web", color: cardstock.app, shape: "rack", hint: "HTTP isteklerini karşılar, statik içerik sunar veya uygulamaya iletir." },
+  service: { label: "Uygulama servisi", short: "Servis", color: cardstock.app, shape: "rack", hint: "İş mantığını çalıştıran (tercihen durumsuz) servis." },
+  worker: { label: "İşçi", short: "İşçi", color: cardstock.worker, shape: "rack", hint: "Kuyruktan iş alıp arka planda işleyen süreç." },
+  cache: { label: "Önbellek", short: "Önbellek", color: cardstock.cache, shape: "disks", hint: "Sık okunan veriyi bellekte tutarak veritabanı yükünü ve gecikmeyi azaltır." },
+  sql: { label: "İlişkisel veritabanı", short: "SQL", color: cardstock.db, shape: "cylinder", hint: "İşlemsel, güçlü tutarlılıklı veri." },
+  nosql: { label: "NoSQL / özel veritabanı", short: "NoSQL", color: cardstock.db, shape: "cylinder", hint: "Anahtar-değer, belge, geniş sütun, zaman serisi veya graf deposu." },
+  object: { label: "Nesne deposu", short: "Nesne", color: cardstock.store, shape: "bin", hint: "Dosya, görsel, video gibi büyük ikili veriler." },
+  queue: { label: "Mesaj kuyruğu", short: "Kuyruk", color: cardstock.queue, shape: "tank", hint: "İşleri üreticiden tüketiciye asenkron taşır; yükü dengeler." },
+  stream: { label: "Olay akışı / log", short: "Akış##bileşen", color: cardstock.queue, shape: "tank", hint: "Saklanan, yeniden oynatılabilen, bölümlenmiş olay log'u." },
+  search: { label: "Arama indeksi", short: "Arama", color: cardstock.db, shape: "cylinder", hint: "Tam metin arama ve sıralama için ters indeks." },
+  coord: { label: "Koordinasyon", short: "Koord.", color: cardstock.plain, shape: "pillar", hint: "Lider seçimi, servis keşfi, dağıtık yapılandırma." },
+  monitor: { label: "İzleme", short: "İzleme", color: cardstock.plain, shape: "screen", hint: "Metrik, log, iz toplama ve uyarı." },
+  ops: { label: "Yapılandırma / altyapı kodu", short: "IaC", color: cardstock.plain, shape: "pillar", hint: "Sunucu ve servislerin kurulumu ve yapılandırması (Ansible, Terraform…)." },
+  external: { label: "Dış servis", short: "Dış", color: cardstock.plain, shape: "cloud", hint: "Üçüncü taraf sağlayıcı (ödeme, bildirim, e-posta…)." },
 });
 
 /** Paletteki sıra: trafik yolundan veri katmanına. */
 export const KIND_ORDER: SdKind[] = ["client", "dns", "cdn", "lb", "gateway", "web", "service", "worker", "cache", "sql", "nosql", "object", "queue", "stream", "search", "coord", "monitor", "ops", "external"];
 
-export const edgeMeta: Record<SdEdgeKind, { label: string; color: string; dashed: boolean; hint: string }> = mAll({
-  sync: { label: "İstek / yanıt", color: palette.clay, dashed: false, hint: "Çağıran yanıtı bekler (HTTP, gRPC, veritabanı sorgusu)." },
-  async: { label: "Asenkron mesaj", color: palette.lilac, dashed: true, hint: "Mesaj bırakılır, beklenmez (kuyruk, pub/sub, olay)." },
-  data: { label: "Veri aktarımı", color: palette.ochre, dashed: false, hint: "Dosya, toplu veri veya akış verisi taşınır." },
-  replication: { label: "Replikasyon", color: palette.sage, dashed: true, hint: "Verinin kopyası başka bir düğümde tutulur." },
-  manage: { label: "Yönetim / kurulum", color: palette.umber, dashed: true, hint: "Yapılandırma, keşif, izleme veya kurulum ilişkisi; kullanıcı trafiği değil." },
+/** Türler renksiz de ayrılır: her birinin çizgi deseni (`dash`) ya da kalınlığı (`width`) başkadır. */
+export const edgeMeta: Record<SdEdgeKind, { label: string; color: string; dashed: boolean; dash?: string; width: number; hint: string }> = mAll({
+  sync: { label: "İstek / yanıt", color: thread.sync, dashed: false, width: 2, hint: "Çağıran yanıtı bekler (HTTP, gRPC, veritabanı sorgusu)." },
+  async: { label: "Asenkron mesaj", color: thread.async, dashed: true, dash: "6 4", width: 2, hint: "Mesaj bırakılır, beklenmez (kuyruk, pub/sub, olay)." },
+  data: { label: "Veri aktarımı", color: thread.data, dashed: false, width: 4.5, hint: "Dosya, toplu veri veya akış verisi taşınır." },
+  replication: { label: "Replikasyon", color: thread.replication, dashed: true, dash: "12 3 2 3", width: 2.5, hint: "Verinin kopyası başka bir düğümde tutulur." },
+  manage: { label: "Yönetim / kurulum", color: thread.manage, dashed: true, dash: "2 3", width: 2, hint: "Yapılandırma, keşif, izleme veya kurulum ilişkisi; kullanıcı trafiği değil." },
 });
 
 export const categoryLabels: Record<SdDesign["category"], string> = mAll({
