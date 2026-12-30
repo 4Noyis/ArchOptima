@@ -581,7 +581,7 @@ export function NarratorNote({ line }: { line: Line }) {
   return (
     <div className={`${css.note} ${side === "right" ? css.noteRight : ""}`}>
       <Avatar line={line} side={side} sizes="72px" className={css.noteFace} />
-      <Bubble tail={side === "right" ? "downRight" : "down"} small className={css.noteBubble}>
+      <Bubble tail={side} small className={css.noteBubble}>
         <div className={css.text}>{t(line.text)}</div>
       </Bubble>
     </div>

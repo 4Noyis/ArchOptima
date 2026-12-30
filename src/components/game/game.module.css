@@ -124,8 +124,9 @@
 .item b { max-width: 100%; overflow: hidden; font-size: 14px; line-height: 1.25; white-space: nowrap; }
 .item .nodeArt { width: 40px; }
 .itemPrice { color: var(--muted); font-family: var(--cond); font-size: 14px; font-weight: 500; line-height: 1.2; }
-.itemOff { opacity: .5; cursor: not-allowed; }
-.itemOff:hover { border-color: var(--color-foam-edge); box-shadow: 0 3px 0 var(--color-foam-edge); transform: none; }
+/* Alınamayan parça yerinden kalkmaz: kalınlığı yok, resmi soluk; adı ve fiyatı okunur */
+.itemOff, .itemOff:hover { border-color: var(--color-foam-edge); box-shadow: none; color: var(--muted); transform: none; cursor: not-allowed; }
+.itemOff .nodeArt { opacity: .5; }
 /* İzometrik simge ve köşesindeki logo */
 .nodeArt { position: relative; display: block; }
 .nodeArt > svg { display: block; width: 100%; height: auto; }
@@ -306,10 +307,13 @@
 .starRow { display: inline-flex; gap: 3px; margin-left: auto; }
 .finish .backLink { justify-self: start; }
 .finish .rules { margin-top: 0; }
-.finish > div:last-child { display: flex; gap: 10px; }
-.finish > div:last-child button { flex: 1; min-height: 40px; padding: 7px 10px; border: 1px solid var(--color-foam-edge); border-radius: 3px; background: var(--color-foam); box-shadow: var(--slab); color: var(--ink); font-size: 17px; font-weight: 500; cursor: pointer; transition: transform .08s, box-shadow .08s; }
-.finish > div:last-child button:hover { background: var(--color-foam-2); }
-.finish > div:last-child button:active { transform: translateY(4px); box-shadow: none; }
+.finish > div:has(> button) { display: flex; gap: 10px; }
+.finish > div:has(> button) button { flex: 1; min-height: 40px; padding: 7px 10px; border: 1px solid var(--color-foam-edge); border-radius: 3px; background: var(--color-foam); box-shadow: var(--slab); color: var(--ink); font-size: 17px; font-weight: 500; cursor: pointer; transition: transform .08s, box-shadow .08s; }
+.finish > div:has(> button) button:hover { background: var(--color-foam-2); }
+/* Sıradaki senaryo yoksa sıradaki adım yeniden oynamaktır */
+.game .finish button[data-next]:not(.primary) { border-color: transparent; background: var(--color-cutter); box-shadow: 0 4px 0 var(--color-cutter-edge); font-weight: 600; }
+.game .finish button[data-next]:not(.primary):hover { background: color-mix(in srgb, var(--color-cutter) 82%, var(--color-foam)); }
+.finish > div:has(> button) button:active { transform: translateY(4px); box-shadow: none; }
 
 /* ------------------------------ Bildirim / hayalet ------------------------------ */
 /* Katalogun ve tahtanın üstünü kapatmasın diye yukarıda */
@@ -317,8 +321,8 @@
 .toast { display: flex; align-items: flex-start; gap: 9px; margin: 0; padding: 9px 12px 10px 14px; border: 2px solid var(--ink); border-radius: 4px; background: var(--color-foam); font-size: 15px; line-height: 1.4; pointer-events: auto; }
 .toast > svg { margin-top: 2px; }
 .toast button { margin-left: auto; padding: 0 5px; border: 0; background: transparent; color: inherit; font-size: 21px; line-height: 1; cursor: pointer; }
-.toast_error { border-color: var(--bad); background: var(--bad-soft); }
-.toast_good { background: var(--ok-soft); border-color: var(--ok); }
+.toast_error { background: var(--bad-soft); }
+.toast_good { background: var(--ok-soft); }
 .ghost { position: fixed; z-index: 70; left: 0; top: 0; padding: 4px 11px; border-radius: 3px; background: var(--ink); color: var(--color-on-mat); font-family: var(--cond); font-size: 16px; font-weight: 500; white-space: nowrap; pointer-events: none; }
 
 /* ------------------------------ Olay duyurusu ------------------------------ */
@@ -341,7 +345,7 @@
 
 /* ------------------------------ Kart seçimi ------------------------------ */
 /* Kartlar matın üstüne dizilir: ayrıca bir pencere kutusu yok */
-.cardOverlay { position: fixed; z-index: 50; inset: 0; display: flex; justify-content: center; align-items: center; overflow: auto; padding: 24px 20px; background: color-mix(in srgb, var(--color-mat-deep) 95%, transparent); }
+.cardOverlay { position: fixed; z-index: 50; inset: 0; display: flex; justify-content: center; align-items: center; overflow: auto; padding: 24px 20px; background: var(--color-mat-deep); }
 .cards { width: min(1040px, 100%); margin: auto; color: var(--color-on-mat); }
 .cardsHeading { max-width: 760px; }
 .cardsHeading span { font-family: var(--cond); font-size: 17px; font-weight: 500; }
@@ -460,7 +464,7 @@
   .gauges small { display: block; margin: 0; }
   .waveSay { align-items: flex-start; padding: 0 0 22px; }
   .waveSay > svg { margin-top: 3px; }
-  .stage { height: 610px; }
+  .stage { height: 624px; }
   /* Dar ekranda başlık kataloğun üstüne çıkar: parçalara bütün genişlik kalır */
   .catalog { flex-direction: column; margin-top: 4px; }
   .game .drawerTab button { flex: 1; min-height: 32px; padding: 3px 12px; }
@@ -477,7 +481,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .card, .tip, .nodeOver .hexStatus { animation: none; }
-  .card, .scenarioCard, .tutorialCard, .item, .primary, .finish > div:last-child button { transition: none; }
+  .card, .scenarioCard, .tutorialCard, .item, .primary, .finish > div:has(> button) button { transition: none; }
   .item:hover, .primary:active { transform: none; }
   .meter i, .meterBig i { transition: none; }
 }

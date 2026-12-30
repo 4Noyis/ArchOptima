@@ -612,7 +612,7 @@ export default function Game() {
               <h2 id="card-title">{t("Sonraki dalgaya hazırlan")}</h2>
               <p id="card-desc">{t("Yalnız bir kart alabilirsin. Kartlar bedavadır; etkileri tahtana ve bütçene uygulanır. Önizleme, sıradaki dalganın tahminini şimdiki tahtanla karşılaştırır.")}</p>
             </div>
-            {sc.waves[run.waveIndex + 1].event && <EventBanner id={sc.waves[run.waveIndex + 1].event!} label={t("Sıradaki dalga {n}, {requests} istek", { n: run.waveIndex + 2, requests: sc.waves[run.waveIndex + 1].requests })} />}
+            {sc.waves[run.waveIndex + 1].event && <EventBanner id={sc.waves[run.waveIndex + 1].event!} label={t("Sıradaki dalga {n}: {requests} istek", { n: run.waveIndex + 2, requests: sc.waves[run.waveIndex + 1].requests })} />}
             <div className={styles.cardGrid} style={{ "--n": run.offer.length } as React.CSSProperties}>
               {run.offer.map((card, i) => {
                 const face = cardOf(card, sc.level);

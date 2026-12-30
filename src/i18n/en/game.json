@@ -78,7 +78,7 @@
   "Dalga {n} geçildi. Bütçeye {reward} eklendi.": "Wave {n} passed. {reward} added to your budget.",
   "Sonraki dalgaya hazırlan": "Prepare for the next wave",
   "Yalnız bir kart alabilirsin. Kartlar bedavadır; etkileri tahtana ve bütçene uygulanır. Önizleme, sıradaki dalganın tahminini şimdiki tahtanla karşılaştırır.": "You can take only one card. Cards are free; their effects apply to your board and budget. The preview compares the next wave's forecast against your current board.",
-  "Sıradaki dalga {n}, {requests} istek": "Next: wave {n}, {requests} requests",
+  "Sıradaki dalga {n}: {requests} istek": "Next, wave {n}: {requests} requests",
   "Önkoşul: {text}": "Requires: {text}",
   "Bu kartı seç": "Pick this card",
   "Karşı önlem:": "Countermeasure:",
