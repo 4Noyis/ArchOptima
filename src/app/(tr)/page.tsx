@@ -1,1 +1,1 @@
-export { Planner as default } from "@/components/planner/Planner";
+export { default, metadata } from "./game/page";

@@ -13,14 +13,8 @@ export const resourcesMetadata = (lang: Lang): Metadata => {
 export function ResourcesPage({ lang }: { lang: Lang }) {
   const { t, catalog } = getI18n(lang);
   const resources = Object.values(catalog.resources);
-  // Her kaynağın kaç desende / aşamada kullanıldığı.
+  // Her kaynağın kaç bölümde kullanıldığı.
   const usage: Record<string, number> = {};
-  const bump = (id: string) => (usage[id] = (usage[id] ?? 0) + 1);
-  catalog.patterns.forEach((p) => {
-    p.references.forEach((r) => bump(r.resource));
-    p.fit.signals.forEach((s) => s.refs.forEach(bump));
-  });
-  Object.values(catalog.stages).forEach((s) => s.references.forEach((r) => bump(r.resource)));
 
   // Logolar sunucuda seçilir; tarayıcıya yalnızca kullanılanlar gider.
   const logos: Record<string, Logo> = {};
