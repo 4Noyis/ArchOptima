@@ -5,12 +5,9 @@ import type { Dict } from "../../i18n/core";
 import type { Catalog } from "../schema";
 
 /** Her zaman cümle olan alanlar: çevirisi yoksa eksiktir. */
-const PROSE = new Set([
-  "summary", "reason", "why", "note", "benefits", "description", "input", "output", "functional", "nonFunctional",
-  "tagline", "pros", "cons", "text", "fix", "tradeoffs", "steps", "hint",
-]);
+const PROSE = new Set(["summary", "why", "note", "benefits", "functional", "nonFunctional"]);
 /** Özel ad da olabilen alanlar: sözlükte yoksa olduğu gibi kalır; Türkçe harf içeriyorsa eksik sayılır. */
-const NAMES = new Set(["name", "title", "label", "section", "license", "options", "publisher", "layer"]);
+const NAMES = new Set(["name", "title", "label", "section", "license", "publisher"]);
 const TURKISH = /[çğıöşüÇĞİÖŞÜ]/;
 /** Eserin özgün adı ve yayıncısı çevrilmez; yalnız ada eklenen Türkçe açıklama (sözlükte varsa) çevrilir. */
 const keepOriginal = (top: string, field: string) => top === "resources" && (field === "title" || field === "publisher");

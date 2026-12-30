@@ -1,18 +1,16 @@
-# 3D sahne: görseller, kaynaklar ve lisanslar
+# 3D sahneler: görseller, kaynaklar ve lisanslar
 
-3D hat görünümü (fabrika otomasyonu metaforu) **yalnızca Three.js ilkelleriyle** çizilir:
-`src/components/diagram3d/factory.tsx`. Projeye üçüncü taraf 3D model dosyası (GLB/glTF/FBX/OBJ)
-eklenmedi, indirilmedi; bu nedenle şu anda atıf gerektiren bir 3D asset yoktur.
+3D görünümler **yalnızca Three.js ilkelleriyle** (kutu, silindir, küre, halka, düzlem) çizilir. Projeye üçüncü
+taraf 3D model dosyası (GLB/glTF/FBX/OBJ) eklenmedi, indirilmedi; bu nedenle şu anda atıf gerektiren bir 3D
+asset yoktur.
 
-| Sahne öğesi | Anlamı (sahne modeli) | Geometri |
+| Sahne | Dosya | Çizilen |
 |---|---|---|
-| İstasyon | Aşama / bölge (`SceneZone`) | Kaide + gövde kutusu; depo: silo silindiri; ortam: hangar kapılı blok; kapı: portal çerçeve |
-| Makine | Araç (`SceneTool`), istasyonun üstünde | Logolu kutu; beyan: dolu, öneri: yarı saydam + kil kenar |
-| Konveyör | Akış / commit / terfi bağlantısı (`SceneFlow`) | Bant + (Fabrika modunda) raylar; yön okları her modda |
-| Sinyal hattı | Senkronizasyon / telemetri | Kesik çizgi; yük taşımaz |
+| Sistem tasarımı düzenleyicisi | `src/components/sd/SdScene3D.tsx` | Bileşenler makine; istek ve veri bağlantıları yönü belli konveyör bandı; asenkron, replikasyon ve yönetim bağlantıları kesikli sinyal hattı |
+| Mimari Arenası | `src/components/game/scene3d.tsx` (modeller `isoModels.ts`, sahne `Board3D.tsx`) | Altıgen yuvalı zemin, düz gölgeli bileşen modelleri, etiketler ve paketler |
 
-Dekorasyon (raylar, kontrol panelleri, uyarı şeritleri, anten) "Ayrıntı: Sade" seçeneğiyle kapanır;
-dar ekranda (< 640 px) varsayılan sadedir. Dekorasyon seçim almaz.
+Zemin, etiket ve logo dokuları dosyadan yüklenmez, tarayıcıda tuvale çizilir. Logolar Simple Icons (CC0)
+paketindendir; orada olmayan marka taklit edilmez, harf rozeti gösterilir.
 
 ## İncelenen hazır asset kaynakları (20 Aralık 2026)
 
@@ -28,7 +26,7 @@ Kenney Factory Kit eklenecekse: kullanıcı onayıyla indirilir, yalnız gereken
 altına konur, drei `useGLTF` (mevcut bağımlılık) ile yüklenir; mevcut ilkel geometri yedek olarak kalır.
 CC0 atıf istemez; yine de bu dosyaya kaynak ve sürüm notu eklenmelidir.
 
-## Sınırlar
+## Sınır
 
-- Bu sahne bir **öneri görselleştirmesidir**; gerçek, kurulu, çalışan veya doğrulanmış bir hattı göstermez.
-- Konveyör hareketi ve "Akışı oynat" yalnızca akış sırasını anlatır; gerçek çalışma süresi veya durum değildir.
+Sistem tasarımı sahnesi bir **tasarım görselleştirmesidir**: bantların hareketi yalnız yönü anlatır, çalışan bir
+sistemi ya da ölçülmüş trafiği göstermez.

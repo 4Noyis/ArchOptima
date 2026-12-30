@@ -5,12 +5,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { I18nProvider } from "@/i18n/context";
 import { en } from "@/i18n/en";
-import { loadCatalog } from "@/lib/catalog/load";
 import { NavLinks } from "@/views/SiteNav";
 import nextConfig from "../next.config";
 
 const nav = (lang: "tr" | "en", path?: string) => {
-  const html = renderToStaticMarkup(createElement(I18nProvider, { lang, dict: lang === "en" ? en : undefined, catalog: loadCatalog() } as unknown as Parameters<typeof I18nProvider>[0], createElement(NavLinks, { path })));
+  const html = renderToStaticMarkup(createElement(I18nProvider, { lang, dict: lang === "en" ? en : undefined } as unknown as Parameters<typeof I18nProvider>[0], createElement(NavLinks, { path })));
   return [...html.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].map(([, attrs, text]) => ({ text, href: attrs.match(/href="([^"]+)"/)![1], current: attrs.match(/aria-current="([^"]+)"/)?.[1] }));
 };
 

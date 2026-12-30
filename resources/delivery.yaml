@@ -379,7 +379,7 @@ items:
       Satıcıdan bağımsız iz, metrik ve log toplama standardı; .NET, Java, Go
       gibi diller için SDK'lar.
 
-  # Uyumluluk kurallarının dayandığı belgeler (catalog/compatibility.yaml) — 20 Aralık 2026'da okundu.
+  # Araçların birlikte çalışma koşullarını anlatan belgeler; 20 Aralık 2026'da okundu.
   - id: dotnet-vs-framework
     title: "Choose between .NET and .NET Framework for server apps"
     type: tool-doc

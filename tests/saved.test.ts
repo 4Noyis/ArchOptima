@@ -23,7 +23,7 @@ vi.mock("next/image", () => ({ default: () => null }));
 /** Kaydı oyunun kendi ekranında çizer. */
 const draw = (now: Opened) => {
   screen.now = now;
-  return renderToStaticMarkup(createElement(I18nProvider, { lang: "tr", catalog: {} } as unknown as Parameters<typeof I18nProvider>[0], createElement(Game, { sources })));
+  return renderToStaticMarkup(createElement(I18nProvider, { lang: "tr" } as unknown as Parameters<typeof I18nProvider>[0], createElement(Game, { sources })));
 };
 
 const copy = <V>(x: V): V => JSON.parse(JSON.stringify(x));

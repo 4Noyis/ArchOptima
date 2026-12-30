@@ -224,8 +224,6 @@ Built: numbers in `src/lib/game/levels/data/monolith-split.ts`, texts in `src/li
 
 Mechanics: M1 Per-level catalog, M2 Traffic classes, M5 Failure of any role, M6 Integrity counter, M9 Dial, M11 Checkpoint questions. See the [catalog](../catalog.md#mechanics).
 
-Related in this repo: [`patterns/strangler-fig-modernization`](../../../catalog/patterns/strangler-fig-modernization.yaml).
-
 ## Sources
 
 | Source | Part | Used for | Status |

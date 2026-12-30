@@ -45,7 +45,7 @@ describe("bölümlerin kaynakları", () => {
 });
 
 describe("bölüm sonundaki kaynak listesi", () => {
-  const html = (id: string) => renderToStaticMarkup(createElement(I18nProvider, { lang: "tr", catalog: {} } as unknown as Parameters<typeof I18nProvider>[0], createElement(LevelSources, linked[id])));
+  const html = (id: string) => renderToStaticMarkup(createElement(I18nProvider, { lang: "tr" } as unknown as Parameters<typeof I18nProvider>[0], createElement(LevelSources, linked[id])));
   const links = (s: string) => [...s.matchAll(/<a href="([^"]+)" target="_blank"/g)].map((x) => x[1].replaceAll("&amp;", "&"));
   it("ilk bakışta en çok üç kaynak görünür ve hepsi okunmuştur; kalanı açılır listededir", () => {
     for (const { id } of LEVELS) {
