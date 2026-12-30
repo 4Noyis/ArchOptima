@@ -21,6 +21,8 @@ dayanan **3–5 farklı karakterde** mimari öneri üretir. Her önerinin **nede
   önerildiği ve dayandığı kaynaklar görünür. Kurallar aynı YAML dosyasında, PR ile genişletilebilir.
 - 🏷️ **Logolar** — formda, öneri kartlarında, araç envanterinde ve diyagram kartlarında araç/platform logoları.
 - 📚 **Kaynak kütüphanesi** — `resources/` altında 170+ kaynak; her öneri bunlara bağlı.
+- 🧩 **Sistem tasarımı** — uygulamanın çalışırken hangi bileşenlerden oluştuğunu hazır bir şablondan ya da boş
+  tuvalden çizdiren düzenleyici ([ayrıntı](#sistem-tasarımı)).
 - 🎮 **Mimari Arenası** — kaynaklardaki mimarileri oynayarak öğreten oyun: 27 bölüm ve bir öğretici
   ([ayrıntı](#mimari-arenası)).
 
@@ -103,6 +105,25 @@ Kubernetes'e, BDDK/ISO 27001 kapsamında, `dev → test → uat → prod`:
 4. **İç Geliştirici Platformu** (65)
 5. **Lift-and-Shift Taşıma** (60)
 
+## Sistem tasarımı
+
+Planlayıcı, kodun prod'a nasıl taşındığını tasarlar. `/system-design` sayfası ise uygulamanın **çalışırken** hangi
+bileşenlerden oluştuğunu ve verinin nasıl aktığını gösterir: yük dengeleyici, önbellek, veritabanı, kuyruk, işçi.
+
+- **20 hazır şablon:** sohbet, ödeme, haber akışı, video ve ötekiler. Hepsi kendi çizimimizdir ve dayandığı
+  kaynakları listeler; kitap ve yazılardaki diyagramlar kopyalanmaz.
+- **Düzenleme:** bileşen ekleyin, taşıyın ve bağlayın; 2D haritada ya da 3D görünümde inceleyin.
+- **Denetim:** sık yapılan hataları ve eksikleri bildirir: veri katmanına doğrudan bağlanan istemci, tüketicisi
+  olmayan kuyruk, tek kopya veritabanı gibi.
+- **Saklama:** değişiklikler yalnız tarayıcıda kalır. Çizim JSON olarak indirilir, Mermaid olarak kopyalanır.
+
+| Klasör | İçerik |
+| --- | --- |
+| `catalog/system-design/designs/*.yaml` | Şablonlar: gereksinimler, bileşenler, bağlantılar, kaynakça |
+| `catalog/system-design/tools.yaml` | Bileşenlere yerleştirilebilen araçlar |
+| `src/lib/sd/` | Çizimin modeli, denetim kuralları ve Mermaid çıktısı |
+| `src/components/sd/` | Düzenleyicinin arayüzü |
+
 ## Mimari Arenası
 
 `/game` adresindeki oyunda bütçenize sığan bir sistem kurar, onu gelen trafik dalgalarından geçirirsiniz.
@@ -142,6 +163,7 @@ Semgrep…) için logo taklit edilmez, marka renginde monogram gösterilir (`src
 
 - Yeni **kaynak**: `resources/*.yaml` — içerik politikasına uyun (telifli metin kopyalanmaz).
 - Yeni **desen**: `catalog/patterns/<id>.yaml` — her sinyal ve desen en az bir kaynağa bağlanmalı.
+- Yeni **sistem tasarımı şablonu**: `catalog/system-design/designs/<id>.yaml` — dosya adı `id` ile aynı olmalı.
 - Yeni **arena bölümü**: [bölüm yazma rehberi](docs/arena/TEAM.md#how-to-write-a-level). `npm test`, bölümü tasarım
   belgesiyle ve gerçek motorla karşılaştırır; sayı değişirse belge de değişmeli.
 - `npm run catalog:check && npm test` geçmeden PR açmayın.
