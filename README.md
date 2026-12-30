@@ -21,6 +21,8 @@ dayanan **3–5 farklı karakterde** mimari öneri üretir. Her önerinin **nede
   önerildiği ve dayandığı kaynaklar görünür. Kurallar aynı YAML dosyasında, PR ile genişletilebilir.
 - 🏷️ **Logolar** — formda, öneri kartlarında, araç envanterinde ve diyagram kartlarında araç/platform logoları.
 - 📚 **Kaynak kütüphanesi** — `resources/` altında 170+ kaynak; her öneri bunlara bağlı.
+- 🎮 **Mimari Arenası** — kaynaklardaki mimarileri oynayarak öğreten oyun: 27 bölüm ve bir öğretici
+  ([ayrıntı](#mimari-arenası)).
 
 ## Hızlı başlangıç
 
@@ -32,10 +34,11 @@ npm run dev        # http://localhost:3000
 | Komut | Açıklama |
 | --- | --- |
 | `npm run dev` | Katalogu derler ve geliştirme sunucusunu açar |
-| `npm test` | Öneri motoru ve katalog testleri (Vitest) |
+| `npm test` | Öneri motoru, katalog ve oyun testleri (Vitest) |
 | `npm run catalog:check` | YAML şema + çapraz referans doğrulaması |
 | `npm run links:check` | Kaynak URL'lerinin erişilebilirliği |
 | `npm run obsidian:sync` | Kütüphaneyi Obsidian'daki `ArchOptima Kaynaklar` klasörüyle eşitler ([ayrıntı](resources/README.md#obsidian-ile-eşitleme)) |
+| `npx tsx scripts/balance.ts levels` | Arena bölümlerinin denge ölçümleri (yaklaşık bir dakika) |
 | `npm run typecheck` / `npm run lint` / `npm run build` | Kalite kapıları |
 
 ## Nasıl çalışır?
@@ -100,6 +103,32 @@ Kubernetes'e, BDDK/ISO 27001 kapsamında, `dev → test → uat → prod`:
 4. **İç Geliştirici Platformu** (65)
 5. **Lift-and-Shift Taşıma** (60)
 
+## Mimari Arenası
+
+`/game` adresindeki oyunda bütçenize sığan bir sistem kurar, onu gelen trafik dalgalarından geçirirsiniz.
+Anlatıcı Mimar yol gösterir ve soru sorar. Her bölüm başka bir mimariyi öğretir.
+
+| Kademe | Bölüm | Ne ister? |
+| --- | --- | --- |
+| Kolay | 6 | Tek istek yolu; darboğazı bulup gidermek |
+| Orta | 7 | İkinci bir yol: kuyruk, doğrudan yükleme, açık bağlantı |
+| Zor | 7 | Birkaç yol birden; biri tam doğru olmalı, bütçe dar |
+| Uzman | 7 | Parçalar arızalanırken doğru kalmak; hız tek başına yetmez |
+
+- **Katalog bölüme özeldir.** Yeni araçlar, tanıdık araçlar ve doğru görünüp pahalıya gelen tuzak parçalar içerir.
+- **Bir tur:** parçaları tahtaya koyup bağlayın, tahmine bakın, dalgayı başlatın. Geçerseniz bütçe ve bir kart
+  kazanırsınız. Bazı dalgalardan sonra gelen soruya ilk seferde doğru cevap vermek $10 kazandırır.
+- **Üç yıldız:** bütün dalgaları geçmek, para sınırının altında kalmak ve bölüme özel hedefi tutturmak
+  (Kişisel Blog ile öğreticide yıldız yoktur).
+- **İlerleme yalnız tarayıcıda saklanır.** Maliyet ve kapasiteler oyun değeridir, ölçülmüş performans değildir.
+
+| Klasör | İçerik |
+| --- | --- |
+| `src/lib/game/` | Oyun motoru: tahta, dalga hesabı, kartlar, hikâye (saf TypeScript) |
+| `src/lib/game/levels/` | Bölümler: metinler ve kurallar `<id>.ts`, sayılar `data/<id>.ts` |
+| `src/components/game/` | Oyunun arayüzü ve Mimar'ın pozları |
+| `docs/arena/` | Tasarım belgeleri (İngilizce): [her bölümün dosyası ve kaynakları](docs/arena/levels/), [denge raporu](docs/arena/balance-report.md) |
+
 ## Tasarım
 
 Sıcak, kâğıt benzeri nötrler ve terracotta/kil vurgu (`src/lib/theme.ts`, `src/app/globals.css`);
@@ -113,26 +142,41 @@ Semgrep…) için logo taklit edilmez, marka renginde monogram gösterilir (`src
 
 - Yeni **kaynak**: `resources/*.yaml` — içerik politikasına uyun (telifli metin kopyalanmaz).
 - Yeni **desen**: `catalog/patterns/<id>.yaml` — her sinyal ve desen en az bir kaynağa bağlanmalı.
+- Yeni **arena bölümü**: [bölüm yazma rehberi](docs/arena/TEAM.md#how-to-write-a-level). `npm test`, bölümü tasarım
+  belgesiyle ve gerçek motorla karşılaştırır; sayı değişirse belge de değişmeli.
 - `npm run catalog:check && npm test` geçmeden PR açmayın.
 
 ## Yol haritası
 
-- [ ] Diyagramı PNG/SVG olarak dışa aktarma
+**Bitenler**
+
+- [x] İngilizce arayüz (i18n)
+- [x] Mimari Arenası: 27 bölüm, bölüme özel katalog, sorular ve yıldızlar
+- [x] Erişilemeyen kaynak adreslerini PR'larda bildirme (`npm run links:check`)
+
+**Planlayıcı**
+
+- [ ] Diyagramı PNG/SVG olarak dışa aktarma (şimdilik yalnız Mermaid)
 - [ ] Profili URL/JSON olarak kaydetme ve paylaşma
 - [ ] Önerilen hat için iskelet çıktılar (Jenkinsfile, GitHub Actions workflow, Argo CD Application)
-- [ ] Daha fazla desen: çok bölgeli aktif-aktif, hibrit bulut, veri/ML hatları, mobil teslimat
 - [ ] Serbest metinden profil çıkaran ve yalnızca katalog kaynaklarına dayanan LLM asistanı
-- [ ] İngilizce arayüz (i18n)
+- [ ] Ekip büyüklüğü, bütçe, erişilebilirlik ve sürüm sıklığı için "bilmiyorum" seçeneği (mevcut küme ve çoklu hedef sorularında var) ve eksik bilginin puana etkisinin gösterilmesi
+
+**Katalog ve kaynaklar**
+
+- [ ] Daha fazla desen: çok bölgeli aktif-aktif, hibrit bulut, veri/ML hatları, mobil teslimat
+- [ ] Kaynaklarda bölüm düzeyinde bağlantı ve son erişim tarihi; erişilemeyen kaynağı kütüphanede işaretleme
+
+**Doğrulama**
+
 - [ ] Alan uzmanı incelemesi: desenleri ve öneri kurallarını gözden geçirip `review.status: expert-reviewed` yapmak; beklenen kararlar ve karşı örnekler matrisi
 - [ ] 5–8 hedef kullanıcıyla görev bazlı kullanılabilirlik testi (profil seçme, çoklu hedef, eksik bilgiyi düzeltme, sonucu açıklama)
 - [ ] Üretilen hatları güvenli bir test ortamında gerçekten çalıştırıp uygulanabilirliğini doğrulamak
-- [ ] Kaynaklarda bölüm düzeyinde bağlantı ve son erişim tarihi; erişilemeyen kaynakları otomatik işaretleme
-- [ ] Ekip/bütçe gibi alanlar için "bilmiyorum" seçeneği ve eksik bilginin puana etkisinin gösterilmesi
 
 ## Diller (Türkçe / İngilizce)
 
 Türkçe kökte (`/`), İngilizce `/en` altında yayınlanır. Kaynak dil Türkçedir; Türkçe metin çevirinin anahtarıdır.
 
-- Arayüz ve motor: kodda `t("Türkçe metin {n}", { n })`, karşılıkları `src/i18n/en/*.json`
+- Arayüz ve motor: kodda `t("Türkçe metin {n}", { n })`, karşılıkları `src/i18n/en/*.json`; arena bölümleri `src/i18n/en/levels/*.json`
 - Katalog ve kaynaklar: YAML Türkçe kalır, karşılıkları `catalog/i18n/en/*.json`
 - `npm test` çevirisi eksik ya da `t()` dışında kalmış metni dosya ve satırıyla bildirir.
