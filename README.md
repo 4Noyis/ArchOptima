@@ -6,7 +6,7 @@ dalgalarından geçirirsiniz. Her bölüm gerçek bir mimariyi öğretir ve hang
 - 🎮 **Mimari Arenası:** 27 bölüm ve bir öğretici ([ayrıntı](#mimari-arenası)).
 - 🧩 **Tasarım masası:** 20 hazır mimariyi açın ya da boş tuvalde kendi sisteminizi çizin
   ([ayrıntı](#tasarım-masası)).
-- 📚 **Kaynak kütüphanesi:** kitaplar, standartlar, belgeler ve mühendislik yazıları; 170'ten fazla kaynak
+- 📚 **Kaynaklar:** kitaplar, standartlar, belgeler ve mühendislik yazıları; 170'ten fazla kaynak
   ([ayrıntı](resources/README.md)).
 
 Arayüz Türkçe ve İngilizcedir.

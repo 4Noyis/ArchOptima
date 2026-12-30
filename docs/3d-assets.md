@@ -6,7 +6,7 @@ asset yoktur.
 
 | Sahne | Dosya | Çizilen |
 |---|---|---|
-| Sistem tasarımı düzenleyicisi | `src/components/sd/SdScene3D.tsx` | Bileşenler makine; istek ve veri bağlantıları yönü belli konveyör bandı; asenkron, replikasyon ve yönetim bağlantıları kesikli sinyal hattı |
+| Tasarım masası düzenleyicisi | `src/components/sd/SdScene3D.tsx` | Bileşenler makine; istek ve veri bağlantıları yönü belli konveyör bandı; asenkron, replikasyon ve yönetim bağlantıları kesikli sinyal hattı |
 | Mimari Arenası | `src/components/game/scene3d.tsx` (modeller `isoModels.ts`, sahne `Board3D.tsx`) | Altıgen yuvalı zemin, düz gölgeli bileşen modelleri, etiketler ve paketler |
 
 Zemin, etiket ve logo dokuları dosyadan yüklenmez, tarayıcıda tuvale çizilir. Logolar Simple Icons (CC0)
@@ -28,5 +28,5 @@ CC0 atıf istemez; yine de bu dosyaya kaynak ve sürüm notu eklenmelidir.
 
 ## Sınır
 
-Sistem tasarımı sahnesi bir **tasarım görselleştirmesidir**: bantların hareketi yalnız yönü anlatır, çalışan bir
+Tasarım masası sahnesi bir **tasarım görselleştirmesidir**: bantların hareketi yalnız yönü anlatır, çalışan bir
 sistemi ya da ölçülmüş trafiği göstermez.
