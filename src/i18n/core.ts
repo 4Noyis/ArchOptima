@@ -42,5 +42,3 @@ export const hrefFor = (lang: Lang, path: string) => (lang === "tr" ? path : pat
 export const barePath = (pathname: string) => pathname.replace(/^\/en(?=\/|$)/, "") || "/";
 /** İçindeki tüm metinler çevrilecek bir tanım tablosunu işaretler (çalışma zamanında etkisizdir). */
 export const mAll = <V>(table: V): V => table;
-/** Katalogla çalışan motor fonksiyonları için: kataloğun çevirisi, yoksa Türkçe. */
-export const tOf = (catalog: { t?: T }): T => catalog.t ?? tTr;

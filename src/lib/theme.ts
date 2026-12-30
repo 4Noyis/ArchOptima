@@ -20,30 +20,3 @@ export const palette = {
   slate: "#4f7a8a",
   umber: "#8a7d70",
 } as const;
-
-export const kindColor = {
-  source: palette.umber,
-  ci: palette.clay,
-  stage: "#b5714f",
-  registry: palette.slate,
-  repo: palette.ochre,
-  cd: palette.lilac,
-  gate: palette.ochre,
-  env: palette.sage,
-  operate: palette.rose,
-} as const;
-
-export const edgeKindColor = {
-  flow: palette.clay,
-  commit: palette.ochre,
-  sync: palette.lilac,
-  promote: palette.sage,
-  monitor: palette.rose,
-} as const;
-
-export const laneColor = {
-  ci: palette.clay,
-  supply: palette.slate,
-  deploy: palette.sage,
-  operate: palette.rose,
-} as const;
