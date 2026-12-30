@@ -6,5 +6,10 @@
   "Küçült": "Minimize",
   "Öğretici": "Tutorial",
   "Öğretici balonunu aç": "Open the tutorial bubble",
-  "Öğretici balonunu küçült": "Minimize the tutorial bubble"
+  "Öğretici balonunu küçült": "Minimize the tutorial bubble",
+  "Dalga arası soru · doğru cevap +${n}": "Question between waves · right answer +${n}",
+  "Dalga arası soru · ödül yalnız ilk cevaba": "Question between waves · only the first answer earns a reward",
+  "Bütçene +${n} eklendi": "+${n} added to your budget",
+  "Bu sorudan ödül yok, oyun devam ediyor": "No reward for this one, the game goes on",
+  "Kart seçmeye geç": "Pick a card"
 }

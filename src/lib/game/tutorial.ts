@@ -1,10 +1,11 @@
 /** Öğretici bölümün adımları. Etkin adım, koşunun durumundan türetilir; böylece geri alınan bir hamle adımı da geri alır. */
 import { mAll } from "@/i18n/core";
 import { analyze, CLIENT_ID, type Board } from "./board";
-import { roleOf, SHOP, SPECS, type Role } from "./components";
+import { roleOf, SPECS, type Role } from "./components";
 import { scenarioOf, type Run } from "./run";
+import { catalogOf, TUTORIAL } from "./scenario";
 import type { Line } from "./story";
-import { forecast, simulate } from "./simulation";
+import { forecast, outlookOf } from "./simulation";
 
 export type TutorialStep = Line & {
   id: string;
@@ -21,26 +22,26 @@ export const TUTORIAL_HINTS = mAll({
   buyDb: { text: "Veritabanı kalmadı. Katalogdan bir tane al; SQLite en ucuzu.", mood: "worried", target: "catalog" },
   buyLb: { text: "Tek sunucu bu kalabalığa yetmiyor. Katalogdan Nginx al: yükü sunuculara paylaştıran sabırlı bir kapıcı.", mood: "idea", target: "catalog" },
   secondServer: { text: "Şimdi bir sunucu daha al, Python en ucuzu. İki kişi taşırsa kimsenin beli kırılmaz.", mood: "idea", target: "catalog" },
-  unlink: { text: "Araya yük dengeleyici girecek. İstemci'yi (CDN varsa onu) seç ve sunucuya giden çizgideki × ile bağlantıyı kaldır.", mood: "idea", target: "board" },
-  linkLb: { text: "Şimdi girişi bağla: İstemci'den (CDN varsa CDN'den) yük dengeleyiciye bir bağlantı çek.", mood: "idea", target: "board" },
+  unlink: { text: "Araya yük dengeleyici girecek. İstemci'yi seç ve sunucuya giden çizgideki × ile bağlantıyı kaldır.", mood: "idea", target: "board" },
+  linkLb: { text: "Şimdi girişi bağla: İstemci'den yük dengeleyiciye bir bağlantı çek.", mood: "idea", target: "board" },
   lbServers: { text: "Yük dengeleyiciden her sunucuya bağlantı çek. Bağlanmayan sunucu yalnızca pahalı bir süstür.", mood: "idea", target: "board" },
   serverDb: { text: "Veritabanı bağlantısı olmayan sunucu var. Onu da aynı veritabanına bağla; yoksa boş boş bakar.", mood: "idea", target: "board" },
   buyCache: { text: "Darboğaz veritabanı. Memcached ya da Redis al: sık okunanı aklında tutar, veritabanı nefes alır.", mood: "idea", target: "catalog" },
   linkCache: { text: "Önbellek süs olarak çalışmaz: her sunucudan ona bir bağlantı çek.", mood: "idea", target: "board" },
   grow: { text: "Tahmin hâlâ kırmızı. Darboğazı büyüt: bir sunucu daha ya da önbellek. İşe yaramayanı satabilirsin.", mood: "worried", target: "wavePanel" },
+  close: { text: "Kıl payı! Yük biraz fazla gelirse dalga gider. Darboğazı biraz daha büyüt: bir sunucu daha ya da önbellek.", mood: "worried", target: "wavePanel" },
 } as const satisfies Record<string, Line>);
 
 const ofRole = (b: Board, ...roles: Role[]) => b.nodes.filter((n) => roles.includes(roleOf(n.kind)));
-const cheapest = (role: Role) => Math.min(...SHOP.filter((k) => roleOf(k) === role).map((k) => SPECS[k].cost));
+const cheapest = (role: Role) => Math.min(...catalogOf(TUTORIAL).filter((k) => roleOf(k) === role).map((k) => SPECS[k].cost));
 /** Satın alma ipucu: para yetmiyorsa önce satışı anlatır. */
 const buy = (run: Run, role: Role, hint: Line | null): Line | null => (run.budget < cheapest(role) ? TUTORIAL_HINTS.money : hint);
 
-/** Sıradaki dalga bu tahtayla geçiliyor mu? Paneldeki tahmin ve gerçek (tohumlu) sonuç birlikte yeşil olmalı. */
+/** Sıradaki dalga bu tahtayla geçiliyor mu? Kıl payı yetmez: panel yeşil olmalı. */
 function ready(run: Run): boolean {
   const sc = scenarioOf(run);
-  const wave = sc.waves[run.waveIndex];
-  if (!forecast(run.board, wave, run.mods, sc.latencyGoalMs)?.survived) return false;
-  return simulate(run.board, wave, run.seed, run.mods, { latencyGoalMs: sc.latencyGoalMs }).survived;
+  const f = forecast(run.board, sc.waves[run.waveIndex], run.mods, sc.latencyGoalMs);
+  return !!f && outlookOf(f) === "wins";
 }
 
 /** Yük dengeleyicinin eksik kablosu; hepsi tamamsa null. */
@@ -84,7 +85,7 @@ function prepareHint(run: Run): Line | null {
     const wire = lbWiring(b) ?? (lacksDb(b) ? TUTORIAL_HINTS.serverDb : null);
     if (wire) return wire;
   }
-  return buy(run, "cache", TUTORIAL_HINTS.grow);
+  return buy(run, "cache", f.close ? TUTORIAL_HINTS.close : TUTORIAL_HINTS.grow);
 }
 
 type Def = TutorialStep & {
@@ -95,7 +96,7 @@ type Def = TutorialStep & {
 };
 
 const TEXTS = mAll({
-  server: "Trafiği biri karşılamalı: katalogdan bir uygulama sunucusu al. Python en ucuzu, Go en çevik; ikisi de iş görür.",
+  server: "Trafiği biri karşılamalı: katalogdan bir uygulama sunucusu al. Python en ucuzu, Node.js biraz daha güçlü; ikisi de iş görür.",
   db: "Sunucunun hafızası balık kadar. Bir veritabanı al, veriler kalıcı olsun. SQLite ucuz, ilk güne yeter.",
   client: "İstekler içeri girsin: İstemci'nin sağındaki ● noktayı sunucuya sürükle. Ya da İstemci'yi seçip \"Buradan bağla\"yı kullan.",
   link: "Aynı yöntemle sunucuyu veritabanına bağla. Sunucu soruyu soran, veritabanı cevabı bilen taraf.",

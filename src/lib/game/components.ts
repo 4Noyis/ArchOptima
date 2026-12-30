@@ -2,15 +2,19 @@
  * Oyunda yerleştirilebilen bileşenler.
  * Tüm sayılar oyun dengesi için seçilmiş SİMÜLASYON varsayımlarıdır; ölçülmüş benchmark değildir.
  */
-import { mAll } from "@/i18n/core";
+import { mAll, tTr, type T } from "@/i18n/core";
 import { palette } from "@/lib/theme";
+import { TOOL_NUMBERS, type ToolKind } from "./tools/numbers";
+import { TOOL_TEXTS } from "./tools/texts";
 
-export type Role = "client" | "edge" | "lb" | "app" | "cache" | "queue" | "db" | "replica";
-export type ComponentKind =
+export type Role = "client" | "edge" | "lb" | "app" | "cache" | "queue" | "db" | "replica" | "store" | "worker" | "service" | "control" | "gate";
+/** İlk günden beri olan araçlar; sonradan gelenler tools/numbers.ts içinde. */
+export type CoreKind =
   | "client"
   | "cdn"
   | "haproxy"
   | "nginx"
+  | "varnish"
   | "python"
   | "node"
   | "go"
@@ -23,6 +27,7 @@ export type ComponentKind =
   | "postgres"
   | "cassandra"
   | "replica";
+export type ComponentKind = CoreKind | ToolKind;
 export type Shape = "client" | "globe" | "router" | "rack" | "disks" | "pipe" | "cylinder" | "replica";
 
 export type ComponentSpec = {
@@ -48,6 +53,8 @@ export type ComponentSpec = {
   serviceMs?: number;
   /** Giriş katmanı: kesilen bot payı (0–1). */
   botFilter?: number;
+  /** Öndeki önbellek: hazır sayfayla yanıtlanan sabit okuma payı (0–1). Yoksa pay senaryonun isabetinden gelir (EDGE_SHARE). */
+  pageHit?: number;
   /** Önbellek: senaryonun isabet oranına eklenen fark. */
   hitDelta?: number;
   /** Çöp toplayıcılı çalışma zamanı: GC duraklaması olayından etkilenir. */
@@ -62,10 +69,10 @@ export type ComponentSpec = {
 
 export const BOARD = { cols: 7, rows: 4 } as const;
 
-export const SPECS: Record<ComponentKind, ComponentSpec> = mAll<Record<ComponentKind, ComponentSpec>>({
+const CORE: Record<CoreKind, ComponentSpec> = mAll<Record<CoreKind, ComponentSpec>>({
   client: {
     kind: "client", role: "client", name: "İstemciler", short: "İstemci", roleLabel: "Trafik kaynağı", cost: 0, color: palette.umber, shape: "client", logo: "",
-    summary: "Kısa linke tıklayan kullanıcılar. Sabittir; isteklerin girdiği tek yer.", stats: "Dalga trafiğini üretir", home: [0, 2],
+    summary: "Bölümün bütün istekleri buradan gelir. Yeri sabittir; taşınmaz, satılmaz.", stats: "Dalga trafiğini üretir", home: [0, 2],
   },
   haproxy: {
     kind: "haproxy", role: "lb", name: "HAProxy", short: "HAProxy", roleLabel: "Yük dengeleyici", cost: 15, color: palette.clay, shape: "router", logo: "haproxy",
@@ -107,7 +114,7 @@ export const SPECS: Record<ComponentKind, ComponentSpec> = mAll<Record<Component
   redis: {
     kind: "redis", role: "cache", name: "Redis", short: "Redis", roleLabel: "Okuma önbelleği", cost: 25, color: palette.ochre, shape: "disks", logo: "redis",
     capacity: 600, baseMs: 0, serviceMs: 3,
-    summary: "Cache-aside: bağlı sunucu önce Redis'e bakar; okumaların %65'i veritabanına hiç gitmez. Yazmalara faydası yok.",
+    summary: "Cache-aside: bağlı sunucu önce Redis'e bakar. Okuma isabeti %65; orada bulunan cevap için veritabanına gidilmez. Yazmalara faydası yok.",
     stats: "%65 okuma isabeti · 600 işlem/sn", home: [5, 1],
   },
   memcached: {
@@ -158,17 +165,42 @@ export const SPECS: Record<ComponentKind, ComponentSpec> = mAll<Record<Component
     summary: "İstemcinin önünde durur: önbelleğe uygun okumaların bir kısmını kullanıcıya en yakın noktadan yanıtlar ve bot yükünün %80'ini keser. Yazmalara etkisi yok.",
     stats: "okumalar kenarda · bot −%80", home: [1, 2],
   },
+  varnish: {
+    kind: "varnish", role: "edge", name: "Varnish", short: "Varnish", roleLabel: "Sayfa önbelleği", cost: 20, color: "#3f86a8", shape: "router", logo: "",
+    capacity: 400, baseMs: 3, serviceMs: 1, pageHit: 0.5,
+    summary: "Sunucuların önünde durur ve hazır sayfaları saklar: okumaların yarısında sunucu hiç çalışmaz. Yazmalar içeri geçer; botları süzmez ve yeni sürümde boşalır.",
+    stats: "400 istek/sn · +3 ms · okumaların %50'si", home: [1, 2],
+  },
 });
 
-/** Katalogda satılan bileşenler (istemci hariç). */
+const TOOLS = Object.fromEntries((Object.keys(TOOL_NUMBERS) as ToolKind[]).map((k) => [k, { ...TOOL_NUMBERS[k], ...TOOL_TEXTS[k] }])) as Record<ToolKind, ComponentSpec>;
+export const SPECS: Record<ComponentKind, ComponentSpec> = { ...CORE, ...TOOLS };
+
+/** Kendi kataloğu olmayan senaryoların ortak kataloğu (istemci hariç); bkz. scenario.ts → catalogOf. */
 export const SHOP: ComponentKind[] = ["cdn", "haproxy", "nginx", "python", "node", "go", "java", "redis", "memcached", "kafka", "sqlite", "mysql", "postgres", "cassandra", "replica"];
 
-/** Katalog grupları (sırayla). */
+/** Katalog grupları; sıra isteğin yolunu izler. Her araç tek bir gruptadır (tests/arena/tools.test.ts). */
 export const SHOP_GROUPS: { title: string; kinds: ComponentKind[] }[] = mAll<{ title: string; kinds: ComponentKind[] }[]>([
-  { title: "Giriş ve dağıtım", kinds: ["cdn", "haproxy", "nginx"] },
-  { title: "Uygulama sunucuları", kinds: ["python", "node", "go", "java"] },
-  { title: "Önbellek ve kuyruk", kinds: ["redis", "memcached", "kafka"] },
-  { title: "Veri katmanı", kinds: ["sqlite", "mysql", "postgres", "cassandra", "replica"] },
+  { title: "Giriş ve dağıtım", kinds: ["geo-dns", "waiting-room", "cdn", "varnish", "haproxy", "nginx", "envoy", "kong", "pod-router", "facade", "keepalived"] },
+  { title: "Güvenlik kapıları", kinds: ["secret-scan", "sast", "isolated-runner", "sca", "image-scan", "signer", "admission"] },
+  { title: "Uygulama sunucuları", kinds: ["python", "node", "go", "java", "module-svc"] },
+  {
+    title: "Yardımcı servisler",
+    kinds: ["ws-gateway", "sync-notifier", "presigner", "kgs", "snowflake", "block-server", "stream-origin", "psp-adapter", "saga", "acl", "data-service", "collector", "alerting"],
+  },
+  {
+    title: "Önbellek ve kuyruk",
+    kinds: ["redis", "memcached", "trie-cache", "geo-index", "zset", "zset-replica", "seat-hold", "stock-counter", "idem-store", "seen-set", "dns-cache", "kafka", "rabbitmq", "nats", "frontier", "dlq"],
+  },
+  {
+    title: "Arka plan işçileri",
+    kinds: ["worker-push", "worker-mail", "thumbnailer", "encoder", "fanout", "fetcher", "parser", "order-worker", "outbox-relay", "aggregator", "trie-builder", "downsampler", "recompute", "recon", "cdc-sync", "cleaner"],
+  },
+  {
+    title: "Veri katmanı",
+    kinds: ["sqlite", "mysql", "postgres", "cassandra", "mongodb", "scylla", "neo4j", "influxdb", "clickhouse", "elasticsearch", "minio", "replica", "standby", "x-repl"],
+  },
+  { title: "İşletme ve sürüm", kinds: ["ansible", "etcd", "autoscaler", "breaker", "readiness", "rollouts", "canary-analysis", "feature-flags", "green-env", "region-b"] },
 ]);
 
 /** Kenar önbelleğinin karşılayabildiği okuma payı = senaryonun önbellek isabeti × bu oran. */
@@ -179,3 +211,7 @@ export const QUEUE_BATCH = 0.5;
 export const REPLICA_SHARE = 0.9;
 
 export const roleOf = (k: ComponentKind): Role => SPECS[k].role;
+/** Kendi başına dolabilen parça mı? Ayar, zamanlanmış iş ve yedek gibi parçaların kapasitesi yoktur. */
+export const hasCapacity = (k: ComponentKind): boolean => SPECS[k].capacity !== undefined || SPECS[k].readCapacity !== undefined;
+/** Kapasitenin birimi, katalogdaki değerden: "20 iş/sn" → "iş/sn". Tek kapasitesi olmayan (okuma ve yazma ayrı) ya da değeri sayıyla başlamayan parçada boş. */
+export const unitOf = (k: ComponentKind, t: T = tTr): string => (SPECS[k].capacity === undefined ? "" : (t(SPECS[k].stats).match(/^\d+ ([^·]+?)(?: ·|$)/)?.[1] ?? ""));

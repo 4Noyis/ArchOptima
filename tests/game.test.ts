@@ -1,11 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { analyze, canConnect, initialBoard, type Board } from "../src/lib/game/board";
 import { CARDS, cardOffer, eligibleCards, type CardId } from "../src/lib/game/cards";
 import { EVENTS } from "../src/lib/game/events";
 import { SPECS, type ComponentKind } from "../src/lib/game/components";
+import { newSeed } from "../src/components/game/seed";
 import { newRun, reduceRun, type Action, type Run } from "../src/lib/game/run";
 import { URL_SHORTENER } from "../src/lib/game/scenario";
 import { baseMods, forecast, simulate } from "../src/lib/game/simulation";
+
+/** Klasik motorun sınamaları: yeni sözleşmeyle yazılan bölümler devre dışı bırakılır, böylece hangi bölümün dönüştürüldüğü sonucu değiştirmez. */
+vi.mock("../src/lib/game/levels", async (original) => ({ ...(await original<object>()), LEVELS: {} }));
 
 const go = (r: Run, ...a: Action[]) => a.reduce(reduceRun, r);
 const started = (seed = 1) => go(newRun(seed), { type: "start" });
@@ -198,7 +202,6 @@ describe("dalga ve kart döngüsü", () => {
     r.offer.forEach((c) => expect(eligibleCards(r.board, r.picked)).toContain(c));
     expect(cardOffer(r.board, r.picked, 0, 1)).toEqual(r.offer);
     expect(eligibleCards(r.board, [])).not.toContain("cacheWarm"); // Redis yokken sunulmaz
-    expect(eligibleCards(r.board, [])).not.toContain("lbTune");
   });
   it("kart etkileri tahtaya, bütçeye ve kapasiteye yansır", () => {
     const base = go(wire(go(started(), { type: "place", kind: "node" }, { type: "place", kind: "sqlite" })), { type: "test" });
@@ -216,6 +219,19 @@ describe("dalga ve kart döngüsü", () => {
     expect(tuned.waveIndex).toBe(1);
     expect(tuned.phase).toBe("build");
     expect(go(tuned, { type: "pick", card: "funding" })).toBe(tuned); // kart aşaması dışında seçilmez
+  });
+  it("hibe sunucu, satın alınan en güçlü sunucunun türünde gelir", () => {
+    const last = (...kinds: ComponentKind[]) => {
+      const nodes = kinds.map((kind, i) => ({ id: `${kind}-${i}`, kind, at: [i, 0] as [number, number], boughtWave: 0, paid: SPECS[kind].cost }));
+      const board = { ...initialBoard(), nodes: [...initialBoard().nodes, ...nodes] };
+      return go({ ...started(), board, phase: "cards", offer: ["freeServer"] }, { type: "pick", card: "freeServer" }).board.nodes.at(-1)!.kind;
+    };
+    expect([last("node", "go", "python"), last("java", "go"), last("python"), last("postgres")]).toEqual(["go", "java", "python", "node"]);
+  });
+  it("\"Açık tutulan bağlantılar\" sunulmaz; yerine başka kart gelir", () => {
+    const board = wire(go({ ...started(), budget: 500 }, { type: "place", kind: "haproxy" }, { type: "place", kind: "node" }, { type: "place", kind: "sqlite" })).board;
+    expect(eligibleCards(board, [])).toEqual(["funding", "freeServer", "appTune", "dbTune"]);
+    for (let seed = 1; seed <= 40; seed++) expect(new Set(cardOffer(board, [], 1, seed)).size).toBe(3);
   });
   it("teklifte olmayan kart seçilemez; kayıpta kart yok ve aynı tohumla sıfırlanır", () => {
     let r = go(wire(go(started(), { type: "place", kind: "node" }, { type: "place", kind: "sqlite" })), { type: "test" });
@@ -315,5 +331,49 @@ describe("dalga olayları (istek dışı konular)", () => {
     const noCache = run("haproxy", "go", "go", "postgres").board;
     expect(forecast(withCache, w(4), baseMods())!.dbReads).toBeLessThan(forecast(withCache, plain(4), baseMods())!.dbReads);
     expect(forecast(noCache, w(4), baseMods())!.loads["postgres-1"].util).toBeGreaterThan(forecast(noCache, plain(4), baseMods())!.loads["postgres-1"].util);
+  });
+});
+
+describe("tohum", () => {
+  /** İlk dalgayı geçen aynı kurulum; yalnız tohum farklı. */
+  const played = (seed: number) => {
+    const r = go(newRun(1), { type: "start", scenario: "blog", seed }, { type: "place", kind: "python" }, { type: "place", kind: "sqlite" }, { type: "connect", from: "client", to: "python-1" }, { type: "connect", from: "python-1", to: "sqlite-1" }, { type: "test" });
+    return r.phase === "question" ? go(r, { type: "continue" }) : r;
+  };
+  it("başlangıçta ve yeniden oynarken eylemdeki tohum geçerli; verilmezse koşununki kalır", () => {
+    const r = go(newRun(1), { type: "start", scenario: "blog", seed: 42 });
+    expect([r.phase, r.seed]).toEqual(["build", 42]);
+    expect(go(r, { type: "restart", seed: 77 })).toMatchObject({ phase: "build", seed: 77, scenario: "blog" });
+    expect(go(r, { type: "restart" }).seed).toBe(42);
+    expect(go(r, { type: "menu" }, { type: "start", scenario: "blog" }).seed).toBe(42);
+  });
+  it("farklı tohum farklı kartlar ve farklı yük getirir, aynı tohum aynısını", () => {
+    const seeds = Array.from({ length: 30 }, (_, i) => 1 + i * 131);
+    const runs = seeds.map(played);
+    expect(runs.every((r) => r.phase === "cards")).toBe(true);
+    expect(new Set(runs.map((r) => r.offer.join())).size).toBeGreaterThan(10);
+    expect(new Set(runs.map((r) => r.history[0].loads.client.load)).size).toBe(3);
+    expect(played(5)).toEqual(played(5));
+  });
+  // Ardışık üç tohum üç ayrı yük sapması verir: sonucu başka bir tohumla hesaplayan geri yükleme en az ikisinde yakalanır.
+  it.each([4321, 4322, 4323])("kaydedilip geri yüklenen koşu aynı tohumu, kartları ve sonucu verir: %i", (seed) => {
+    const r = played(seed);
+    const back = go(newRun(1), { type: "restore", run: JSON.parse(JSON.stringify(r)) });
+    expect([back.seed, back.offer, back.history]).toEqual([seed, r.offer, r.history]);
+    const next = (x: Run) => go(x, { type: "pick", card: r.offer[0] }, { type: "test" });
+    expect(next(back).offer).toEqual(next(r).offer);
+  });
+  it("arayüzün seçtiği tohum öncekinden farklı bir pozitif tamsayıdır; indirgeyici rastgele sayı kullanmaz", () => {
+    const random = vi.spyOn(Math, "random");
+    for (const x of [0, 0.5, 0.999999999]) {
+      random.mockReturnValue(x);
+      const first = newSeed(0);
+      const second = newSeed(first);
+      expect([Number.isInteger(first), first > 0, second > 0, second !== first]).toEqual([true, true, true, true]);
+    }
+    random.mockClear();
+    played(9);
+    expect(random).not.toHaveBeenCalled();
+    random.mockRestore();
   });
 });

@@ -2,9 +2,9 @@
 import { describe, expect, it } from "vitest";
 import en from "../src/i18n/en/tutorial.json";
 import { canConnect, CLIENT_ID } from "../src/lib/game/board";
-import { roleOf, SHOP, SPECS, type ComponentKind, type Role } from "../src/lib/game/components";
+import { roleOf, SPECS, type ComponentKind, type Role } from "../src/lib/game/components";
 import { newRun, reduceRun, type Action, type Run } from "../src/lib/game/run";
-import { SCENARIOS, TUTORIAL } from "../src/lib/game/scenario";
+import { catalogOf, SCENARIOS, TUTORIAL } from "../src/lib/game/scenario";
 import { forecast } from "../src/lib/game/simulation";
 import { currentStep, TUTORIAL_HINTS, TUTORIAL_STEPS } from "../src/lib/game/tutorial";
 
@@ -13,6 +13,7 @@ const start = (seed = 1) => go(newRun(seed), { type: "start", scenario: TUTORIAL
 const of = (r: Run, role: Role) => r.board.nodes.filter((n) => roleOf(n.kind) === role);
 const at = (r: Run, acked: string[] = []) => currentStep(r, acked)?.step.id ?? null;
 const textOf = (r: Run, acked: string[] = []) => currentStep(r, acked)!.step.text;
+const SHOP = catalogOf(TUTORIAL);
 const APPS = SHOP.filter((k) => roleOf(k) === "app");
 const DBS = SHOP.filter((k) => roleOf(k) === "db");
 const PAIRS = APPS.flatMap((a) => DBS.filter((d) => SPECS[a].cost + SPECS[d].cost <= TUTORIAL.budget).map((d) => [a, d] as const));
@@ -70,6 +71,9 @@ function firstWave(app: ComponentKind, db: ComponentKind, seed: number) {
   expect(at(r)).toBe("forecast");
   expect(at(r, ["forecast"])).toBe("start");
   r = go(r, { type: "test" });
+  expect(r.phase).toBe("question");
+  expect(at(r, ["forecast"])).toBeNull(); // soru sorulurken öğretici susar
+  r = go(r, { type: "continue" });
   expect(r.phase).toBe("cards");
   expect(at(r, ["forecast"])).toBe("card");
   return r;
@@ -81,7 +85,7 @@ describe("öğretici", () => {
   });
 
   it("alınabilen her sunucu × veritabanı ve sunulan her kartla, metni izleyen oyuncu kazanır", () => {
-    expect(PAIRS.length).toBeGreaterThanOrEqual(10);
+    expect(PAIRS).toHaveLength(4); // Python/Node.js × SQLite/MySQL
     for (const [app, db] of PAIRS)
       for (const seed of SEEDS) {
         const cards = firstWave(app, db, seed);
@@ -99,14 +103,13 @@ describe("öğretici", () => {
       }
   });
 
-  it("ucuz ilk seçimlerde son iyileştirme gerçekten gerekir; güçlü seçimde adım kendiliğinden geçer", () => {
-    const second = (app: ComponentKind, db: ComponentKind) => {
-      const c = firstWave(app, db, 1);
-      const r = go(c, { type: "pick", card: c.offer.includes("funding") ? "funding" : c.offer[0] });
+  it("her ilk seçimde son iyileştirme gerçekten gerekir; kapasite kartı güçlü seçimde adımı kendiliğinden geçirir", () => {
+    const second = (app: ComponentKind, db: ComponentKind, card: "funding" | "appTune") => {
+      const r = go({ ...firstWave(app, db, 1), offer: [card] }, { type: "pick", card });
       return forecast(r.board, TUTORIAL.waves[1], r.mods, TUTORIAL.latencyGoalMs)!.survived;
     };
-    expect([second("python", "sqlite"), second("node", "sqlite"), second("python", "mysql")]).toEqual([false, false, false]);
-    expect(second("go", "mysql")).toBe(true);
+    expect(PAIRS.map(([app, db]) => second(app, db, "funding"))).toEqual([false, false, false, false]);
+    expect(second("node", "mysql", "appTune")).toBe(true);
   });
 
   it("ilk dalgadan sonra bütçe sıfır olsa bile ödülle hazırlık biter", () => {
@@ -130,11 +133,11 @@ describe("öğretici", () => {
   });
 
   it("para biterse satışı söyler; satınca adım yeniden mümkün olur", () => {
-    let r = go(start(), { type: "place", kind: "cassandra" }, { type: "place", kind: "redis" });
+    let r = go(start(), { type: "place", kind: "mysql" }, { type: "place", kind: "redis" }, { type: "place", kind: "nginx" }, { type: "place", kind: "nginx" });
     expect(at(r)).toBe("server");
     expect(textOf(r)).toBe(TUTORIAL_HINTS.money.text);
     r = go(r, { type: "remove", id: "redis-1" });
-    expect(r.budget).toBe(TUTORIAL.budget - SPECS.cassandra.cost);
+    expect(r.budget).toBe(TUTORIAL.budget - SPECS.mysql.cost - 2 * SPECS.nginx.cost);
     expect(textOf(r)).not.toBe(TUTORIAL_HINTS.money.text);
   });
 
@@ -149,10 +152,11 @@ describe("öğretici", () => {
     const rand = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
     for (let game = 0; game < 300; game++) {
       let r = start(1 + (game % 8));
-      for (let i = 0; i < 30 && (r.phase === "build" || r.phase === "cards"); i++) {
+      for (let i = 0; i < 30 && (r.phase === "build" || r.phase === "question" || r.phase === "cards"); i++) {
         const ids = r.board.nodes.map((n) => n.id);
         const pick = () => ids[rand(ids.length)];
         const move = rand(10);
+        if (r.phase === "question") r = go(r, { type: "continue" });
         if (r.phase === "cards") r = go(r, { type: "pick", card: r.offer[rand(r.offer.length)] });
         else if (move < 3) r = go(r, { type: "place", kind: SHOP[rand(SHOP.length)] });
         else if (move < 6) r = go(r, { type: "connect", from: pick(), to: pick() });
