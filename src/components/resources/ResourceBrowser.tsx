@@ -13,6 +13,8 @@ type R = Catalog["resources"][string];
 const sectionId = (cat: string) => `kategori-${cat}`;
 /** Site başlığının ve telefondaki kategori şeridinin altında kalan okuma çizgisi (px). */
 const READ_LINE = 140;
+/** Bir kaynağın altında adı yazan bölüm sayısı; fazlası "+n" olur. */
+const SHOWN_LEVELS = 3;
 
 const shortUrl = (url: string) => {
   const u = new URL(url);
@@ -36,7 +38,7 @@ function Thumb({ r, logo }: { r: R; logo?: Logo }) {
 }
 
 /** Kaydırırken etkin kategori değişince satırlar yeniden çizilmesin diye memo. */
-const Row = memo(function Row({ r, logo, cited }: { r: R; logo?: Logo; cited?: number }) {
+const Row = memo(function Row({ r, logo, levels }: { r: R; logo?: Logo; levels?: string[] }) {
   const t = useT();
   return (
     <li className="flex gap-3 py-4 sm:gap-4">
@@ -55,9 +57,14 @@ const Row = memo(function Row({ r, logo, cited }: { r: R; logo?: Logo; cited?: n
             r.publisher,
             r.year,
             r.license,
-            cited ? t("{n} öneride atıf", { n: cited }) : null,
           ].filter(Boolean).join(" · ")}
         </p>
+        {levels && (
+          <p className="mt-1 text-xs text-muted">
+            {t("Arenada: {levels}", { levels: levels.slice(0, SHOWN_LEVELS).join(", ") })}
+            {levels.length > SHOWN_LEVELS && `, +${levels.length - SHOWN_LEVELS}`}
+          </p>
+        )}
         {r.keyPoints && (
           <details className="mt-1.5 text-xs">
             <summary className="w-fit cursor-pointer text-muted hover:text-text">{t("Öne çıkan bölümler ({n})", { n: r.keyPoints.length })}</summary>
@@ -75,7 +82,7 @@ const Row = memo(function Row({ r, logo, cited }: { r: R; logo?: Logo; cited?: n
   );
 });
 
-export function ResourceBrowser({ resources, usage, logos }: { resources: R[]; usage: Record<string, number>; logos: Record<string, Logo> }) {
+export function ResourceBrowser({ resources, usage, logos }: { resources: R[]; /** Kaynak → onu kullanan bölümlerin adları. */ usage: Record<string, string[]>; logos: Record<string, Logo> }) {
   const t = useT();
   const [q, setQ] = useState("");
   const [access, setAccess] = useState<string>("all");
@@ -125,8 +132,8 @@ export function ResourceBrowser({ resources, usage, logos }: { resources: R[]; u
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          aria-label={t("Kaynaklarda ara")}
-          placeholder={t("Ara: gitops, fortify, canary…")}
+          aria-label={t("Kaynak ara")}
+          placeholder={t("Ara: önbellek, kafka, canary…")}
           className="min-w-0 flex-1 basis-56 rounded-lg bg-white px-3 py-2 text-sm ring-1 ring-line focus:outline-none focus:ring-2 focus:ring-accent"
         />
         <select
@@ -142,7 +149,7 @@ export function ResourceBrowser({ resources, usage, logos }: { resources: R[]; u
             </option>
           ))}
         </select>
-        <p role="status" className="self-center px-1 text-xs tabular-nums text-muted">{t("{n} kaynak", { n: total })}</p>
+        <p role="status" className="self-center px-1 text-xs tabular-nums text-muted">{t("{n} kaynak listeleniyor", { n: total })}</p>
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px] lg:items-start lg:gap-6">
@@ -179,7 +186,7 @@ export function ResourceBrowser({ resources, usage, logos }: { resources: R[]; u
         </nav>
 
         <div className="min-w-0 rounded-xl border border-line bg-panel px-4 pb-2 shadow-paper sm:px-6 lg:order-1">
-          {total === 0 && <p className="py-10 text-center text-sm text-muted">{t("Bu aramaya uyan kaynak yok. Aramayı kısaltın veya erişim türünü değiştirin.")}</p>}
+          {total === 0 && <p className="py-10 text-center text-sm text-muted">{t("Bu aramaya uyan kaynak çıkmadı. Aramayı kısaltın ya da erişim türünü değiştirin.")}</p>}
           {groups.map(({ cat, items }) =>
             items.length ? (
               <section key={cat} id={sectionId(cat)} aria-labelledby={`${sectionId(cat)}-baslik`} className="scroll-mt-28 pt-6 lg:scroll-mt-16">
@@ -188,7 +195,7 @@ export function ResourceBrowser({ resources, usage, logos }: { resources: R[]; u
                 </h2>
                 <ul className="divide-y divide-line">
                   {items.map((r) => (
-                    <Row key={r.id} r={r} logo={logos[r.id]} cited={usage[r.id]} />
+                    <Row key={r.id} r={r} logo={logos[r.id]} levels={usage[r.id]} />
                   ))}
                 </ul>
               </section>
