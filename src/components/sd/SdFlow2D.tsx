@@ -256,7 +256,7 @@ export function SdFlow2D({
       }),
     );
     const { size, line } = far ? TAG.far : TAG.near;
-    return routeAll(boxes, design.edges.map((e) => ({ from: e.from, to: e.to, text: e.label ? { w: (textWidth(e.label) * size + 12) / SQ, h: line / SQ } : undefined })), GRID);
+    return routeAll(boxes, design.edges.map((e) => ({ from: e.from, to: e.to, text: e.label ? { w: (textWidth(e.label) * size + 12) / SQ, h: line / SQ } : undefined })), GRID, !drag);
   }, [design.nodes, design.edges, drag, far]);
   const edges: ThreadEdge[] = useMemo(
     () =>

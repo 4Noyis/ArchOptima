@@ -194,5 +194,15 @@
   "Kaynak:": "Source:",
   "Tasarıma yerleştirilebilen araçlar ve hangi bileşen rolünde kullanılabildikleri. Düzenleyicide bir bileşene yalnız uygun araçlar atanabilir.": "Tools that can be placed in a design and the component roles they can fill. In the editor only suitable tools can be assigned to a component.",
   "Roller: {roles}": "Roles: {roles}",
-  "Şablonlarda:": "In templates:"
+  "Şablonlarda:": "In templates:",
+  "Arenada seçtiğiniz ayar: {title} → {option}.": "The setting you chose in the arena: {title} → {option}.",
+  "Bu tarayıcıdaki değişiklikler silinip arenadaki hâline dönülsün mü?": "Discard the changes in this browser and return to the board from the arena?",
+  "Arenadaki hâline dön": "Reset to the arena board",
+  "Bölüm": "Level",
+  "Bu, arenada bölümü kazandığınız tahtadır. Aynı işi yapan parçalar tek kartta durur; ×3, o parçadan üç tane olduğunu söyler.": "This is the board you won the level with in the arena. Parts that do the same job share one card; ×3 means there are three of them.",
+  "Bu bölümün tahtası burada yok": "This level's board is not here",
+  "Tahtalar yalnız kazanıldıkları tarayıcıda saklanır. Bölümü arenada kazanın, sonra kapanış ekranında “Tasarım masasında aç” düğmesine basın.": "Boards are kept only in the browser where you won them. Win the level in the arena, then press “Open on the drafting table” on the closing screen.",
+  "Arenaya git": "Go to the arena",
+  "Arenadan": "From the arena",
+  "Arenada kurduğunuz mimari. “Düzenle” ile değiştirebilirsiniz; oyundaki tahtanız değişmez.": "The architecture you built in the arena. You can change it with “Edit”; your board in the game stays as it is."
 }

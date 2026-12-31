@@ -306,13 +306,16 @@
 .starRow { display: inline-flex; gap: 3px; margin-left: auto; }
 .finish .backLink { justify-self: start; }
 .finish .rules { margin-top: 0; }
-.finish > div:has(> button) { display: flex; gap: 10px; }
-.finish > div:has(> button) button { flex: 1; min-height: 40px; padding: 7px 10px; border: 1px solid var(--color-foam-edge); border-radius: 3px; background: var(--color-foam); box-shadow: var(--slab); color: var(--ink); font-size: 17px; font-weight: 500; cursor: pointer; transition: transform .08s, box-shadow .08s; }
-.finish > div:has(> button) button:hover { background: var(--color-foam-2); }
+.finish > div:has(> button) { display: flex; flex-wrap: wrap; gap: 14px 10px; }
+.finish > div:has(> button) :is(button, a) { flex: 1; min-height: 40px; padding: 7px 10px; border: 1px solid var(--color-foam-edge); border-radius: 3px; background: var(--color-foam); box-shadow: var(--slab); color: var(--ink); font-size: 17px; font-weight: 500; cursor: pointer; transition: transform .08s, box-shadow .08s; }
+/* Masaya giden bağlantı kendi satırında, düğmelerle aynı biçimde */
+.finish > div:has(> button) a { flex-basis: 100%; font-family: var(--cond); text-align: center; text-decoration: none; }
+.game .finish a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.finish > div:has(> button) :is(button, a):hover { background: var(--color-foam-2); }
 /* Sıradaki senaryo yoksa sıradaki adım yeniden oynamaktır */
 .game .finish button[data-next]:not(.primary) { border-color: transparent; background: var(--color-cutter); box-shadow: 0 4px 0 var(--color-cutter-edge); font-weight: 600; }
 .game .finish button[data-next]:not(.primary):hover { background: color-mix(in srgb, var(--color-cutter) 82%, var(--color-foam)); }
-.finish > div:has(> button) button:active { transform: translateY(4px); box-shadow: none; }
+.finish > div:has(> button) :is(button, a):active { transform: translateY(4px); box-shadow: none; }
 
 /* ------------------------------ Bildirim / hayalet ------------------------------ */
 /* Katalogun ve tahtanın üstünü kapatmasın diye yukarıda */
@@ -487,7 +490,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .card, .tip, .nodeOver .hexStatus { animation: none; }
-  .card, .scenarioCard, .tutorialCard, .item, .primary, .finish > div:has(> button) button { transition: none; }
+  .card, .scenarioCard, .tutorialCard, .item, .primary, .finish > div:has(> button) :is(button, a) { transition: none; }
   .item:hover, .primary:active { transform: none; }
   .meter i, .meterBig i { transition: none; }
 }
