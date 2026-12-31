@@ -249,7 +249,7 @@ describe("ayrıntı kartı", () => {
     // Okuma ve yazma kapasitesi ayrı olan veritabanlarında ve önbellekte birim simülasyondan gelir.
     for (const k of KINDS.filter((x) => SPECS[x].readCapacity !== undefined || SPECS[x].role === "cache")) expect(loadText(k, load, tTr), k).toMatch(/^12 \? · /);
     for (const util of [NaN, 0]) expect(loadText("etcd", { ...load, load: 0, util, capacity: Infinity, unit: "" }, tTr)).toBe("çalışıyor");
-    expect(loadText("encoder", { ...load, down: true }, tTr)).toBe("ARIZA · trafik yok");
+    expect(loadText("encoder", { ...load, down: true }, tTr)).toBe("Arıza, trafik yok");
     expect(toneOf(NaN)).toBe("off");
   });
 });
@@ -286,7 +286,7 @@ describe("ayrıntı kartının durum rengi", () => {
     }
   });
   it("çöken parça kırmızıdır; kapasitesi olan parçanın rengi doluluğundan gelir", () => {
-    expect(status("etcd", { load: 0, util: 0, down: true })).toBe("bad ARIZA · trafik yok");
+    expect(status("etcd", { load: 0, util: 0, down: true })).toBe("bad Arıza, trafik yok");
     expect([0.3, 0.7, 1.2].map((util) => status("encoder", { load: 1, util }).split(" ")[0])).toEqual(["ok", "warn", "bad"]);
   });
 });

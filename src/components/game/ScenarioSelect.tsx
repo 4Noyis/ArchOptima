@@ -2,21 +2,22 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { m, mAll, upper } from "@/i18n/core";
-import { useI18n, useT } from "@/i18n/context";
+import { m, mAll } from "@/i18n/core";
+import { useT } from "@/i18n/context";
 import { SPECS } from "@/lib/game/components";
 import { EVENTS } from "@/lib/game/events";
 import type { Track } from "@/lib/game/levels/types";
 import { classicReads, peakRate } from "@/lib/game/simulation";
 import { SCENARIOS, TIERS, TUTORIAL, type Scenario, type Tier } from "@/lib/game/scenario";
+import { TIER_COLOR } from "./colors";
 import { POSES } from "./poses";
 import styles from "./game.module.css";
 import { newTools, shownHit, splitsReads, trackOf, wholeRate } from "./levelInfo";
 import { starCount, useBestStars, useCleared, type StarRow } from "./progress";
 import { goalsOf, Star } from "./Stars";
+import { StatusIcon } from "./StatusIcon";
 
-/** Zorluk mavinin koyulaşmasıyla anlatılır; yeşil/sarı/kırmızı durumlara ayrılmıştır. */
-const TIER_COLOR: Record<Tier, string> = { kolay: "#2f7fb8", orta: "#1f5fd0", zor: "#3a3fa6", uzman: "#16244a" };
+const tierVars = (t: Tier) => ({ "--tier": TIER_COLOR[t].fill, "--tier-text": TIER_COLOR[t].text }) as React.CSSProperties;
 const tierLabel = (t: Tier) => TIERS.find((x) => x.id === t)!.label;
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -40,6 +41,8 @@ export default function ScenarioSelect({ current, onStart }: { current: string; 
   const allCleared = useCleared();
   const cleared = new Set([...allCleared].filter((id) => id !== TUTORIAL.id));
   const t = useT();
+  /** Sarı düğme tek: önce öğretici; o ya da herhangi bir senaryo bitince önerilen senaryo. */
+  const learned = allCleared.has(TUTORIAL.id) || cleared.size > 0;
   const recommended = SCENARIOS.find((s) => !cleared.has(s.id))?.id;
   const inTrack = SCENARIOS.filter((s) => track === "all" || trackOf(s) === track);
   const inTier = SCENARIOS.filter((s) => filter === "all" || s.tier === filter);
@@ -49,21 +52,21 @@ export default function ScenarioSelect({ current, onStart }: { current: string; 
     <section className={styles.chapterSelect}>
       <div className={styles.spread}>
         <div>
-          <p className={styles.eyebrow}>{t("SENARYO SEÇ · {n} SENARYO · {done} TAMAMLANDI", { n: SCENARIOS.length, done: cleared.size })}</p>
           <h1>
             {t("Sistemini kur.")}
             <br />
-            <em>{t("Dalgaları karşıla.")}</em>
+            {t("Dalgaları karşıla.")}
           </h1>
+          <p className={styles.eyebrow}>{t("{n} senaryodan {done} tamam", { n: SCENARIOS.length, done: cleared.size })}</p>
           <p className={styles.intro}>{t("Katalogdan parça al, tahtaya yerleştir, bağla. Her senaryo başka bir sistem ister; kataloğu da ona göre değişir. Her dalgadan sonra bütçe kazanır ve bir kart seçersin. İstek düşerse, cevap gecikirse ya da senaryonun bir kuralı tutmazsa koşu biter. Senaryolar kolaydan zora sıralı; önerilen sırayla ilerlemek en akıcı yoldur.")}</p>
         </div>
 
         <button type="button" className={styles.tutorialCard} onClick={() => onStart(TUTORIAL.id)}>
           <span className={styles.tutorialText}>
-            <span className={styles.tutorialNo}>{t("BÖLÜM 0")}</span>
+            <span className={styles.tutorialNo}>{t("Bölüm 0")}</span>
             <strong>{t(TUTORIAL.title)}</strong>
             <span>{t(TUTORIAL.blurb)}</span>
-            <b>{allCleared.has(TUTORIAL.id) ? t("TEKRAR OYNA →") : t("BÖLÜME GİR →")}</b>
+            <b className={learned ? styles.go : styles.goNext}>{allCleared.has(TUTORIAL.id) ? t("Tekrar oyna") : t("Bölüme gir")}</b>
           </span>
           <Image src={POSES.wave.right} alt="" width={150} />
         </button>
@@ -76,7 +79,6 @@ export default function ScenarioSelect({ current, onStart }: { current: string; 
             type="button"
             aria-pressed={filter === x.id}
             className={filter === x.id ? styles.tierOn : ""}
-            style={x.id !== "all" ? ({ "--tier": TIER_COLOR[x.id] } as React.CSSProperties) : undefined}
             onClick={() => setFilter(x.id)}
           >
             {t(x.label)}
@@ -112,7 +114,7 @@ export default function ScenarioSelect({ current, onStart }: { current: string; 
         const list = inTrack.filter((s) => s.tier === tier.id);
         const tierSize = SCENARIOS.filter((s) => s.tier === tier.id).length;
         return (
-          <section key={tier.id} className={styles.tierGroup} style={{ "--tier": TIER_COLOR[tier.id] } as React.CSSProperties} aria-labelledby={`tier-${tier.id}`}>
+          <section key={tier.id} className={styles.tierGroup} style={tierVars(tier.id)} aria-labelledby={`tier-${tier.id}`}>
             <header>
               <h2 id={`tier-${tier.id}`}>
                 <span className={styles.tierDot} aria-hidden />
@@ -123,7 +125,7 @@ export default function ScenarioSelect({ current, onStart }: { current: string; 
             <ul className={styles.scenarioGrid}>
               {list.map((s) => (
                 <li key={s.id}>
-                  <ScenarioCard s={s} done={cleared.has(s.id)} recommended={s.id === recommended} last={s.id === current} tierSize={tierSize} best={best[s.id]} onStart={onStart} />
+                  <ScenarioCard s={s} done={cleared.has(s.id)} recommended={s.id === recommended} last={s.id === current} tierSize={tierSize} best={best[s.id]} next={learned && s.id === recommended} onStart={onStart} />
                 </li>
               ))}
             </ul>
@@ -135,8 +137,8 @@ export default function ScenarioSelect({ current, onStart }: { current: string; 
   );
 }
 
-function ScenarioCard({ s, done, recommended, last, tierSize, best, onStart }: { s: Scenario; done: boolean; recommended: boolean; last: boolean; tierSize: number; best: StarRow | undefined; onStart: (id: string) => void }) {
-  const { lang, t } = useI18n();
+function ScenarioCard({ s, done, recommended, last, tierSize, best, next, onStart }: { s: Scenario; done: boolean; recommended: boolean; last: boolean; tierSize: number; best: StarRow | undefined; /** Ekrandaki sıradaki adım bu kart mı? */ next: boolean; onStart: (id: string) => void }) {
+  const t = useT();
   /** Yıldızlardan önce kazanılmış bölümün ilk yıldızı sayılır: o yıldız kazanmanın kendisidir. */
   const stars: StarRow = best ?? [done, false, false];
   const fresh = newTools(s).map((k) => t(SPECS[k].short));
@@ -161,13 +163,15 @@ function ScenarioCard({ s, done, recommended, last, tierSize, best, onStart }: {
     >
       <span className={styles.scenarioTop}>
         <span className={styles.scenarioNum}>{pad(num)}</span>
-        <span className={styles.tierBadge}>{upper(t(tierLabel(s.tier)), lang)}</span>
+        <span className={styles.tierBadge}>{t(tierLabel(s.tier))}</span>
         <span className={styles.pips} aria-hidden>
           {Array.from({ length: tierSize }, (_, i) => (
             <i key={i} className={i < s.stars ? styles.pipOn : ""} />
           ))}
         </span>
-        {done && <span className={styles.doneTag}>✓ {t("Tamamlandı")}</span>}
+        {done && <span className={styles.doneTag}>
+            <StatusIcon tone="ok" size={13} /> {t("Tamamlandı")}
+          </span>}
         {!done && recommended && <span className={styles.nextTag}>{t("Önerilen")}</span>}
         {!done && !recommended && last && <span className={styles.lastTag}>{t("Son oynanan")}</span>}
       </span>
@@ -223,7 +227,7 @@ function ScenarioCard({ s, done, recommended, last, tierSize, best, onStart }: {
           ))}
         </span>
       )}
-      <b className={styles.scenarioGo}>{done ? t("TEKRAR OYNA →") : t("BÖLÜME GİR →")}</b>
+      <b className={next ? styles.goNext : styles.go}>{done ? t("Tekrar oyna") : t("Bölüme gir")}</b>
     </button>
   );
 }

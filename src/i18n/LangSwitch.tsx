@@ -16,7 +16,7 @@ export function LangSwitch() {
 export function LangButtons({ path = "/" }: { path?: string }) {
   const { lang, t } = useI18n();
   return (
-    <div role="group" aria-label={t("Dil")} className="flex shrink-0 overflow-hidden rounded-md border border-line text-xs font-semibold">
+    <div role="group" aria-label={t("Dil")} className="flex shrink-0 rounded-cut border border-ink-muted font-condensed text-sm font-medium">
       {LANGS.map((l) => (
         <a
           key={l}
@@ -30,7 +30,7 @@ export function LangButtons({ path = "/" }: { path?: string }) {
             if (l === lang) e.preventDefault();
             else if (!e.metaKey && !e.ctrlKey && !e.shiftKey) saveHandoffs();
           }}
-          className={`px-2 py-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${l === lang ? "bg-accent text-white" : "text-muted hover:bg-panel-2 hover:text-text"}`}
+          className={`px-2 py-0.5 ${l === lang ? "bg-petrol text-foam" : "text-ink-muted hover:bg-foam-2 hover:text-ink"}`}
         >
           {l.toUpperCase()}
         </a>

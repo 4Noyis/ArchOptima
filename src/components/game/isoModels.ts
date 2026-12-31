@@ -3,7 +3,7 @@
  * 2B tahtada, katalogda ve ayrıntı kartında SVG simge (IsoIcon). Böylece iki görünümde aynı nesne görülür.
  * Eksenler: x sağa, y yukarı, z izleyiciye. `at`, parçanın taban ortasıdır. Sıra arkadan öne, alttan üstedir.
  */
-import type { Role, Shape } from "@/lib/game/components";
+import type { Shape } from "@/lib/game/components";
 
 /** body/light/dark servis renginin tonları; led durum rengini alır. */
 export type Tone = "body" | "light" | "dark" | "glass" | "line" | "led";
@@ -58,22 +58,7 @@ export const MODELS: Record<Shape, Prim[]> = {
   replica: [...drum(-0.36, -0.26, 0.4, 2, 0.44), ...drum(0.36, 0.3, 0.4, 2, 0.44)],
 };
 
-/** Servis rengi role göre: mavi ve mor tonlar. Aynı biçimi paylaşan roller (raf: sunucu, servis, işçi) renkle ayrılır. Yeşil, sarı ve kırmızı yalnız durum içindir. */
-export const ROLE_COLOR: Record<Role, string> = {
-  client: "#64748b",
-  edge: "#2f9bd8",
-  lb: "#1f6feb",
-  app: "#5b7fb8",
-  cache: "#1596b0",
-  queue: "#6c66d6",
-  db: "#2c539f",
-  replica: "#7d9bd0",
-  store: "#9c4f82",
-  worker: "#a86cc4",
-  service: "#4fb4d8",
-  control: "#7a86a0",
-  gate: "#8579cf",
-};
+export { ROLE_COLOR } from "./colors";
 
 const top = (p: Prim) => p.at[1] + (p.k === "box" ? p.size[1] : p.k === "cyl" ? p.h : p.k === "sphere" ? p.r * 2 : p.r);
 /** Modelin yüksekliği; logo etiketi bunun üstünde durur. */

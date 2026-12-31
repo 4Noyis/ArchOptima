@@ -1,25 +1,44 @@
 @import "tailwindcss";
 
-/* Sıcak kâğıt nötrleri + terracotta/kil vurgu (bkz. src/lib/theme.ts) */
+/* Kesim matı: kurallar docs/tema.md, aynı renkler TypeScript'te src/lib/theme.ts */
 @theme inline {
-  --color-ink: #f5efe4; /* sayfa zemini (kâğıt) */
-  --color-panel: #fbf8f2; /* kart */
-  --color-panel-2: #f1e9dc; /* ikincil yüzey */
-  --color-card: #fbf8f2; /* kart yüzeyi (panel ile aynı) */
-  --color-sand: #efe7da;
-  --color-accent-soft: #f6e3d9;
-  --color-line: #e0d5c3;
-  --color-text: #2e2823;
-  --color-muted: #7c6f62;
-  --color-accent: #c0623f; /* terracotta */
-  --color-accent-deep: #9c4a2d;
-  --color-gate: #b9832b; /* okra */
-  --color-env: #5f7f52; /* adaçayı */
-  --color-cd: #7f6a9a;
-  --color-operate: #a0566b;
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-display: var(--font-fraunces);
+  /* Masa */
+  --color-mat: #1d5a5e;
+  --color-mat-deep: #154649;
+  --color-mat-line: #3f7d80; /* yalnız ızgara */
+  --color-on-mat: #f3f8f7;
+  --color-on-mat-muted: #cfe1de;
+  /* Maket kartonu */
+  --color-foam: #fdfdfb;
+  --color-foam-2: #edf2f0;
+  --color-foam-edge: #aeb9b7;
+  --color-ink: #12302f; /* karton üstündeki yazı */
+  --color-ink-muted: #4c6462;
+  --color-petrol: #17666b; /* karton üstünde bağlantı, odak, seçim */
+  /* Bıçak ve cetvel */
+  --color-cutter: #f4c430;
+  --color-cutter-edge: #b98f12;
+  /* Durum: yalnız karton üstünde ve işaretiyle birlikte */
+  --color-bad: #a30f24;
+  --color-bad-tint: #fae6e3;
+  --color-warn: #7a5200;
+  --color-warn-line: #b28200; /* yalnız işaret; düğme sarısına benzemez */
+  --color-warn-tint: #fcf1cd;
+  --color-ok: #0b6b40;
+  --color-ok-tint: #e3f1e8;
+
+  --font-sans: var(--font-barlow), system-ui, sans-serif;
+  --font-condensed: var(--font-barlow-condensed), system-ui, sans-serif;
+
+  /* Barlow küçük görünür: en küçük iki boy bir adım büyük. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
+
+  /* Kesik köşe */
+  --radius-cut: 3px;
+  --radius-sheet: 4px;
 }
 
 html {
@@ -27,63 +46,341 @@ html {
 }
 
 body {
-  background-color: var(--color-ink);
-  color: var(--color-text);
-  /* hafif kâğıt dokusu */
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .27 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-color: var(--color-mat);
+  color: var(--color-on-mat);
 }
 
+/* Seçilen metin sarı kartonla işaretlenir. */
 ::selection {
-  background: #e3a48766;
+  background: var(--color-cutter);
+  color: var(--color-ink);
 }
 
-/* Noktalı defter sayfası: kâğıt zemin, düzenli nokta ızgarası ve solda kil renkli kenar çizgisi. */
-.notebook {
-  background-color: #fbf7ef;
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4,
+  button,
+  select,
+  label,
+  legend {
+    font-family: var(--font-condensed);
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: 600;
+    text-wrap: balance;
+  }
+  b,
+  strong {
+    font-weight: 500;
+  }
+  button:not(:disabled),
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  /* Odak: mat üstünde sarı, karton üstünde petrol. */
+  :focus-visible {
+    outline: 3px solid var(--focus, var(--color-cutter));
+    outline-offset: 2px;
+  }
+}
+
+/* Karton yüzey. Kalınlığı alttaki 4 px düz kenardır (kural 3); içindeki odak halkası petrole döner. */
+@utility foam {
+  --focus: var(--color-petrol);
+  background-color: var(--color-foam);
+  color: var(--color-ink);
+  box-shadow: 0 4px 0 var(--color-foam-edge);
+}
+
+/* Tahtadaki küçük etiket: aynı karton, daha ince. */
+@utility foam-tag {
+  border-radius: 2px;
+  background-color: var(--color-foam);
+  color: var(--color-ink);
+  box-shadow: 0 2px 0 var(--color-foam-edge);
+}
+
+/* Karton düğme: basınca kalınlığı kadar iner. Mat üstünde durduğu için odak halkası sarıdır. */
+@utility foam-button {
+  border-radius: var(--radius-cut);
+  background-color: var(--color-foam);
+  color: var(--color-ink);
+  box-shadow: 0 4px 0 var(--color-foam-edge);
+  font-family: var(--font-condensed);
+  font-weight: 600;
+  &:hover:not(:disabled) {
+    background-color: var(--color-foam-2);
+  }
+  &:active:not(:disabled),
+  &[aria-pressed="true"] {
+    translate: 0 4px;
+    box-shadow: none;
+  }
+}
+
+/* Ekrandaki tek sarı düğme: sıradaki adım (kural 2). */
+@utility cutter-button {
+  border-radius: var(--radius-cut);
+  background-color: var(--color-cutter);
+  color: var(--color-ink);
+  box-shadow: 0 4px 0 var(--color-cutter-edge);
+  font-family: var(--font-condensed);
+  font-weight: 600;
+  &:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--color-cutter) 82%, var(--color-foam));
+  }
+  &:active:not(:disabled) {
+    translate: 0 4px;
+    box-shadow: none;
+  }
+}
+
+/* Bağlantı: kartonda petrol, matın üstünde açık renk ve altı çizili. */
+@utility link {
+  color: var(--color-petrol);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  &:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+/* Çok bağlantılı listede çizgi geri çekilir, yazının rengi kalır. */
+@utility link-quiet {
+  color: var(--color-petrol);
+  text-decoration: underline;
+  text-decoration-color: var(--color-foam-edge);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+}
+@utility link-on-mat {
+  color: var(--color-on-mat);
+  text-decoration: underline;
+  text-decoration-color: var(--color-on-mat-muted);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  &:hover {
+    text-decoration-color: currentColor;
+    text-decoration-thickness: 2px;
+  }
+}
+
+/* Karton üstünde yazı alanı ve açılır liste; kenarı yazı kadar belirgin olmalı (en az 3). */
+@utility field {
+  border: 1px solid var(--color-ink-muted);
+  border-radius: var(--radius-cut);
+  background-color: var(--color-foam);
+  color: var(--color-ink);
+  &:focus-visible {
+    outline-offset: 1px;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Galeri: modellerin dizildiği ızgaralı masa                           */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Bütün modeller aynı ölçekte durur: bir ızgara hücresi iki kare (2u). Sütun 16u, ara 2u olduğundan
+ * parçalar hep ızgara çizgisine oturur. u, sayfaya sığan tam piksel değeridir.
+ */
+.table-area {
+  --cols: 1;
+  --u: round(down, min((100vw - 32px) / 16, 30px), 1px);
+}
+@media (min-width: 860px) {
+  .table-area {
+    --cols: 2;
+    --u: round(down, min((100vw - 56px) / 34, 28px), 1px);
+  }
+}
+@media (min-width: 1200px) {
+  .table-area {
+    --cols: 3;
+    --u: round(down, min((100vw - 56px) / 52, 30px), 1px);
+  }
+}
+
+/* Izgara iki yana sayfa kenarına kadar uzar, ama çizgileri içeriğin sol kenarından sayılır. */
+.mat-grid {
+  --u: 24px;
+}
+.table-grid {
+  position: relative;
+  padding-bottom: calc(var(--u) * 2);
+}
+.table-grid::before {
+  content: "";
+  position: absolute;
+  inset: 0 -100vw 0 calc(var(--u) * -60);
+}
+/* Kesim matının ızgarası: her karede ince, beş karede bir belirgin çizgi. */
+.table-grid::before,
+.mat-grid {
   background-image:
-    linear-gradient(90deg, transparent 46px, rgba(192, 98, 63, 0.28) 46px, rgba(192, 98, 63, 0.28) 47.5px, transparent 47.5px),
-    radial-gradient(circle at 1px 1px, #c9b8a0 1.3px, transparent 1.6px);
-  background-size: 100% 100%, 20px 20px;
-  background-position: 0 0, 10px 10px;
+    linear-gradient(90deg, var(--color-mat-line) 1px, transparent 1px),
+    linear-gradient(var(--color-mat-line) 1px, transparent 1px),
+    linear-gradient(90deg, #3f7d8066 1px, transparent 1px),
+    linear-gradient(#3f7d8066 1px, transparent 1px);
+  background-size:
+    calc(var(--u) * 5) calc(var(--u) * 5),
+    calc(var(--u) * 5) calc(var(--u) * 5),
+    var(--u) var(--u),
+    var(--u) var(--u);
+}
+/* Üst kenarda sarı cetvel: her karede kısa, beş karede bir uzun çizgi ve sayı. */
+.table-ruler {
+  position: relative;
+  height: var(--u);
+  color: var(--color-cutter);
+  font: 500 13px/1 var(--font-condensed);
+}
+.table-ruler::before {
+  content: "";
+  position: absolute;
+  inset: 0 -100vw 0 calc(var(--u) * -60);
+  border-top: 2px solid var(--color-cutter);
+  background-image: linear-gradient(90deg, var(--color-cutter) 1px, transparent 1px), linear-gradient(90deg, var(--color-cutter) 1px, transparent 1px);
+  background-size:
+    calc(var(--u) * 5) 14px,
+    var(--u) 6px;
+  background-repeat: repeat-x;
+}
+.table-ruler span {
+  position: absolute;
+  left: calc(var(--u) * var(--at));
+  top: 7px;
+  padding-left: 5px;
+}
+.table-trays {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), calc(var(--u) * 16));
+  column-gap: calc(var(--u) * 2);
+}
+.table-tray {
+  grid-column: span min(var(--n), var(--cols));
+  display: grid;
+  grid-template-columns: subgrid;
+}
+.table-tray > * {
+  grid-column: 1 / -1;
+}
+/* Başlığın arkasında ızgara çizgisi geçmez (kural 5). */
+.table-tray > h3 {
+  height: calc(var(--u) * 3);
+  padding-top: calc(var(--u) + 1px);
+  line-height: calc(var(--u) * 2 - 1px);
+}
+.table-tray > h3 span {
+  display: inline-block;
+  margin-left: 1px;
+  padding-right: 12px;
+  background: var(--color-mat);
+}
+.table-tray > ul {
+  display: grid;
+  grid-template-columns: subgrid;
+}
+/* Tek sıraya sığan grup, yanındaki grupla aynı satırları paylaşır: künyeler hizalı kalır. */
+@media (min-width: 860px) {
+  .table-tray[data-row] {
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+  }
+  .table-tray[data-row] > ul {
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+  }
+}
+.table-tray li {
+  grid-row: span 2;
+  display: grid;
+  grid-template-rows: subgrid;
+  padding-bottom: calc(var(--u) * 2);
+}
+.table-model {
+  grid-row: span 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
+}
+.table-model > svg {
+  width: calc(var(--u) * var(--w));
+  height: calc(var(--u) * var(--h));
+  align-self: end;
+  margin-block: var(--u) 0;
+}
+.table-model:focus-visible {
+  outline-width: 3px;
+  outline-offset: 6px;
 }
 
-.shadow-paper {
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.7) inset,
-    0 1px 2px rgba(62, 44, 30, 0.06),
-    0 8px 24px -12px rgba(62, 44, 30, 0.18);
-}
+/* ------------------------------------------------------------------ */
+/* React Flow                                                           */
+/* ------------------------------------------------------------------ */
 
-/* React Flow kâğıt teması */
 .react-flow {
   --xy-background-color: transparent;
-  --xy-controls-button-background-color: #fbf8f2;
-  --xy-controls-button-background-color-hover: #f1e9dc;
-  --xy-controls-button-color: #2e2823;
-  --xy-controls-button-border-color: #e0d5c3;
-  --xy-minimap-background-color: #fbf8f2;
-  --xy-edge-label-background-color: #fbf8f2;
-  --xy-edge-label-color: #7c6f62;
+  --xy-minimap-background-color: var(--color-mat-deep);
+  --xy-edge-label-background-color: var(--color-foam);
+  --xy-edge-label-color: var(--color-ink);
+  font-family: var(--font-condensed);
 }
 .react-flow__attribution {
   background: transparent !important;
-  opacity: 0.4;
+}
+.react-flow__attribution a {
+  color: var(--color-on-mat-muted) !important;
+}
+/* Bağlantı, karton şeridin üstündeki renkli çizgidir; yalnız çizgi akar. Kesik desenler 40 px'te bir tekrar eder; akış sıçramadan döner. */
+/* Klavyeyle gelinen bağlantının şeridi sarıdır; seçilenin yalnız kenarı */
+.react-flow__edge:focus-visible path.thread-strip {
+  stroke: var(--color-cutter);
+}
+.react-flow__edge.animated .thread-line {
+  animation: thread-run 2s linear infinite;
+}
+.react-flow__edge.animated .thread-strip {
+  stroke-dasharray: none;
+  animation: none;
+}
+@keyframes thread-run {
+  from {
+    stroke-dashoffset: 40;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
-/* Sistem tasarımı haritası: bağlantı tutamaçları yalnız düzenlemede ve üzerine gelince belirgin. */
+/* Bağlantı tutamaçları yalnız düzenlemede ve üzerine gelince belirgin. */
 .react-flow .sd-handle {
-  width: 10px;
-  height: 10px;
-  background: #fbf8f2;
-  border: 2px solid #c0623f;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color-petrol);
+  border-radius: var(--radius-cut);
+  background: var(--color-foam);
   opacity: 0;
-  transition: opacity 0.15s;
 }
 .react-flow .react-flow__node:hover .sd-handle.connectable,
 .react-flow .react-flow__node:focus-within .sd-handle.connectable,
 .react-flow .sd-handle.connectingfrom,
 .react-flow .sd-handle.connectingto {
   opacity: 1;
+}
+.react-flow .sd-handle.connectingfrom,
+.react-flow .sd-handle.connectingto {
+  background: var(--color-cutter);
 }
 .react-flow .sd-handle:not(.connectable) {
   pointer-events: none;

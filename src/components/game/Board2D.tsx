@@ -2,10 +2,11 @@
 
 import { ToolLogo } from "@/components/ToolLogo";
 import { useT } from "@/i18n/context";
-import { CELLS, HEX, hexAt, hexCenter, hexCorners, linkPath, SPAN_X, SPAN_Y, type Pt } from "@/lib/game/hex";
+import { CELLS, HEX, hexAt, hexCenter, hexCorners, type Pt } from "@/lib/game/hex";
 import { SPECS } from "@/lib/game/components";
 import { SOURCE_ROLES } from "@/lib/game/board";
 import { canConnect, label, linkKey, shortLabel, type Board, type Cell, type Link } from "@/lib/game/board";
+import { mat } from "@/lib/theme";
 import { useEffect, useRef } from "react";
 import { IsoIcon } from "./IsoIcon";
 import { PrebuiltMark, type BoardProps } from "./Prebuilt";
@@ -13,24 +14,35 @@ import { closeParts } from "./forecast";
 import { wholeRate } from "./levelInfo";
 import { COLOR, StatusIcon, type Tone } from "./StatusIcon";
 import { hasLimit, idleState } from "./partStats";
+import { FRAME, GRID_X, GRID_Y, MARKS, SHEET, stripPath, TICKS, unlinkSide, UNLINK_GAP } from "./ruler";
 import { GAME_LOGOS, gameLogo, heat, heatLabel, LINK_KIND, linkKind, linkTraffic, packetCount, PACKET_PATH, TONE_COLOR, toneOf, type LinkKind } from "./shared";
 import styles from "./game.module.css";
 
 /** Altıgenin kenarı (çizim birimi). */
 const U = 100;
-const W = (SPAN_X + HEX) * U;
-const H = (SPAN_Y + 2) * U;
+/** Bundan kısa çizgi iki komşu parça arasındadır: × düğmesi üstüne sığmaz, yanına kayar. */
+const SHORT = 90;
+const W = SHEET.w * U;
+const H = SHEET.h * U;
 /** Parça, hücresinden küçüktür: komşu parçalar arasında bağlantı görünür. */
 const NODE = 0.82;
-const at = (p: Pt): Pt => ({ x: (p.x + HEX / 2) * U, y: (p.y + 1) * U });
+/** Plakanın kalınlığı, yarıçapına göre. */
+const DEPTH = 0.12;
+const at = (p: Pt): Pt => ({ x: (p.x - SHEET.x0) * U, y: (p.y - SHEET.y0) * U });
 const center = (c: Cell) => at(hexCenter(c));
 const polygon = (o: Pt, r: number) => hexCorners(r * U).map((p) => `${(o.x + p.x).toFixed(1)},${(o.y + p.y).toFixed(1)}`).join(" ");
 const SHAPE = hexCorners().map((p) => `${p.x.toFixed(3)},${p.y.toFixed(3)}`).join(" ");
 
+/** Matın baskısı: ızgara, sarı çerçeve ve cetvel çizgileri. */
+const seg = ([a, b]: [Pt, Pt]) => `M${at(a).x.toFixed(1)},${at(a).y.toFixed(1)}L${at(b).x.toFixed(1)},${at(b).y.toFixed(1)}`;
+const GRID = [...GRID_X.map((x): [Pt, Pt] => [{ x, y: FRAME.y0 }, { x, y: FRAME.y1 }]), ...GRID_Y.map((y): [Pt, Pt] => [{ x: FRAME.x0, y }, { x: FRAME.x1, y }])].map(seg).join("");
+const RULER = TICKS.map(seg).join("");
+const CORNER = at({ x: FRAME.x0, y: FRAME.y0 });
+
 /** Bağlantının çizim noktaları, uzunluğu ve ortası. */
 function route(b: Board, l: Link): { mid: Pt; len: number; pts: Pt[] } {
   const cellOf = (id: string) => b.nodes.find((n) => n.id === id)!.at;
-  const pts = linkPath(cellOf(l.from), cellOf(l.to), b.nodes.filter((n) => n.id !== l.from && n.id !== l.to).map((n) => n.at), NODE * 0.94).map(at);
+  const pts = stripPath(cellOf(l.from), cellOf(l.to), b.nodes.filter((n) => n.id !== l.from && n.id !== l.to).map((n) => n.at), NODE, NODE * DEPTH).map(at);
   const len = pts.slice(1).reduce((s, v, i) => s + Math.hypot(v.x - pts[i].x, v.y - pts[i].y), 0);
   return { mid: pointAt(pts, 0.5), len, pts };
 }
@@ -63,8 +75,8 @@ function Packets({ d, pts, len, count, kind, overload, playing, animated }: { d:
         const drop = i % Math.max(1, Math.round(count / Math.max(red, 1))) === 0 && red > 0;
         const body = (
           <>
-            <path d={drop ? PACKET_PATH.circle : PACKET_PATH[LINK_KIND[kind].shape]} fill={drop ? TONE_COLOR.bad : LINK_KIND[kind].color} stroke="#fff" strokeWidth={2.5} paintOrder="stroke" />
-            {drop && <path d="M-2.4-2.4L2.4 2.4M2.4-2.4L-2.4 2.4" stroke="#fff" strokeWidth={1.8} strokeLinecap="round" />}
+            <path d={drop ? PACKET_PATH.circle : PACKET_PATH[LINK_KIND[kind].shape]} fill={drop ? TONE_COLOR.bad : LINK_KIND[kind].color} stroke={mat.foam} strokeWidth={3} paintOrder="stroke" />
+            {drop && <path d="M-2.4-2.4L2.4 2.4M2.4-2.4L-2.4 2.4" stroke={mat.foam} strokeWidth={1.8} strokeLinecap="round" />}
           </>
         );
         if (!animated) {
@@ -100,7 +112,7 @@ export default function Board2D(props: BoardProps) {
     resolverRef.current = (x, y) => {
       const r = grid.current?.getBoundingClientRect();
       if (!r || x < r.left || y < r.top || x > r.right || y > r.bottom) return null;
-      return hexAt({ x: ((x - r.left) / r.width) * (W / U) - HEX / 2, y: ((y - r.top) / r.height) * (H / U) - 1 });
+      return hexAt({ x: ((x - r.left) / r.width) * SHEET.w + SHEET.x0, y: ((y - r.top) / r.height) * SHEET.h + SHEET.y0 });
     };
     apiRef.current = {
       zoomIn: () => grid.current?.style.setProperty("--zoom", String(Math.min(1.6, Number(grid.current.style.getPropertyValue("--zoom") || 1) + 0.15))),
@@ -120,77 +132,93 @@ export default function Board2D(props: BoardProps) {
 
   const flowing = !reducedMotion;
   const sel = selection;
+  const wires = board.links.flatMap((l) => {
+    if (!board.nodes.some((n) => n.id === l.from) || !board.nodes.some((n) => n.id === l.to)) return [];
+    const { len, pts } = route(board, l);
+    return [{
+      key: linkKey(l), len, pts, d: line(pts), kind: linkKind(board, l), traffic: linkTraffic(board, forecast?.loads, l), targetUtil: forecast?.loads[l.to]?.util ?? 0,
+      live: !idle.has(l.from) && !idle.has(l.to), focus: sel === l.from || sel === l.to,
+    }];
+  }).sort((a, b) => Number(a.focus) - Number(b.focus)); // seçili parçanın şeritleri üstte
+  const cuts = editable ? board.links.filter((l) => sel === l.from || sel === l.to).map((l) => ({ l, ...route(board, l) })) : [];
+  const unlinkGap = cuts.filter((c) => c.len < SHORT).length > 1 ? UNLINK_GAP.crowded : UNLINK_GAP.alone;
 
   return (
     <div ref={scroller} className={styles.board2dScroll} onPointerDown={(e) => e.target === e.currentTarget && onBackground()}>
       <div ref={grid} className={styles.board2d} style={{ "--ratio": W / H } as React.CSSProperties} onClick={(e) => e.target === e.currentTarget && onBackground()}>
-        {/* Altıgen hücreler */}
+        {/* Mat: ızgara, sayılı çerçeve ve boş hücreler */}
         <svg className={styles.cells} viewBox={`0 0 ${W} ${H}`} aria-hidden>
+          <path d={GRID} className={styles.matGrid} />
+          <path d={RULER} className={styles.matFrame} />
+          <rect x={CORNER.x} y={CORNER.y} width={(FRAME.x1 - FRAME.x0) * U} height={(FRAME.y1 - FRAME.y0) * U} className={styles.matFrame} />
+          {MARKS.map((m) => (
+            <text key={`${m.x}/${m.y}`} x={at(m).x} y={at(m).y} className={styles.matNumber}>
+              {m.n}
+            </text>
+          ))}
           {CELLS.map((c) => {
             const on = hover && hover.cell[0] === c[0] && hover.cell[1] === c[1];
             const o = center(c);
             return (
               <g key={c.join()} className={`${styles.cell} ${on ? (hover.ok ? styles.cellOk : styles.cellBad) : ""}`} onClick={onBackground}>
                 <polygon points={polygon(o, 0.94)} />
+                {on && !hover.ok && <polygon points={polygon(o, 0.88)} className={styles.cellBadLine} />}
                 <path d={on ? (hover.ok ? "M-12 1L-3 10L13-8" : "M-10-10L10 10M10-10L-10 10") : "M-8 0H8M0-8V8"} transform={`translate(${o.x} ${o.y})`} />
               </g>
             );
           })}
         </svg>
 
+        {/* Bağlantı, parçaların altından geçen karton şerittir; üstünde trafiğin çizgisi ve paketleri */}
+        <svg className={styles.strips} viewBox={`0 0 ${W} ${H}`} aria-hidden>
+          <defs>
+            <marker id="arrow-foam" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="24" markerHeight="24" markerUnits="userSpaceOnUse" orient="auto" overflow="visible">
+              <path d="M0,0L10,5L0,10z" fill={mat.foam} stroke={mat.foam} strokeWidth={4} strokeLinejoin="round" />
+            </marker>
+          </defs>
+          {wires.map(({ key, d, focus, live }) => (
+            <g key={key} className={`${styles.strip} ${focus ? styles.stripSel : ""} ${live ? "" : styles.stripIdle}`}>
+              {focus && <path d={d} className={styles.stripHalo} />}
+              <path d={d} className={styles.stripEdge} />
+              <path d={d} className={styles.stripFace} markerEnd="url(#arrow-foam)" />
+            </g>
+          ))}
+        </svg>
         <svg className={styles.links} viewBox={`0 0 ${W} ${H}`} aria-hidden>
           <defs>
             {Object.entries(LINK_KIND).map(([k, v]) => (
-              <marker key={k} id={`arrow-${k}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+              <marker key={k} id={`arrow-${k}`} viewBox="0 0 10 10" refX="10" refY="5" markerWidth="24" markerHeight="24" markerUnits="userSpaceOnUse" orient="auto">
                 <path d="M0,0L10,5L0,10z" fill={v.color} />
               </marker>
             ))}
           </defs>
-          {board.links.map((l) => {
-            const a = board.nodes.find((n) => n.id === l.from);
-            const b = board.nodes.find((n) => n.id === l.to);
-            if (!a || !b) return null;
-            const kind = linkKind(board, l);
-            const traffic = linkTraffic(board, forecast?.loads, l);
-            const targetUtil = forecast?.loads[l.to]?.util ?? 0;
-            const live = !idle.has(l.from) && !idle.has(l.to);
-            const focus = sel === l.from || sel === l.to;
-            const { len, pts } = route(board, l);
-            const d = line(pts);
-            return (
-              <g key={linkKey(l)} opacity={live ? 1 : 0.45}>
-                <path d={d} fill="none" stroke="#fff" strokeWidth={focus ? 13 : 10} strokeLinecap="round" strokeLinejoin="round" />
-                <path d={d} fill="none" stroke={LINK_KIND[kind].color} strokeWidth={focus ? 6.5 : 4.5} strokeLinecap="round" strokeLinejoin="round" markerEnd={`url(#arrow-${kind})`} strokeDasharray={live ? undefined : "8 9"} />
-                {live && <Packets d={d} pts={pts} len={len} count={Math.min(packetCount(traffic, playing), len < 90 ? (targetUtil > 1 ? 2 : 1) : Infinity)} kind={kind} overload={targetUtil > 1 ? (targetUtil - 1) / targetUtil : 0} playing={playing} animated={flowing} />}
-              </g>
-            );
-          })}
+          {wires.map(({ key, d, pts, len, kind, traffic, targetUtil, live, focus }) => (
+            <g key={key} opacity={live ? 1 : 0.6}>
+              <path d={d} fill="none" stroke={LINK_KIND[kind].color} strokeWidth={focus ? 7 : 5} strokeLinecap="round" strokeLinejoin="round" markerEnd={`url(#arrow-${kind})`} strokeDasharray={live ? undefined : "8 9"} />
+              {live && <Packets d={d} pts={pts} len={len} count={Math.min(packetCount(traffic, playing), len < 90 ? (targetUtil > 1 ? 2 : 1) : Infinity)} kind={kind} overload={targetUtil > 1 ? (targetUtil - 1) / targetUtil : 0} playing={playing} animated={flowing} />}
+            </g>
+          ))}
         </svg>
 
         {/* Seçili bileşenin bağlantılarını kaldırma düğmeleri */}
-        {editable &&
-          board.links
-            .filter((l) => sel === l.from || sel === l.to)
-            .map((l) => {
-              const { mid: m, len, pts } = route(board, l);
-              // Kısa bağlantıda düğme oku örtmesin: çizginin üstüne kayar.
-              const [p, q] = [pts[0], pts[pts.length - 1]];
-              const off = len < 90 ? 34 * (q.x < p.x ? -1 : 1) : 0;
-              const mid = { x: m.x + ((q.y - p.y) / len) * off, y: m.y - ((q.x - p.x) / len) * off };
-              return (
-                <button
-                  key={`x-${linkKey(l)}`}
-                  type="button"
-                  className={styles.unlink}
-                  style={{ left: `${(mid.x / W) * 100}%`, top: `${(mid.y / H) * 100}%` }}
-                  onClick={() => onDisconnect(l.from, l.to)}
-                  aria-label={t("{from} → {to} bağlantısını kaldır", { from: label(board, l.from, t), to: label(board, l.to, t) })}
-                  title={t("Bağlantıyı kaldır")}
-                >
-                  ×
-                </button>
-              );
-            })}
+        {cuts.map(({ l, mid: m, len, pts }) => {
+          // Kısa bağlantıda düğme oku örtmesin: çizginin yanına kayar.
+          const side = unlinkSide(pts[0], pts[pts.length - 1]);
+          const off = len < SHORT ? unlinkGap * U : 0;
+          return (
+            <button
+              key={`x-${linkKey(l)}`}
+              type="button"
+              className={styles.unlink}
+              style={{ left: `${((m.x + side.x * off) / W) * 100}%`, top: `${((m.y + side.y * off) / H) * 100}%` }}
+              onClick={() => onDisconnect(l.from, l.to)}
+              aria-label={t("{from} → {to} bağlantısını kaldır", { from: label(board, l.from, t), to: label(board, l.to, t) })}
+              title={t("Bağlantıyı kaldır")}
+            >
+              ×
+            </button>
+          );
+        })}
 
         {board.nodes.map((n) => {
           const spec = SPECS[n.kind];
@@ -216,8 +244,14 @@ export default function Board2D(props: BoardProps) {
               style={{ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%`, width: `${((HEX * U * NODE) / W) * 100}%`, height: `${((2 * U * NODE) / H) * 100}%`, "--status": COLOR[tone] } as React.CSSProperties}
             >
               <svg className={styles.hexArt} viewBox="-0.9 -1.03 1.8 2.16" preserveAspectRatio="none" aria-hidden>
-                {/* Plakanın kalınlığı, üst yüzü ve durum halkası */}
-                <polygon points={SHAPE} className={styles.hexEdge} transform="translate(0 0.1)" />
+                {/* Odak ve seçim çizgisi, plakanın kalınlığı, üst yüzü ve durum halkası */}
+                {["hexFocus", "hexGap", "hexHalo"].map((k) => (
+                  <g key={k} className={styles[k]}>
+                    <polygon points={SHAPE} transform={`translate(0 ${DEPTH})`} />
+                    <polygon points={SHAPE} />
+                  </g>
+                ))}
+                <polygon points={SHAPE} className={styles.hexEdge} transform={`translate(0 ${DEPTH})`} />
                 <polygon points={SHAPE} className={styles.hexShape} />
                 <polygon points={SHAPE} className={styles.hexStatus} transform="scale(0.9)" />
               </svg>
@@ -248,7 +282,7 @@ export default function Board2D(props: BoardProps) {
                 <b>{shortLabel(board, n.id, t)}</b>
                 <small>
                   {(n.kind !== "client" || errorNodes.has(n.id)) && <StatusIcon tone={tone} size={13} />}
-                  {n.kind === "client" ? (load ? t("{n} istek/sn", { n: wholeRate(load.load) }) : "") : down ? t("ARIZA") : idle.has(n.id) ? t("boşta") : free ? free.state : util !== undefined ? <span className={tone === "close" ? styles.closePct : ""}>{t("%{n}", { n: Math.round(util * 100) })}</span> : ""}
+                  {n.kind === "client" ? (load ? t("{n} istek/sn", { n: wholeRate(load.load) }) : "") : down ? t("Arıza") : idle.has(n.id) ? t("boşta") : free ? free.state : util !== undefined ? <span className={tone === "close" ? styles.closePct : ""}>{t("%{n}", { n: Math.round(util * 100) })}</span> : ""}
                   {tone === "close" && <span className={styles.closeWord}>{t("kıl payı")}</span>}
                 </small>
                 {n.kind !== "client" && !free && (

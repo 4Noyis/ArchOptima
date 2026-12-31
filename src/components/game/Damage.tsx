@@ -3,6 +3,7 @@
 import { useT } from "@/i18n/context";
 import { mAll } from "@/i18n/core";
 import type { Damage, LevelDef } from "@/lib/game/levels/types";
+import { mat } from "@/lib/theme";
 import { TONE_COLOR } from "./shared";
 import styles from "./game.module.css";
 
@@ -25,13 +26,13 @@ export function DamageIcon({ kind, size = 14 }: { kind: Damage; size?: number })
       {kind === "duplicate" && (
         <>
           <path d="M1.2 1.2h9v9h-9z" />
-          <path d="M5.8 5.8h9v9h-9z" fill={c} stroke="#fff" strokeWidth={1.2} />
+          <path d="M5.8 5.8h9v9h-9z" fill={c} stroke={mat.foam} strokeWidth={1.2} />
         </>
       )}
       {kind === "wrong" && (
         <>
           <path d="M8 .8L15.2 8 8 15.2.8 8z" fill={c} strokeWidth={1.2} />
-          <path d="M5.4 6.7h5.2M5.4 9.5h5.2M9.4 4.8L6.6 11.4" stroke="#fff" strokeWidth={1.4} />
+          <path d="M5.4 6.7h5.2M5.4 9.5h5.2M9.4 4.8L6.6 11.4" stroke={mat.foam} strokeWidth={1.4} />
         </>
       )}
       {kind === "late" && (

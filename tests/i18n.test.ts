@@ -52,7 +52,7 @@ function scan(file: string) {
     }
     if (ts.isJsxText(n)) {
       const s = n.text.trim();
-      if (TR_CHAR.test(s) || TR_WORD.test(s) || (/\p{L}{3,}/u.test(s) && !/^(ArchOptima|AO|GitHub ↗|Mermaid|JSON|YAML|Esc|Enter|Delete|Tab|Home|CI\/CD)[\s.:·]*$/.test(s))) loose.push({ key: s, at: at(n) });
+      if (TR_CHAR.test(s) || TR_WORD.test(s) || (/\p{L}{3,}/u.test(s) && !/^(ArchOptima|AO|GitHub|Mermaid|JSON|YAML|Esc|Enter|Delete|Tab|Home|CI\/CD)[\s.:·]*$/.test(s))) loose.push({ key: s, at: at(n) });
       return;
     }
     // Koşul ve karşılaştırmaların sol tarafı metin değildir: t(x === "a" ? "…" : "…")

@@ -5,12 +5,12 @@
 import { Edges } from "@react-three/drei";
 import { useMemo } from "react";
 import * as THREE from "three";
+import { mat } from "@/lib/theme";
 import { MODELS, type Prim, type Tone } from "./isoModels";
 import type { Shape } from "@/lib/game/components";
+import type { Pt } from "@/lib/game/hex";
+import { FRAME, GRID_X, GRID_Y, MARKS, SHEET, TICKS } from "./ruler";
 import { PACKET_PATH, TONE_COLOR, type PacketShape } from "./shared";
-
-export const INK = "#0f1f38";
-export const FLOOR = "#eef3f9";
 
 const cache = new Map<string, THREE.Texture>();
 const materials = new Map<string, THREE.SpriteMaterial>();
@@ -43,86 +43,90 @@ function hexPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: numbe
   ctx.closePath();
 }
 
-/** Teknik çalışma yüzeyi: ince ızgara ve ortası artılı altıgen yuvalar. */
-export const floorSheet = (sw: number, sd: number, slots: { x: number; z: number }[], radius: number) =>
-  canvasTexture("floor", Math.round(sw * 100), Math.round(sd * 100), (ctx) => {
-    const [w, h] = [sw * 100, sd * 100];
-    ctx.fillStyle = FLOOR;
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = "#dbe4ef";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    for (let x = (w / 2) % 65; x < w; x += 65) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, h);
-    }
-    for (let y = (h / 2) % 65; y < h; y += 65) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
-    }
-    ctx.stroke();
-    for (const s of slots) {
-      const [x, y] = [(s.x + sw / 2) * 100, (s.z + sd / 2) * 100];
-      hexPath(ctx, x, y, radius * 100);
-      ctx.fillStyle = "#ffffffd9";
-      ctx.fill();
-      ctx.strokeStyle = "#93a8c3";
-      ctx.lineWidth = 4;
-      ctx.stroke();
-      ctx.strokeStyle = "#a9bacf";
-      ctx.lineWidth = 5;
+/** Başlık yazı tipi; adı next/font'un tanımladığı değişkenden okunur. */
+const condensed = () => (typeof getComputedStyle === "function" && getComputedStyle(document.documentElement).getPropertyValue("--font-barlow-condensed")) || "system-ui, sans-serif";
+
+/** Dokunun bir altıgen kenarına düşen nokta sayısı. */
+const PPU = 180;
+/** 2B tahtanın matı: aynı ızgara, sarı çerçeve, cetvel sayıları ve boş hücreler (ruler.ts). `cells` hücre merkezleridir. */
+export const matSheet = (cells: Pt[], radius: number) =>
+  canvasTexture("mat", Math.round(SHEET.w * PPU), Math.round(SHEET.h * PPU), (ctx) => {
+    const x = (v: number) => (v - SHEET.x0) * PPU;
+    const y = (v: number) => (v - SHEET.y0) * PPU;
+    const lines = (list: [Pt, Pt][], color: string, width: number) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
       ctx.beginPath();
-      ctx.moveTo(x - 16, y);
-      ctx.lineTo(x + 16, y);
-      ctx.moveTo(x, y - 16);
-      ctx.lineTo(x, y + 16);
+      for (const [a, b] of list) {
+        ctx.moveTo(x(a.x), y(a.y));
+        ctx.lineTo(x(b.x), y(b.y));
+      }
       ctx.stroke();
+    };
+    ctx.fillStyle = mat.mat;
+    ctx.fillRect(0, 0, SHEET.w * PPU, SHEET.h * PPU);
+    ctx.globalAlpha = 0.55;
+    lines([...GRID_X.map((v): [Pt, Pt] => [{ x: v, y: FRAME.y0 }, { x: v, y: FRAME.y1 }]), ...GRID_Y.map((v): [Pt, Pt] => [{ x: FRAME.x0, y: v }, { x: FRAME.x1, y: v }])], mat.line, 2);
+    ctx.globalAlpha = 1;
+    for (const c of cells) {
+      hexPath(ctx, x(c.x), y(c.y), radius * PPU);
+      ctx.fillStyle = mat.mat;
+      ctx.fill();
+      ctx.strokeStyle = mat.line;
+      ctx.lineWidth = 4.5;
+      ctx.stroke();
+      const o = { x: c.x, y: c.y };
+      lines([[{ ...o, x: o.x - 0.08 }, { ...o, x: o.x + 0.08 }], [{ ...o, y: o.y - 0.08 }, { ...o, y: o.y + 0.08 }]], mat.textMuted, 4.5);
+    }
+    lines(TICKS, mat.cutter, 4.5);
+    ctx.strokeRect(x(FRAME.x0), y(FRAME.y0), (FRAME.x1 - FRAME.x0) * PPU, (FRAME.y1 - FRAME.y0) * PPU);
+    ctx.font = `600 ${0.25 * PPU}px ${condensed()}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.strokeStyle = mat.mat;
+    ctx.fillStyle = mat.cutter;
+    ctx.lineWidth = 0.14 * PPU;
+    for (const k of MARKS) {
+      ctx.strokeText(String(k.n), x(k.x), y(k.y));
+      ctx.fillText(String(k.n), x(k.x), y(k.y));
     }
   });
 
-/** Bırakma hedefi: uygunsa ✓, değilse × (renk malzemeden). */
+/** Bırakma hedefi: uygunsa koyu mat üstünde sarı ✓, değilse karton üstünde kırmızı ×. */
 export const cellMark = (ok: boolean) =>
   canvasTexture(`cell-${ok}`, 256, 256, (ctx) => {
     hexPath(ctx, 128, 128, 118);
-    ctx.fillStyle = "rgba(255,255,255,0.3)";
+    ctx.fillStyle = ok ? mat.deep : mat.foam;
     ctx.fill();
-    ctx.strokeStyle = "#fff";
+    ctx.strokeStyle = ok ? mat.cutter : mat.foam;
     ctx.lineWidth = 10;
     ctx.stroke();
+    ctx.strokeStyle = ok ? mat.cutter : TONE_COLOR.bad;
     ctx.lineWidth = 14;
     ctx.stroke(new Path2D(ok ? "M98 130L120 152L160 106" : "M102 102L154 154M154 102L102 154"));
-  });
-
-/** Zeminle temas gölgesi. */
-export const contactShadow = () =>
-  canvasTexture("shadow", 128, 128, (ctx) => {
-    const g = ctx.createRadialGradient(64, 64, 18, 64, 64, 62);
-    g.addColorStop(0, "rgba(15,31,56,0.55)");
-    g.addColorStop(1, "rgba(15,31,56,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 128, 128);
   });
 
 /** Modelin üstündeki logo etiketi: ikon ya da kısa harf. */
 export const badge = (key: string, path: string | undefined, text: string | undefined, color: string) =>
   canvasTexture(`badge-${key}`, 160, 160, (ctx) => {
     ctx.beginPath();
-    ctx.roundRect(14, 14, 132, 132, 30);
-    ctx.fillStyle = "#fff";
+    ctx.roundRect(14, 22, 132, 132, 12);
+    ctx.fillStyle = mat.foamEdge;
     ctx.fill();
-    ctx.strokeStyle = "#93a8c3";
-    ctx.lineWidth = 6;
-    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(14, 12, 132, 132, 12);
+    ctx.fillStyle = mat.foam;
+    ctx.fill();
     ctx.fillStyle = color;
     if (path) {
-      ctx.translate(38, 38);
+      ctx.translate(38, 36);
       ctx.scale(84 / 24, 84 / 24);
       ctx.fill(new Path2D(path));
     } else if (text) {
-      ctx.font = "700 60px system-ui, sans-serif";
+      ctx.font = `600 72px ${condensed()}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(text, 80, 84);
+      ctx.fillText(text, 80, 82);
     }
   });
 
@@ -136,7 +140,7 @@ export function packetMaterial(shape: PacketShape, color: string, drop: boolean)
   if (!m) {
     const map = canvasTexture(key, 64, 64, (ctx) => {
       ctx.translate(32, 32);
-      ctx.strokeStyle = "#fff";
+      ctx.strokeStyle = mat.foam;
       if (drop) {
         const disc = new Path2D("M-26 0a26 26 0 1 0 52 0a26 26 0 1 0-52 0z");
         ctx.lineWidth = 7;
@@ -162,9 +166,9 @@ export function packetMaterial(shape: PacketShape, color: string, drop: boolean)
 const lerp = (c: string, to: string, k: number) => `#${new THREE.Color(c).lerp(new THREE.Color(to), k).getHexString()}`;
 function toneColor(tone: Tone, color: string, led: string, dim: boolean): string {
   if (tone === "led") return led;
-  if (tone === "line") return "#33486a";
-  const c = tone === "glass" ? "#ffffff" : tone === "light" ? lerp(color, "#ffffff", 0.42) : tone === "dark" ? lerp(color, INK, 0.62) : color;
-  return dim ? lerp(c, "#cdd8e6", 0.6) : c;
+  if (tone === "line") return mat.inkMuted;
+  const c = tone === "glass" ? mat.foam : tone === "light" ? lerp(color, mat.foam, 0.42) : tone === "dark" ? lerp(color, mat.ink, 0.62) : color;
+  return dim ? lerp(c, mat.foamEdge, 0.6) : c;
 }
 
 function Piece({ p, color, basic }: { p: Prim; color: string; basic: boolean }) {
@@ -179,7 +183,7 @@ function Piece({ p, color, basic }: { p: Prim; color: string; basic: boolean }) 
       {p.k === "sphere" && <sphereGeometry args={[p.r, 32, 20]} />}
       {p.k === "ring" && <torusGeometry args={[p.r, 0.028, 8, 48]} />}
       {basic ? <meshBasicMaterial color={color} /> : <meshLambertMaterial color={color} />}
-      {outlined && <Edges threshold={30} lineWidth={1.1} color={lerp(color, INK, 0.55)} />}
+      {outlined && <Edges threshold={30} lineWidth={1.1} color={lerp(color, mat.ink, 0.55)} />}
     </mesh>
   );
 }

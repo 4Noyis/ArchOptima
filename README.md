@@ -82,8 +82,10 @@ metin kopyalanmaz. `npm run catalog:build` bunları şablonlarla birlikte doğru
 
 ## Tasarım
 
-Sıcak, kâğıt benzeri nötrler ve terracotta/kil vurgu (`src/lib/theme.ts`, `src/app/globals.css`);
-başlıklarda Fraunces, gövdede Geist.
+Görünümün adı **Kesim matı**: her sayfa bir mimarın maket masasıdır. Zemin petrol yeşili kesim matı, üstündeki her
+parça kalınlığı görünen beyaz maket kartonudur; sarı yalnız sıradaki adımı ve cetveli gösterir. Yazı tipi Barlow.
+Kurallar ve karşıtlık sınırları [docs/tema.md](docs/tema.md) içinde, renkler `src/lib/theme.ts` ve `src/app/globals.css`
+dosyalarında durur.
 
 Logolar [Simple Icons](https://simpleicons.org) (CC0-1.0) paketinden gelir ve yalnızca aracı tanımlamak
 için kullanılır; markalar sahiplerinindir. Simple Icons'ta bulunmayan markalar (AWS, Azure, Memcached…) için

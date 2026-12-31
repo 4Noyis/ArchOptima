@@ -1,20 +1,20 @@
-/* Bölüm sonundaki kaynak listesi. Renkler .game değişkenlerinden gelir (game.module.css). */
-.sources { width: min(440px, 100%); margin: 12px auto auto; padding: 14px 20px 16px; border-radius: 12px; background: var(--panel); box-shadow: 0 4px 0 var(--edge); font-size: 14px; line-height: 1.4; }
+/* Bölüm sonundaki kaynak listesi: kapanış panelinin yanında ikinci bir karton. Renkler: game.module.css. */
+.sources { --focus: var(--color-petrol); width: min(460px, 100%); margin: 12px auto auto; padding: 14px 20px 16px; border-radius: 4px; background: var(--color-foam); box-shadow: var(--slab); color: var(--ink); font-size: 15px; line-height: 1.4; }
 /* Dar ekranda kaynaklar kapanış kartının altında, ikisi tek blok olarak ortada */
 section:has(+ .sources) { margin-block: auto 0; }
 /* Geniş ekranda yan yana: kart uzasa da kaynaklar ilk bakışta görünür */
 @media (min-width: 900px) {
-  div:has(> .sources) { grid-template-columns: 440px minmax(0, 340px); align-content: safe center; justify-content: center; column-gap: 14px; }
+  div:has(> .sources) { grid-template-columns: 460px minmax(0, 340px); align-content: safe center; justify-content: center; column-gap: 14px; }
   section:has(+ .sources) { margin-block: 0; }
   .sources { align-self: start; margin: 0; }
 }
-.sources h3 { margin: 0 0 8px; font-size: 15px; }
+.sources h3 { margin: 0 0 8px; font-size: 18px; }
 .sources ul { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
-.sources a { color: var(--blue-deep); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.sources a { color: var(--color-petrol); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; overflow-wrap: anywhere; }
 .sources a:hover { text-decoration-color: currentColor; }
-.sources a:focus-visible { border-radius: 2px; outline: 3px solid var(--blue); outline-offset: 2px; }
-.sources small { display: block; color: var(--muted); font-size: 12px; }
+.sources a:focus-visible { border-radius: 2px; outline: 3px solid var(--focus); outline-offset: 2px; }
+.sources small { display: block; color: var(--muted); font-size: 14px; }
 .sources details { margin-top: 10px; }
-.sources summary { width: max-content; color: var(--blue-deep); cursor: pointer; }
+.sources summary { width: max-content; color: var(--color-petrol); cursor: pointer; }
 .sources details ul { margin-top: 8px; }
-.sources details p { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+.sources details p { margin: 12px 0 0; color: var(--muted); font-size: 14px; }

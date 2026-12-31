@@ -2,14 +2,15 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { m, upper, type T } from "@/i18n/core";
-import { useI18n, useT } from "@/i18n/context";
+import { m, type T } from "@/i18n/core";
+import { useT } from "@/i18n/context";
 import { analyze, byId, canConnect, canOccupy, label, nodeAt, SOURCE_ROLES, type Cell } from "@/lib/game/board";
 import { cardOf } from "@/lib/game/cards";
 import { EVENTS, type EventId } from "@/lib/game/events";
 import { BOARD, SPECS, roleOf, type ComponentKind } from "@/lib/game/components";
 import { affordable, reduceRun, refundFor, scenarioOf, type Run } from "@/lib/game/run";
 import { SCENARIOS, TUTORIAL } from "@/lib/game/scenario";
+import { mat } from "@/lib/theme";
 import { dialParts } from "@/lib/game/levels/dial";
 import type { LevelSources as Sources } from "@/lib/game/levels/sources";
 import type { LevelDef } from "@/lib/game/levels/types";
@@ -37,7 +38,8 @@ import { Goals, StarRating } from "./Stars";
 import { HoverCard, shopSummary, type Rect } from "./HoverCard";
 import { useRun } from "./useRun";
 import WaveBar from "./WaveBar";
-import { CATEGORY_COLOR, heat, LINK_KIND, linkKind, PACKET_PATH, type LinkKind, type Tool, type ViewProps } from "./shared";
+import { CATEGORY_COLOR, gameVars } from "./colors";
+import { heat, LINK_KIND, linkKind, PACKET_PATH, type LinkKind, type Tool, type ViewProps } from "./shared";
 import styles from "./game.module.css";
 
 const Board3D = dynamic(() => import("./Board3D"), {
@@ -70,7 +72,7 @@ const money = (n: number) => `$${n}`;
 const pct = (u: number, t: T) => t("%{n}", { n: Math.round(u * 100) });
 
 export default function Game({ sources }: { /** Bölüm → kaynakları; sunucudan hazır gelir. */ sources: Record<string, Sources> }) {
-  const { lang, t } = useI18n();
+  const t = useT();
   const { run, dispatch, start: startScenario, restart, scene, setScene, acked, setAcked } = useRun();
   const runRef = useRef(run);
   useLayoutEffect(() => {
@@ -327,7 +329,7 @@ export default function Game({ sources }: { /** Bölüm → kaynakları; sunucud
 
   if (run.phase === "select")
     return (
-      <main className={styles.game}>
+      <main className={styles.game} style={gameVars}>
         <ScenarioSelect current={run.scenario} onStart={startScenario} />
       </main>
     );
@@ -385,7 +387,7 @@ export default function Game({ sources }: { /** Bölüm → kaynakları; sunucud
 
   return (
     // Basılı tutulan tuş, odağın yeni geçtiği düğmeye de basmasın.
-    <main className={styles.game} onKeyDownCapture={(e) => e.repeat && (e.key === "Enter" || e.key === " ") && e.preventDefault()}>
+    <main className={styles.game} style={gameVars} onKeyDownCapture={(e) => e.repeat && (e.key === "Enter" || e.key === " ") && e.preventDefault()}>
       <div inert={dialogOpen || talking}>
         {/* ------------------------------ HUD ------------------------------ */}
         <header className={styles.hud}>
@@ -402,7 +404,7 @@ export default function Game({ sources }: { /** Bölüm → kaynakları; sunucud
               </button>
             </p>
             <h1>
-              {t(sc.title)}: <em>{t(wave.label)}</em>
+              {t(sc.title)}: {t(wave.label)}
             </h1>
           </div>
           <ol className={styles.track} data-tour="waves" aria-label={t("Dalga ilerlemesi")}>
@@ -431,7 +433,7 @@ export default function Game({ sources }: { /** Bölüm → kaynakları; sunucud
 
         {/* ---------------------------- Tahta ---------------------------- */}
         <section className={`${styles.stage} ${sc.level ? styles.stageLevel : ""} ${coach ? styles.stageCoached : ""}`} aria-label={t("Mimari alanı")}>
-          <div className={`${styles.stageView} ${playing ? styles.stagePlaying : ""}`} data-tour="board">
+          <div className={styles.stageView} data-tour="board">
             {run.view === "2d" ? <Board2D {...viewProps} prebuilt={prebuilt} /> : <Board3D {...viewProps} prebuilt={prebuilt} />}
             <div className={styles.stageBar}>
               <div className={styles.segment} role="group" aria-label={t("Görünüm")}>
@@ -508,7 +510,7 @@ export default function Game({ sources }: { /** Bölüm → kaynakları; sunucud
                   )}
                   {run.phase === "won" && nextScenario && (
                     <button type="button" className={styles.primary} data-next onClick={() => startScenario(nextScenario.id)}>
-                      {t("Sıradaki: {title}", { title: t(nextScenario.title) })} <span aria-hidden>→</span>
+                      {t("Sıradaki: {title}", { title: t(nextScenario.title) })}
                     </button>
                   )}
                   <div>
@@ -579,6 +581,7 @@ export default function Game({ sources }: { /** Bölüm → kaynakları; sunucud
       {/* Sürüklenen hayalet */}
       {drag?.moved && (
         <div className={styles.ghost} style={{ transform: `translate(${drag.x + 12}px, ${drag.y + 12}px)` }} aria-hidden>
+          {drag.cell && !hoverOk(run, drag.payload, drag.cell) && <StatusIcon tone="bad" size={15} />}
           {drag.payload.type === "place" ? `${t(SPECS[drag.payload.kind].name)} · ${money(SPECS[drag.payload.kind].cost)}` : drag.payload.type === "move" ? t("Taşı: {name}", { name: label(run.board, drag.payload.id, t) }) : t("Bağla: {name} →", { name: label(run.board, drag.payload.from, t) })}
           {!drag.cell && ` · ${t("tahtaya bırak")}`}
         </div>
@@ -603,13 +606,13 @@ export default function Game({ sources }: { /** Bölüm → kaynakları; sunucud
             <div className={styles.cardsHeading}>
               <span>
                 {billOf(last)
-                  ? t("DALGA {n} GEÇİLDİ · +{reward} BÜTÇE · −{bill} FATURA · BİR KART SEÇ", { n: run.waveIndex + 1, reward: money(wave.reward), bill: money(billOf(last)) })
-                  : t("DALGA {n} GEÇİLDİ · +{reward} BÜTÇE · BİR KART SEÇ", { n: run.waveIndex + 1, reward: money(wave.reward) })}
+                  ? t("Dalga {n} geçildi. Bütçeye {reward} eklendi, {bill} fatura kesildi.", { n: run.waveIndex + 1, reward: money(wave.reward), bill: money(billOf(last)) })
+                  : t("Dalga {n} geçildi. Bütçeye {reward} eklendi.", { n: run.waveIndex + 1, reward: money(wave.reward) })}
               </span>
               <h2 id="card-title">{t("Sonraki dalgaya hazırlan")}</h2>
               <p id="card-desc">{t("Yalnız bir kart alabilirsin. Kartlar bedavadır; etkileri tahtana ve bütçene uygulanır. Önizleme, sıradaki dalganın tahminini şimdiki tahtanla karşılaştırır.")}</p>
             </div>
-            {sc.waves[run.waveIndex + 1].event && <EventBanner id={sc.waves[run.waveIndex + 1].event!} label={t("SIRADAKİ: DALGA {n} · {requests} İSTEK", { n: run.waveIndex + 2, requests: sc.waves[run.waveIndex + 1].requests })} />}
+            {sc.waves[run.waveIndex + 1].event && <EventBanner id={sc.waves[run.waveIndex + 1].event!} label={t("Sıradaki dalga {n}: {requests} istek", { n: run.waveIndex + 2, requests: sc.waves[run.waveIndex + 1].requests })} />}
             <div className={styles.cardGrid} style={{ "--n": run.offer.length } as React.CSSProperties}>
               {run.offer.map((card, i) => {
                 const face = cardOf(card, sc.level);
@@ -620,16 +623,19 @@ export default function Game({ sources }: { /** Bölüm → kaynakları; sunucud
                     <span className={styles.cardIcon} aria-hidden>
                       {face.icon}
                     </span>
-                    <span>{upper(t(face.category), lang)}</span>
+                    <span>{t(face.category)}</span>
                     {own && <span className={styles.cardOwn}>{t("bölüme özel")}</span>}
-                    <span className={styles.cardNum}>0{i + 1}</span>
                   </span>
                   <strong>{t(face.title)}</strong>
-                  <span className={styles.benefit}>↗ {t(face.benefit)}</span>
-                  <span className={styles.cost}>↘ {t(face.tradeoff)}</span>
+                  <span className={styles.benefit}>
+                    <i aria-hidden>▲</i> {t(face.benefit)}
+                  </span>
+                  <span className={styles.cost}>
+                    <i aria-hidden>▼</i> {t(face.tradeoff)}
+                  </span>
                   <CardPreview run={run} card={card} />
                   <span className={styles.prereq}>{face.prerequisite === m("Yok") ? t("Önkoşul: Yok") : t("Önkoşul: {text}", { text: t(face.prerequisite) })}</span>
-                  <span className={styles.pick}>{t("BU KARTI SEÇ →")}</span>
+                  <span className={styles.pick}>{t("Bu kartı seç")}</span>
                 </button>
                 );
               })}
@@ -654,7 +660,7 @@ function Legend({ kinds, prebuilt }: { kinds: LinkKind[]; /** Tahtada başlangı
         <li key={k}>
           <svg viewBox="-13 -8 26 16" width={26} height={16} aria-hidden focusable="false">
             <path d="M-13 0H13" stroke={LINK_KIND[k].color} strokeWidth={3} />
-            <path d={PACKET_PATH[LINK_KIND[k].shape]} fill={LINK_KIND[k].color} stroke="#fff" strokeWidth={3} paintOrder="stroke" />
+            <path d={PACKET_PATH[LINK_KIND[k].shape]} fill={LINK_KIND[k].color} stroke={mat.foam} strokeWidth={3} paintOrder="stroke" />
           </svg>
           {t(LINK_KIND[k].label)}
         </li>
@@ -709,7 +715,7 @@ function CardPreview({ run, card }: { run: Run; card: Run["offer"][number] }) {
   }
   return (
     <span className={styles.preview}>
-      <span className={styles.previewHead}>{t("SONRAKİ DALGA ÖNİZLEMESİ")}</span>
+      <span className={styles.previewHead}>{t("Sonraki dalga önizlemesi")}</span>
       {rows.length ? (
         rows.map(([k, a, b, good]) => (
           <span key={k} className={styles.previewRow}>

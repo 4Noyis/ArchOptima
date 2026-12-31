@@ -3,7 +3,6 @@
  * Tüm sayılar oyun dengesi için seçilmiş SİMÜLASYON varsayımlarıdır; ölçülmüş benchmark değildir.
  */
 import { mAll, tTr, type T } from "@/i18n/core";
-import { palette } from "@/lib/theme";
 import { TOOL_NUMBERS, type ToolKind } from "./tools/numbers";
 import { TOOL_TEXTS } from "./tools/texts";
 
@@ -39,7 +38,6 @@ export type ComponentSpec = {
   roleLabel: string;
   /** Tek seferlik kurulum maliyeti (kurgu bütçe birimi). */
   cost: number;
-  color: string;
   shape: Shape;
   /** Simple Icons kimliği (logo), yoksa monogram. */
   logo: string;
@@ -71,102 +69,102 @@ export const BOARD = { cols: 7, rows: 4 } as const;
 
 const CORE: Record<CoreKind, ComponentSpec> = mAll<Record<CoreKind, ComponentSpec>>({
   client: {
-    kind: "client", role: "client", name: "İstemciler", short: "İstemci", roleLabel: "Trafik kaynağı", cost: 0, color: palette.umber, shape: "client", logo: "",
+    kind: "client", role: "client", name: "İstemciler", short: "İstemci", roleLabel: "Trafik kaynağı", cost: 0, shape: "client", logo: "",
     summary: "Bölümün bütün istekleri buradan gelir. Yeri sabittir; taşınmaz, satılmaz.", stats: "Dalga trafiğini üretir", home: [0, 2],
   },
   haproxy: {
-    kind: "haproxy", role: "lb", name: "HAProxy", short: "HAProxy", roleLabel: "Yük dengeleyici", cost: 15, color: palette.clay, shape: "router", logo: "haproxy",
+    kind: "haproxy", role: "lb", name: "HAProxy", short: "HAProxy", roleLabel: "Yük dengeleyici", cost: 15, shape: "router", logo: "haproxy",
     capacity: 250, baseMs: 6, serviceMs: 4, botFilter: 0.7,
     summary: "Gelen istekleri arkasındaki sunuculara sırayla (round-robin) dağıtır; istek sınırlama bot yükünün %70'ini keser.",
     stats: "250 istek/sn · +6 ms · bot −%70", home: [2, 2],
   },
   nginx: {
-    kind: "nginx", role: "lb", name: "Nginx", short: "Nginx", roleLabel: "Yük dengeleyici", cost: 10, color: "#b0573a", shape: "router", logo: "nginx",
+    kind: "nginx", role: "lb", name: "Nginx", short: "Nginx", roleLabel: "Yük dengeleyici", cost: 10, shape: "router", logo: "nginx",
     capacity: 170, baseMs: 4, serviceMs: 5, botFilter: 0.4,
     summary: "Ucuz ve hafif ters vekil. HAProxy'den az kapasite ve daha zayıf bot süzgeci; küçük kurulumlar için yeterli.",
     stats: "170 istek/sn · +4 ms · bot −%40", home: [2, 2],
   },
   node: {
-    kind: "node", role: "app", name: "Node.js sunucu", short: "Node.js", roleLabel: "Uygulama sunucusu", cost: 30, color: "#b5714f", shape: "rack", logo: "nodejs",
+    kind: "node", role: "app", name: "Node.js sunucu", short: "Node.js", roleLabel: "Uygulama sunucusu", cost: 30, shape: "rack", logo: "nodejs",
     capacity: 30, baseMs: 55, serviceMs: 40,
     gc: true,
     summary: "Ucuz ve yaygın; sunucu başına kapasitesi düşük. Çöp toplama duraklamalarından etkilenir.",
     stats: "30 istek/sn · 55 ms taban", home: [3, 2],
   },
   go: {
-    kind: "go", role: "app", name: "Go sunucu", short: "Go", roleLabel: "Uygulama sunucusu", cost: 45, color: palette.clayDeep, shape: "rack", logo: "go",
+    kind: "go", role: "app", name: "Go sunucu", short: "Go", roleLabel: "Uygulama sunucusu", cost: 45, shape: "rack", logo: "go",
     capacity: 45, baseMs: 35, serviceMs: 30,
     summary: "Daha pahalı, sunucu başına daha fazla istek ve daha düşük taban gecikme. GC duraklamalarından etkilenmez (oyun varsayımı).",
     stats: "45 istek/sn · 35 ms taban", home: [3, 2],
   },
   python: {
-    kind: "python", role: "app", name: "Python (FastAPI)", short: "Python", roleLabel: "Uygulama sunucusu", cost: 20, color: "#a8835a", shape: "rack", logo: "python",
+    kind: "python", role: "app", name: "Python (FastAPI)", short: "Python", roleLabel: "Uygulama sunucusu", cost: 20, shape: "rack", logo: "python",
     capacity: 20, baseMs: 60, serviceMs: 45,
     summary: "En ucuz sunucu; hızlı kurulur ama sunucu başına az istek taşır ve taban gecikmesi yüksektir.",
     stats: "20 istek/sn · 60 ms taban", home: [3, 2],
   },
   java: {
-    kind: "java", role: "app", name: "Java (Spring Boot)", short: "Java", roleLabel: "Uygulama sunucusu", cost: 60, color: "#7d4a35", shape: "rack", logo: "springboot",
+    kind: "java", role: "app", name: "Java (Spring Boot)", short: "Java", roleLabel: "Uygulama sunucusu", cost: 60, shape: "rack", logo: "springboot",
     capacity: 65, baseMs: 45, serviceMs: 28, gc: true,
     summary: "Sunucu başına en yüksek kapasite; pahalı ve JVM çöp toplama duraklamalarından etkilenir.",
     stats: "65 istek/sn · 45 ms taban", home: [3, 2],
   },
   redis: {
-    kind: "redis", role: "cache", name: "Redis", short: "Redis", roleLabel: "Okuma önbelleği", cost: 25, color: palette.ochre, shape: "disks", logo: "redis",
+    kind: "redis", role: "cache", name: "Redis", short: "Redis", roleLabel: "Okuma önbelleği", cost: 25, shape: "disks", logo: "redis",
     capacity: 600, baseMs: 0, serviceMs: 3,
     summary: "Cache-aside: bağlı sunucu önce Redis'e bakar. Okuma isabeti %65; orada bulunan cevap için veritabanına gidilmez. Yazmalara faydası yok.",
     stats: "%65 okuma isabeti · 600 işlem/sn", home: [5, 1],
   },
   memcached: {
-    kind: "memcached", role: "cache", name: "Memcached", short: "Memcached", roleLabel: "Okuma önbelleği", cost: 15, color: "#a9915a", shape: "disks", logo: "",
+    kind: "memcached", role: "cache", name: "Memcached", short: "Memcached", roleLabel: "Okuma önbelleği", cost: 15, shape: "disks", logo: "",
     capacity: 900, baseMs: 0, serviceMs: 2, hitDelta: -0.1,
     summary: "Ucuz ve hızlı anahtar-değer önbelleği; veri yapısı ve kalıcılık yok, bu yüzden isabeti Redis'ten 10 puan düşüktür.",
     stats: "%55 okuma isabeti · 900 işlem/sn", home: [5, 1],
   },
   kafka: {
-    kind: "kafka", role: "queue", name: "Apache Kafka", short: "Kafka", roleLabel: "Yazma kuyruğu", cost: 35, color: palette.lilac, shape: "pipe", logo: "kafka",
+    kind: "kafka", role: "queue", name: "Apache Kafka", short: "Kafka", roleLabel: "Yazma kuyruğu", cost: 35, shape: "pipe", logo: "kafka",
     capacity: 400, baseMs: 3, serviceMs: 3,
     summary: "Sunucuların yazmalarını kuyruğa alır; veritabanına toplu (batch) yazar. Yazma yükü yarıya iner, yazma gecikmesi kullanıcıya yansımaz. Okumalara etkisi yok.",
     stats: "400 mesaj/sn · yazma yükü −%50", home: [4, 3],
   },
   sqlite: {
-    kind: "sqlite", role: "db", name: "SQLite", short: "SQLite", roleLabel: "Veritabanı", cost: 10, color: palette.sage, shape: "cylinder", logo: "sqlite",
+    kind: "sqlite", role: "db", name: "SQLite", short: "SQLite", roleLabel: "Veritabanı", cost: 10, shape: "cylinder", logo: "sqlite",
     readCapacity: 36, writeCapacity: 24, serviceMs: 30,
     summary: "Ucuz ve basit; tek dosya, eşzamanlı yazmalarda hızla tıkanır. Okuma replikası desteklemez.",
     stats: "36 okuma · 24 yazma /sn", home: [5, 3],
   },
   mysql: {
-    kind: "mysql", role: "db", name: "MySQL", short: "MySQL", roleLabel: "Veritabanı", cost: 40, color: "#5a7a6a", shape: "cylinder", logo: "mysql",
+    kind: "mysql", role: "db", name: "MySQL", short: "MySQL", roleLabel: "Veritabanı", cost: 40, shape: "cylinder", logo: "mysql",
     readCapacity: 50, writeCapacity: 30, serviceMs: 27, replicable: true,
     summary: "Orta fiyatlı ilişkisel veritabanı; SQLite'tan güçlü, PostgreSQL'den ucuz. Okuma replikası eklenebilir.",
     stats: "50 okuma · 30 yazma /sn", home: [5, 3],
   },
   postgres: {
-    kind: "postgres", role: "db", name: "PostgreSQL", short: "Postgres", roleLabel: "Veritabanı", cost: 60, color: "#4f6f45", shape: "cylinder", logo: "postgresql",
+    kind: "postgres", role: "db", name: "PostgreSQL", short: "Postgres", roleLabel: "Veritabanı", cost: 60, shape: "cylinder", logo: "postgresql",
     readCapacity: 65, writeCapacity: 40, serviceMs: 25, replicable: true,
     summary: "Pahalı ama eşzamanlı okuma ve yazmada çok daha dayanıklı. Okuma replikası eklenebilir.",
     stats: "65 okuma · 40 yazma /sn", home: [5, 3],
   },
   cassandra: {
-    kind: "cassandra", role: "db", name: "Apache Cassandra", short: "Cassandra", roleLabel: "Geniş sütunlu veritabanı", cost: 75, color: "#3f6a7a", shape: "cylinder", logo: "cassandra",
+    kind: "cassandra", role: "db", name: "Apache Cassandra", short: "Cassandra", roleLabel: "Geniş sütunlu veritabanı", cost: 75, shape: "cylinder", logo: "cassandra",
     readCapacity: 40, writeCapacity: 110, serviceMs: 20,
     summary: "Yazmada çok güçlü, okumada sınırlı dağıtık veritabanı. Kendi içinde çoğaltır; ayrı okuma replikası almaz.",
     stats: "40 okuma · 110 yazma /sn", home: [5, 3],
   },
   replica: {
-    kind: "replica", role: "replica", name: "Okuma replikası", short: "Replika", roleLabel: "Veritabanı kopyası", cost: 45, color: "#7f9a72", shape: "replica", logo: "",
+    kind: "replica", role: "replica", name: "Okuma replikası", short: "Replika", roleLabel: "Veritabanı kopyası", cost: 45, shape: "replica", logo: "",
     serviceMs: 25,
     summary: "Birincil PostgreSQL ya da MySQL'den kopyalanır ve okumaların bir kısmını üstlenir (birincilin okuma kapasitesinin %90'ı kadar). Yazmalar yine birincile gider.",
     stats: "+%90 okuma kapasitesi · yazma yok", home: [6, 3],
   },
   cdn: {
-    kind: "cdn", role: "edge", name: "Cloudflare CDN", short: "CDN", roleLabel: "Kenar önbelleği", cost: 50, color: palette.slate, shape: "globe", logo: "cloudflare",
+    kind: "cdn", role: "edge", name: "Cloudflare CDN", short: "CDN", roleLabel: "Kenar önbelleği", cost: 50, shape: "globe", logo: "cloudflare",
     capacity: 5000, baseMs: 2, serviceMs: 1, botFilter: 0.8,
     summary: "İstemcinin önünde durur: önbelleğe uygun okumaların bir kısmını kullanıcıya en yakın noktadan yanıtlar ve bot yükünün %80'ini keser. Yazmalara etkisi yok.",
     stats: "okumalar kenarda · bot −%80", home: [1, 2],
   },
   varnish: {
-    kind: "varnish", role: "edge", name: "Varnish", short: "Varnish", roleLabel: "Sayfa önbelleği", cost: 20, color: "#3f86a8", shape: "router", logo: "",
+    kind: "varnish", role: "edge", name: "Varnish", short: "Varnish", roleLabel: "Sayfa önbelleği", cost: 20, shape: "router", logo: "",
     capacity: 400, baseMs: 3, serviceMs: 1, pageHit: 0.5,
     summary: "Sunucuların önünde durur ve hazır sayfaları saklar: okumaların yarısında sunucu hiç çalışmaz. Yazmalar içeri geçer; botları süzmez ve yeni sürümde boşalır.",
     stats: "400 istek/sn · +3 ms · okumaların %50'si", home: [1, 2],

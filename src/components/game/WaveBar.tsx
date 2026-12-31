@@ -104,7 +104,7 @@ export default function WaveBar({ run, topo, forecast, playing, onStart, onShow,
       </dl>
       <div className={styles.waveGo}>
         <button type="button" className={styles.primary} data-tour="start" data-next onClick={onStart} aria-disabled={!building || !topo.valid} aria-describedby="run-why">
-          {t("Dalgayı başlat")} <span aria-hidden>→</span>
+          {t("Dalgayı başlat")}
         </button>
       </div>
       {level && (
