@@ -28,7 +28,7 @@ import { mat } from "@/lib/theme";
 import { useT } from "@/i18n/context";
 import { kindPaths } from "./KindMark";
 import { LevelIcon } from "./LevelIcon";
-import { GRID_2D as GRID, roundedPath, routeAll, type Pt } from "./routes";
+import { GRID_2D as GRID, roundedPath, routeAll, textWidth, type Pt } from "./routes";
 import type { ViewApiRef } from "./viewApi";
 
 /** Izgara karesi (px). Parçanın ölçüsü ve aralıkları karenin katıdır; kenarları hep çizgiye oturur. */
@@ -139,7 +139,9 @@ function Ruler({ side }: { side: "top" | "left" }) {
   );
 }
 
-type ThreadData = { pts: Pt[]; at: Pt; color: string; width: number; dash?: string; selected: boolean; dim: boolean; k: number };
+/** Bağlantı yazısının harf ve satır boyu (px); aşağıdaki sınıflarla aynıdır. */
+const TAG = { near: { size: 13, line: 20 }, far: { size: 22, line: 28 } };
+type ThreadData = { pts: Pt[]; at: Pt; /** Yazı çizginin dışındaysa sapının çizgideki ucu. */ stem?: Pt; color: string; width: number; dash?: string; selected: boolean; dim: boolean; k: number };
 type ThreadEdge = Edge<ThreadData, "thread">;
 
 /** Okun boyu: çizgi burada biter, üçgenin ucu parçanın kenarına değer. */
@@ -152,7 +154,7 @@ const along = (from: Pt, to: Pt, d: number): Pt => {
 
 /** Bağlantı: arenadaki gibi, matın üstünde beyaz karton şerit ve onun üstünde türünün renginde çizgi. */
 function Thread({ id, label, data }: EdgeProps<ThreadEdge>) {
-  const { pts, at: labelAt, color, width, dash, selected, dim, k } = data!;
+  const { pts, at: labelAt, stem, color, width, dash, selected, dim, k } = data!;
   const [first, last] = [pts[0], pts[pts.length - 1]];
   const before = pts[pts.length - 2];
   const end = along(last, before, ARROW * k);
@@ -170,6 +172,7 @@ function Thread({ id, label, data }: EdgeProps<ThreadEdge>) {
         <path className="thread-strip" d={path} stroke={mat.foamEdge} transform={`translate(0 ${2.5 * k})`} />
         <path className="thread-strip" d={path} stroke={mat.foam} />
         <path d={head(9.5 * k)} transform={at} fill={mat.foam} />
+        {stem && <path className="thread-strip" d={`M${stem.x} ${stem.y + (Math.sign(labelAt.y - stem.y) * strip) / 2}V${labelAt.y}`} stroke={mat.foam} strokeWidth={3 * k} />}
       </g>
       <path d={head(6 * k)} transform={at} fill={color} />
       <BaseEdge id={id} path={path} className="thread-line" style={{ stroke: color, strokeWidth: width * k, strokeDasharray: dash }} interactionWidth={18} />
@@ -245,9 +248,15 @@ export function SdFlow2D({
   // Uzaktan bakınca şerit ve çizgi de kalınlaşır; yoksa bir pikselin altına iner.
   const k = far ? 1.6 : 1;
   const routes = useMemo(() => {
-    const boxes = new Map(design.nodes.map((n) => [n.id, drag?.id === n.id ? { x: drag.x / SQ, y: drag.y / SQ } : { x: n.at[0] * GRID.col, y: n.at[1] * GRID.row }]));
-    const [letter, line] = far ? [10.5, 28] : [5.7, 20];
-    return routeAll(boxes, design.edges.map((e) => ({ from: e.from, to: e.to, text: e.label ? { w: (e.label.length * letter + 12) / SQ, h: line / SQ } : undefined })), GRID);
+    const boxes = new Map(
+      design.nodes.map((n) => {
+        const at = drag?.id === n.id ? { x: drag.x / SQ, y: drag.y / SQ } : { x: n.at[0] * GRID.col, y: n.at[1] * GRID.row };
+        // Çoklu örneğin arkadaki kartonu 12 px taşar.
+        return [n.id, { ...at, over: (n.replicas ?? 1) > 1 ? 12 / SQ : 0 }];
+      }),
+    );
+    const { size, line } = far ? TAG.far : TAG.near;
+    return routeAll(boxes, design.edges.map((e) => ({ from: e.from, to: e.to, text: e.label ? { w: (textWidth(e.label) * size + 12) / SQ, h: line / SQ } : undefined })), GRID);
   }, [design.nodes, design.edges, drag, far]);
   const edges: ThreadEdge[] = useMemo(
     () =>
@@ -273,7 +282,7 @@ export function SdFlow2D({
             type: "thread" as const,
             label: e.label,
             animated: moves,
-            data: { pts: r.pts.map(px), at: px(r.label), color: m.color, width: m.width, dash, selected: sel, dim, k },
+            data: { pts: r.pts.map(px), at: px(r.label), stem: r.stem && px(r.stem), color: m.color, width: m.width, dash, selected: sel, dim, k },
             ariaLabel: `${a.label} → ${b.label}: ${t(m.label)}`,
           },
         ];
