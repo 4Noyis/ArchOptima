@@ -85,7 +85,7 @@ body {
   }
   /* Odak: mat üstünde sarı, karton üstünde petrol. */
   :focus-visible {
-    outline: 2px solid var(--focus, var(--color-cutter));
+    outline: 3px solid var(--focus, var(--color-cutter));
     outline-offset: 2px;
   }
 }
@@ -133,7 +133,7 @@ body {
   font-family: var(--font-condensed);
   font-weight: 600;
   &:hover:not(:disabled) {
-    background-color: #ffd34a;
+    background-color: color-mix(in srgb, var(--color-cutter) 82%, var(--color-foam));
   }
   &:active:not(:disabled) {
     translate: 0 4px;
@@ -343,6 +343,10 @@ body {
   color: var(--color-on-mat-muted) !important;
 }
 /* Bağlantı, karton şeridin üstündeki renkli çizgidir; yalnız çizgi akar. Kesik desenler 40 px'te bir tekrar eder; akış sıçramadan döner. */
+/* Klavyeyle gelinen bağlantının şeridi sarıdır; seçilenin yalnız kenarı */
+.react-flow__edge:focus-visible path.thread-strip {
+  stroke: var(--color-cutter);
+}
 .react-flow__edge.animated .thread-line {
   animation: thread-run 2s linear infinite;
 }

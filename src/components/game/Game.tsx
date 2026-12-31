@@ -628,10 +628,10 @@ export default function Game({ sources }: { /** Bölüm → kaynakları; sunucud
                   </span>
                   <strong>{t(face.title)}</strong>
                   <span className={styles.benefit}>
-                    <i aria-hidden>+</i> {t(face.benefit)}
+                    <i aria-hidden>▲</i> {t(face.benefit)}
                   </span>
                   <span className={styles.cost}>
-                    <i aria-hidden>−</i> {t(face.tradeoff)}
+                    <i aria-hidden>▼</i> {t(face.tradeoff)}
                   </span>
                   <CardPreview run={run} card={card} />
                   <span className={styles.prereq}>{face.prerequisite === m("Yok") ? t("Önkoşul: Yok") : t("Önkoşul: {text}", { text: t(face.prerequisite) })}</span>

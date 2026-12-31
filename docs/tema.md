@@ -38,4 +38,5 @@ Durum renkleri (yeşil, sarı, turuncu, kırmızı) oyunda anlam taşır ve hep 
 7. **Hareket yalnız oyuncunun yaptığını anlatır.** `prefers-reduced-motion` açıkken hiçbir şey kendiliğinden oynamaz.
 8. **Karşıtlık:** yazı en az 4,5; anlam taşıyan çizgi ve simge en az 3.
 
-Renkler tek yerde durur: `src/lib/theme.ts` ve `src/app/globals.css`.
+Renkler `src/lib/theme.ts` ve `src/app/globals.css` dosyalarında durur. Yalnız oyunda olanlar (durum, rol, kademe, kart)
+`src/components/game/colors.ts` içindedir; ortak bir rengi oraya kopyalamayın, `theme.ts` dosyasından alın.

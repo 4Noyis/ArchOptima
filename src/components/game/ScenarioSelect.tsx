@@ -41,7 +41,7 @@ export default function ScenarioSelect({ current, onStart }: { current: string; 
   const allCleared = useCleared();
   const cleared = new Set([...allCleared].filter((id) => id !== TUTORIAL.id));
   const t = useT();
-  /** Sarı düğme tek: önce öğretici, o bitince önerilen senaryo. */
+  /** Sarı düğme tek: önce öğretici; o ya da herhangi bir senaryo bitince önerilen senaryo. */
   const learned = allCleared.has(TUTORIAL.id) || cleared.size > 0;
   const recommended = SCENARIOS.find((s) => !cleared.has(s.id))?.id;
   const inTrack = SCENARIOS.filter((s) => track === "all" || trackOf(s) === track);
@@ -66,7 +66,7 @@ export default function ScenarioSelect({ current, onStart }: { current: string; 
             <span className={styles.tutorialNo}>{t("Bölüm 0")}</span>
             <strong>{t(TUTORIAL.title)}</strong>
             <span>{t(TUTORIAL.blurb)}</span>
-            <b className={learned ? styles.go : styles.goNext}>{learned ? t("Tekrar oyna") : t("Bölüme gir")}</b>
+            <b className={learned ? styles.go : styles.goNext}>{allCleared.has(TUTORIAL.id) ? t("Tekrar oyna") : t("Bölüme gir")}</b>
           </span>
           <Image src={POSES.wave.right} alt="" width={150} />
         </button>

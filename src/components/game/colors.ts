@@ -30,7 +30,7 @@ export const ROLE_COLOR: Record<Role, string> = {
   queue: "#8570bd",
   store: "#b35c83",
   worker: "#a97e4e",
-  gate: "#6b5030",
+  gate: thread.manage,
   control: "#6f7b79",
 };
 /** Kısaltmanın zemini: rol renginin, üstünde beyaz yazı okunacak kadar koyusu. */
@@ -46,12 +46,12 @@ export const ROLE_DEEP: Record<Role, string> = {
   queue: cardstock.queue,
   store: cardstock.store,
   worker: cardstock.worker,
-  gate: "#6b5030",
+  gate: thread.manage,
   control: cardstock.plain,
 };
 
 /** Kart kategorisi: bandın zemini ve yazısı. */
-export const CATEGORY_COLOR: Record<string, string> = mAll<Record<string, string>>({ Ekonomi: "#87602f", Kapasite: mat.petrol, Veri: "#3c55c0", "Önbellek": "#1d73a0", "Ağ": "#4a2688" });
+export const CATEGORY_COLOR: Record<string, string> = mAll<Record<string, string>>({ Ekonomi: cardstock.worker, Kapasite: mat.petrol, Veri: thread.replication, "Önbellek": cardstock.cache, "Ağ": thread.async });
 
 /** Kademe: petrol, zorlaştıkça koyulaşır. İlk ikisinin üstünde yazı mürekkep, ötekilerde karton rengidir. */
 export const TIER_COLOR: Record<Tier, { fill: string; text: string }> = {
@@ -68,14 +68,14 @@ export const gameVars = {
   "--ok-line": STATUS.ok,
   "--bad-line": STATUS.bad,
   // Aynı renklerin yazı tonu
-  "--ok": "#0b6b40",
-  "--warn": "#7a5200",
+  "--ok": "var(--color-ok)",
+  "--warn": "var(--color-warn)",
   "--close": "#a84300",
   "--bad": STATUS.bad,
   // Karton üstünde açık zemini
-  "--ok-soft": "#e3f1e8",
+  "--ok-soft": "var(--color-ok-tint)",
   "--close-soft": "#fdeee0",
-  "--bad-soft": "#fae6e3",
+  "--bad-soft": "var(--color-bad-tint)",
   // Çizimlerde
   "--tint": TIER_COLOR.orta.fill,
   "--cache": TRAFFIC.cache,

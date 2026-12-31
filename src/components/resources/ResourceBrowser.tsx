@@ -173,7 +173,7 @@ export function ResourceBrowser({ resources, usage, logos }: { resources: R[]; /
                 {count}
               </a>
             ) : (
-              <span key={cat} className={`${base} border-transparent text-ink-muted`}>
+              <span key={cat} className={`${base} border-transparent text-ink-muted opacity-60`}>
                 {label}
                 {count}
               </span>

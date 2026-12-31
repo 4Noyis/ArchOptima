@@ -131,7 +131,11 @@ export function SdWorkspace({
 
   const focus = useMemo(() => focusIds(draft, selected), [draft, selected]);
   const lints = useMemo(() => lintDesign(draft, tools, t), [draft, tools, t]);
-  const flagged = useMemo(() => new Set(lints.filter((l) => l.level !== "info").flatMap((l) => l.nodes)), [lints]);
+  const flagged = useMemo(() => {
+    const worst = new Map<string, "error" | "warn">();
+    for (const level of ["warn", "error"] as const) for (const l of lints) if (l.level === level) for (const id of l.nodes) worst.set(id, level);
+    return worst;
+  }, [lints]);
   const sel = resolveSelection(draft, selected);
 
   const select = (id: string | null) => {

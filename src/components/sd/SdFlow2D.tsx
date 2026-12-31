@@ -43,7 +43,7 @@ const FAR = 0.62;
 /** Sığdırırken üst ve solda cetvele de yer kalır. */
 const ROOM = { top: "56px", left: "56px", right: "30px", bottom: "30px" } as const;
 
-type CardData = { node: SdNode; tools: Record<string, SdTool>; selected: boolean; dim: boolean; editable: boolean; flagged: boolean };
+type CardData = { node: SdNode; tools: Record<string, SdTool>; selected: boolean; dim: boolean; editable: boolean; flag?: "error" | "warn" };
 type CardNode = Node<CardData, "sd">;
 
 const Side = ({ pos, id, editable }: { pos: Position; id: string; editable: boolean }) => (
@@ -54,14 +54,14 @@ const Side = ({ pos, id, editable }: { pos: Position; id: string; editable: bool
 );
 
 const Card = memo(function Card({ data }: NodeProps<CardNode>) {
-  const { node, tools, selected, dim, editable, flagged } = data;
+  const { node, tools, selected, dim, editable, flag } = data;
   const t = useT();
   const far = useViewportStore((s) => s.transform[2] < FAR);
   const m = kindMeta[node.kind];
   const reps = node.replicas ?? 1;
-  const warning = flagged && (
-    <span className="ml-auto shrink-0" role="img" aria-label={t("Uyarı var")}>
-      <LevelIcon level="warn" size={far ? 28 : 16} />
+  const warning = flag && (
+    <span className="ml-auto shrink-0" role="img" aria-label={flag === "error" ? t("Hata var") : t("Uyarı var")}>
+      <LevelIcon level={flag} size={far ? 28 : 16} />
     </span>
   );
   return (
@@ -83,12 +83,12 @@ const Card = memo(function Card({ data }: NodeProps<CardNode>) {
         ) : (
           <div className="flex min-w-0 flex-1 flex-col justify-center px-2">
             <div className="flex items-center gap-1.5">
-              <span className="truncate font-condensed text-base leading-5 font-semibold">{node.label}</span>
+              <span className="line-clamp-2 min-w-0 font-condensed text-[15px] leading-4 font-semibold">{node.label}</span>
               {reps > 1 && <span className="shrink-0 rounded-cut bg-foam-2 px-1 font-condensed text-xs font-semibold">×{reps}</span>}
               {warning}
             </div>
             <span className="truncate font-condensed text-xs leading-4 font-medium text-ink-muted">{t(m.label)}</span>
-            <span className="mt-1 flex items-center gap-1 overflow-hidden">
+            <span className="mt-0.5 flex items-center gap-1 overflow-hidden">
               {node.tools.slice(0, 5).map((id) => (
                 <ToolLogo key={id} logo={sdLogo(id, t)} size={14} />
               ))}
@@ -204,7 +204,8 @@ export function SdFlow2D({
   tools: Record<string, SdTool>;
   selected: string | null;
   focus: Set<string>;
-  flagged: Set<string>;
+  /** Denetimin bulduğu en ağır düzey. */
+  flagged: Map<string, "error" | "warn">;
   editable: boolean;
   animated: boolean;
   onSelect: (id: string | null) => void;
@@ -217,6 +218,10 @@ export function SdFlow2D({
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
   const far = useViewportStore((s) => s.transform[2] < FAR);
   const byId = useMemo(() => new Map(design.nodes.map((n) => [n.id, n])), [design.nodes]);
+  /** Bütün parçalar ekranda mı? Öyleyse mini harita gerekmez, köşedeki parçayı da örtmez. */
+  const whole = useViewportStore(({ transform: [x, y, z], width, height }) =>
+    design.nodes.every(({ at: [c, r] }) => c * COL * z + x >= 0 && r * ROW * z + y >= 0 && (c * COL + W) * z + x <= width && (r * ROW + H) * z + y <= height),
+  );
 
   const nodes: CardNode[] = useMemo(
     () =>
@@ -225,7 +230,7 @@ export function SdFlow2D({
         type: "sd",
         position: drag?.id === n.id ? { x: drag.x, y: drag.y } : { x: n.at[0] * COL, y: n.at[1] * ROW },
         draggable: editable,
-        data: { node: n, tools, selected: selected === nodeSel(n.id), dim: focus.size > 0 && !focus.has(n.id), editable, flagged: flagged.has(n.id) },
+        data: { node: n, tools, selected: selected === nodeSel(n.id), dim: focus.size > 0 && !focus.has(n.id), editable, flag: flagged.get(n.id) },
         ariaLabel: `${t(kindMeta[n.kind].label)}: ${n.label}`,
       })),
     [design.nodes, drag, editable, tools, selected, focus, flagged, t],
@@ -319,19 +324,21 @@ export function SdFlow2D({
       <Background id="majors" variant={BackgroundVariant.Lines} gap={MAJOR} lineWidth={1} color={mat.line} />
       <Ruler side="left" />
       <Ruler side="top" />
-      <MiniMap
-        className="max-sm:!hidden"
-        pannable
-        zoomable
-        position="bottom-right"
-        ariaLabel={t("Mini harita")}
-        nodeColor={mat.foam}
-        nodeBorderRadius={2}
-        maskColor="rgba(29, 90, 94, 0.6)"
-        maskStrokeColor={mat.cutter}
-        maskStrokeWidth={2}
-        style={{ width: 156, height: 104 }}
-      />
+      {!whole && (
+        <MiniMap
+          className="max-sm:!hidden"
+          pannable
+          zoomable
+          position="bottom-right"
+          ariaLabel={t("Mini harita")}
+          nodeColor={mat.foam}
+          nodeBorderRadius={2}
+          maskColor={`${mat.mat}99`}
+          maskStrokeColor={mat.cutter}
+          maskStrokeWidth={2}
+          style={{ width: 156, height: 104 }}
+        />
+      )}
     </ReactFlow>
   );
 }

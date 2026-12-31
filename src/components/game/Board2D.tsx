@@ -14,7 +14,7 @@ import { closeParts } from "./forecast";
 import { wholeRate } from "./levelInfo";
 import { COLOR, StatusIcon, type Tone } from "./StatusIcon";
 import { hasLimit, idleState } from "./partStats";
-import { FRAME, GRID_X, GRID_Y, MARKS, SHEET, stripPath, TICKS } from "./ruler";
+import { FRAME, GRID_X, GRID_Y, MARKS, SHEET, stripPath, TICKS, unlinkSide, UNLINK_GAP } from "./ruler";
 import { GAME_LOGOS, gameLogo, heat, heatLabel, LINK_KIND, linkKind, linkTraffic, packetCount, PACKET_PATH, TONE_COLOR, toneOf, type LinkKind } from "./shared";
 import styles from "./game.module.css";
 
@@ -202,10 +202,11 @@ export default function Board2D(props: BoardProps) {
             .filter((l) => sel === l.from || sel === l.to)
             .map((l) => {
               const { mid: m, len, pts } = route(board, l);
-              // Kısa bağlantıda düğme oku örtmesin: çizginin üstüne kayar.
+              // Kısa bağlantıda düğme oku örtmesin: çizginin yanına kayar.
               const [p, q] = [pts[0], pts[pts.length - 1]];
-              const off = len < 90 ? 34 * (q.x < p.x ? -1 : 1) : 0;
-              const mid = { x: m.x + ((q.y - p.y) / len) * off, y: m.y - ((q.x - p.x) / len) * off };
+              const side = unlinkSide(p, q);
+              const off = len < 90 ? UNLINK_GAP * U : 0;
+              const mid = { x: m.x + side.x * off, y: m.y + side.y * off };
               return (
                 <button
                   key={`x-${linkKey(l)}`}

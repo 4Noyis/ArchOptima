@@ -681,7 +681,7 @@ export default function SdScene3D({
           position={[-10, 16, 8]}
           intensity={1.7}
           castShadow
-          shadow-mapSize={[4096, 4096]}
+          shadow-mapSize={[2048, 2048]}
           shadow-camera-left={-reach}
           shadow-camera-right={reach}
           shadow-camera-top={reach}

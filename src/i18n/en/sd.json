@@ -87,6 +87,7 @@
   "E-posta (SMTP)": "Email (SMTP)",
   "{title}: {n} bileşen, {e} bağlantı": "{title}: {n} {n|component|components}, {e} {e|connection|connections}",
   "Uyarı var": "Has a warning",
+  "Hata var": "Has an error",
   "araç seçilmedi": "no tool selected",
   "2D sistem tasarımı haritası": "2D system design map",
   "Mini harita": "Minimap",

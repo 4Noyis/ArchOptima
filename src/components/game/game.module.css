@@ -20,7 +20,7 @@
   /* Barlow'un rakamları kendiliğinden eş genişlikte değildir: değişen sayı satırı oynatmasın */
   font-variant-numeric: tabular-nums;
 }
-.wave, .catalog, .inspector, .finish, .toast, .playback, .segment, .zoom, .tutorialCard { --focus: var(--color-petrol); }
+.wave, .catalog, .inspector, .finish, .toast, .playback, .segment, .zoom { --focus: var(--color-petrol); }
 .game h1, .game h2, .game h3, .game b, .game strong, .game button { font-family: var(--cond); }
 .game h1, .game h2, .game h3, .game b, .game strong { font-weight: 600; }
 .game button { font-size: inherit; font-weight: inherit; line-height: inherit; letter-spacing: inherit; }
@@ -363,7 +363,7 @@
 .benefit, .cost { display: grid; grid-template-columns: 14px 1fr; font-size: 15px; }
 .benefit { color: var(--ok); }
 .cost { color: var(--bad); }
-.benefit i, .cost i { font-family: var(--cond); font-style: normal; font-weight: 600; }
+.benefit i, .cost i { font-size: 10px; font-style: normal; font-variant-emoji: text; line-height: 22px; }
 .prereq { color: var(--muted); font-size: 14px; }
 .preview { display: grid; gap: 3px; padding: 9px 11px; border-radius: 3px; background: var(--color-foam-2); }
 .previewHead { color: var(--muted); font-family: var(--cond); font-size: 14px; font-weight: 500; }
@@ -475,7 +475,10 @@
   /* Yıldızlı kapanış uzundur: koşu bitince kullanılmayan katalog yerini ona bırakır */
   .stageLevel:has(.finishWrap) .catalog { display: none; }
   .toolBar, .emptyHint { max-width: 100%; }
-  .emptyHint { top: auto; bottom: 30px; }
+  .emptyHint, .playback { top: auto; bottom: 30px; }
+  /* Tek satır: ne düğmeleri ne tahtanın son sırasını örter */
+  .playback { gap: 3px; width: max-content; min-width: 0; padding: 4px 14px 8px; }
+  .counter small { display: inline; margin-left: 6px; }
   /* Yan yana dizilir: tahtanın alt köşesini değil, altındaki boşluğu kullanır */
   .legend { right: 0; bottom: 6px; display: flex; flex-wrap: wrap; gap: 0 12px; padding: 4px 8px; font-size: 13px; line-height: 17px; }
   .inspector { width: 224px; }
