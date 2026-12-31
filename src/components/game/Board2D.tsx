@@ -20,6 +20,8 @@ import styles from "./game.module.css";
 
 /** Altıgenin kenarı (çizim birimi). */
 const U = 100;
+/** Bundan kısa çizgi iki komşu parça arasındadır: × düğmesi üstüne sığmaz, yanına kayar. */
+const SHORT = 90;
 const W = SHEET.w * U;
 const H = SHEET.h * U;
 /** Parça, hücresinden küçüktür: komşu parçalar arasında bağlantı görünür. */
@@ -138,6 +140,8 @@ export default function Board2D(props: BoardProps) {
       live: !idle.has(l.from) && !idle.has(l.to), focus: sel === l.from || sel === l.to,
     }];
   }).sort((a, b) => Number(a.focus) - Number(b.focus)); // seçili parçanın şeritleri üstte
+  const cuts = editable ? board.links.filter((l) => sel === l.from || sel === l.to).map((l) => ({ l, ...route(board, l) })) : [];
+  const unlinkGap = cuts.filter((c) => c.len < SHORT).length > 1 ? UNLINK_GAP.crowded : UNLINK_GAP.alone;
 
   return (
     <div ref={scroller} className={styles.board2dScroll} onPointerDown={(e) => e.target === e.currentTarget && onBackground()}>
@@ -197,30 +201,24 @@ export default function Board2D(props: BoardProps) {
         </svg>
 
         {/* Seçili bileşenin bağlantılarını kaldırma düğmeleri */}
-        {editable &&
-          board.links
-            .filter((l) => sel === l.from || sel === l.to)
-            .map((l) => {
-              const { mid: m, len, pts } = route(board, l);
-              // Kısa bağlantıda düğme oku örtmesin: çizginin yanına kayar.
-              const [p, q] = [pts[0], pts[pts.length - 1]];
-              const side = unlinkSide(p, q);
-              const off = len < 90 ? UNLINK_GAP * U : 0;
-              const mid = { x: m.x + side.x * off, y: m.y + side.y * off };
-              return (
-                <button
-                  key={`x-${linkKey(l)}`}
-                  type="button"
-                  className={styles.unlink}
-                  style={{ left: `${(mid.x / W) * 100}%`, top: `${(mid.y / H) * 100}%` }}
-                  onClick={() => onDisconnect(l.from, l.to)}
-                  aria-label={t("{from} → {to} bağlantısını kaldır", { from: label(board, l.from, t), to: label(board, l.to, t) })}
-                  title={t("Bağlantıyı kaldır")}
-                >
-                  ×
-                </button>
-              );
-            })}
+        {cuts.map(({ l, mid: m, len, pts }) => {
+          // Kısa bağlantıda düğme oku örtmesin: çizginin yanına kayar.
+          const side = unlinkSide(pts[0], pts[pts.length - 1]);
+          const off = len < SHORT ? unlinkGap * U : 0;
+          return (
+            <button
+              key={`x-${linkKey(l)}`}
+              type="button"
+              className={styles.unlink}
+              style={{ left: `${((m.x + side.x * off) / W) * 100}%`, top: `${((m.y + side.y * off) / H) * 100}%` }}
+              onClick={() => onDisconnect(l.from, l.to)}
+              aria-label={t("{from} → {to} bağlantısını kaldır", { from: label(board, l.from, t), to: label(board, l.to, t) })}
+              title={t("Bağlantıyı kaldır")}
+            >
+              ×
+            </button>
+          );
+        })}
 
         {board.nodes.map((n) => {
           const spec = SPECS[n.kind];

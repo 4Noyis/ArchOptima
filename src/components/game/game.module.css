@@ -476,7 +476,7 @@
   .stageLevel:has(.finishWrap) .catalog { display: none; }
   .toolBar, .emptyHint { max-width: 100%; }
   .emptyHint, .playback { top: auto; bottom: 30px; }
-  /* Tek satır: ne düğmeleri ne tahtanın son sırasını örter */
+  /* Düğmeleri örtmesin diye altta durur; isteğin düşmediği dalgada tek satırdır */
   .playback { gap: 3px; width: max-content; min-width: 0; padding: 4px 14px 8px; }
   .counter small { display: inline; margin-left: 6px; }
   /* Yan yana dizilir: tahtanın alt köşesini değil, altındaki boşluğu kullanır */

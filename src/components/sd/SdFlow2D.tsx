@@ -77,13 +77,13 @@ const Card = memo(function Card({ data }: NodeProps<CardNode>) {
         </span>
         {far ? (
           <div className="flex min-w-0 flex-1 items-center gap-1.5 px-2">
-            <span className="line-clamp-2 min-w-0 font-condensed text-[25px] leading-[27px] font-semibold">{node.label}</span>
+            <span className="line-clamp-2 min-w-0 wrap-anywhere font-condensed text-[25px] leading-[27px] font-semibold">{node.label}</span>
             {warning}
           </div>
         ) : (
           <div className="flex min-w-0 flex-1 flex-col justify-center px-2">
             <div className="flex items-center gap-1.5">
-              <span className="line-clamp-2 min-w-0 font-condensed text-[15px] leading-4 font-semibold">{node.label}</span>
+              <span className="line-clamp-2 min-w-0 wrap-anywhere font-condensed text-[15px] leading-4 font-semibold">{node.label}</span>
               {reps > 1 && <span className="shrink-0 rounded-cut bg-foam-2 px-1 font-condensed text-xs font-semibold">×{reps}</span>}
               {warning}
             </div>

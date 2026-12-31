@@ -62,8 +62,8 @@ export function stripPath(from: Cell, to: Cell, others: Cell[], r: number, depth
   return leave(leave(pts, hexCenter(from)).reverse(), hexCenter(to)).reverse();
 }
 
-/** Kısa bağlantının kaldırma düğmesi çizgiden bu kadar uzakta durur. */
-export const UNLINK_GAP = 0.34;
+/** Kısa bağlantının kaldırma düğmesi çizgiden bu kadar uzakta durur. Birden çok kısa bağlantı varsa yaklaşır: komşu düğmeler birbirine binmez. */
+export const UNLINK_GAP = { alone: 0.34, crowded: 0.2 } as const;
 /** Hangi yanda? Eğik çizginin üst yanında, yatay çizginin altında: parçaların sağ üst köşesi bağlantı noktasınındır. */
 export function unlinkSide(from: Pt, to: Pt): Pt {
   const [dx, dy] = [to.x - from.x, to.y - from.y];
