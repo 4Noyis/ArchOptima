@@ -10,7 +10,9 @@ export type Grid = { col: number; row: number; w: number; h: number };
 /** 2B haritanın ve 3B sahnenin ızgarası. */
 export const GRID_2D: Grid = { col: 10, row: 5, w: 8, h: 3 };
 export const GRID_3D: Grid = { col: 5, row: 4, w: 3, h: 2 };
-export type Route = { pts: Pt[]; out: Side; into: Side; /** Yazının yeri. */ label: Pt };
+export type Route = { pts: Pt[]; out: Side; into: Side; /** Yazının ortası. */ label: Pt; /** Yazı çizginin dışındaysa sapının çizgideki ucu. */ stem?: Pt };
+/** `over`: çoklu örneklerin arkadaki kartonları sağa ve yukarı bu kadar taşar. */
+export type Box = Pt & { over?: number };
 type Ends = { from: string; to: string; /** Yazının eni ve boyu. */ text?: { w: number; h: number } };
 
 /** Yan yana iki şeridin arası. */
@@ -119,7 +121,7 @@ function spread(g: Group) {
   g.tracks.forEach((t, i) => (t.off = (i - middle) * gap));
 }
 
-export function routeAll(boxes: Map<string, Pt>, edges: Ends[], g: Grid): (Route | null)[] {
+export function routeAll(boxes: Map<string, Box>, edges: Ends[], g: Grid): (Route | null)[] {
   const parts = [...boxes];
   // Kısa bağlantılar önce yerleşir; uzunlar kalan yola uyar.
   const order = edges
@@ -183,13 +185,14 @@ export function routeAll(boxes: Map<string, Pt>, edges: Ends[], g: Grid): (Route
   groups.forEach(spread);
   untangle(groups, all);
 
-  const texts: { x: [number, number]; y: [number, number] }[] = [];
-  return lines.map((l, i) => {
+  const routes = lines.map((l): Route | null => {
     if (!l) return null;
     const pts = points(l);
-    const label = labelAt(pts, edges[i].text, parts, g, texts);
-    return { pts, out: l.out, into: l.into, label };
+    const k = pts.slice(1).reduce((m, p, n) => (length([p, pts[n]]) > length([pts[m], pts[m + 1]]) ? n : m), 0);
+    return { pts, out: l.out, into: l.into, label: { x: (pts[k].x + pts[k + 1].x) / 2, y: (pts[k].y + pts[k + 1].y) / 2 } };
   });
+  placeTexts(routes, edges, [...boxes.values()], g);
+  return routes;
 }
 
 /** Sıradaki iki şeridi değiştirmek kesişmeyi azaltıyorsa değiştirir. */
@@ -235,29 +238,77 @@ function untangle(groups: Group[], all: Line[]) {
   }
 }
 
-/** Yazı, çizginin en uzun açık yerinde durur; parçaya ve öbür yazılara binmez. */
-function labelAt(pts: Pt[], text: Ends["text"], parts: [string, Pt][], g: Grid, texts: { x: [number, number]; y: [number, number] }[]): Pt {
-  const legs = pts.slice(1).map((b, i) => ({ a: pts[i], b, len: Math.abs(b.x - pts[i].x) + Math.abs(b.y - pts[i].y) })).sort((p, q) => q.len - p.len);
-  const on = (l: (typeof legs)[number], k: number): Pt => ({ x: l.a.x + (l.b.x - l.a.x) * k, y: l.a.y + (l.b.y - l.a.y) * k });
-  if (!text) return on(legs[0], 0.5);
-  const box = (p: Pt) => ({ x: [p.x - text.w / 2, p.x + text.w / 2] as [number, number], y: [p.y - text.h / 2, p.y + text.h / 2] as [number, number] });
-  // Çizginin tam üstü doluysa yazı yana kayar ama çizgisine değmeye devam eder.
-  const aside = [0, -1, 1].map((k) => k * (text.h / 2 - 0.12));
-  const spots = aside.flatMap((d) => legs.flatMap((l) => [0.5, 0.35, 0.65, 0.2, 0.8].map((k) => (near(l.a.y, l.b.y) ? { x: on(l, k).x, y: on(l, k).y + d } : on(l, k)))));
-  const covered = (p: Pt) => {
-    const r = box(p);
-    const over = (x: [number, number], y: [number, number]) => Math.max(0, shared(r.x, x)) * Math.max(0, shared(r.y, y));
-    return parts.reduce((s, [, o]) => s + over([o.x, o.x + g.w], [o.y, o.y + g.h]), 0) + texts.reduce((s, o) => s + over(o.x, o.y) * 3, 0);
-  };
-  let best = { p: spots[0], c: covered(spots[0]) };
-  for (const p of spots) {
-    if (best.c < 0.01) break;
-    const c = covered(p);
-    if (c < best.c - 0.01) best = { p, c };
+type Rect = { x: [number, number]; y: [number, number] };
+const rect = (x: number, y: number, w: number, h: number): Rect => ({ x: [x - w / 2, x + w / 2], y: [y - h / 2, y + h / 2] });
+const area = (a: Rect, b: Rect) => Math.max(0, shared(a.x, b.x)) * Math.max(0, shared(a.y, b.y));
+/** Yolun kolları, `pad` kadar kalınlaştırılmış. */
+const legsOf = (pts: Pt[], pad: number): Rect[] =>
+  pts.slice(1).map((b, i) => {
+    const [x, y] = [span(pts[i].x, b.x), span(pts[i].y, b.y)];
+    return { x: [x[0] - pad, x[1] + pad], y: [y[0] - pad, y[1] + pad] };
+  });
+
+/**
+ * Yazıların yeri. Yazı kendi çizgisinin üstünde durur; oraya sığmazsa parçaların arasındaki boşluğa çıkar ve çizgisine sapla bağlanır.
+ * Parçaların altında kalmaz, öbür yazılara binmez, olabildiğince başka çizginin üstüne ve okun ucuna gelmez.
+ */
+function placeTexts(routes: (Route | null)[], edges: Ends[], boxes: Box[], g: Grid) {
+  const cards = boxes.map(({ x, y, over = 0 }): Rect => ({ x: [x - 0.1, x + g.w + Math.max(over, 0.1)], y: [y - Math.max(over, 0.1), y + g.h + 0.2] }));
+  const texts: Rect[] = [];
+  const jobs = routes.flatMap((r, i) => (r && edges[i].text ? [{ r, i, text: edges[i].text! }] : []));
+  for (const { r, i, text } of jobs) {
+    const pad = text.h / 4;
+    const others = routes.flatMap((o, j) => (o && j !== i ? [legsOf(o.pts, pad)] : []));
+    const tip = r.pts[r.pts.length - 1];
+    const arrow = rect(tip.x, tip.y, 1.1, 1.1);
+    const longest = Math.max(...r.pts.slice(1).map((b, k) => length([r.pts[k], b])));
+    let best = { cost: Infinity, label: r.label, stem: undefined as Pt | undefined, box: rect(r.label.x, r.label.y, text.w, text.h) };
+    const attempt = (base: number, label: Pt, stem?: Pt) => {
+      if (base >= best.cost) return;
+      const box = rect(label.x, label.y, text.w, text.h);
+      const hidden = [...cards, ...texts].reduce((sum, o) => sum + area(box, o), 0);
+      let cost = base + (hidden > 0.001 ? 20 + hidden * 10 : 0) + (area(box, arrow) > 0 ? 3 : 0);
+      if (cost >= best.cost) return;
+      // Ucu ucuna değmek, üstünü kapatmaktan iyidir.
+      for (const legs of others) {
+        const over = legs.reduce((sum, l) => sum + area(box, l), 0);
+        if (over > 0) cost += 1 + Math.min(2, over * 3);
+      }
+      if (stem) {
+        const line: Rect = { x: [stem.x - 0.05, stem.x + 0.05], y: span(stem.y, label.y) };
+        cost += [...cards, ...texts].filter((o) => area(line, o) > 0).length * 20 + others.filter((legs) => legs.some((l) => area(line, l) > 0)).length * 3;
+      }
+      if (cost < best.cost - 1e-6) best = { cost, label, stem, box };
+    };
+    for (const out of [false, true])
+      r.pts.slice(1).forEach((b, k) => {
+        const a = r.pts[k];
+        const len = length([a, b]);
+        const flat = near(a.y, b.y);
+        const n = Math.max(2, 2 * Math.round(len));
+        for (let m = 0; m <= n; m++) {
+          const q: Pt = { x: a.x + ((b.x - a.x) * m) / n, y: a.y + ((b.y - a.y) * m) / n };
+          const base = Math.abs(m / n - 0.5) * len * 0.08 + (longest - len) * 0.05;
+          if (!out) {
+            attempt(base, q);
+            // Çizginin tam üstü doluysa yazı yana kayar ama çizgisine değmeye devam eder.
+            for (const d of [-1, 1]) attempt(base + 0.8, flat ? { x: q.x, y: q.y + d * (text.h / 2 - 0.12) } : { x: q.x + d * (text.w / 2 - 0.12), y: q.y });
+          } else if (flat)
+            // Sap yazının ortasından ya da bayrak gibi bir ucundan çıkar.
+            for (let d = text.h / 2 + 0.5; d <= g.row; d += 0.2)
+              for (const up of [-1, 1]) for (const side of [0, -1, 1]) attempt(base + 1.5 + d * 0.3 + Math.abs(side) * 0.5, { x: q.x + side * (text.w / 2 - 0.1), y: q.y + up * d }, q);
+        }
+      });
+    r.label = best.label;
+    r.stem = best.stem;
+    texts.push(best.box);
+    if (best.stem) texts.push({ x: [best.stem.x - 0.1, best.stem.x + 0.1], y: span(best.stem.y, best.label.y) });
   }
-  texts.push(box(best.p));
-  return best.p;
 }
+
+/** Barlow Semi Condensed'de yazının yaklaşık eni; birimi yazı boyudur. */
+export const textWidth = (text: string): number =>
+  [...text].reduce((sum, c) => sum + (/[ıijlİI'.,:;() ]/.test(c) ? 0.26 : /[tfr1/-]/.test(c) ? 0.35 : /[mwMW%→]/.test(c) ? 0.77 : c !== c.toLowerCase() ? 0.55 : 0.48), 0);
 
 /** Noktalardan geçen, köşeleri `r` kadar yuvarlatılmış SVG yolu. */
 export function roundedPath(pts: Pt[], r: number): string {
