@@ -230,13 +230,13 @@ export default function Game({ sources }: { /** Bölüm → kaynakları; sunucud
     window.addEventListener("keydown", esc);
   };
 
-  const onNodeKey = (id: string, e: React.KeyboardEvent) => {
+  const onNodeKey = (id: string, e: React.KeyboardEvent, key = e.key) => {
     const n = byId(run.board, id);
     if (!n) return;
     const dirs: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-    if (dirs[e.key] && editable && id !== "client") {
+    if (dirs[key] && editable && id !== "client") {
       e.preventDefault();
-      dispatch({ type: "move", id, at: [n.at[0] + dirs[e.key][0], n.at[1] + dirs[e.key][1]] });
+      dispatch({ type: "move", id, at: [n.at[0] + dirs[key][0], n.at[1] + dirs[key][1]] });
     } else if ((e.key === "Delete" || e.key === "Backspace") && editable) {
       e.preventDefault();
       if (!e.repeat) sell(id); // basılı tutulan tuş, odağın geçtiği parçayı da satmasın

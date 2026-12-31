@@ -1,13 +1,13 @@
 /* 3B görünüm: arkası sayfanın matıdır; parçaların altındaki etiketler küçük kartonlardır. Renkler game.module.css'teki gibi. */
 .board { position: absolute; inset: 0; }
-.labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.labels { position: absolute; inset: 0; isolation: isolate; pointer-events: none; overflow: hidden; }
 .anchor { position: absolute; left: 0; top: 0; }
 .labels .label {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  transform: translate(-50%, 4px);
+  transform: translateX(-50%);
   padding: 0 7px 1px;
   border: 0;
   border-radius: 3px;
@@ -27,6 +27,9 @@
 .idle { color: var(--muted); }
 .pct { font-weight: 500; }
 .close { color: var(--close); }
+/* Dar yerde önce doluluk, sonra ad düşer (labels.ts); durum işareti hep kalır. İstemcinin işareti yoktur, adı kalır. */
+.label:is([data-size="name"], [data-size="mark"]) :is(.pct, .close, .down) { display: none; }
+.label[data-size="mark"] svg ~ :not(svg) { display: none; }
 .down { padding: 0 5px; border-radius: 3px; background: var(--bad); color: var(--color-foam); }
 /* Telefonda etiket komşusunu örtmesin: kıl payını işaret (±) ve renk söyler, sözü dalga panelinde yazar. */
 @media (max-width: 600px) { .labels .label { gap: 3px; padding: 0 5px 1px; font-size: 12px; } .close { display: none; } }
