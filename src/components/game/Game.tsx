@@ -4,6 +4,9 @@ import dynamic from "next/dynamic";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { m, type T } from "@/i18n/core";
 import { useT } from "@/i18n/context";
+import { saveHandoffs } from "@/i18n/handoff";
+import { LocaleLink } from "@/i18n/LocaleLink";
+import { keepBoard } from "@/components/sd/arenaBoard";
 import { analyze, byId, canConnect, canOccupy, label, nodeAt, SOURCE_ROLES, type Cell } from "@/lib/game/board";
 import { cardOf } from "@/lib/game/cards";
 import { EVENTS, type EventId } from "@/lib/game/events";
@@ -375,6 +378,13 @@ export default function Game({ sources }: { /** Bölüm → kaynakları; sunucud
     });
   };
 
+  /** Tahtayı tasarım masasına bırakır. Koşu da saklanır: geri dönen oyuncu bu kapanış ekranını bulur. */
+  const toStudio = (e: React.MouseEvent) => {
+    const kept = keepBoard(sc.id, run.board, run.dial, () => window.confirm(t("Tasarım masasında bu bölümün önceki tahtası üstünde değişiklik yaptın. Yerine bu tahta gelsin mi? Değişikliklerin silinir.")));
+    if (!kept) e.preventDefault();
+    else if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey) saveHandoffs(); // yeni sekmede açılırsa oyun bu sekmede sürer
+  };
+
   /** Kazanılan koşunun yıldızları; yıldızsız bölümde ve kayıpta null. */
   const won = run.phase === "won" ? starsOf(run) : null;
   const broken = last?.broken ?? [];
@@ -527,6 +537,11 @@ export default function Game({ sources }: { /** Bölüm → kaynakları; sunucud
                     <button type="button" onClick={() => dispatch({ type: "menu" })}>
                       {t("Senaryo seç")}
                     </button>
+                    {run.phase === "won" && (
+                      <LocaleLink href={`/system-design/arena/${sc.id}`} onClick={toStudio} onAuxClick={toStudio}>
+                        {t("Tasarım masasında aç")}
+                      </LocaleLink>
+                    )}
                   </div>
                 </section>
                 <LevelSources {...sources[sc.id]} />

@@ -62,6 +62,8 @@ bileşenlerden oluşur, veri aralarında nasıl akar? Yük dengeleyici, önbelle
 
 - **20 hazır şablon:** sohbet, ödeme, haber akışı, video ve ötekiler. Hepsi kendi çizimimizdir ve dayandığı
   kaynakları listeler; kitap ve yazılardaki diyagramlar kopyalanmaz.
+- **Arenadan:** kazandığınız tahtayı bölüm sonundaki “Tasarım masasında aç” düğmesiyle burada açın. Aynı işi yapan
+  parçalar tek kartta toplanır (×3).
 - **Düzenleme:** bileşen ekleyin, taşıyın ve bağlayın; 2D haritada ya da 3D görünümde inceleyin.
 - **Denetim:** sık yapılan hataları ve eksikleri bildirir: veri katmanına doğrudan bağlanan istemci, tüketicisi
   olmayan kuyruk, tek kopya veritabanı gibi.
@@ -106,12 +108,12 @@ logo taklit edilmez, marka renginde monogram gösterilir.
 - [x] İngilizce arayüz (i18n)
 - [x] Mimari Arenası: 27 bölüm, bölüme özel katalog, sorular ve yıldızlar
 - [x] Bölüm sonunda o mimarinin kaynakları
+- [x] Kazanılan tahtayı tasarım masasında açma
 - [x] Erişilemeyen kaynak adreslerini PR'larda bildirme (`npm run links:check`)
 
 **Arena**
 
 - [ ] 5–8 oyuncuyla kullanılabilirlik testi: öğretici, ilk üç bölüm, kaybedince ne yapacağını anlama
-- [ ] Bölümü bitirince aynı mimariyi tasarım masasında açma
 - [ ] Yeni bölümler: hibrit bulut, veri ve makine öğrenmesi hatları, mobil teslimat
 
 **Kaynaklar**

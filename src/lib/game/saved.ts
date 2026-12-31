@@ -28,7 +28,8 @@ const isNumber = (x: unknown): x is number => typeof x === "number" && Number.is
 const isCount = (x: unknown): x is number => Number.isSafeInteger(x) && (x as number) >= 0;
 const isMoney = (x: unknown): x is number => isNumber(x) && x >= 0;
 
-function boardFrom(raw: unknown, sc: Scenario): Board | null {
+/** Kaydedilmiş tahtayı denetler; bozuksa ya da bölümün başka bir haline aitse null. */
+export function boardFrom(raw: unknown, sc: Scenario): Board | null {
   // Bölüm kimliği tutmuyorsa koşu, bölümün eski haliyle başlamıştır.
   if (!isObject(raw) || raw.level !== sc.level?.id || !Array.isArray(raw.nodes) || !Array.isArray(raw.links)) return null;
   const nodes: GNode[] = [];

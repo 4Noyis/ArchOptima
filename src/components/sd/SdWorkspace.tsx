@@ -2,7 +2,7 @@
 
 import { ReactFlowProvider } from "@xyflow/react";
 import dynamic from "next/dynamic";
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ToolLogo } from "@/components/ToolLogo";
 import type { ViewApi } from "./viewApi";
 import type { SdDesign, SdEdgeKind, SdKind, SdNode, SdTool } from "@/lib/schema";
@@ -98,22 +98,27 @@ const useReduced = () =>
 /* ------------------------------------------------------------------ */
 
 type Tab = "selection" | "check" | "about" | "industry";
+/** Şablon yerine arenadan gelen başlangıç tasarımı. `draft` her çizimde aynı nesne olmalıdır (useMemo). */
+export type ArenaStart = { id: string; draft: SdDraft; about: ReactNode };
 
 export function SdWorkspace({
   template,
+  arena,
   tools,
   resources,
   storageKey,
   startEditing = false,
 }: {
   template: SdDesign | null;
+  arena?: ArenaStart;
   tools: Record<string, SdTool>;
   resources: Record<string, ResourceLite>;
   storageKey: string;
   startEditing?: boolean;
 }) {
   const t = useT();
-  const initial = useMemo<SdDraft>(() => (template ? { title: template.title, nodes: template.nodes, edges: template.edges } : { title: t("Yeni sistem tasarımı"), nodes: [], edges: [] }), [template, t]);
+  const start = arena?.draft;
+  const initial = useMemo<SdDraft>(() => start ?? (template ? { title: template.title, nodes: template.nodes, edges: template.edges } : { title: t("Yeni sistem tasarımı"), nodes: [], edges: [] }), [start, template, t]);
   const { draft, save, reset, changed } = useDraft(storageKey, initial);
   const reduced = useReduced();
   // Düzenleme 2D haritada yapılır; boş tuval doğrudan 2D açılır.
@@ -123,7 +128,7 @@ export function SdWorkspace({
   const animated = motion ?? !reduced;
   const [editing, setEditing] = useState(startEditing);
   const [selected, setSelected] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>(template ? "about" : "selection");
+  const [tab, setTab] = useState<Tab>(template || arena ? "about" : "selection");
   const [newKind, setNewKind] = useState<SdEdgeKind>("sync");
   const [status, setStatus] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -186,7 +191,7 @@ export function SdWorkspace({
     const blob = new Blob([JSON.stringify(draft, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `${(template?.id ?? t("sistem-tasarimi")).replace(/[^a-z0-9-]/gi, "-")}.json`;
+    a.download = `${(template?.id ?? arena?.id ?? t("sistem-tasarimi")).replace(/[^a-z0-9-]/gi, "-")}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -289,14 +294,14 @@ export function SdWorkspace({
               <button
                 type="button"
                 onClick={() => {
-                  if (window.confirm(template ? t("Bu tarayıcıdaki değişiklikler silinip şablona dönülsün mü?") : t("Bu tarayıcıdaki tasarım silinsin mi?"))) {
+                  if (window.confirm(arena ? t("Bu tarayıcıdaki değişiklikler silinip arenadaki hâline dönülsün mü?") : template ? t("Bu tarayıcıdaki değişiklikler silinip şablona dönülsün mü?") : t("Bu tarayıcıdaki tasarım silinsin mi?"))) {
                     reset();
                     setSelected(null);
                   }
                 }}
                 className="link-on-mat"
               >
-                {template ? t("Şablona dön") : t("Temizle")}
+                {arena ? t("Arenadaki hâline dön") : template ? t("Şablona dön") : t("Temizle")}
               </button>
             )}
           </span>
@@ -320,7 +325,7 @@ export function SdWorkspace({
             [
               ["selection", t("Seçim")],
               ["check", counts.error + counts.warn ? t("Denetim ({n})", { n: counts.error + counts.warn }) : t("Denetim")],
-              ["about", t("Şablon")],
+              ["about", arena ? t("Bölüm") : t("Şablon")],
               ["industry", t("Sektörde")],
             ] as [Tab, string][]
           ).map(([id, l]) => (
@@ -351,7 +356,7 @@ export function SdWorkspace({
             />
           )}
           {tab === "check" && <CheckPanel lints={lints} draft={draft} onSelect={select} />}
-          {tab === "about" && <AboutPanel template={template} draft={draft} editing={editing} onTitle={(title) => update({ title })} resources={resources} />}
+          {tab === "about" && <AboutPanel template={template} arena={arena?.about} draft={draft} editing={editing} onTitle={(title) => update({ title })} resources={resources} />}
           {tab === "industry" && <IndustryPanel template={template} draft={draft} tools={tools} resources={resources} />}
         </div>
       </aside>
@@ -724,7 +729,7 @@ function RefLink({ r, res }: { r: { resource: string; section?: string; why: str
   );
 }
 
-function AboutPanel({ template, draft, editing, onTitle, resources }: { template: SdDesign | null; draft: SdDraft; editing: boolean; onTitle: (t: string) => void; resources: Record<string, ResourceLite> }) {
+function AboutPanel({ template, arena, draft, editing, onTitle, resources }: { template: SdDesign | null; arena?: ReactNode; draft: SdDraft; editing: boolean; onTitle: (t: string) => void; resources: Record<string, ResourceLite> }) {
   const t = useT();
   return (
     <div className="space-y-5">
@@ -736,7 +741,8 @@ function AboutPanel({ template, draft, editing, onTitle, resources }: { template
       ) : (
         <h2 className="text-2xl leading-tight">{draft.title}</h2>
       )}
-      {!template && <p className="text-ink-muted">{t("Boş tasarım. Galerideki şablonlar gereksinimler, kararlar ve kaynaklarla gelir.")}</p>}
+      {arena}
+      {!template && !arena && <p className="text-ink-muted">{t("Boş tasarım. Galerideki şablonlar gereksinimler, kararlar ve kaynaklarla gelir.")}</p>}
       {template && (
         <>
           <p>{template.summary}</p>
@@ -850,7 +856,7 @@ function IndustryPanel({ template, draft, tools, resources }: { template: SdDesi
 /* ------------------------------------------------------------------ */
 
 /** Panel içi başlık ve ikincil düğme: sarı olmayan, karton üstünde ince çerçeveli. */
-const HEAD = "mb-1.5 text-lg leading-tight";
+export const HEAD = "mb-1.5 text-lg leading-tight";
 const QUIET = "rounded-cut border border-ink-muted px-3 py-1 text-sm font-semibold hover:bg-foam-2";
 
 /** Bağlantı türünün örneği: karton şerit ve üstündeki çizgi. */

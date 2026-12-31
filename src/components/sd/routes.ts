@@ -17,6 +17,8 @@ type Ends = { from: string; to: string; /** Yazının eni ve boyu. */ text?: { w
 
 /** Yan yana iki şeridin arası. */
 export const LANE = 0.58;
+/** Üst üste kalan yollar için en çok bu kadar yeni düzen denenir; her deneme bütün yolları yeniden dizer. */
+const TRIES = 40;
 /** Dönüş, okun ucuna bundan çok yaklaşmaz. */
 const TURN = 0.42;
 
@@ -121,7 +123,8 @@ function spread(g: Group) {
   g.tracks.forEach((t, i) => (t.off = (i - middle) * gap));
 }
 
-export function routeAll(boxes: Map<string, Box>, edges: Ends[], g: Grid): (Route | null)[] {
+/** `retry`: üst üste kalan yollara ikinci bir deneme yapılır. Parça sürüklenirken her karede yeniden çizildiği için kapatılır. */
+export function routeAll(boxes: Map<string, Box>, edges: Ends[], g: Grid, retry = true): (Route | null)[] {
   const parts = [...boxes];
   // Kısa bağlantılar önce yerleşir; uzunlar kalan yola uyar.
   const order = edges
@@ -129,12 +132,14 @@ export function routeAll(boxes: Map<string, Box>, edges: Ends[], g: Grid): (Rout
     .flatMap(({ i, e, a, b }) => (a && b ? [{ i, e, a, b, far: Math.abs(a.x - b.x) + Math.abs(a.y - b.y) }] : []))
     .sort((p, q) => p.far - q.far || p.i - q.i);
   const lines: (Line | undefined)[] = edges.map(() => undefined);
+  const options: Line[][] = edges.map(() => []);
   const done: { line: Line; pts: Pt[] }[] = [];
   for (const { i, e, a, b } of order) {
     let best: { line: Line; pts: Pt[]; cost: number } | null = null;
     /** Uzak olduğu yöne bakan kenardan çıkmak daha okunaklıdır. */
     const natural = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y) * 0.9 ? "y" : "x";
-    for (const line of candidates(e.from, e.to, a, b, g)) {
+    options[i] = candidates(e.from, e.to, a, b, g);
+    for (const line of options[i]) {
       const pts = points(line);
       const behind = parts.filter(([id, o]) => id !== e.from && id !== e.to && passes(pts, o, g)).length;
       let cost = behind * 60 + length(pts) + pts.length * 1.5 + (line.tracks[0].axis === natural ? 0 : 3);
@@ -149,7 +154,23 @@ export function routeAll(boxes: Map<string, Box>, edges: Ends[], g: Grid): (Rout
     done.push(best);
   }
 
+  settle(lines, g);
+  if (retry) reroute(lines, options, parts, g);
+
+  const routes = lines.map((l): Route | null => {
+    if (!l) return null;
+    const pts = points(l);
+    const k = pts.slice(1).reduce((m, p, n) => (length([p, pts[n]]) > length([pts[m], pts[m + 1]]) ? n : m), 0);
+    return { pts, out: l.out, into: l.into, label: { x: (pts[k].x + pts[k + 1].x) / 2, y: (pts[k].y + pts[k + 1].y) / 2 } };
+  });
+  placeTexts(routes, edges, [...boxes.values()], g);
+  return routes;
+}
+
+/** Seçilmiş yolları yan yana dizer: kenarlardaki noktalar ve boşluklardaki şeritler. */
+function settle(lines: (Line | undefined)[], g: Grid) {
   const all = lines.filter((l): l is Line => !!l);
+  for (const l of all) for (const t of l.tracks) t.off = 0;
   const groups: Group[] = [];
   // 1. Parçanın aynı kenarına bağlananlar, gittikleri yöne göre dizilir.
   const ports = new Map<string, { t: Track; l: Line; toward: number }[]>();
@@ -184,27 +205,66 @@ export function routeAll(boxes: Map<string, Box>, edges: Ends[], g: Grid): (Rout
   }
   groups.forEach(spread);
   untangle(groups, all);
+}
 
-  const routes = lines.map((l): Route | null => {
-    if (!l) return null;
-    const pts = points(l);
-    const k = pts.slice(1).reduce((m, p, n) => (length([p, pts[n]]) > length([pts[m], pts[m + 1]]) ? n : m), 0);
-    return { pts, out: l.out, into: l.into, label: { x: (pts[k].x + pts[k + 1].x) / 2, y: (pts[k].y + pts[k + 1].y) / 2 } };
-  });
-  placeTexts(routes, edges, [...boxes.values()], g);
-  return routes;
+/**
+ * Dizildikten sonra hâlâ üst üste giden iki yol kaldıysa birine başka yol dener. Çok bağlantılı tasarımda gerekir: orada
+ * yolların kenarda ve boşlukta nereye kayacağı, seçildikleri anda bilinmez. Çakışma yoksa hiçbir şey değişmez.
+ */
+function reroute(lines: (Line | undefined)[], options: Line[][], parts: [string, Box][], g: Grid) {
+  const hidden = ({ from, to }: Line, pts: Pt[]) => parts.some(([id, o]) => id !== from && id !== to && passes(pts, o, g));
+  const measure = () => {
+    const pts = lines.map((l) => l && points(l));
+    const stuck = new Set<number>();
+    let cost = 0;
+    pts.forEach((p, i) => {
+      if (!p) return;
+      cost += length(p) * 0.1 + p.length * 0.3 + (hidden(lines[i]!, p) ? 60 : 0);
+      for (let j = 0; j < i; j++) {
+        const q = pts[j];
+        if (!q) continue;
+        const c = clash(p, q);
+        cost += c.cross;
+        if (c.along < 0.01) continue;
+        cost += 15 + c.along * 4;
+        stuck.add(i).add(j);
+      }
+    });
+    return { cost, stuck };
+  };
+  let now = measure();
+  if (!now.stuck.size) return;
+  let tries = TRIES;
+  for (let pass = 0, better = true; better && now.stuck.size && pass < 3; pass++) {
+    better = false;
+    for (const i of [...now.stuck]) {
+      if (!now.stuck.has(i)) continue;
+      let kept = lines[i]!;
+      for (const line of options[i]) {
+        if (line === kept || !now.stuck.size || !tries || hidden(line, points(line))) continue;
+        tries--;
+        lines[i] = line;
+        settle(lines, g);
+        const next = measure();
+        if (next.cost < now.cost - 1e-6) [now, kept, better] = [next, line, true];
+      }
+      lines[i] = kept;
+    }
+  }
+  settle(lines, g);
 }
 
 /** Sıradaki iki şeridi değiştirmek kesişmeyi azaltıyorsa değiştirir. */
 function untangle(groups: Group[], all: Line[]) {
   const pts = new Map(all.map((l) => [l, points(l)]));
+  const rank = new Map(all.map((l, i) => [l, i]));
   const cost = (some: Set<Line>) => {
     let sum = 0;
     for (const l of some) {
       const p = pts.get(l)!;
       sum += p.length * 0.3;
       for (const o of all) {
-        if (o === l || (some.has(o) && all.indexOf(o) < all.indexOf(l))) continue;
+        if (o === l || (some.has(o) && rank.get(o)! < rank.get(l)!)) continue;
         const c = clash(p, pts.get(o)!);
         sum += c.cross + c.along * 4;
       }

@@ -67,5 +67,7 @@
   "“{option}” ayarı her yanıtı {ms} ms bekletir: gecikme sınırı bu yüzden aşılır.": "The setting “{option}” holds every answer back for {ms} ms: that is what breaks the latency limit.",
   "{name} bu dalgada çalışmayacak, yerini alacak parça da yok: bütün istekler düşer.": "{name} will be down in this wave and nothing can take its place: every request will be dropped.",
   "{n} {unit}": "{n} {unit}",
-  "{n} istek · {seconds} sn · ödül {reward}": "{n} requests · {seconds} s · reward {reward}"
+  "{n} istek · {seconds} sn · ödül {reward}": "{n} requests · {seconds} s · reward {reward}",
+  "Tasarım masasında aç": "Open on the drafting table",
+  "Tasarım masasında bu bölümün önceki tahtası üstünde değişiklik yaptın. Yerine bu tahta gelsin mi? Değişikliklerin silinir.": "You edited this level's earlier board on the drafting table. Replace it with this board? Your edits will be deleted."
 }
