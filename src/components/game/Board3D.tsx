@@ -6,7 +6,7 @@
  */
 import { Edges, OrbitControls, OrthographicCamera } from "@react-three/drei";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useT } from "@/i18n/context";
 import { readableHex, type Logo } from "@/lib/logos";
@@ -15,6 +15,7 @@ import { mat } from "@/lib/theme";
 import { SPECS, roleOf } from "@/lib/game/components";
 import { canConnect, label, linkKey, shortLabel, SOURCE_ROLES, type Cell, type GNode, type Link } from "@/lib/game/board";
 import { MODEL_HEIGHT, ROLE_COLOR } from "./isoModels";
+import { placeLabels, SELECTED, type Size, type Tag } from "./labels";
 import { SHEET, stripPath } from "./ruler";
 import { badge, cellMark, disposeScene, matSheet, Model, packetMaterial } from "./scene3d";
 import { PrebuiltMark, type BoardProps } from "./Prebuilt";
@@ -44,16 +45,33 @@ function world(cell: Cell): P {
 }
 const CENTERS = CELLS.map(hexCenter);
 
-/** Sabit izometrik bakış: önden, üstten ve sağdan üç yüz görünür. */
-const YAW = 0.3;
-const TILT = 0.7;
-const [SIN_Y, COS_Y, SIN_T, COS_T] = [Math.sin(YAW), Math.cos(YAW), Math.sin(TILT), Math.cos(TILT)];
-/** Zemin plakasının ekrandaki sınırları; sığdırma ve ortalama bunlara göre. Altta plakanın kalınlığı, üstte model ve logo payı var. */
-const HALF_W = (SW / 2) * COS_Y + (SD / 2) * SIN_Y;
-const HALF_H = ((SW / 2) * SIN_Y + (SD / 2) * COS_Y) * SIN_T;
-const VIEW = { w: HALF_W + 0.2, top: HALF_H + 0.4, bottom: -HALF_H - 0.7 };
-const TARGET: [number, number, number] = [0, (VIEW.top + VIEW.bottom) / 2 / COS_T, 0];
-const CAMERA: [number, number, number] = [30 * COS_T * SIN_Y, TARGET[1] + 30 * SIN_T, 30 * COS_T * COS_Y];
+/**
+ * Başlangıç bakışı: izometrik, üç yüz görünür. Dik ekranda tahta çevrilir ve akış yukarıdan aşağı iner;
+ * uzun kenar ekranın boyuna geldiği için parçalar büyür, adları birbirine binmez.
+ */
+function viewOf(yaw: number, tilt: number) {
+  const [sinY, cosY, sinT, cosT] = [Math.sin(yaw), Math.cos(yaw), Math.sin(tilt), Math.cos(tilt)];
+  // Zemin plakasının ekrandaki sınırları; sığdırma ve ortalama bunlara göre. Altta plakanın kalınlığı, üstte model ve logo payı var.
+  const halfH = ((SW / 2) * sinY + (SD / 2) * cosY) * sinT;
+  const [top, bottom] = [halfH + 0.4, -halfH - 0.7];
+  const y = (top + bottom) / 2 / cosT;
+  return {
+    yaw,
+    /** Görünen en ve boy. */
+    w: 2 * ((SW / 2) * cosY + (SD / 2) * sinY + 0.2),
+    h: top - bottom,
+    target: [0, y, 0] as [number, number, number],
+    camera: [30 * cosT * sinY, y + 30 * sinT, 30 * cosT * cosY] as [number, number, number],
+  };
+}
+const WIDE = viewOf(0.3, 0.7);
+const TALL = viewOf(1.35, 0.9);
+/** Modeller ve ışık bakışla birlikte döner: hangi bakışta olursa olsun aynı yüzler görünür. */
+const turnOf = (v: typeof WIDE) => v.yaw - WIDE.yaw;
+/** Dik bakışta sütunlar aşağı, satırlar sola ilerler; ok tuşları parçayı yine ekrandaki yönüne taşır. */
+const TURNED: Record<string, string> = { ArrowDown: "ArrowRight", ArrowUp: "ArrowLeft", ArrowLeft: "ArrowDown", ArrowRight: "ArrowUp" };
+const maxTurn = (v: typeof WIDE) => v.yaw + 0.8;
+const LIGHT = { x: -3.5, y: 9, z: 4 };
 
 const logoTexture = (id: string, logo: Logo) => badge(id, logo.kind === "icon" ? logo.path : undefined, logo.kind === "mono" ? logo.text : undefined, readableHex(logo.hex));
 
@@ -81,7 +99,7 @@ function HexRing({ inner, outer, y, color, pulse = false }: { inner: number; out
   );
 }
 
-function Machine({ node, selected, tone, overload, dim, target, animated, onDown, onPort, onHover }: { node: GNode; selected: boolean; tone: Tone; overload: boolean; dim: boolean; target: boolean | null; animated: boolean; onDown: (e: ThreeEvent<PointerEvent>) => void; /** Yalnız bağlantı başlatabilen parçalarda. */ onPort?: (e: ThreeEvent<PointerEvent>) => void; onHover: ViewProps["onHover"] }) {
+function Machine({ node, turn, selected, tone, overload, dim, target, animated, onDown, onPort, onHover }: { node: GNode; /** Modelin dönüşü. */ turn: number; selected: boolean; tone: Tone; overload: boolean; dim: boolean; target: boolean | null; animated: boolean; onDown: (e: ThreeEvent<PointerEvent>) => void; /** Yalnız bağlantı başlatabilen parçalarda. */ onPort?: (e: ThreeEvent<PointerEvent>) => void; onHover: ViewProps["onHover"] }) {
   const g = useRef<THREE.Group>(null);
   const spec = SPECS[node.kind];
   const at = world(node.at);
@@ -117,7 +135,7 @@ function Machine({ node, selected, tone, overload, dim, target, animated, onDown
           onHover(null);
         }}
       >
-        <group position={[0, PLATE, 0]} scale={SCALE}>
+        <group position={[0, PLATE, 0]} rotation={[0, turn, 0]} scale={SCALE}>
           <Model shape={spec.shape} color={ROLE_COLOR[spec.role]} led={COLOR[tone]} dim={dim} />
         </group>
         {tex && (
@@ -254,18 +272,45 @@ function Stream({ path, kind, live, focus, speed, animated, count, overload }: {
   );
 }
 
-type Anchor = { world: THREE.Vector3; el: HTMLElement | null };
+type Anchor = { world: THREE.Vector3; el: HTMLElement | null; prio: number };
+type Controls = { target: THREE.Vector3; update: () => void; enabled: boolean; maxAzimuthAngle: number };
 
-function Rig({ apiRef, resolverRef, anchors, controls }: { apiRef: ViewProps["apiRef"]; resolverRef: ViewProps["resolverRef"]; anchors: Map<string, Anchor>; controls: React.RefObject<{ target: THREE.Vector3; update: () => void } | null> }) {
+/** Etiketin üç boydaki eni. Yazısı ya da yazı tipi değişmedikçe yeniden ölçülmez. */
+const measured = new WeakMap<HTMLElement, { key: string; w: Tag["w"]; h: number }>();
+function measure(el: HTMLElement) {
+  const key = `${el.textContent}/${document.fonts.status}/${window.innerWidth <= 600}`;
+  const old = measured.get(el);
+  if (old?.key === key) return old;
+  const now = el.dataset.size;
+  const at = (size: Size) => {
+    el.dataset.size = size;
+    return el.offsetWidth;
+  };
+  const m = { key, w: { mark: at("mark"), name: at("name"), full: at("full") }, h: el.offsetHeight };
+  el.dataset.size = now;
+  measured.set(el, m);
+  return m;
+}
+
+function Rig({ apiRef, resolverRef, anchors, controls, onTall }: { apiRef: ViewProps["apiRef"]; resolverRef: ViewProps["resolverRef"]; anchors: Map<string, Anchor>; controls: React.RefObject<Controls | null>; onTall: (tall: boolean) => void }) {
   const get = useThree((s) => s.get);
   const size = useThree((s) => s.size);
-  const fitZoom = () => Math.max(8, Math.min(size.width / (VIEW.w * 2), size.height / (VIEW.top - VIEW.bottom)) * 0.97);
+  const tall = size.height > size.width * 1.1;
+  const view = tall ? TALL : WIDE;
+  const fitZoom = () => Math.max(8, Math.min(size.width / view.w, size.height / view.h) * 0.97);
+  const placed = useRef<typeof WIDE | null>(null);
+  useLayoutEffect(() => onTall(tall), [tall, onTall]);
   useEffect(() => {
     const cam = get().camera as THREE.OrthographicCamera;
     cam.zoom = fitZoom();
     cam.updateProjectionMatrix();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [size.width, size.height]);
+  const look = (cam: THREE.Camera) => {
+    cam.position.set(...view.camera);
+    controls.current?.target.set(...view.target);
+    controls.current?.update();
+  };
   useEffect(() => {
     const zoom = (k: number) => {
       const c = get().camera as THREE.OrthographicCamera;
@@ -277,9 +322,7 @@ function Rig({ apiRef, resolverRef, anchors, controls }: { apiRef: ViewProps["ap
       zoomOut: () => zoom(1 / 1.25),
       fit: () => {
         const c = get().camera as THREE.OrthographicCamera;
-        c.position.set(...CAMERA);
-        controls.current?.target.set(...TARGET);
-        controls.current?.update();
+        look(c);
         c.zoom = fitZoom();
         c.updateProjectionMatrix();
       },
@@ -308,12 +351,33 @@ function Rig({ apiRef, resolverRef, anchors, controls }: { apiRef: ViewProps["ap
   }, [get, apiRef, resolverRef, size.width, size.height]);
 
   const v = useMemo(() => new THREE.Vector3(), []);
+  const last = useRef("");
   useFrame(({ camera, size: sz }) => {
-    anchors.forEach((a) => {
-      if (!a.el) return;
+    const cam = camera as THREE.OrthographicCamera;
+    // Bakış, dönüş sınırı ona göre güncellendikten sonra oturur; yoksa eski sınır onu yarı yolda keser.
+    if (placed.current !== view && controls.current?.maxAzimuthAngle === maxTurn(view)) {
+      placed.current = view;
+      look(cam);
+    }
+    // Etiket, bakış nasıl dönerse dönsün plakanın ekrandaki alt kenarındadır.
+    const below = BASE * 0.8 * Math.abs(cam.getWorldDirection(v).y) * cam.zoom + 4;
+    const shown: { id: string; el: HTMLElement; button: HTMLElement; tag: Tag }[] = [];
+    anchors.forEach((a, id) => {
+      const button = a.el?.firstElementChild as HTMLElement | null | undefined;
+      if (!a.el || !button) return;
       v.copy(a.world).project(camera);
-      a.el.style.transform = `translate(${((v.x + 1) / 2) * sz.width}px, ${((1 - v.y) / 2) * sz.height}px)`;
-      a.el.style.visibility = Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? "" : "hidden";
+      const on = Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+      a.el.style.visibility = on ? "" : "hidden";
+      if (on) shown.push({ id, el: a.el, button, tag: { x: ((v.x + 1) / 2) * sz.width, y: ((1 - v.y) / 2) * sz.height + below, prio: a.prio, ...measure(button) } });
+    });
+    const key = shown.map(({ id, tag: t }) => [id, t.x.toFixed(1), t.y.toFixed(1), t.w.full, t.prio].join()).join(";");
+    if (key === last.current) return;
+    last.current = key;
+    placeLabels(shown.map((s) => s.tag)).forEach((p, i) => {
+      const { el, button, tag } = shown[i];
+      el.style.transform = `translate(${tag.x + p.dx}px, ${tag.y + p.dy}px)`;
+      button.dataset.size = p.size;
+      el.style.zIndex = String(tag.prio);
     });
   });
   return null;
@@ -323,14 +387,14 @@ export default function Board3D(props: BoardProps) {
   const { board, topo, forecast, selection, tool, editable, hover, dragging, playing, reducedMotion, onNodeActivate, onNodePointerDown, onPortPointerDown, onNodeKey, onBackground, onHover, resolverRef, apiRef, prebuilt } = props;
   const t = useT();
   useEffect(() => disposeScene, []);
-  const controls = useRef<{ target: THREE.Vector3; update: () => void; enabled: boolean } | null>(null);
+  const controls = useRef<Controls | null>(null);
   const errorNodes = new Set(topo.issues.filter((i) => i.level === "error").flatMap((i) => i.nodes));
   const idle = new Set(topo.idle);
   const anchors = useMemo(() => {
     const m = new Map<string, Anchor>();
     board.nodes.forEach((n) => {
       const p = world(n.at);
-      m.set(n.id, { world: new THREE.Vector3(p.x, 0, p.z + BASE * 0.8), el: null });
+      m.set(n.id, { world: new THREE.Vector3(p.x, 0, p.z), el: null, prio: 0 });
     });
     return m;
   }, [board.nodes]);
@@ -338,6 +402,14 @@ export default function Board3D(props: BoardProps) {
   const near = closeParts(forecast, t);
   const toneFor = (n: GNode): Tone => (forecast?.loads[n.id]?.down || errorNodes.has(n.id) ? "bad" : idle.has(n.id) || n.kind === "client" ? "off" : near.has(n.id) ? "close" : forecast?.loads[n.id]?.off ? "off" : toneOf(forecast?.loads[n.id]?.util));
   const pos = (id: string) => board.nodes.find((n) => n.id === id);
+  // Dar yerde adını önce seçili, sonra arızalı, sonra dolmak üzere olan parça yazar.
+  board.nodes.forEach((n) => {
+    const tone = toneFor(n);
+    anchors.get(n.id)!.prio = selection === n.id || (tool.type === "connect" && tool.from === n.id) ? SELECTED : tone === "bad" ? 2 : tone === "close" ? 1 : 0;
+  });
+  const [tall, setTall] = useState(false);
+  const view = tall ? TALL : WIDE;
+  const turn = turnOf(view);
 
   const down = (id: string) => (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
@@ -375,10 +447,10 @@ export default function Board3D(props: BoardProps) {
         onPointerMissed={(e) => e.type === "click" && onBackground()}
         fallback={<div className={styles.fallback}>{t("Tarayıcınız WebGL desteklemiyor; 2D görünümü kullanın.")}</div>}
       >
-        <OrthographicCamera makeDefault position={CAMERA} near={-200} far={400} zoom={34} />
+        <OrthographicCamera makeDefault position={WIDE.camera} near={-200} far={400} zoom={34} />
         {/* Üç yüz üç ton: üst açık, ön orta, sağ koyu. Toplamı üst yüzde 1'i aşmaz: açık renkler yanmaz */}
         <ambientLight intensity={1.7} />
-        <directionalLight position={[-3.5, 9, 4]} intensity={1.6} />
+        <directionalLight position={[LIGHT.x * Math.cos(turn) + LIGHT.z * Math.sin(turn), LIGHT.y, LIGHT.z * Math.cos(turn) - LIGHT.x * Math.sin(turn)]} intensity={1.6} />
         <mesh position={[0, -MAT_DEPTH / 2 - 0.01, 0]}>
           <boxGeometry args={[SW, MAT_DEPTH, SD]} />
           <meshBasicMaterial color={mat.deep} />
@@ -399,6 +471,7 @@ export default function Board3D(props: BoardProps) {
             <Machine
               key={n.id}
               node={n}
+              turn={turn}
               selected={selection === n.id || (tool.type === "connect" && tool.from === n.id)}
               tone={toneFor(n)}
               overload={(forecast?.loads[n.id]?.util ?? 0) >= 1}
@@ -414,17 +487,17 @@ export default function Board3D(props: BoardProps) {
         <OrbitControls
           ref={controls as never}
           makeDefault
-          target={TARGET}
+          target={view.target}
           enableDamping={!reducedMotion}
           dampingFactor={0.1}
           maxPolarAngle={1.05}
           minPolarAngle={0.3}
-          minAzimuthAngle={-0.6}
-          maxAzimuthAngle={1.1}
+          minAzimuthAngle={view.yaw - 0.9}
+          maxAzimuthAngle={maxTurn(view)}
           mouseButtons={{ LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN }}
           screenSpacePanning={false}
         />
-        <Rig apiRef={apiRef} resolverRef={resolverRef} anchors={anchors} controls={controls} />
+        <Rig apiRef={apiRef} resolverRef={resolverRef} anchors={anchors} controls={controls} onTall={setTall} />
       </Canvas>
 
       {/* Erişilebilir etiketler: 3D nesnelerle aynı eylemler */}
@@ -461,11 +534,11 @@ export default function Board3D(props: BoardProps) {
                 onPointerLeave={() => onHover(null)}
                 onFocus={(e) => e.currentTarget.matches(":focus-visible") && onHover({ id: n.id, rect: e.currentTarget.getBoundingClientRect() })}
                 onBlur={() => onHover(null)}
-                onKeyDown={(e) => onNodeKey(n.id, e)}
+                onKeyDown={(e) => onNodeKey(n.id, e, tall ? TURNED[e.key] : undefined)}
               >
                 {(n.kind !== "client" || errorNodes.has(n.id)) && <StatusIcon tone={toneFor(n)} size={13} />}
                 {prebuilt.has(n.id) && <PrebuiltMark size={12} />}
-                {shortLabel(board, n.id, t)}
+                <span className={styles.name}>{shortLabel(board, n.id, t)}</span>
                 {util !== undefined && <span className={styles.pct}>{t("%{n}", { n: Math.round(util * 100) })}</span>}
                 {nearly && <span className={styles.close}>{t("kıl payı")}</span>}
                 {down && <span className={styles.down}>{t("Arıza")}</span>}

@@ -393,7 +393,7 @@ function SelectionPanel({
   if (!sel)
     return (
       <div className="space-y-3">
-        <p className="text-ink-muted">{t("Haritada ya da 3D sahnede bir bileşene veya bağlantıya tıklayın. Klavyeyle: aşağıdaki listeden seçin.")}</p>
+        <p className="text-ink-muted">{t("Haritada ya da 3D sahnede bir bileşene veya bağlantıya tıklayın. Klavyeyle: Tab ile gezip Enter ile seçin ya da aşağıdaki listeyi kullanın.")}</p>
         <ul className="divide-y divide-foam-edge border-y border-foam-edge empty:hidden" aria-label={t("Bileşenler")}>
           {draft.nodes.map((n) => (
             <li key={n.id}>

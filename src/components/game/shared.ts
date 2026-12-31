@@ -171,7 +171,8 @@ export type ViewProps = {
   onNodeActivate: (id: string) => void;
   onNodePointerDown: (id: string, e: PointerEvent) => void;
   onPortPointerDown: (id: string, e: PointerEvent) => void;
-  onNodeKey: (id: string, e: React.KeyboardEvent) => void;
+  /** `key`: ok tuşunun tahtadaki karşılığı; verilmezse basılan tuş. */
+  onNodeKey: (id: string, e: React.KeyboardEvent, key?: string) => void;
   onBackground: () => void;
   onDisconnect: (from: string, to: string) => void;
   /** Fare ya da odak bir parçanın üstünde: ayrıntı kartı burada açılır. */
