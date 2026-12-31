@@ -10,7 +10,6 @@ import {
   MiniMap,
   Position,
   ReactFlow,
-  getSmoothStepPath,
   useReactFlow,
   useViewportStore,
   type Connection,
@@ -29,15 +28,16 @@ import { mat } from "@/lib/theme";
 import { useT } from "@/i18n/context";
 import { kindPaths } from "./KindMark";
 import { LevelIcon } from "./LevelIcon";
+import { GRID_2D as GRID, roundedPath, routeAll, type Pt } from "./routes";
 import type { ViewApiRef } from "./viewApi";
 
 /** Izgara karesi (px). Parçanın ölçüsü ve aralıkları karenin katıdır; kenarları hep çizgiye oturur. */
 const SQ = 24;
 const MAJOR = SQ * 5;
-export const COL = SQ * 10;
-export const ROW = SQ * 5;
-const W = SQ * 8;
-const H = SQ * 3;
+export const COL = SQ * GRID.col;
+export const ROW = SQ * GRID.row;
+const W = SQ * GRID.w;
+const H = SQ * GRID.h;
 /** Bu yakınlığın altında küçük yazı okunmaz: parça yalnız işaretini ve adını, büyük yazıyla gösterir. */
 const FAR = 0.62;
 /** Sığdırırken üst ve solda cetvele de yer kalır. */
@@ -51,6 +51,12 @@ const Side = ({ pos, id, editable }: { pos: Position; id: string; editable: bool
     <Handle type="target" position={pos} id={`${id}-t`} className="sd-handle" isConnectable={editable} />
     <Handle type="source" position={pos} id={`${id}-s`} className="sd-handle" isConnectable={editable} />
   </>
+);
+
+/** Bağlama noktalarının parçadaki yeri: kenarların ortası. Boyu globals.css içindeki `.sd-handle` ile aynıdır. */
+const DOT = 12;
+const HANDLES = ([[Position.Left, 0, H / 2], [Position.Right, W, H / 2], [Position.Top, W / 2, 0], [Position.Bottom, W / 2, H]] as const).flatMap(([position, x, y]) =>
+  (["target", "source"] as const).map((type) => ({ id: `${position[0]}-${type[0]}`, type, position, x: x - DOT / 2, y: y - DOT / 2, width: DOT, height: DOT })),
 );
 
 const Card = memo(function Card({ data }: NodeProps<CardNode>) {
@@ -133,24 +139,29 @@ function Ruler({ side }: { side: "top" | "left" }) {
   );
 }
 
-type ThreadData = { color: string; width: number; dash?: string; selected: boolean; dim: boolean; k: number };
+type ThreadData = { pts: Pt[]; at: Pt; color: string; width: number; dash?: string; selected: boolean; dim: boolean; k: number };
 type ThreadEdge = Edge<ThreadData, "thread">;
 
 /** Okun boyu: çizgi burada biter, üçgenin ucu parçanın kenarına değer. */
 const ARROW = 12;
-const OUT: Record<Position, [number, number, number]> = { left: [-1, 0, 0], right: [1, 0, 180], top: [0, -1, 90], bottom: [0, 1, -90] };
+/** `from` noktasından `to` yönüne `d` kadar ilerler. */
+const along = (from: Pt, to: Pt, d: number): Pt => {
+  const len = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+  return { x: from.x + ((to.x - from.x) / len) * d, y: from.y + ((to.y - from.y) / len) * d };
+};
 
 /** Bağlantı: arenadaki gibi, matın üstünde beyaz karton şerit ve onun üstünde türünün renginde çizgi. */
-function Thread({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, label, data }: EdgeProps<ThreadEdge>) {
-  const { color, width, dash, selected, dim, k } = data!;
-  // Tutamaç parçanın kenarından yarım boy taşar: şerit parçanın altından başlasın, okun ucu kenara değsin.
-  const [sx, sy] = OUT[sourcePosition];
-  const [ox, oy, turn] = OUT[targetPosition];
-  const [endX, endY] = [targetX + ox * (ARROW * k - 5), targetY + oy * (ARROW * k - 5)];
-  const [path, labelX, labelY] = getSmoothStepPath({ sourceX: sourceX - sx * 9, sourceY: sourceY - sy * 9, sourcePosition, targetX: endX, targetY: endY, targetPosition, borderRadius: 3 * k, offset: 12 });
+function Thread({ id, label, data }: EdgeProps<ThreadEdge>) {
+  const { pts, at: labelAt, color, width, dash, selected, dim, k } = data!;
+  const [first, last] = [pts[0], pts[pts.length - 1]];
+  const before = pts[pts.length - 2];
+  const end = along(last, before, ARROW * k);
+  // Şerit parçanın altından başlar.
+  const path = roundedPath([along(first, pts[1], -6), ...pts.slice(1, -1), end], 3 * k);
+  const turn = (Math.atan2(last.y - before.y, last.x - before.x) * 180) / Math.PI;
   const strip = Math.max(10, width + 6) * k;
   const head = (r: number) => `M${ARROW * k + r * 0.4} 0L${-r * 0.3} ${-r}V${r}z`;
-  const at = `translate(${endX} ${endY}) rotate(${turn})`;
+  const at = `translate(${end.x} ${end.y}) rotate(${turn})`;
   return (
     <g opacity={dim ? 0.3 : 1}>
       <g className="thread-strip" fill="none" strokeWidth={strip}>
@@ -161,12 +172,12 @@ function Thread({ id, sourceX, sourceY, targetX, targetY, sourcePosition, target
         <path d={head(9.5 * k)} transform={at} fill={mat.foam} />
       </g>
       <path d={head(6 * k)} transform={at} fill={color} />
-      <BaseEdge id={id} path={path} className="thread-line" style={{ stroke: color, strokeWidth: width * k, strokeDasharray: dash }} interactionWidth={24} />
+      <BaseEdge id={id} path={path} className="thread-line" style={{ stroke: color, strokeWidth: width * k, strokeDasharray: dash }} interactionWidth={18} />
       {label && (
         <EdgeLabelRenderer>
           <span
             className={`foam-tag absolute px-1.5 font-condensed font-medium whitespace-nowrap ${k > 1 ? "text-[22px] leading-7" : "text-xs leading-5"}`}
-            style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`, opacity: dim ? 0.38 : 1 }}
+            style={{ transform: `translate(-50%, -50%) translate(${labelAt.x}px, ${labelAt.y}px)`, opacity: dim ? 0.38 : 1 }}
           >
             {label}
           </span>
@@ -178,14 +189,6 @@ function Thread({ id, sourceX, sourceY, targetX, targetY, sourcePosition, target
 
 const nodeTypes = { sd: Card };
 const edgeTypes = { thread: Thread };
-
-/** Bağlantının hangi kenarlardan çıkacağı: iki bileşenin ızgaradaki konumundan. */
-function handlesFor(a: SdNode, b: SdNode): { sourceHandle: string; targetHandle: string } {
-  const dx = (b.at[0] - a.at[0]) * COL;
-  const dy = (b.at[1] - a.at[1]) * ROW;
-  if (Math.abs(dx) >= Math.abs(dy) * 0.9) return dx >= 0 ? { sourceHandle: "r-s", targetHandle: "l-t" } : { sourceHandle: "l-s", targetHandle: "r-t" };
-  return dy >= 0 ? { sourceHandle: "b-s", targetHandle: "t-t" } : { sourceHandle: "t-s", targetHandle: "b-t" };
-}
 
 export function SdFlow2D({
   design,
@@ -229,6 +232,9 @@ export function SdFlow2D({
         id: n.id,
         type: "sd",
         position: drag?.id === n.id ? { x: drag.x, y: drag.y } : { x: n.at[0] * COL, y: n.at[1] * ROW },
+        // Ölçüler bellidir; verilmezse her seçimde yeniden ölçülür, bağlantılar silinip baştan çizilir ve klavye odağı kaybolur.
+        measured: { width: W, height: H },
+        handles: HANDLES,
         draggable: editable,
         data: { node: n, tools, selected: selected === nodeSel(n.id), dim: focus.size > 0 && !focus.has(n.id), editable, flag: flagged.get(n.id) },
         ariaLabel: `${t(kindMeta[n.kind].label)}: ${n.label}`,
@@ -238,12 +244,19 @@ export function SdFlow2D({
 
   // Uzaktan bakınca şerit ve çizgi de kalınlaşır; yoksa bir pikselin altına iner.
   const k = far ? 1.6 : 1;
+  const routes = useMemo(() => {
+    const boxes = new Map(design.nodes.map((n) => [n.id, drag?.id === n.id ? { x: drag.x / SQ, y: drag.y / SQ } : { x: n.at[0] * GRID.col, y: n.at[1] * GRID.row }]));
+    const [letter, line] = far ? [10.5, 28] : [5.7, 20];
+    return routeAll(boxes, design.edges.map((e) => ({ from: e.from, to: e.to, text: e.label ? { w: (e.label.length * letter + 12) / SQ, h: line / SQ } : undefined })), GRID);
+  }, [design.nodes, design.edges, drag, far]);
   const edges: ThreadEdge[] = useMemo(
     () =>
-      design.edges.flatMap((e) => {
+      design.edges.flatMap((e, i) => {
         const a = byId.get(e.from);
         const b = byId.get(e.to);
-        if (!a || !b) return [];
+        const r = routes[i];
+        if (!a || !b || !r) return [];
+        const px = (p: Pt): Pt => ({ x: p.x * SQ, y: p.y * SQ });
         const m = edgeMeta[e.kind];
         const sel = selected === edgeSel(e);
         const dim = focus.size > 0 && !(focus.has(e.from) && focus.has(e.to));
@@ -255,16 +268,17 @@ export function SdFlow2D({
             id: edgeKey(e),
             source: e.from,
             target: e.to,
-            ...handlesFor(a, b),
+            sourceHandle: `${r.out[0]}-s`,
+            targetHandle: `${r.into[0]}-t`,
             type: "thread" as const,
             label: e.label,
             animated: moves,
-            data: { color: m.color, width: m.width, dash, selected: sel, dim, k },
+            data: { pts: r.pts.map(px), at: px(r.label), color: m.color, width: m.width, dash, selected: sel, dim, k },
             ariaLabel: `${a.label} → ${b.label}: ${t(m.label)}`,
           },
         ];
       }),
-    [design.edges, byId, selected, focus, animated, far, k, t],
+    [design.edges, byId, routes, selected, focus, animated, far, k, t],
   );
 
   useEffect(() => {
@@ -283,6 +297,21 @@ export function SdFlow2D({
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
+
+  // Kütüphane seçimi kendi tutmadığında Enter'ı yok sayar; seçim burada olduğundan tuşu da burası karşılar.
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const el = e.target as Element;
+    const id = el.getAttribute("data-id");
+    const sel = !id ? null : el.matches(".react-flow__node") ? nodeSel(id) : el.matches(".react-flow__edge") ? `edge:${id}` : null;
+    if (!sel) return;
+    e.preventDefault();
+    onSelect(selected === sel ? null : sel);
+  };
+  const spoken = useMemo(() => {
+    const how = t("Enter ya da boşluk tuşu seçer, Esc seçimi kaldırır.");
+    return { "node.a11yDescription.default": how, "node.a11yDescription.keyboardDisabled": how, "edge.a11yDescription.default": how };
+  }, [t]);
 
   const onNodesChange = (changes: NodeChangeset<CardNode>) => {
     for (const c of changes) {
@@ -306,6 +335,8 @@ export function SdFlow2D({
       onNodeClick={(_, n) => onSelect(selected === nodeSel(n.id) ? null : nodeSel(n.id))}
       onEdgeClick={(_, e) => onSelect(selected === `edge:${e.id}` ? null : `edge:${e.id}`)}
       onPaneClick={() => onSelect(null)}
+      onKeyDown={onKeyDown}
+      ariaLabelConfig={spoken}
       fitView
       fitViewOptions={{ padding: ROOM }}
       minZoom={0.2}

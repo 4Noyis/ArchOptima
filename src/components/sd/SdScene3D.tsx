@@ -16,15 +16,16 @@ import { sdLogos } from "@/lib/sd/logos";
 import { useT } from "@/i18n/context";
 import { mat } from "@/lib/theme";
 import { KindMark } from "./KindMark";
+import { GRID_3D as GRID, routeAll, type Pt } from "./routes";
 import type { ViewApiRef } from "./viewApi";
 
 /** Mattaki bir ızgara karesi. Kaideler ve aralıkları karenin katıdır; kenarları hep çizgiye oturur. */
 const SQ = 0.7;
-const SX = SQ * 5;
-const SZ = SQ * 4;
-/** Kaidenin yarı genişliği ve yarı derinliği (3 × 2 kare). */
-const HALF = SQ * 1.5;
-const HALF_Z = SQ;
+const SX = SQ * GRID.col;
+const SZ = SQ * GRID.row;
+/** Kaidenin yarı genişliği ve yarı derinliği. */
+const HALF = (SQ * GRID.w) / 2;
+const HALF_Z = (SQ * GRID.h) / 2;
 
 type P = { x: number; z: number };
 
@@ -399,22 +400,6 @@ function Machine({
 /* Bağlantılar                                                          */
 /* ------------------------------------------------------------------ */
 
-function pathOf(a: P, b: P): THREE.Vector3[] {
-  const y = 0.03;
-  const dx = b.x - a.x;
-  const dz = b.z - a.z;
-  if (Math.abs(dx) * 0.7 >= Math.abs(dz) || Math.abs(dz) < 0.01) {
-    const sx = a.x + Math.sign(dx || 1) * HALF;
-    const ex = b.x - Math.sign(dx || 1) * HALF;
-    const mx = (sx + ex) / 2;
-    return [new THREE.Vector3(sx, y, a.z), new THREE.Vector3(mx, y, a.z), new THREE.Vector3(mx, y, b.z), new THREE.Vector3(ex, y, b.z)];
-  }
-  const sz = a.z + Math.sign(dz) * HALF_Z;
-  const ez = b.z - Math.sign(dz) * HALF_Z;
-  const mz = (sz + ez) / 2;
-  return [new THREE.Vector3(a.x, y, sz), new THREE.Vector3(a.x, y, mz), new THREE.Vector3(b.x, y, mz), new THREE.Vector3(b.x, y, ez)];
-}
-
 /** Bağlantının karton şeridinin eni ve üstündeki çizginin yüksekliği. */
 const STRIP = 0.32;
 const LINE_Y = 0.065;
@@ -437,9 +422,9 @@ function dashesOf(pts: THREE.Vector3[], dash?: string) {
   });
 }
 
-function Link({ edge, a, b, selected, dim, animated, onSelect }: { edge: SdEdge; a: P; b: P; selected: boolean; dim: boolean; animated: boolean; onSelect: (id: string | null) => void }) {
+function Link({ edge, path, selected, dim, animated, onSelect }: { edge: SdEdge; /** Matın üstündeki yol. */ path: P[]; selected: boolean; dim: boolean; animated: boolean; onSelect: (id: string | null) => void }) {
   const m = edgeMeta[edge.kind];
-  const pts = useMemo(() => pathOf(a, b).filter((p, i, arr) => i === 0 || p.distanceTo(arr[i - 1]) > 0.001), [a, b]);
+  const pts = useMemo(() => path.map((p) => new THREE.Vector3(p.x, 0.03, p.z)), [path]);
   const curve = useMemo(() => {
     const cp = new THREE.CurvePath<THREE.Vector3>();
     for (let i = 1; i < pts.length; i++) cp.add(new THREE.LineCurve3(pts[i - 1], pts[i]));
@@ -647,6 +632,15 @@ export default function SdScene3D({
 }) {
   const t = useT();
   const { pos, w, d } = useCenter(design.nodes);
+  const paths = useMemo(() => {
+    const boxes = new Map(design.nodes.map((n) => [n.id, { x: n.at[0] * GRID.col, y: n.at[1] * GRID.row }]));
+    const first = design.nodes[0];
+    if (!first) return [];
+    // Izgaranın başlangıcı matta nereye düşer?
+    const [p, o] = [pos.get(first.id)!, boxes.get(first.id)!];
+    const at = (q: Pt): P => ({ x: p.x - HALF + (q.x - o.x) * SQ, z: p.z - HALF_Z + (q.y - o.y) * SQ });
+    return routeAll(boxes, design.edges, GRID).map((r) => r && r.pts.map(at));
+  }, [design.nodes, design.edges, pos]);
   const anchors = useMemo(() => {
     const m = new Map<string, Anchor>();
     design.nodes.forEach((n) => {
@@ -701,12 +695,11 @@ export default function SdScene3D({
           <planeGeometry args={[w, d]} />
           <shadowMaterial color={mat.ink} opacity={0.4} />
         </mesh>
-        {design.edges.map((e) => {
-          const a = pos.get(e.from);
-          const b = pos.get(e.to);
-          if (!a || !b) return null;
+        {design.edges.map((e, i) => {
+          const path = paths[i];
+          if (!path) return null;
           const sel = selected === edgeSel(e);
-          return <Link key={edgeKey(e)} edge={e} a={a} b={b} selected={sel} dim={focus.size > 0 && !(focus.has(e.from) && focus.has(e.to))} animated={animated} onSelect={onSelect} />;
+          return <Link key={edgeKey(e)} edge={e} path={path} selected={sel} dim={focus.size > 0 && !(focus.has(e.from) && focus.has(e.to))} animated={animated} onSelect={onSelect} />;
         })}
         {design.nodes.map((n) => (
           <Machine key={n.id} node={n} at={pos.get(n.id)!} selected={selected === nodeSel(n.id)} inFocus={focus.has(n.id)} dim={focus.size > 0 && !focus.has(n.id)} onSelect={onSelect} />
